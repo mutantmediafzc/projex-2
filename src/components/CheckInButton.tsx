@@ -108,7 +108,7 @@ export default function CheckInButton() {
           type="button"
           onClick={checkIn}
           disabled={busy}
-          className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-gradient-to-r from-emerald-500 to-teal-500 px-3 text-[11px] font-semibold text-white shadow-sm shadow-emerald-500/30 transition-all hover:shadow-md active:scale-95 disabled:opacity-60"
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-brand-olive px-3 text-[11px] font-semibold text-brand-cream shadow-sm shadow-emerald-500/30 transition-all hover:shadow-md active:scale-95 disabled:opacity-60"
         >
           <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
             <circle cx="12" cy="12" r="9" />

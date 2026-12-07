@@ -4,6 +4,7 @@ import { useEffect, useCallback } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
+import BrandIcon from "@/components/BrandIcon";
 
 interface MobileSidebarProps {
   isOpen: boolean;
@@ -28,14 +29,7 @@ const navItems = [
   {
     href: "/companies",
     label: "Companies",
-    icon: (
-      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M3 21h18" />
-        <path d="M5 21V7l8-4v18" />
-        <path d="M19 21V11l-6-4" />
-        <path d="M9 9v.01M9 12v.01M9 15v.01M9 18v.01" />
-      </svg>
-    ),
+    icon: <BrandIcon name="companies" size={16} />,
     gradient: "from-sky-100 to-cyan-100",
     iconColor: "text-sky-600",
     hoverGradient: "hover:from-sky-50 hover:to-cyan-50",
@@ -44,13 +38,7 @@ const navItems = [
   {
     href: "/contacts",
     label: "Contacts",
-    icon: (
-      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-        <circle cx="9" cy="7" r="4" />
-        <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
-      </svg>
-    ),
+    icon: <BrandIcon name="contacts" size={16} />,
     gradient: "from-rose-100 to-pink-100",
     iconColor: "text-rose-600",
     hoverGradient: "hover:from-rose-50 hover:to-pink-50",
@@ -90,11 +78,7 @@ const navItems = [
   {
     href: "/lms",
     label: "LMS",
-    icon: (
-      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M4 4v16M4 7h5v4H4M10 7h5v7h-5M16 7h4v10h-4" />
-      </svg>
-    ),
+    icon: <BrandIcon name="pipeline" size={16} />,
     gradient: "from-sky-100 to-cyan-100",
     iconColor: "text-sky-600",
     hoverGradient: "hover:from-sky-50 hover:to-cyan-50",
@@ -146,12 +130,7 @@ const navItems = [
   {
     href: "/appointments",
     label: "Calendar",
-    icon: (
-      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <rect x="3" y="5" width="18" height="16" rx="2" />
-        <path d="M16 3v4M8 3v4M3 11h18" />
-      </svg>
-    ),
+    icon: <BrandIcon name="meetings" size={16} />,
     gradient: "from-amber-100 to-orange-100",
     iconColor: "text-amber-600",
     hoverGradient: "hover:from-amber-50 hover:to-orange-50",
@@ -174,12 +153,7 @@ const navItems = [
   {
     href: "/tasks",
     label: "Tasks",
-    icon: (
-      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
-        <polyline points="22 4 12 14.01 9 11.01" />
-      </svg>
-    ),
+    icon: <BrandIcon name="tasks" size={16} />,
     gradient: "from-lime-100 to-green-100",
     iconColor: "text-lime-600",
     hoverGradient: "hover:from-lime-50 hover:to-green-50",
@@ -248,14 +222,7 @@ const navItems = [
   {
     href: "/chat",
     label: "Chat with Colton",
-    icon: (
-      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-        <path d="M8 10h.01" />
-        <path d="M12 10h.01" />
-        <path d="M16 10h.01" />
-      </svg>
-    ),
+    icon: <BrandIcon name="messages" size={16} />,
     gradient: "from-violet-100 to-indigo-100",
     iconColor: "text-violet-600",
     hoverGradient: "hover:from-violet-50 hover:to-indigo-50",
@@ -293,6 +260,15 @@ const navItems = [
     hoverGradient: "hover:from-indigo-50 hover:to-violet-50",
     activeGradient: "from-indigo-500 to-violet-500",
   },
+  {
+    href: "/brand-guidelines",
+    label: "Brand Guidelines",
+    icon: <BrandIcon name="proposals" size={16} />,
+    gradient: "from-violet-100 to-purple-100",
+    iconColor: "text-violet-600",
+    hoverGradient: "hover:from-violet-50 hover:to-purple-50",
+    activeGradient: "from-violet-500 to-purple-500",
+  },
 ];
 
 type MobileNavItem = (typeof navItems)[number];
@@ -318,15 +294,15 @@ export default function MobileSidebar({ isOpen, onClose }: MobileSidebarProps) {
         href={item.href}
         className={`group flex items-center gap-3 rounded-xl px-3 py-3 text-[14px] font-medium transition-all active:scale-[0.98] ${
           isActive
-            ? "bg-gradient-to-r from-slate-100 to-slate-50 text-slate-900 shadow-sm"
-            : `text-slate-600 ${item.hoverGradient} hover:text-slate-900`
+            ? "bg-brand-cream text-brand-brown shadow-sm"
+            : "text-brand-body hover:bg-brand-cream hover:text-brand-brown"
         }`}
       >
         <span
           className={`flex h-9 w-9 items-center justify-center rounded-xl shadow-sm transition-all ${
             isActive
-              ? `bg-gradient-to-br ${item.activeGradient} text-white shadow-lg`
-              : `bg-gradient-to-br ${item.gradient} ${item.iconColor}`
+              ? "bg-brand-olive text-brand-cream"
+              : "bg-brand-olive-tint text-brand-olive"
           }`}
         >
           {item.icon}
@@ -384,17 +360,13 @@ export default function MobileSidebar({ isOpen, onClose }: MobileSidebarProps) {
 
       {/* Sidebar panel */}
       <div
-        className="absolute left-0 top-0 bottom-0 w-72 max-w-[85vw] bg-gradient-to-b from-white/98 via-slate-50/95 to-slate-100/90 shadow-2xl animate-slide-in-left safe-area-inset-left"
+        className="absolute left-0 top-0 bottom-0 w-72 max-w-[85vw] bg-white shadow-2xl animate-slide-in-left safe-area-inset-left"
         style={{
           paddingLeft: "env(safe-area-inset-left)",
           paddingTop: "env(safe-area-inset-top)",
           paddingBottom: "env(safe-area-inset-bottom)",
         }}
       >
-        {/* Decorative gradient orbs */}
-        <div className="pointer-events-none absolute -top-10 -left-10 h-40 w-40 rounded-full bg-gradient-to-br from-violet-200/40 to-sky-200/30 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-10 -right-10 h-32 w-32 rounded-full bg-gradient-to-br from-amber-200/30 to-orange-200/20 blur-2xl" />
-
         {/* Header with logo and close button */}
         <div className="relative flex items-center justify-between px-4 py-4 border-b border-slate-200/50">
           <Image
@@ -427,7 +399,7 @@ export default function MobileSidebar({ isOpen, onClose }: MobileSidebarProps) {
 
             return (
               <section key={group.label} className="pt-3">
-                <h2 className="px-3 pb-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">
+                <h2 className="px-3 pb-1.5 font-label text-[10px] uppercase text-brand-olive">
                   {group.label}
                 </h2>
                 <div className="space-y-1">{items.map(renderItem)}</div>

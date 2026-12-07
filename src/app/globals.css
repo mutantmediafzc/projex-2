@@ -11,39 +11,142 @@ button:has(> div.border-t.border-slate-100) > div.border-t.border-slate-100 {
 }
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* Mutant Media CRM theme. See src/lib/brandTheme.ts and /brand-guidelines. */
+  --brand-brown: #2B1D16;
+  --brand-olive: #66683F;
+  --brand-gold: #C4A46A;
+  --brand-cream: #F4EEE3;
+  --brand-sand: #EADFCB;
+  --brand-olive-tint: #E3DFCC;
+  --brand-body: #4A3A30;
+  --brand-muted: #8A7D72;
+  --brand-hairline: #DCD2C2;
+  --brand-deep-brown: #140D09;
+  --brand-text-on-dark: #D9CDBB;
+  --brand-terracotta: #B9805F;
+  --brand-signal-blue: #2259EC;
+
+  --background: var(--brand-cream);
+  --foreground: var(--brand-body);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-manrope);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-inter), Arial, Helvetica, sans-serif;
+  --font-serif: var(--font-instrument-serif), Georgia, "Times New Roman", serif;
+  --font-mono: var(--font-dm-mono), ui-monospace, Arial, monospace;
 
-  --color-emerald-50: #f5f3ff;
-  --color-emerald-100: #ede9fe;
-  --color-emerald-200: #ddd6fe;
-  --color-emerald-300: #c4b5fd;
-  --color-emerald-400: #a78bfa;
-  --color-emerald-500: #8b5cf6;
-  --color-emerald-600: #7c3aed;
-  --color-emerald-700: #6d28d9;
-  --color-emerald-800: #5b21b6;
-  --color-emerald-900: #4c1d95;
-  --color-emerald-950: #2e1065;
+  /* Brand tokens: bg-brand-olive, text-brand-brown, border-brand-hairline, ... */
+  --color-brand-brown: #2B1D16;
+  --color-brand-olive: #66683F;
+  --color-brand-gold: #C4A46A;
+  --color-brand-cream: #F4EEE3;
+  --color-brand-sand: #EADFCB;
+  --color-brand-olive-tint: #E3DFCC;
+  --color-brand-body: #4A3A30;
+  --color-brand-muted: #8A7D72;
+  --color-brand-hairline: #DCD2C2;
+  --color-brand-deep-brown: #140D09;
+  --color-brand-text-on-dark: #D9CDBB;
+  --color-brand-terracotta: #B9805F;
+  --color-brand-signal-blue: #2259EC;
 
-  --color-sky-50: #fff7ed;
-  --color-sky-100: #ffedd5;
-  --color-sky-200: #fed7aa;
-  --color-sky-300: #fdba74;
-  --color-sky-400: #fb923c;
-  --color-sky-500: #f97316;
-  --color-sky-600: #ea580c;
-  --color-sky-700: #c2410c;
-  --color-sky-800: #9a3412;
-  --color-sky-900: #7c2d12;
-  --color-sky-950: #431407;
+  /*
+   * Existing screens use Tailwind's default palettes. Re-map them onto the
+   * brand so the whole CRM follows the 60 / 30 / 10 rule without touching
+   * every component:
+   *   slate / gray     -> warm brown neutrals (cream, hairline, muted, body, brown)
+   *   emerald / violet / purple / indigo -> olive (main accent)
+   *   sky              -> gold (highlights)
+   * Semantic hues (red, rose, amber, green, blue, ...) are left as they are.
+   * Anchor steps use the exact brand codes: slate-50 Cream, slate-200 Hairline,
+   * slate-400 Muted, slate-600 Body text, slate-900 Mutant Brown, slate-950
+   * Deep brown, olive-100 Olive Tint, olive-600 Olive, sky-500 Gold.
+   */
+  --color-slate-50: #F4EEE3;
+  --color-slate-100: #EFE7D9;
+  --color-slate-200: #DCD2C2;
+  --color-slate-300: #C9BCA9;
+  --color-slate-400: #8A7D72;
+  --color-slate-500: #6B5C51;
+  --color-slate-600: #4A3A30;
+  --color-slate-700: #3D2E25;
+  --color-slate-800: #33241C;
+  --color-slate-900: #2B1D16;
+  --color-slate-950: #140D09;
+
+  --color-gray-50: #F4EEE3;
+  --color-gray-100: #EFE7D9;
+  --color-gray-200: #DCD2C2;
+  --color-gray-300: #C9BCA9;
+  --color-gray-400: #8A7D72;
+  --color-gray-500: #6B5C51;
+  --color-gray-600: #4A3A30;
+  --color-gray-700: #3D2E25;
+  --color-gray-800: #33241C;
+  --color-gray-900: #2B1D16;
+  --color-gray-950: #140D09;
+
+  --color-emerald-50: #F3F2EA;
+  --color-emerald-100: #E3DFCC;
+  --color-emerald-200: #D2D0B5;
+  --color-emerald-300: #B5B48E;
+  --color-emerald-400: #8E8F63;
+  --color-emerald-500: #78794C;
+  --color-emerald-600: #66683F;
+  --color-emerald-700: #535532;
+  --color-emerald-800: #424329;
+  --color-emerald-900: #33341F;
+  --color-emerald-950: #1E1F12;
+
+  --color-violet-50: #F3F2EA;
+  --color-violet-100: #E3DFCC;
+  --color-violet-200: #D2D0B5;
+  --color-violet-300: #B5B48E;
+  --color-violet-400: #8E8F63;
+  --color-violet-500: #78794C;
+  --color-violet-600: #66683F;
+  --color-violet-700: #535532;
+  --color-violet-800: #424329;
+  --color-violet-900: #33341F;
+  --color-violet-950: #1E1F12;
+
+  --color-purple-50: #F3F2EA;
+  --color-purple-100: #E3DFCC;
+  --color-purple-200: #D2D0B5;
+  --color-purple-300: #B5B48E;
+  --color-purple-400: #8E8F63;
+  --color-purple-500: #78794C;
+  --color-purple-600: #66683F;
+  --color-purple-700: #535532;
+  --color-purple-800: #424329;
+  --color-purple-900: #33341F;
+  --color-purple-950: #1E1F12;
+
+  --color-indigo-50: #F3F2EA;
+  --color-indigo-100: #E3DFCC;
+  --color-indigo-200: #D2D0B5;
+  --color-indigo-300: #B5B48E;
+  --color-indigo-400: #8E8F63;
+  --color-indigo-500: #78794C;
+  --color-indigo-600: #66683F;
+  --color-indigo-700: #535532;
+  --color-indigo-800: #424329;
+  --color-indigo-900: #33341F;
+  --color-indigo-950: #1E1F12;
+
+  --color-sky-50: #FAF5EB;
+  --color-sky-100: #F3E8D2;
+  --color-sky-200: #E8D6B2;
+  --color-sky-300: #DBC08E;
+  --color-sky-400: #CFB07B;
+  --color-sky-500: #C4A46A;
+  --color-sky-600: #8F7139;
+  --color-sky-700: #7A5F31;
+  --color-sky-800: #66502E;
+  --color-sky-900: #4A3A22;
+  --color-sky-950: #2B2114;
 
   --text-xs: 0.8rem;
   --text-xs--line-height: 1.3;
@@ -61,18 +164,23 @@ button:has(> div.border-t.border-slate-100) > div.border-t.border-slate-100 {
   --text-3xl--line-height: 1.6;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
 
 body {
-  background: radial-gradient(circle at top, #eef2ff, #ffedd5 40%, #fdf2ff 80%);
+  background: var(--brand-cream);
   color: var(--foreground);
-  font-family: var(--font-manrope), system-ui, -apple-system, BlinkMacSystemFont,
-    "Segoe UI", sans-serif;
+  font-family: var(--font-inter), Arial, Helvetica, sans-serif;
+}
+
+/* Brand typography helpers. Instrument Serif ships in one weight only. */
+.font-display {
+  font-family: var(--font-instrument-serif), Georgia, "Times New Roman", serif;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+
+.font-label {
+  font-family: var(--font-dm-mono), ui-monospace, Arial, monospace;
+  letter-spacing: 0.08em;
 }
 
 button,
@@ -93,7 +201,7 @@ a[href]:hover {
 button:active,
 a[href]:active {
   transform: translateY(0) scale(0.98);
-  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.22);
+  box-shadow: 0 10px 24px rgba(43, 29, 22, 0.22);
 }
 
 .app-shell-header {
@@ -102,91 +210,91 @@ a[href]:active {
 
 .app-shell-sidebar {
   backdrop-filter: blur(16px);
-  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.12);
+  box-shadow: 0 18px 40px rgba(43, 29, 22, 0.12);
 }
 
 .header-icon-button {
-  background: radial-gradient(circle at 30% 0%, rgba(248, 250, 252, 0.95), rgba(148, 163, 184, 0.7));
-  border: 1px solid rgba(148, 163, 184, 0.75);
+  background: radial-gradient(circle at 30% 0%, rgba(244, 238, 227, 0.95), rgba(220, 210, 194, 0.7));
+  border: 1px solid rgba(220, 210, 194, 0.75);
   box-shadow:
-    0 0 0 1px rgba(15, 23, 42, 0.3),
-    0 14px 28px rgba(15, 23, 42, 0.45);
+    0 0 0 1px rgba(43, 29, 22, 0.3),
+    0 14px 28px rgba(43, 29, 22, 0.45);
   backdrop-filter: blur(18px);
 }
 
 .header-icon-button:hover {
-  background: radial-gradient(circle at 30% 0%, rgba(248, 250, 252, 1), rgba(56, 189, 248, 0.9));
-  border-color: rgba(59, 130, 246, 0.9);
+  background: radial-gradient(circle at 30% 0%, rgba(244, 238, 227, 1), rgba(196, 164, 106, 0.9));
+  border-color: rgba(102, 104, 63, 0.9);
   box-shadow:
-    0 0 0 1px rgba(15, 23, 42, 0.35),
-    0 20px 45px rgba(15, 23, 42, 0.55);
+    0 0 0 1px rgba(43, 29, 22, 0.35),
+    0 20px 45px rgba(43, 29, 22, 0.55);
 }
 
 .header-icon-button:active {
   transform: translateY(0) scale(0.96);
   box-shadow:
-    0 0 0 1px rgba(15, 23, 42, 0.35),
-    0 10px 24px rgba(15, 23, 42, 0.5);
+    0 0 0 1px rgba(43, 29, 22, 0.35),
+    0 10px 24px rgba(43, 29, 22, 0.5);
 }
 
 .btn-primary,
 .btn-pill-primary {
-  background: linear-gradient(135deg, rgba(59, 130, 246, 0.98), rgba(129, 140, 248, 0.98));
-  color: #f9fafb;
+  background: var(--brand-olive);
+  color: var(--brand-cream);
   box-shadow:
-    0 0 0 1px rgba(191, 219, 254, 0.8),
-    0 18px 40px rgba(30, 64, 175, 0.8);
+    0 0 0 1px rgba(102, 104, 63, 0.4),
+    0 12px 28px rgba(43, 29, 22, 0.25);
   backdrop-filter: blur(18px);
 }
 
 .btn-primary:hover,
 .btn-pill-primary:hover {
-  background: linear-gradient(135deg, rgba(37, 99, 235, 1), rgba(79, 70, 229, 1));
+  background: #535532;
 }
 
 .btn-secondary,
 .btn-pill-secondary {
-  background: radial-gradient(circle at top left, rgba(15, 23, 42, 0.95), rgba(15, 23, 42, 0.9));
-  color: #e5e7eb;
+  background: var(--brand-brown);
+  color: var(--brand-cream);
   box-shadow:
-    0 0 0 1px rgba(156, 163, 175, 0.7),
-    0 16px 36px rgba(15, 23, 42, 0.9);
+    0 0 0 1px rgba(43, 29, 22, 0.6),
+    0 12px 28px rgba(43, 29, 22, 0.35);
   backdrop-filter: blur(18px);
 }
 
 .btn-secondary:hover,
 .btn-pill-secondary:hover {
-  background: radial-gradient(circle at top left, rgba(15, 23, 42, 1), rgba(17, 24, 39, 1));
+  background: var(--brand-deep-brown);
 }
 
 .btn-tertiary {
   background: rgba(255, 255, 255, 0.9);
-  color: #0f172a;
+  color: var(--brand-brown);
   border-radius: 9999px;
   box-shadow:
-    0 0 0 1px rgba(148, 163, 184, 0.7),
-    0 12px 24px rgba(15, 23, 42, 0.16);
+    0 0 0 1px var(--brand-brown),
+    0 12px 24px rgba(43, 29, 22, 0.16);
   backdrop-filter: blur(14px);
 }
 
 .btn-tertiary:hover {
-  background: rgba(248, 250, 252, 1);
+  background: var(--brand-cream);
 }
 
 .power-button-bg {
-  background: radial-gradient(circle at 30% 0%, #f9fafb, #d1d5db 40%, #9ca3af 100%);
-  box-shadow: 0 0 0 1px rgba(148, 163, 184, 0.5), 0 6px 14px rgba(15,23,42,0.25);
+  background: radial-gradient(circle at 30% 0%, #F4EEE3, #DCD2C2 40%, #8A7D72 100%);
+  box-shadow: 0 0 0 1px rgba(138, 125, 114, 0.5), 0 6px 14px rgba(43, 29, 22,0.25);
 }
 
 input::placeholder,
 textarea::placeholder {
-  color: #9ca3af;
+  color: var(--brand-muted);
   opacity: 1;
 }
 
 .crm-glow {
   border-radius: 9999px;
-  background: radial-gradient(circle at center, rgba(139, 92, 246, 0.4), transparent 65%);
+  background: radial-gradient(circle at center, rgba(102, 104, 63, 0.4), transparent 65%);
   filter: blur(14px);
   animation: crmGlow 5s ease-in-out infinite;
 }
@@ -205,7 +313,7 @@ textarea::placeholder {
 
 .medical-glow {
   border-radius: 9999px;
-  background: radial-gradient(circle at center, rgba(249, 115, 22, 0.45), transparent 65%);
+  background: radial-gradient(circle at center, rgba(196, 164, 106, 0.45), transparent 65%);
   filter: blur(16px);
   animation: medicalGlow 5s ease-in-out infinite;
 }
@@ -225,8 +333,8 @@ textarea::placeholder {
 .crm-id-strip {
   background: linear-gradient(
     90deg,
-    rgba(139, 92, 246, 0.95),
-    rgba(196, 181, 253, 0.95)
+    rgba(102, 104, 63, 0.95),
+    rgba(181, 180, 142, 0.95)
   );
   background-size: 200% 100%;
   animation: crmIdSweep 8s ease-in-out infinite alternate;
@@ -244,7 +352,7 @@ textarea::placeholder {
 /* Kanban board horizontal scrollbar */
 .kanban-scroll {
   scrollbar-width: thin;
-  scrollbar-color: rgba(148, 163, 184, 0.85) rgba(248, 250, 252, 0.7);
+  scrollbar-color: rgba(138, 125, 114, 0.85) rgba(244, 238, 227, 0.7);
 }
 
 .kanban-scroll::-webkit-scrollbar {
@@ -252,27 +360,27 @@ textarea::placeholder {
 }
 
 .kanban-scroll::-webkit-scrollbar-track {
-  background: rgba(248, 250, 252, 0.7);
+  background: rgba(244, 238, 227, 0.7);
   border-radius: 9999px;
-  box-shadow: inset 0 0 0 1px rgba(148, 163, 184, 0.25);
+  box-shadow: inset 0 0 0 1px rgba(138, 125, 114, 0.25);
 }
 
 .kanban-scroll::-webkit-scrollbar-thumb {
   background: linear-gradient(
     90deg,
-    rgba(148, 163, 184, 0.95),
-    rgba(226, 232, 240, 0.95)
+    rgba(138, 125, 114, 0.95),
+    rgba(220, 210, 194, 0.95)
   );
   border-radius: 9999px;
   box-shadow:
-    0 0 0 1px rgba(15, 23, 42, 0.08),
-    0 6px 14px rgba(15, 23, 42, 0.18);
+    0 0 0 1px rgba(43, 29, 22, 0.08),
+    0 6px 14px rgba(43, 29, 22, 0.18);
 }
 
 /* Calendar day view vertical scrollbar */
 .calendar-scroll {
   scrollbar-width: thin;
-  scrollbar-color: rgba(148, 163, 184, 0.9) rgba(248, 250, 252, 0.35);
+  scrollbar-color: rgba(138, 125, 114, 0.9) rgba(244, 238, 227, 0.35);
 }
 
 .calendar-scroll::-webkit-scrollbar {
@@ -280,22 +388,22 @@ textarea::placeholder {
 }
 
 .calendar-scroll::-webkit-scrollbar-track {
-  background: rgba(248, 250, 252, 0.35);
+  background: rgba(244, 238, 227, 0.35);
   border-radius: 9999px;
-  box-shadow: inset 0 0 0 1px rgba(148, 163, 184, 0.25);
+  box-shadow: inset 0 0 0 1px rgba(138, 125, 114, 0.25);
   backdrop-filter: blur(10px);
 }
 
 .calendar-scroll::-webkit-scrollbar-thumb {
   background: linear-gradient(
     180deg,
-    rgba(148, 163, 184, 0.95),
-    rgba(226, 232, 240, 0.98)
+    rgba(138, 125, 114, 0.95),
+    rgba(220, 210, 194, 0.98)
   );
   border-radius: 9999px;
   box-shadow:
-    0 0 0 1px rgba(15, 23, 42, 0.08),
-    0 8px 18px rgba(15, 23, 42, 0.26);
+    0 0 0 1px rgba(43, 29, 22, 0.08),
+    0 8px 18px rgba(43, 29, 22, 0.26);
 }
 
 @media print {
@@ -536,7 +644,7 @@ textarea::placeholder {
 @media (max-width: 640px) {
   .shadow-\[0_16px_40px_rgba\(15\,23\,42\,0\.08\)\],
   .shadow-\[0_18px_40px_rgba\(15\,23\,42\,0\.25\)\] {
-    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+    box-shadow: 0 4px 12px rgba(43, 29, 22, 0.08);
   }
 }
 
@@ -559,62 +667,62 @@ textarea::placeholder {
 @media (max-width: 640px) {
   /* Header icon buttons - change to light silver on mobile */
   .header-icon-button {
-    background: radial-gradient(circle at 30% 0%, rgba(255, 255, 255, 0.98), rgba(241, 245, 249, 0.95)) !important;
-    border: 1px solid rgba(203, 213, 225, 0.8) !important;
+    background: radial-gradient(circle at 30% 0%, rgba(255, 255, 255, 0.98), rgba(239, 231, 217, 0.95)) !important;
+    border: 1px solid rgba(201, 188, 169, 0.8) !important;
     box-shadow:
-      0 0 0 1px rgba(148, 163, 184, 0.2),
-      0 4px 12px rgba(148, 163, 184, 0.15) !important;
+      0 0 0 1px rgba(138, 125, 114, 0.2),
+      0 4px 12px rgba(138, 125, 114, 0.15) !important;
   }
 
   .header-icon-button:hover,
   .header-icon-button:active {
-    background: radial-gradient(circle at 30% 0%, rgba(255, 255, 255, 1), rgba(241, 245, 249, 1)) !important;
+    background: radial-gradient(circle at 30% 0%, rgba(255, 255, 255, 1), rgba(239, 231, 217, 1)) !important;
     box-shadow:
-      0 0 0 1px rgba(148, 163, 184, 0.3),
-      0 4px 12px rgba(148, 163, 184, 0.2) !important;
+      0 0 0 1px rgba(138, 125, 114, 0.3),
+      0 4px 12px rgba(138, 125, 114, 0.2) !important;
   }
 
   /* Secondary buttons - change to light silver on mobile */
   .btn-secondary,
   .btn-pill-secondary {
-    background: radial-gradient(circle at top left, rgba(241, 245, 249, 0.98), rgba(226, 232, 240, 0.95)) !important;
-    color: #475569 !important;
+    background: radial-gradient(circle at top left, rgba(239, 231, 217, 0.98), rgba(220, 210, 194, 0.95)) !important;
+    color: #4A3A30 !important;
     box-shadow:
-      0 0 0 1px rgba(203, 213, 225, 0.6),
-      0 4px 12px rgba(148, 163, 184, 0.15) !important;
+      0 0 0 1px rgba(201, 188, 169, 0.6),
+      0 4px 12px rgba(138, 125, 114, 0.15) !important;
   }
 
   .btn-secondary:hover,
   .btn-pill-secondary:hover,
   .btn-secondary:active,
   .btn-pill-secondary:active {
-    background: radial-gradient(circle at top left, rgba(248, 250, 252, 1), rgba(241, 245, 249, 1)) !important;
+    background: radial-gradient(circle at top left, rgba(244, 238, 227, 1), rgba(239, 231, 217, 1)) !important;
   }
 
   /* Primary buttons - lighter shadows on mobile */
   .btn-primary,
   .btn-pill-primary {
     box-shadow:
-      0 0 0 1px rgba(191, 219, 254, 0.6),
-      0 4px 12px rgba(59, 130, 246, 0.25) !important;
+      0 0 0 1px rgba(196, 164, 106, 0.6),
+      0 4px 12px rgba(102, 104, 63, 0.25) !important;
   }
 
   /* Dark slate backgrounds to light silver on mobile */
   .bg-slate-900 {
-    background-color: #e2e8f0 !important;
-    color: #475569 !important;
+    background-color: #DCD2C2 !important;
+    color: #4A3A30 !important;
   }
 
   .bg-slate-800 {
-    background-color: #e2e8f0 !important;
-    color: #475569 !important;
+    background-color: #DCD2C2 !important;
+    color: #4A3A30 !important;
   }
 
   /* Dark gradient backgrounds to light on mobile */
   .bg-gradient-to-r.from-slate-900,
   .bg-gradient-to-br.from-slate-900 {
-    background: linear-gradient(to right, #f1f5f9, #e2e8f0) !important;
-    color: #475569 !important;
+    background: linear-gradient(to right, #EFE7D9, #DCD2C2) !important;
+    color: #4A3A30 !important;
   }
 
   /* Fix text colors for light backgrounds */
@@ -622,14 +730,14 @@ textarea::placeholder {
   .bg-slate-900 .text-slate-50,
   .bg-slate-800 .text-white,
   .bg-slate-800 .text-slate-50 {
-    color: #475569 !important;
+    color: #4A3A30 !important;
   }
 
   /* Reduce heavy shadows on mobile */
   .shadow-\[0_18px_40px_rgba\(15\,23\,42\,0\.45\)\],
   .shadow-\[0_16px_36px_rgba\(15\,23\,42\,0\.9\)\],
   .shadow-\[0_14px_28px_rgba\(15\,23\,42\,0\.45\)\] {
-    box-shadow: 0 4px 12px rgba(148, 163, 184, 0.2) !important;
+    box-shadow: 0 4px 12px rgba(138, 125, 114, 0.2) !important;
   }
 }
 
@@ -756,7 +864,7 @@ textarea::placeholder {
 }
 
 .table-scroll:hover {
-  scrollbar-color: rgba(148, 163, 184, 0.7) transparent;
+  scrollbar-color: rgba(138, 125, 114, 0.7) transparent;
 }
 
 .table-scroll::-webkit-scrollbar {
@@ -774,7 +882,7 @@ textarea::placeholder {
 }
 
 .table-scroll:hover::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.7);
+  background: rgba(138, 125, 114, 0.7);
 }
 
 /* Live data refresh flash animation */

@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Manrope, Geist_Mono } from "next/font/google";
+import { Inter, Instrument_Serif, DM_Mono } from "next/font/google";
 import Link from "next/link";
 import Image from "next/image";
 import "./globals.css";
@@ -16,14 +16,27 @@ import { MobileSidebarProvider, MobileMenuButton } from "@/components/MobileSide
 import StatusPromptModal from "@/components/StatusPromptModal";
 import SidebarNav from "@/components/SidebarNav";
 
-const manrope = Manrope({
-  variable: "--font-manrope",
+// Brand fonts: Instrument Serif for headlines, Inter for body, DM Mono for
+// labels and buttons. Fallbacks follow the brand guide (Georgia / Arial).
+const inter = Inter({
+  variable: "--font-inter",
   subsets: ["latin"],
+  display: "swap",
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const instrumentSerif = Instrument_Serif({
+  variable: "--font-instrument-serif",
   subsets: ["latin"],
+  weight: "400",
+  style: ["normal", "italic"],
+  display: "swap",
+});
+
+const dmMono = DM_Mono({
+  variable: "--font-dm-mono",
+  subsets: ["latin"],
+  weight: ["400", "500"],
+  display: "swap",
 });
 
 export const metadata: Metadata = {
@@ -45,7 +58,7 @@ export const viewport: Viewport = {
   maximumScale: 1,
   userScalable: false,
   viewportFit: "cover",
-  themeColor: "#f8fafc",
+  themeColor: "#F4EEE3",
 };
 
 export default function RootLayout({
@@ -72,9 +85,9 @@ export default function RootLayout({
         />
       </head>
       <body
-        className={`${manrope.variable} ${geistMono.variable} antialiased`}
+        className={`${inter.variable} ${instrumentSerif.variable} ${dmMono.variable} antialiased`}
       >
-        <div className="min-h-screen bg-[radial-gradient(circle_at_top,_#eef2ff,_#ffedd5_40%,_#fdf2ff_80%)] py-2 sm:py-4 md:py-6 safe-area-padding">
+        <div className="min-h-screen bg-brand-cream py-2 sm:py-4 md:py-6 safe-area-padding">
           <MessagesUnreadProvider>
           <TasksNotificationsProvider>
           <MobileSidebarProvider>
@@ -86,11 +99,7 @@ export default function RootLayout({
               className="peer sr-only"
             />
             <ShellSidebar>
-              <aside className="hidden w-60 bg-gradient-to-b from-white/95 via-slate-50/90 to-slate-100/80 px-3 py-4 transition-all duration-200 ease-out sm:flex sm:flex-col peer-checked:sm:w-0 peer-checked:sm:px-0 peer-checked:sm:opacity-0 peer-checked:sm:pointer-events-none app-shell-sidebar relative overflow-hidden shrink-0">
-              {/* Decorative gradient orb */}
-              <div className="pointer-events-none absolute -top-10 -left-10 h-40 w-40 rounded-full bg-gradient-to-br from-violet-200/40 to-sky-200/30 blur-3xl" />
-              <div className="pointer-events-none absolute -bottom-10 -right-10 h-32 w-32 rounded-full bg-gradient-to-br from-amber-200/30 to-orange-200/20 blur-2xl" />
-              
+              <aside className="hidden w-60 bg-white px-3 py-4 transition-all duration-200 ease-out sm:flex sm:flex-col peer-checked:sm:w-0 peer-checked:sm:px-0 peer-checked:sm:opacity-0 peer-checked:sm:pointer-events-none app-shell-sidebar relative overflow-hidden shrink-0">
               <div className="relative mb-5 flex justify-center px-2">
                 <Image
                   src="/logos/cream-logo.png"
@@ -103,11 +112,11 @@ export default function RootLayout({
               <SidebarNav />
             </aside>
             </ShellSidebar>
-            <main className="flex-1 min-w-0 bg-slate-50/40">
+            <main className="flex-1 min-w-0 bg-brand-cream">
               <RequireAuth>
                 <div className="flex h-full flex-col">
                   <ShellHeader>
-                    <header className="relative z-[9999] flex items-center justify-between gap-2 sm:gap-4 bg-gradient-to-b from-slate-50/90 to-slate-50/40 px-3 py-2.5 sm:px-4 sm:py-3 md:px-6 lg:px-8 app-shell-header">
+                    <header className="relative z-[9999] flex items-center justify-between gap-2 sm:gap-4 border-b border-brand-hairline bg-brand-cream/90 px-3 py-2.5 sm:px-4 sm:py-3 md:px-6 lg:px-8 app-shell-header">
                       <div className="flex items-center gap-2 sm:gap-4 shrink-0">
                         {/* Mobile menu button */}
                         <MobileMenuButton />
@@ -136,11 +145,12 @@ export default function RootLayout({
                             className="inline-flex items-center"
                           >
                             <Image
-                              src="/logos/mutant-logo.avif"
-                              alt="Maison Tōa logo"
-                              width={76}
-                              height={28}
-                              className="h-6 sm:h-7 w-auto"
+                              src="/brand/logos/mutant-wordmark-brown.png"
+                              alt="Mutant"
+                              width={1998}
+                              height={398}
+                              priority
+                              className="h-5 sm:h-6 w-auto"
                             />
                           </Link>
                         </div>

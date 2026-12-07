@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { isQaAdminEmail } from "@/lib/qaTracking";
+import BrandIcon from "@/components/BrandIcon";
 
 type NavItem = {
   href: string;
@@ -32,27 +33,14 @@ const NAV_ITEMS: NavItem[] = [
     label: "Companies",
     adminOnly: true,
     gradient: { from: "from-purple-100 to-violet-100", to: "from-purple-500 to-violet-500", hover: "from-purple-50 to-violet-50", shadow: "shadow-purple-500/25" },
-    icon: (
-      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M3 21h18" />
-        <path d="M5 21V7l8-4v18" />
-        <path d="M19 21V11l-6-4" />
-        <path d="M9 9v.01M9 12v.01M9 15v.01M9 18v.01" />
-      </svg>
-    ),
+    icon: <BrandIcon name="companies" size={16} />,
   },
   {
     href: "/contacts",
     label: "Contacts",
     adminOnly: true,
     gradient: { from: "from-purple-100 to-violet-100", to: "from-purple-500 to-violet-500", hover: "from-purple-50 to-violet-50", shadow: "shadow-purple-500/25" },
-    icon: (
-      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-        <circle cx="9" cy="7" r="4" />
-        <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
-      </svg>
-    ),
+    icon: <BrandIcon name="contacts" size={16} />,
   },
   {
     href: "/accounts",
@@ -84,11 +72,7 @@ const NAV_ITEMS: NavItem[] = [
     href: "/lms",
     label: "LMS",
     gradient: { from: "from-sky-100 to-cyan-100", to: "from-sky-500 to-cyan-500", hover: "from-sky-50 to-cyan-50", shadow: "shadow-sky-500/25" },
-    icon: (
-      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M4 4v16M4 7h5v4H4M10 7h5v7h-5M16 7h4v10h-4" />
-      </svg>
-    ),
+    icon: <BrandIcon name="pipeline" size={16} />,
   },
   {
     href: "/brand-briefing-form",
@@ -153,12 +137,7 @@ const NAV_ITEMS: NavItem[] = [
     href: "/appointments",
     label: "Calendar",
     gradient: { from: "from-purple-100 to-violet-100", to: "from-purple-500 to-violet-500", hover: "from-purple-50 to-violet-50", shadow: "shadow-purple-500/25" },
-    icon: (
-      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <rect x="3" y="5" width="18" height="16" rx="2" />
-        <path d="M16 3v4M8 3v4M3 11h18" />
-      </svg>
-    ),
+    icon: <BrandIcon name="meetings" size={16} />,
   },
   {
     href: "/financials",
@@ -176,12 +155,7 @@ const NAV_ITEMS: NavItem[] = [
     href: "/tasks",
     label: "Tasks",
     gradient: { from: "from-purple-100 to-violet-100", to: "from-purple-500 to-violet-500", hover: "from-purple-50 to-violet-50", shadow: "shadow-purple-500/25" },
-    icon: (
-      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
-        <polyline points="22 4 12 14.01 9 11.01" />
-      </svg>
-    ),
+    icon: <BrandIcon name="tasks" size={16} />,
   },
   {
     href: "/leaves",
@@ -261,14 +235,7 @@ const NAV_ITEMS: NavItem[] = [
     href: "/chat",
     label: "Chat with Colton",
     gradient: { from: "from-purple-100 to-violet-100", to: "from-purple-500 to-violet-500", hover: "from-purple-50 to-violet-50", shadow: "shadow-purple-500/25" },
-    icon: (
-      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-        <path d="M8 10h.01" />
-        <path d="M12 10h.01" />
-        <path d="M16 10h.01" />
-      </svg>
-    ),
+    icon: <BrandIcon name="messages" size={16} />,
   },
   {
     href: "/danote",
@@ -305,6 +272,12 @@ const NAV_ITEMS: NavItem[] = [
         <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
       </svg>
     ),
+  },
+  {
+    href: "/brand-guidelines",
+    label: "Brand Guidelines",
+    gradient: { from: "from-purple-100 to-violet-100", to: "from-purple-500 to-violet-500", hover: "from-purple-50 to-violet-50", shadow: "shadow-purple-500/25" },
+    icon: <BrandIcon name="proposals" size={16} />,
   },
 ];
 
@@ -344,9 +317,9 @@ export default function SidebarNav() {
     <Link
       key={item.href}
       href={item.href}
-      className={`group flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium text-slate-600 transition-all hover:bg-gradient-to-r hover:${item.gradient.hover} hover:text-slate-900 hover:shadow-sm`}
+      className="group flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium text-brand-body transition-all hover:bg-brand-cream hover:text-brand-brown"
     >
-      <span className={`flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br ${item.gradient.from} text-current shadow-sm transition-all group-hover:${item.gradient.to} group-hover:text-white group-hover:shadow-lg group-hover:${item.gradient.shadow}`}>
+      <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-brand-olive-tint text-brand-olive transition-all group-hover:bg-brand-olive group-hover:text-brand-cream">
         {item.icon}
       </span>
       <span>{item.label}</span>
@@ -375,7 +348,7 @@ export default function SidebarNav() {
 
         return (
           <section key={group.label} className="pt-3">
-            <h2 className="px-3 pb-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">
+            <h2 className="px-3 pb-1.5 font-label text-[10px] uppercase text-brand-olive">
               {group.label}
             </h2>
             <div className="space-y-1">{items.map(renderItem)}</div>

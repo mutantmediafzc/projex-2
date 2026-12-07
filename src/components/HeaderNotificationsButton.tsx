@@ -15,7 +15,7 @@ export default function HeaderNotificationsButton() {
     <button
       type="button"
       onClick={() => router.push("/notifications")}
-      className="group relative inline-flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl bg-gradient-to-br from-amber-100 to-orange-100 text-amber-600 shadow-sm transition-all hover:from-amber-500 hover:to-orange-500 hover:text-white hover:shadow-lg hover:shadow-amber-500/25 active:scale-95"
+      className="group relative inline-flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl bg-brand-olive-tint text-brand-olive shadow-sm transition-all hover:bg-brand-olive hover:text-brand-cream hover:shadow-lg active:scale-95"
     >
       <span className="sr-only">Task notifications</span>
       <svg

@@ -10,6 +10,8 @@ import {
 } from "react";
 import LMSTaskEditModal from "@/components/LMSTaskEditModal";
 import { supabaseClient } from "@/lib/supabaseClient";
+import BrandIcon from "@/components/BrandIcon";
+import { PIPELINE_STAGES, type PipelineStageKey } from "@/lib/brandTheme";
 
 const COLUMNS = [
   ["campaign_leads", "Campaign Leads"],
@@ -23,6 +25,18 @@ const COLUMNS = [
   ["lost", "Lost"],
 ] as const;
 type LeadStatus = (typeof COLUMNS)[number][0];
+// Brand stage colour for each LMS column (Mutant Leads pipeline stages).
+const COLUMN_STAGE: Record<LeadStatus, PipelineStageKey> = {
+  campaign_leads: "discovery",
+  outreach: "reconnect",
+  audit: "for_audit",
+  qualified: "qualified",
+  call_booked: "qualified",
+  proposal_sent: "qualified",
+  for_invoicing: "qualified",
+  won: "won",
+  lost: "lost",
+};
 type Answer = {
   id: string;
   question: string;
@@ -811,10 +825,23 @@ export default function LMSPage() {
               {COLUMNS.map(([status, label]) => (
                 <header
                   key={status}
-                  className="flex w-72 shrink-0 items-start justify-between border-r border-slate-200 bg-white px-4 py-3 last:border-r-0"
+                  className="flex w-72 shrink-0 items-start justify-between border-r border-t-4 border-slate-200 bg-white px-4 py-3 last:border-r-0"
+                  style={{ borderTopColor: PIPELINE_STAGES[COLUMN_STAGE[status]].background }}
                 >
                   <div>
-                    <h2 className="text-sm font-semibold text-slate-700">
+                    <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-700">
+                      <span
+                        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full"
+                        style={{
+                          backgroundColor: PIPELINE_STAGES[COLUMN_STAGE[status]].background,
+                          color: PIPELINE_STAGES[COLUMN_STAGE[status]].text,
+                        }}
+                      >
+                        <BrandIcon
+                          name={PIPELINE_STAGES[COLUMN_STAGE[status]].icon}
+                          size={14}
+                        />
+                      </span>
                       {label}
                     </h2>
                     <p className="mt-1 text-[11px] text-slate-500">
@@ -879,9 +906,18 @@ export default function LMSPage() {
                           </span>
                           <span
                             title={lead.form_slug}
-                            className="max-w-28 truncate rounded-full bg-slate-50 px-2 py-0.5 text-[10px] font-bold uppercase"
+                            className="font-label inline-flex max-w-28 items-center gap-1 rounded-full border border-brand-brown px-2 py-0.5 text-[10px] uppercase text-brand-brown"
                           >
-                            {sourceLabel(lead.form_slug)}
+                            {/^mm\d+-/i.test(lead.form_slug) && (
+                              <BrandIcon
+                                name="source-campaign"
+                                size={12}
+                                className="shrink-0"
+                              />
+                            )}
+                            <span className="truncate">
+                              {sourceLabel(lead.form_slug)}
+                            </span>
                           </span>
                         </div>
                         <p className="truncate text-xs text-slate-500">

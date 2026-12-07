@@ -107,15 +107,15 @@ export default function StatusPromptModal() {
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
       <div className="w-full max-w-sm rounded-2xl border border-slate-200/50 bg-white shadow-2xl">
         {/* Header */}
-        <div className="relative overflow-hidden rounded-t-2xl bg-gradient-to-r from-violet-500 via-purple-500 to-fuchsia-500 px-6 py-5">
+        <div className="relative overflow-hidden rounded-t-2xl bg-brand-brown px-6 py-5">
           <div className="absolute -right-10 -top-10 h-32 w-32 rounded-full bg-white/10 blur-2xl" />
           <div className="relative flex items-center gap-3">
             <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/20 backdrop-blur-sm text-2xl">
               👋
             </div>
             <div>
-              <h2 className="text-lg font-bold text-white">Good Morning!</h2>
-              <p className="text-sm text-white/80">What's your status today?</p>
+              <h2 className="font-display text-2xl text-brand-cream">Good Morning!</h2>
+              <p className="text-sm text-brand-text-on-dark">What's your status today?</p>
             </div>
           </div>
         </div>

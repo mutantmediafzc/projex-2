@@ -22,6 +22,20 @@ const MUTANT = {
   logoUrl: "https://www.creamcrm.io/logos/mutant-logo.png",
 };
 
+// Brand palette (cream background, olive accent) matching the Mutant quote template
+const C = {
+  page: "#F5EDE1",
+  panel: "#E9DFCC",
+  rule: "#D9CEBB",
+  accent: "#6B6F3A",
+  ink: "#2B2118",
+  body: "#3D342A",
+  muted: "#8A8274",
+  noteBg: "#EFE3C8",
+  noteBorder: "#A88B4A",
+  noteText: "#5C4A22",
+};
+
 // Logo size mapping
 const LOGO_SIZES = {
   small: { width: 60, height: 40 },
@@ -44,6 +58,8 @@ function createStyles(settings?: InvoiceSettings | null, isQuote = false) {
       padding,
       fontSize,
       fontFamily: "Helvetica",
+      backgroundColor: C.page,
+      color: C.body,
       // For quotes, ensure content fits on single page
       ...(isQuote && {
         minHeight: "100%",
@@ -57,54 +73,55 @@ function createStyles(settings?: InvoiceSettings | null, isQuote = false) {
       marginBottom: headerMargin,
       paddingBottom: isQuote ? 10 : 16,
       borderBottomWidth: 2,
-      borderBottomColor: "#7c3aed",
+      borderBottomColor: C.accent,
     },
     headerLeft: { flexDirection: "column", alignItems: "flex-start", gap: 8 },
     headerTextBlock: { flexDirection: "column", alignItems: "flex-start" },
-    headerCompanyName: { fontSize: isQuote ? 16 : 18, fontWeight: "bold", color: "#1e293b", marginBottom: 2 },
-    headerTrn: { fontSize: 9, color: "#64748b", marginBottom: 6 },
-    headerLine: { fontSize: isQuote ? 8 : 9, color: "#475569", marginBottom: 2 },
+    headerCompanyName: { fontSize: isQuote ? 9 : 10, color: C.muted, marginBottom: 6 },
+    headerTrn: { fontSize: 9, color: C.muted, marginBottom: 6 },
+    headerLine: { fontSize: isQuote ? 8 : 9, color: C.body, marginBottom: 2 },
+    headerLogo: { width: 115, height: 24, objectFit: "contain", marginBottom: 4 },
     logo: { width: logoSize.width, height: logoSize.height, objectFit: "contain" },
     companyInfo: { textAlign: "right" },
     companyName: { fontSize: 16, fontWeight: "bold", marginBottom: 4 },
-    title: { fontSize: isQuote ? 20 : 24, fontWeight: "bold", marginBottom: isQuote ? 12 : 20, color: "#7c3aed" },
+    title: { fontSize: isQuote ? 20 : 24, fontWeight: "bold", marginBottom: isQuote ? 12 : 20, color: C.accent },
     row: { flexDirection: "row", justifyContent: "space-between", marginBottom: isQuote ? 12 : 20 },
     col: { width: "48%" },
-    label: { fontSize: isQuote ? 7 : 8, color: "#64748b", marginBottom: 2, textTransform: "uppercase" },
-    value: { fontSize, color: "#1e293b" },
-    table: { marginTop: isQuote ? 12 : 20 },
-    tableHeader: { flexDirection: "row", backgroundColor: "#f1f5f9", padding: isQuote ? 6 : 8, borderRadius: 4 },
-    tableHeaderCell: { fontWeight: "bold", color: "#475569", fontSize },
-    tableRow: { flexDirection: "row", padding: isQuote ? 5 : 8, borderBottomWidth: 1, borderBottomColor: "#e2e8f0" },
-    tableCell: { color: "#334155", fontSize },
+    label: { fontSize: isQuote ? 7 : 8, color: C.muted, marginBottom: 2, textTransform: "uppercase" },
+    value: { fontSize, color: C.ink },
+    table: { marginTop: isQuote ? 12 : 8 },
+    tableHeader: { flexDirection: "row", backgroundColor: C.panel, paddingVertical: isQuote ? 7 : 9, paddingHorizontal: 8, borderRadius: 4 },
+    tableHeaderCell: { fontFamily: "Helvetica-Bold", color: C.body, fontSize },
+    tableRow: { flexDirection: "row", paddingVertical: isQuote ? 7 : 8, paddingHorizontal: 8, borderBottomWidth: 1, borderBottomColor: C.rule },
+    tableCell: { color: C.body, fontSize, lineHeight: 1.35 },
     // Keep the numeric columns compact so Description uses the available space.
-    descCol: { width: "60%" },
-    qtyCol: { width: "10%", textAlign: "right" },
-    priceCol: { width: "15%", textAlign: "right" },
-    amountCol: { width: "15%", textAlign: "right" },
-    totals: { marginTop: isQuote ? 12 : 20, alignItems: "flex-end" },
+    descCol: { width: "54%" },
+    qtyCol: { width: "8%", textAlign: "right" },
+    priceCol: { width: "19%", textAlign: "right" },
+    amountCol: { width: "19%", textAlign: "right" },
+    totals: { marginTop: isQuote ? 12 : 12, alignItems: "flex-end" },
     totalRow: { flexDirection: "row", width: isQuote ? 160 : 200, justifyContent: "space-between", paddingVertical: isQuote ? 2 : 4 },
-    totalLabel: { color: "#64748b", fontSize },
-    totalValue: { fontWeight: "bold", color: "#1e293b", fontSize },
-    grandTotal: { flexDirection: "row", width: isQuote ? 160 : 200, justifyContent: "space-between", paddingVertical: isQuote ? 6 : 8, borderTopWidth: 2, borderTopColor: "#7c3aed", marginTop: isQuote ? 2 : 4 },
-    grandTotalLabel: { fontSize: isQuote ? 10 : 12, fontWeight: "bold", color: "#1e293b" },
-    grandTotalValue: { fontSize: isQuote ? 10 : 12, fontWeight: "bold", color: "#7c3aed" },
+    totalLabel: { color: C.muted, fontSize },
+    totalValue: { fontFamily: "Helvetica-Bold", color: C.ink, fontSize },
+    grandTotal: { flexDirection: "row", width: isQuote ? 160 : 200, justifyContent: "space-between", paddingVertical: isQuote ? 6 : 8, borderTopWidth: 2, borderTopColor: C.accent, marginTop: isQuote ? 4 : 6 },
+    grandTotalLabel: { fontSize: isQuote ? 11 : 12, fontFamily: "Helvetica-Bold", color: C.ink },
+    grandTotalValue: { fontSize: isQuote ? 11 : 12, fontFamily: "Helvetica-Bold", color: C.accent },
     breakdownSection: { marginTop: 20 },
-    sectionTitle: { fontSize: 10, fontWeight: "bold", color: "#475569", marginBottom: 8, textTransform: "uppercase" },
+    sectionTitle: { fontSize: 10, fontFamily: "Helvetica-Bold", color: C.accent, marginBottom: 8, textTransform: "uppercase" },
     breakdownInvoiceCol: { width: "19%" },
     breakdownDescCol: { width: "31%" },
     breakdownAmountCol: { width: "18%", textAlign: "right" },
     breakdownDateCol: { width: "20%", textAlign: "right" },
     breakdownStatusCol: { width: "12%", textAlign: "right" },
-    footer: { marginTop: footerMargin, paddingTop: isQuote ? 10 : 16, borderTopWidth: 1, borderTopColor: "#e2e8f0" },
-    bankTitle: { fontSize: isQuote ? 8 : 10, fontWeight: "bold", marginBottom: isQuote ? 4 : 6, color: "#475569" },
-    bankRow: { fontSize: isQuote ? 7 : 9, color: "#334155", marginBottom: 3 },
-    bankLabel: { fontWeight: "bold" },
-    paymentNote: { marginTop: isQuote ? 6 : 10, padding: isQuote ? 6 : 10, backgroundColor: "#fef9ec", borderRadius: 4, borderLeftWidth: 3, borderLeftColor: "#f59e0b" },
-    paymentNoteText: { fontSize: isQuote ? 7 : 9, color: "#78350f", lineHeight: 1.5 },
-    notes: { marginTop: isQuote ? 10 : 20, padding: isQuote ? 8 : 12, backgroundColor: "#f8fafc", borderRadius: 4 },
-    notesTitle: { fontSize: isQuote ? 7 : 9, fontWeight: "bold", marginBottom: isQuote ? 2 : 4, color: "#475569" },
-    notesText: { fontSize: isQuote ? 7 : 9, color: "#64748b" },
+    footer: { marginTop: footerMargin, paddingTop: isQuote ? 10 : 16, borderTopWidth: 1, borderTopColor: C.rule },
+    bankTitle: { fontSize: isQuote ? 9 : 10, fontFamily: "Helvetica-Bold", marginBottom: isQuote ? 5 : 7, color: C.ink },
+    bankRow: { fontSize: isQuote ? 7 : 9, color: C.body, marginBottom: 3 },
+    bankLabel: { fontFamily: "Helvetica-Bold", color: C.ink },
+    paymentNote: { marginTop: isQuote ? 6 : 10, padding: isQuote ? 6 : 10, backgroundColor: C.noteBg, borderRadius: 4, borderLeftWidth: 3, borderLeftColor: C.noteBorder },
+    paymentNoteText: { fontSize: isQuote ? 7 : 9, color: C.noteText, lineHeight: 1.5 },
+    notes: { marginTop: isQuote ? 10 : 14, padding: isQuote ? 8 : 10, backgroundColor: C.panel, borderRadius: 6 },
+    notesTitle: { fontSize: isQuote ? 8 : 9, fontFamily: "Helvetica-Bold", marginBottom: isQuote ? 3 : 5, color: C.ink },
+    notesText: { fontSize: isQuote ? 7 : 9, color: C.body, lineHeight: 1.45 },
     // Quote-specific compressed styles
     quoteCompactHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" },
     quoteHeaderLeft: { flexDirection: "column", alignItems: "flex-start", gap: 6 },
@@ -113,7 +130,7 @@ function createStyles(settings?: InvoiceSettings | null, isQuote = false) {
 }
 
 function formatMoney(amount: number, currency = "AED"): string {
-  return `${currency} ${amount.toFixed(2)}`;
+  return `${currency} ${Number(amount || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 function formatDate(date: string | null): string {
@@ -134,6 +151,7 @@ function InvoiceDocument({ invoice, settings }: { invoice: Invoice; settings?: I
 
   // Determine what to show in header based on header style
   const showBankDetails = headerStyle === "detailed";
+  const logoSrc = typeof window !== "undefined" ? `${window.location.origin}/logos/mutant-logo.png` : MUTANT.logoUrl;
   return (
     <Document>
       <Page size="A4" style={styles.page}>
@@ -141,8 +159,9 @@ function InvoiceDocument({ invoice, settings }: { invoice: Invoice; settings?: I
         <View style={styles.header}>
           <View style={isQuote ? styles.quoteHeaderLeft : styles.headerLeft}>
             <View style={styles.headerTextBlock}>
-              <Text style={styles.headerCompanyName}>{MUTANT.name}</Text>
-              <Text style={styles.headerTrn}>TRN: {MUTANT.trn}</Text>
+              {/* eslint-disable-next-line jsx-a11y/alt-text */}
+              <Image src={logoSrc} style={styles.headerLogo} />
+              <Text style={styles.headerCompanyName}>{MUTANT.name}  |  TRN: {MUTANT.trn}</Text>
               {showBankDetails && (
                 <>
                   <Text style={styles.headerLine}>{MUTANT.officeAddress1}</Text>
@@ -156,10 +175,10 @@ function InvoiceDocument({ invoice, settings }: { invoice: Invoice; settings?: I
             </View>
           </View>
           <View style={isQuote ? styles.quoteHeaderRight : { alignItems: "flex-end" }}>
-            <Text style={{ fontSize: isQuote ? 22 : 28, fontWeight: "bold", color: "#7c3aed" }}>
+            <Text style={{ fontSize: isQuote ? 24 : 26, fontFamily: "Helvetica-Bold", color: C.accent }}>
               {isQuote ? "QUOTE" : "TAX INVOICE"}
             </Text>
-            <Text style={{ fontSize: 16, fontWeight: "bold", marginTop: 6, color: "#1e293b" }}>{invoice.invoice_number}</Text>
+            <Text style={{ fontSize: 16, fontFamily: "Helvetica-Bold", marginTop: 6, color: C.ink }}>{invoice.invoice_number}</Text>
           </View>
         </View>
 
@@ -179,7 +198,7 @@ function InvoiceDocument({ invoice, settings }: { invoice: Invoice; settings?: I
           </View>
           <View style={styles.col}>
             <Text style={styles.label}>Bill To</Text>
-            <Text style={[styles.value, { fontWeight: "bold" }]}>{invoice.client_name}</Text>
+            <Text style={[styles.value, { fontFamily: "Helvetica-Bold" }]}>{invoice.client_name}</Text>
             {invoice.client_trn && <Text style={styles.value}>TRN: {invoice.client_trn}</Text>}
             {invoice.client_address && <Text style={styles.value}>{invoice.client_address}</Text>}
             {invoice.client_email && <Text style={styles.value}>{invoice.client_email}</Text>}
@@ -294,7 +313,7 @@ function InvoiceDocument({ invoice, settings }: { invoice: Invoice; settings?: I
 
           {/* Invoice-only payment reference note */}
           {!isQuote && (
-            <View style={styles.paymentNote}>
+            <View style={styles.paymentNote} wrap={false}>
               <Text style={styles.paymentNoteText}>
                 Please include the INVOICE NUMBER as a reference when making your payment so we can track and confirm. Note that bank transfer charges should be borne by the client.
               </Text>

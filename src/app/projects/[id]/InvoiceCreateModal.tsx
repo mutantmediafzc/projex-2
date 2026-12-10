@@ -284,7 +284,7 @@ export default function InvoiceCreateModal({ projectId, projectName, clientName,
   return (
     <div className="fixed inset-0 z-[99999] flex items-center justify-center px-4 py-6">
       <button type="button" className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative z-10 w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white shadow-2xl">
+      <div className="relative z-10 w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white shadow-2xl">
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white px-6 py-4">
           <div>
             <h3 className="text-lg font-bold text-slate-900">Create {type === "quote" ? "Quote" : "Invoice"}</h3>
@@ -394,64 +394,62 @@ export default function InvoiceCreateModal({ projectId, projectName, clientName,
             <div className="space-y-4">
               {formItems.map((item, index) => (
                 <div key={index} className="rounded-xl border border-slate-200 bg-slate-50/50 p-4">
-                  <div className="flex items-start gap-3">
-                    <div className="flex-1">
-                      <label className="mb-2 flex items-center gap-2 text-[11px] font-semibold text-slate-700">
-                        <input
-                          type="checkbox"
-                          checked={(item.tax_rate ?? formTaxRate) > 0}
-                          onChange={(event) => updateItem(index, "tax_rate", event.target.checked ? 5 : 0)}
-                          className="h-4 w-4 rounded border-slate-300 accent-violet-600"
-                        />
-                        5% VAT
-                      </label>
-                      <label className="block text-[10px] font-semibold text-slate-500 mb-1">Description</label>
-                      <textarea
-                        placeholder="Item description..."
-                        value={item.description}
-                        onChange={(e) => updateItem(index, "description", e.target.value)}
-                        rows={3}
-                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] text-slate-900 focus:border-violet-400 focus:outline-none"
+                  <div className="mb-2 flex items-center justify-between gap-3">
+                    <label className="flex items-center gap-2 text-[11px] font-semibold text-slate-700">
+                      <input
+                        type="checkbox"
+                        checked={(item.tax_rate ?? formTaxRate) > 0}
+                        onChange={(event) => updateItem(index, "tax_rate", event.target.checked ? 5 : 0)}
+                        className="h-4 w-4 rounded border-slate-300 accent-violet-600"
                       />
-                      {aiContext.trim() && (
-                        <button
-                          type="button"
-                          onClick={() => handleGenerateDescription(index)}
-                          disabled={generatingAi === index}
-                          className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-violet-100 px-3 py-1.5 text-[10px] font-semibold text-violet-700 hover:bg-violet-200 disabled:opacity-50"
-                        >
-                          {generatingAi === index ? (
-                            <>
-                              <div className="h-3 w-3 animate-spin rounded-full border-2 border-violet-300 border-t-violet-700" />
-                              Generating...
-                            </>
-                          ) : (
-                            <>
-                              <svg className="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                <path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7h1a7 7 0 0 1 7 7h1a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-1v1a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-1H2a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1h1a7 7 0 0 1 7-7h1V5.73c-.6-.34-1-.99-1-1.73a2 2 0 0 1 2-2z" />
-                              </svg>
-                              Generate with AI
-                            </>
-                          )}
-                        </button>
+                      5% VAT
+                    </label>
+                    {formItems.length > 1 && (
+                      <button type="button" onClick={() => removeItem(index)} aria-label={`Remove item ${index + 1}`} className="flex h-8 w-8 items-center justify-center rounded-lg bg-red-50 text-red-500 hover:bg-red-100">×</button>
+                    )}
+                  </div>
+                  <label className="block text-[10px] font-semibold text-slate-500 mb-1">Description</label>
+                  <textarea
+                    placeholder="Item description..."
+                    value={item.description}
+                    onChange={(e) => updateItem(index, "description", e.target.value)}
+                    rows={Math.min(14, Math.max(4, item.description.split("\n").length + 1))}
+                    className="block w-full resize-y rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] leading-relaxed text-slate-900 focus:border-violet-400 focus:outline-none"
+                  />
+                  {aiContext.trim() && (
+                    <button
+                      type="button"
+                      onClick={() => handleGenerateDescription(index)}
+                      disabled={generatingAi === index}
+                      className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-violet-100 px-3 py-1.5 text-[10px] font-semibold text-violet-700 hover:bg-violet-200 disabled:opacity-50"
+                    >
+                      {generatingAi === index ? (
+                        <>
+                          <div className="h-3 w-3 animate-spin rounded-full border-2 border-violet-300 border-t-violet-700" />
+                          Generating...
+                        </>
+                      ) : (
+                        <>
+                          <svg className="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                            <path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7h1a7 7 0 0 1 7 7h1a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-1v1a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-1H2a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1h1a7 7 0 0 1 7-7h1V5.73c-.6-.34-1-.99-1-1.73a2 2 0 0 1 2-2z" />
+                          </svg>
+                          Generate with AI
+                        </>
                       )}
+                    </button>
+                  )}
+                  <div className="mt-3 grid grid-cols-[96px_160px_minmax(0,1fr)] items-end gap-3">
+                    <div>
+                      <label className="block text-[10px] font-semibold text-slate-500 mb-1">Qty</label>
+                      <input type="number" value={item.quantity} onChange={(e) => updateItem(index, "quantity", parseFloat(e.target.value) || 0)} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] text-slate-900 text-center focus:border-violet-400 focus:outline-none" />
                     </div>
-                    <div className="flex items-end gap-3">
-                      <div className="w-20">
-                        <label className="block text-[10px] font-semibold text-slate-500 mb-1">Qty</label>
-                        <input type="number" value={item.quantity} onChange={(e) => updateItem(index, "quantity", parseFloat(e.target.value) || 0)} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] text-slate-900 text-center focus:border-violet-400 focus:outline-none" />
-                      </div>
-                      <div className="w-28">
-                        <label className="block text-[10px] font-semibold text-slate-500 mb-1">Price</label>
-                        <input type="number" value={item.unit_price} onChange={(e) => updateItem(index, "unit_price", parseFloat(e.target.value) || 0)} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] text-slate-900 text-right focus:border-violet-400 focus:outline-none" />
-                      </div>
-                      <div className="w-24 text-right">
-                        <label className="block text-[10px] font-semibold text-slate-500 mb-1">Amount</label>
-                        <p className="py-2 text-[14px] font-bold text-slate-900">{(item.quantity * item.unit_price).toFixed(2)}</p>
-                      </div>
-                      {formItems.length > 1 && (
-                        <button type="button" onClick={() => removeItem(index)} className="mb-2 flex h-8 w-8 items-center justify-center rounded-lg bg-red-50 text-red-500 hover:bg-red-100">×</button>
-                      )}
+                    <div>
+                      <label className="block text-[10px] font-semibold text-slate-500 mb-1">Price</label>
+                      <input type="number" value={item.unit_price} onChange={(e) => updateItem(index, "unit_price", parseFloat(e.target.value) || 0)} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] text-slate-900 text-right focus:border-violet-400 focus:outline-none" />
+                    </div>
+                    <div className="text-right">
+                      <label className="block text-[10px] font-semibold text-slate-500 mb-1">Amount</label>
+                      <p className="py-2 text-[14px] font-bold text-slate-900">{(item.quantity * item.unit_price).toFixed(2)}</p>
                     </div>
                   </div>
                 </div>

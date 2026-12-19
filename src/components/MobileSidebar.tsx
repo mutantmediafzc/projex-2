@@ -74,7 +74,7 @@ export default function MobileSidebar({ isOpen, onClose }: MobileSidebarProps) {
             src="/logos/cream-logo.png"
             alt="Cream logo"
             width={1200}
-            height={256}
+            height={255}
             className="h-6 w-auto"
           />
           <button

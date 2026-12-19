@@ -1,8 +1,8 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
-import Image from "next/image";
 import { supabaseClient } from "@/lib/supabaseClient";
 import RequireAdmin from "@/components/RequireAdmin";
 import MergeCompaniesModal from "@/components/MergeCompaniesModal";
@@ -18,990 +18,1024 @@ type CompanyRow = {
   size: string | null;
   town: string | null;
   country: string | null;
+  trn: string | null;
   created_at: string | null;
   logo_url: string | null;
 };
 
-function formatShortDate(value: string | null): string {
-  if (!value) return "—";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "—";
-  return date.toLocaleDateString();
+type ContactLite = { id: string; company_id: string; first_name: string | null; last_name: string | null };
+
+type ColumnKey = "phone" | "industry" | "domain" | "contacts" | "email" | "town" | "country" | "size" | "trn" | "created_at";
+
+const COLUMNS: { key: ColumnKey; label: string; width: string; sortable: boolean }[] = [
+  { key: "phone", label: "Phone number", width: "min-w-[160px]", sortable: true },
+  { key: "industry", label: "Sector", width: "min-w-[150px]", sortable: true },
+  { key: "domain", label: "Domain", width: "min-w-[190px]", sortable: true },
+  { key: "contacts", label: "Associated contacts", width: "min-w-[340px]", sortable: true },
+  { key: "email", label: "Email", width: "min-w-[220px]", sortable: true },
+  { key: "town", label: "City", width: "min-w-[120px]", sortable: true },
+  { key: "country", label: "Country", width: "min-w-[120px]", sortable: true },
+  { key: "size", label: "Size", width: "min-w-[100px]", sortable: true },
+  { key: "trn", label: "TRN", width: "min-w-[160px]", sortable: true },
+  { key: "created_at", label: "Created", width: "min-w-[120px]", sortable: true },
+];
+
+const DEFAULT_COLUMNS: ColumnKey[] = ["phone", "industry", "domain", "contacts", "email", "town", "created_at"];
+
+type QuickFilter = "has_website" | "no_website" | "has_phone" | "no_contacts" | "has_contacts" | "no_trn" | "recent";
+
+const QUICK_FILTERS: { key: QuickFilter; label: string }[] = [
+  { key: "has_contacts", label: "Has contacts" },
+  { key: "no_contacts", label: "No contacts" },
+  { key: "has_website", label: "Has a website" },
+  { key: "no_website", label: "Missing website" },
+  { key: "has_phone", label: "Has a phone number" },
+  { key: "no_trn", label: "Missing TRN" },
+  { key: "recent", label: "Created in the last 30 days" },
+];
+
+const INDUSTRIES = ["Healthcare", "Finance", "Technology", "Hospitality", "Retail", "Education", "Manufacturing", "Real Estate"];
+const SIZES = ["1-10", "11-50", "51-200", "201-500", "500+"];
+const COLUMNS_STORAGE_KEY = "cream-companies-columns";
+const PAGE_SIZES = [25, 50, 100];
+const RECENT_MS = 30 * 24 * 60 * 60 * 1000;
+const COMPANY_COLUMNS = "id, name, legal_name, website, email, phone, industry, size, town, country, trn, created_at, logo_url";
+
+type CompanyDraft = {
+  name: string;
+  legal_name: string;
+  website: string;
+  email: string;
+  phone: string;
+  industry: string;
+  size: string;
+  town: string;
+  country: string;
+  street_address: string;
+  postal_code: string;
+  trn: string;
+  notes: string;
+};
+
+const EMPTY_DRAFT: CompanyDraft = {
+  name: "",
+  legal_name: "",
+  website: "",
+  email: "",
+  phone: "",
+  industry: "",
+  size: "",
+  town: "",
+  country: "",
+  street_address: "",
+  postal_code: "",
+  trn: "",
+  notes: "",
+};
+
+function domainOf(website: string | null) {
+  if (!website) return "";
+  const trimmed = website.trim();
+  try {
+    return new URL(/^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`).hostname.replace(/^www\./, "");
+  } catch {
+    return trimmed;
+  }
 }
 
-// Industry badge colors
-const INDUSTRY_COLORS: Record<string, string> = {
-  Healthcare: "from-pink-500 to-rose-500",
-  Finance: "from-emerald-500 to-teal-500",
-  Technology: "from-violet-500 to-purple-500",
-  Hospitality: "from-amber-500 to-orange-500",
-  Retail: "from-sky-500 to-cyan-500",
-  Education: "from-indigo-500 to-blue-500",
-  Manufacturing: "from-slate-500 to-gray-500",
-  "Real Estate": "from-lime-500 to-green-500",
+function formatDate(value: string | null) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+}
+
+function contactName(contact: ContactLite) {
+  return [contact.first_name ?? "", contact.last_name ?? ""].join(" ").trim() || "Unnamed";
+}
+
+function readVisibleColumns(): ColumnKey[] {
+  try {
+    const raw = window.localStorage.getItem(COLUMNS_STORAGE_KEY);
+    if (!raw) return DEFAULT_COLUMNS;
+    const parsed = JSON.parse(raw);
+    const valid = Array.isArray(parsed) ? parsed.filter((key) => COLUMNS.some((column) => column.key === key)) : [];
+    return valid.length > 0 ? (valid as ColumnKey[]) : DEFAULT_COLUMNS;
+  } catch {
+    return DEFAULT_COLUMNS;
+  }
+}
+
+/** Minimal RFC 4180 CSV parser (quoted fields, escaped quotes, CRLF). */
+function parseCsv(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = "";
+  let inQuotes = false;
+  for (let i = 0; i < text.length; i += 1) {
+    const char = text[i];
+    if (inQuotes) {
+      if (char === '"' && text[i + 1] === '"') {
+        field += '"';
+        i += 1;
+      } else if (char === '"') {
+        inQuotes = false;
+      } else {
+        field += char;
+      }
+    } else if (char === '"') {
+      inQuotes = true;
+    } else if (char === "," || char === ";") {
+      row.push(field);
+      field = "";
+    } else if (char === "\n" || char === "\r") {
+      if (char === "\r" && text[i + 1] === "\n") i += 1;
+      row.push(field);
+      rows.push(row);
+      row = [];
+      field = "";
+    } else {
+      field += char;
+    }
+  }
+  if (field || row.length) {
+    row.push(field);
+    rows.push(row);
+  }
+  return rows.filter((cells) => cells.some((cell) => cell.trim() !== ""));
+}
+
+function csvEscape(value: string) {
+  return /[",\n\r]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+}
+
+const HEADER_ALIASES: Record<string, keyof CompanyDraft> = {
+  name: "name",
+  company: "name",
+  "company name": "name",
+  "legal name": "legal_name",
+  website: "website",
+  domain: "website",
+  url: "website",
+  email: "email",
+  phone: "phone",
+  "phone number": "phone",
+  industry: "industry",
+  sector: "industry",
+  size: "size",
+  city: "town",
+  town: "town",
+  country: "country",
+  address: "street_address",
+  "street address": "street_address",
+  "postal code": "postal_code",
+  trn: "trn",
+  notes: "notes",
 };
 
 export default function CompaniesPage() {
   const [companies, setCompanies] = useState<CompanyRow[]>([]);
+  const [contacts, setContacts] = useState<ContactLite[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
   const [search, setSearch] = useState("");
-  const [showForm, setShowForm] = useState(false);
   const [industryFilter, setIndustryFilter] = useState("");
-  const [currentPage, setCurrentPage] = useState(1);
-  const ITEMS_PER_PAGE = 15;
-  
-  // Merge functionality
-  const [selectMode, setSelectMode] = useState(false);
-  const [selectedCompanies, setSelectedCompanies] = useState<string[]>([]);
+  const [quickFilters, setQuickFilters] = useState<QuickFilter[]>([]);
+  const [recentSince, setRecentSince] = useState(0);
+  const [filterMenuOpen, setFilterMenuOpen] = useState(false);
+  const [columnsMenuOpen, setColumnsMenuOpen] = useState(false);
+  const [visibleColumns, setVisibleColumns] = useState<ColumnKey[]>(() =>
+    typeof window === "undefined" ? DEFAULT_COLUMNS : readVisibleColumns(),
+  );
+  const [sort, setSort] = useState<{ key: ColumnKey | "name"; direction: "asc" | "desc" }>({ key: "created_at", direction: "desc" });
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
   const [showMergeModal, setShowMergeModal] = useState(false);
 
+  const [draft, setDraft] = useState<CompanyDraft | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  const [importOpen, setImportOpen] = useState(false);
+  const [importRows, setImportRows] = useState<CompanyDraft[] | null>(null);
+  const [importDuplicates, setImportDuplicates] = useState(0);
+  const [importError, setImportError] = useState<string | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [importResult, setImportResult] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
   useEffect(() => {
-    let isMounted = true;
-
+    let mounted = true;
     async function load() {
-      try {
-        setLoading(true);
-        setError(null);
-
-        const { data, error: loadError } = await supabaseClient
-          .from("companies")
-          .select(
-            "id, name, legal_name, website, email, phone, industry, size, town, country, created_at, logo_url",
-          )
-          .order("created_at", { ascending: false });
-
-        if (!isMounted) return;
-
-        if (loadError || !data) {
-          setError(loadError?.message ?? "Failed to load companies.");
-          setCompanies([]);
-        } else {
-          setCompanies(data as CompanyRow[]);
-        }
-      } catch {
-        if (!isMounted) return;
-        setError("Failed to load companies.");
-        setCompanies([]);
-      } finally {
-        if (isMounted) {
-          setLoading(false);
-        }
-      }
+      const [companiesRes, contactsRes] = await Promise.all([
+        supabaseClient.from("companies").select(COMPANY_COLUMNS).order("created_at", { ascending: false }),
+        supabaseClient.from("contacts").select("id, company_id, first_name, last_name").order("first_name"),
+      ]);
+      if (!mounted) return;
+      if (companiesRes.error) setLoadError(companiesRes.error.message);
+      setCompanies((companiesRes.data ?? []) as CompanyRow[]);
+      setContacts((contactsRes.data ?? []) as ContactLite[]);
+      setLoading(false);
     }
-
     void load();
-
     return () => {
-      isMounted = false;
+      mounted = false;
     };
   }, []);
 
-  const filteredCompanies = useMemo(() => {
-    let result = companies;
-    
-    // Industry filter
-    if (industryFilter) {
-      result = result.filter((c) => c.industry === industryFilter);
+  const contactsByCompany = useMemo(() => {
+    const map = new Map<string, ContactLite[]>();
+    for (const contact of contacts) {
+      const list = map.get(contact.company_id) ?? [];
+      list.push(contact);
+      map.set(contact.company_id, list);
     }
-    
-    // Search filter
-    const term = search.trim().toLowerCase();
-    if (term) {
-      result = result.filter((company) => {
-        const hay = [
-          company.name,
-          company.legal_name,
-          company.email,
-          company.website,
-          company.industry,
-          company.town,
-          company.country,
-        ]
-          .filter(Boolean)
-          .join(" ")
-          .toLowerCase();
+    return map;
+  }, [contacts]);
 
-        return hay.includes(term);
-      });
+  const industries = useMemo(
+    () => [...new Set(companies.map((company) => company.industry).filter((value): value is string => Boolean(value)))].sort(),
+    [companies],
+  );
+
+  function persistColumns(next: ColumnKey[]) {
+    setVisibleColumns(next);
+    try {
+      window.localStorage.setItem(COLUMNS_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // Column choice still applies for this visit.
     }
-    
-    return result;
-  }, [companies, search, industryFilter]);
-
-  // Pagination
-  const totalPages = Math.ceil(filteredCompanies.length / ITEMS_PER_PAGE);
-  const paginatedCompanies = useMemo(() => {
-    const start = (currentPage - 1) * ITEMS_PER_PAGE;
-    return filteredCompanies.slice(start, start + ITEMS_PER_PAGE);
-  }, [filteredCompanies, currentPage, ITEMS_PER_PAGE]);
-
-  // Reset to page 1 when filters change
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [search, industryFilter]);
-
-  const uniqueIndustries = [...new Set(companies.map((c) => c.industry).filter(Boolean))];
-
-  function handleCreated(company: CompanyRow) {
-    setCompanies((prev) => [company, ...prev]);
-    setShowForm(false);
   }
+
+  function resetPaging() {
+    setPage(1);
+    setSelected(new Set());
+  }
+
+  function sortValue(company: CompanyRow, key: ColumnKey | "name"): string | number {
+    switch (key) {
+      case "name":
+        return company.name;
+      case "domain":
+        return domainOf(company.website);
+      case "contacts":
+        return contactsByCompany.get(company.id)?.length ?? 0;
+      case "created_at":
+        return new Date(company.created_at ?? 0).getTime() || 0;
+      default:
+        return (company[key] as string | null) ?? "";
+    }
+  }
+
+  const filtered = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    const rows = companies.filter((company) => {
+      if (industryFilter && company.industry !== industryFilter) return false;
+      const contactCount = contactsByCompany.get(company.id)?.length ?? 0;
+      for (const filter of quickFilters) {
+        if (filter === "has_website" && !company.website) return false;
+        if (filter === "no_website" && company.website) return false;
+        if (filter === "has_phone" && !company.phone) return false;
+        if (filter === "has_contacts" && contactCount === 0) return false;
+        if (filter === "no_contacts" && contactCount > 0) return false;
+        if (filter === "no_trn" && company.trn) return false;
+        if (filter === "recent" && (!company.created_at || new Date(company.created_at).getTime() < recentSince)) return false;
+      }
+      if (!term) return true;
+      return [company.name, company.legal_name, company.website, company.email, company.industry, company.town, company.country]
+        .some((value) => value?.toLowerCase().includes(term));
+    });
+
+    const factor = sort.direction === "asc" ? 1 : -1;
+    return rows.sort((a, b) => {
+      const left = sortValue(a, sort.key);
+      const right = sortValue(b, sort.key);
+      if (typeof left === "number" && typeof right === "number") return factor * (left - right);
+      const l = String(left);
+      const r = String(right);
+      if (!l && r) return 1;
+      if (l && !r) return -1;
+      return factor * l.localeCompare(r, undefined, { sensitivity: "base" });
+    });
+    // sortValue only reads contactsByCompany, which is listed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [companies, contactsByCompany, industryFilter, quickFilters, recentSince, search, sort]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const currentPage = Math.min(page, totalPages);
+  const pageRows = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const allOnPageSelected = pageRows.length > 0 && pageRows.every((company) => selected.has(company.id));
+  const columns = COLUMNS.filter((column) => visibleColumns.includes(column.key));
+
+  function toggleSort(key: ColumnKey | "name") {
+    setSort((previous) =>
+      previous.key === key ? { key, direction: previous.direction === "asc" ? "desc" : "asc" } : { key, direction: "asc" },
+    );
+  }
+
+  function togglePageSelection() {
+    setSelected((previous) => {
+      const next = new Set(previous);
+      if (allOnPageSelected) pageRows.forEach((company) => next.delete(company.id));
+      else pageRows.forEach((company) => next.add(company.id));
+      return next;
+    });
+  }
+
+  function toggleOne(id: string) {
+    setSelected((previous) => {
+      const next = new Set(previous);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function exportCsv(rows: CompanyRow[]) {
+    const header = ["Company name", "Legal name", "Phone", "Sector", "Website", "Email", "City", "Country", "Size", "TRN", "Contacts", "Created"];
+    const lines = [
+      header,
+      ...rows.map((company) => [
+        company.name,
+        company.legal_name ?? "",
+        company.phone ?? "",
+        company.industry ?? "",
+        company.website ?? "",
+        company.email ?? "",
+        company.town ?? "",
+        company.country ?? "",
+        company.size ?? "",
+        company.trn ?? "",
+        (contactsByCompany.get(company.id) ?? []).map(contactName).join("; "),
+        formatDate(company.created_at),
+      ]),
+    ];
+    const csv = lines.map((line) => line.map(csvEscape).join(",")).join("\r\n");
+    const url = URL.createObjectURL(new Blob([`\ufeff${csv}`], { type: "text/csv;charset=utf-8" }));
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `companies-${new Date().toISOString().slice(0, 10)}.csv`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async function creator() {
+    const { data } = await supabaseClient.auth.getUser();
+    const user = data?.user ?? null;
+    if (!user) return { created_by_user_id: null, created_by: null };
+    const meta = (user.user_metadata || {}) as Record<string, unknown>;
+    const full = [meta["first_name"], meta["last_name"]].filter(Boolean).join(" ").trim();
+    return { created_by_user_id: user.id, created_by: full || user.email || null };
+  }
+
+  function toInsert(company: CompanyDraft) {
+    const clean = (value: string) => value.trim() || null;
+    return {
+      name: company.name.trim(),
+      legal_name: clean(company.legal_name),
+      website: clean(company.website),
+      email: clean(company.email),
+      phone: clean(company.phone),
+      industry: clean(company.industry),
+      size: clean(company.size),
+      town: clean(company.town),
+      country: clean(company.country),
+      street_address: clean(company.street_address),
+      postal_code: clean(company.postal_code),
+      trn: clean(company.trn),
+      notes: clean(company.notes),
+    };
+  }
+
+  async function createCompany() {
+    if (!draft) return;
+    if (!draft.name.trim()) {
+      setSaveError("Company name is required.");
+      return;
+    }
+    const duplicate = companies.find((company) => company.name.trim().toLowerCase() === draft.name.trim().toLowerCase());
+    if (duplicate) {
+      setSaveError(`"${duplicate.name}" already exists in Cream.`);
+      return;
+    }
+    setSaving(true);
+    setSaveError(null);
+    const { data, error } = await supabaseClient
+      .from("companies")
+      .insert({ ...toInsert(draft), ...(await creator()) })
+      .select(COMPANY_COLUMNS)
+      .single();
+    if (error || !data) {
+      setSaveError(error?.message ?? "Could not create the company.");
+    } else {
+      setCompanies((previous) => [data as CompanyRow, ...previous]);
+      setDraft(null);
+    }
+    setSaving(false);
+  }
+
+  async function handleImportFile(file: File) {
+    setImportError(null);
+    setImportResult(null);
+    const rows = parseCsv(await file.text());
+    if (rows.length < 2) {
+      setImportError("The file has no rows to import.");
+      return;
+    }
+    const header = rows[0].map((cell) => HEADER_ALIASES[cell.trim().toLowerCase().replace(/^\ufeff/, "")] ?? null);
+    if (!header.includes("name")) {
+      setImportError("Add a Company name column, plus any of Website, Email, Phone, Sector, City, Country, Size, TRN.");
+      return;
+    }
+    const existing = new Set(companies.map((company) => company.name.trim().toLowerCase()));
+    const seen = new Set<string>();
+    let duplicates = 0;
+    const parsed: CompanyDraft[] = [];
+    for (const cells of rows.slice(1)) {
+      const record: CompanyDraft = { ...EMPTY_DRAFT };
+      header.forEach((key, index) => {
+        if (key) record[key] = (cells[index] ?? "").trim();
+      });
+      const key = record.name.toLowerCase();
+      if (!key) continue;
+      if (existing.has(key) || seen.has(key)) {
+        duplicates += 1;
+        continue;
+      }
+      seen.add(key);
+      parsed.push(record);
+    }
+    setImportDuplicates(duplicates);
+    setImportRows(parsed);
+  }
+
+  async function runImport() {
+    if (!importRows || importRows.length === 0) return;
+    setImporting(true);
+    setImportError(null);
+    const by = await creator();
+    const inserted: CompanyRow[] = [];
+    for (let start = 0; start < importRows.length; start += 200) {
+      const batch = importRows.slice(start, start + 200).map((row) => ({ ...toInsert(row), ...by }));
+      const { data, error } = await supabaseClient.from("companies").insert(batch).select(COMPANY_COLUMNS);
+      if (error) {
+        setImportError(`Stopped after ${inserted.length} companies: ${error.message}`);
+        break;
+      }
+      inserted.push(...((data ?? []) as CompanyRow[]));
+    }
+    setCompanies((previous) => [...inserted, ...previous]);
+    setImportResult(
+      `Imported ${inserted.length} compan${inserted.length === 1 ? "y" : "ies"}${importDuplicates ? `, skipped ${importDuplicates} already in Cream` : ""}.`,
+    );
+    setImportRows(null);
+    setImporting(false);
+  }
+
+  const sortIcon = (key: ColumnKey | "name") => (
+    <svg className={`h-3.5 w-3.5 ${sort.key === key ? "text-brand-brown" : "text-slate-400"}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      {sort.key !== key ? (
+        <path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4" />
+      ) : sort.direction === "asc" ? (
+        <path d="M12 19V5M5 12l7-7 7 7" />
+      ) : (
+        <path d="M12 5v14M19 12l-7 7-7-7" />
+      )}
+    </svg>
+  );
+
+  const selectedCompanies = companies.filter((company) => selected.has(company.id));
 
   return (
     <RequireAdmin>
-    <div className="space-y-6">
-      {/* Header with gradient accent */}
-      <div className="relative">
-        <div className="pointer-events-none absolute -top-10 right-0 h-[300px] w-[400px] overflow-hidden opacity-50">
-          <div className="absolute top-0 right-0 h-[250px] w-[350px] rounded-full bg-gradient-to-br from-violet-200/60 to-purple-200/40 blur-3xl" />
-        </div>
-        <div className="relative flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-purple-500 shadow-lg shadow-violet-500/30">
-                <svg className="h-5 w-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M3 21h18" />
-                  <path d="M5 21V7l8-4v18" />
-                  <path d="M19 21V11l-6-4" />
-                  <path d="M9 9v.01" />
-                  <path d="M9 12v.01" />
-                  <path d="M9 15v.01" />
-                  <path d="M9 18v.01" />
-                </svg>
-              </div>
-              <div>
-                <h1 className="text-xl font-semibold text-slate-900">Companies</h1>
-                <p className="text-[13px] text-slate-500">
-                  {companies.length} organizations in your network
-                </p>
-              </div>
-            </div>
-          </div>
+      <div className="space-y-4">
+        {/* Title */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-2xl font-semibold text-slate-900">Companies</h1>
           <div className="flex items-center gap-2">
-            {/* Merge Mode Toggle */}
             <button
               type="button"
               onClick={() => {
-                setSelectMode(!selectMode);
-                setSelectedCompanies([]);
+                setImportOpen(true);
+                setImportRows(null);
+                setImportError(null);
+                setImportResult(null);
               }}
-              className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-[13px] font-medium transition-all ${
-                selectMode
-                  ? "bg-amber-100 text-amber-700 hover:bg-amber-200"
-                  : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-              }`}
+              className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50"
             >
-              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />
-              </svg>
-              {selectMode ? "Cancel Selection" : "Merge"}
+              Import companies
             </button>
-            
-            {/* Merge Button (shown when companies selected) */}
-            {selectMode && selectedCompanies.length >= 2 && (
+            <button
+              type="button"
+              onClick={() => {
+                setSaveError(null);
+                setDraft({ ...EMPTY_DRAFT, industry: industryFilter });
+              }}
+              className="rounded-full bg-brand-brown px-4 py-2 text-sm font-semibold text-white hover:opacity-90"
+            >
+              Create company
+            </button>
+          </div>
+        </div>
+
+        {/* View tab */}
+        <div className="flex gap-1 border-b border-slate-200">
+          <span className="-mb-px border-b-2 border-brand-olive px-3 py-2 text-sm font-medium text-brand-olive">All companies</span>
+        </div>
+
+        {/* Filter bar */}
+        <div className="rounded-xl bg-slate-100/80 p-2">
+          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white p-2.5">
+            <select
+              value={industryFilter}
+              onChange={(event) => {
+                setIndustryFilter(event.target.value);
+                resetPaging();
+              }}
+              className="h-8 rounded-lg border border-slate-300 bg-white px-2 text-sm font-medium text-slate-900"
+              aria-label="Filter by sector"
+            >
+              <option value="">All sectors</option>
+              {industries.map((industry) => (
+                <option key={industry} value={industry}>
+                  {industry}
+                </option>
+              ))}
+            </select>
+            <div className="relative">
               <button
                 type="button"
-                onClick={() => setShowMergeModal(true)}
-                className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-2 text-[13px] font-medium text-white shadow-lg shadow-amber-500/25 hover:shadow-xl"
+                onClick={() => setFilterMenuOpen((open) => !open)}
+                className="h-8 rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-900 hover:bg-slate-50"
               >
-                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M17 8l4 4-4 4M7 8l-4 4 4 4M14 4l-4 16" />
-                </svg>
-                Merge {selectedCompanies.length} Companies
+                Add filter ▾
               </button>
-            )}
-            
-            <button
-              type="button"
-              onClick={() => setShowForm(!showForm)}
-              className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-[13px] font-medium shadow-lg transition-all ${
-                showForm
-                  ? "bg-slate-100 text-slate-700 shadow-slate-200/50 hover:bg-slate-200"
-                  : "bg-gradient-to-r from-violet-500 to-purple-500 text-white shadow-violet-500/25 hover:shadow-xl hover:shadow-violet-500/30"
-              }`}
-            >
-              {showForm ? (
-                <>
-                  <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M18 6 6 18" />
-                    <path d="m6 6 12 12" />
-                  </svg>
-                  Cancel
-                </>
-              ) : (
-                <>
-                  <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M12 5v14" />
-                    <path d="M5 12h14" />
-                  </svg>
-                  New Company
-                </>
-              )}
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Stats Cards */}
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <div className="group relative overflow-hidden rounded-xl border border-violet-200/50 bg-gradient-to-br from-violet-50 to-purple-50 p-4 shadow-sm transition-all hover:shadow-md">
-          <div className="absolute -right-4 -top-4 h-16 w-16 rounded-full bg-violet-200/30 blur-2xl transition-all group-hover:bg-violet-300/40" />
-          <p className="text-[11px] font-medium text-violet-600 uppercase tracking-wide">Total Companies</p>
-          <p className="mt-1 text-2xl font-bold text-violet-700">{companies.length}</p>
-        </div>
-        <div className="group relative overflow-hidden rounded-xl border border-sky-200/50 bg-gradient-to-br from-sky-50 to-cyan-50 p-4 shadow-sm transition-all hover:shadow-md">
-          <div className="absolute -right-4 -top-4 h-16 w-16 rounded-full bg-sky-200/30 blur-2xl transition-all group-hover:bg-sky-300/40" />
-          <p className="text-[11px] font-medium text-sky-600 uppercase tracking-wide">Industries</p>
-          <p className="mt-1 text-2xl font-bold text-sky-700">{uniqueIndustries.length}</p>
-        </div>
-        <div className="group relative overflow-hidden rounded-xl border border-emerald-200/50 bg-gradient-to-br from-emerald-50 to-teal-50 p-4 shadow-sm transition-all hover:shadow-md">
-          <div className="absolute -right-4 -top-4 h-16 w-16 rounded-full bg-emerald-200/30 blur-2xl transition-all group-hover:bg-emerald-300/40" />
-          <p className="text-[11px] font-medium text-emerald-600 uppercase tracking-wide">This Month</p>
-          <p className="mt-1 text-2xl font-bold text-emerald-700">
-            {companies.filter((c) => {
-              if (!c.created_at) return false;
-              const created = new Date(c.created_at);
-              const now = new Date();
-              return created.getMonth() === now.getMonth() && created.getFullYear() === now.getFullYear();
-            }).length}
-          </p>
-        </div>
-        <div className="group relative overflow-hidden rounded-xl border border-amber-200/50 bg-gradient-to-br from-amber-50 to-orange-50 p-4 shadow-sm transition-all hover:shadow-md">
-          <div className="absolute -right-4 -top-4 h-16 w-16 rounded-full bg-amber-200/30 blur-2xl transition-all group-hover:bg-amber-300/40" />
-          <p className="text-[11px] font-medium text-amber-600 uppercase tracking-wide">Locations</p>
-          <p className="mt-1 text-2xl font-bold text-amber-700">
-            {new Set(companies.map((c) => c.country).filter(Boolean)).size}
-          </p>
-        </div>
-      </div>
-
-      {/* New Company Form (Collapsible) */}
-      {showForm && (
-        <div className="animate-in slide-in-from-top-2 duration-300">
-          <NewCompanyForm onCreated={handleCreated} onCancel={() => setShowForm(false)} />
-        </div>
-      )}
-
-      {/* Filters */}
-      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200/80 bg-white/80 p-3 shadow-sm backdrop-blur">
-        <div className="flex items-center gap-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-slate-100 to-slate-200 text-slate-500">
-            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="11" cy="11" r="8" />
-              <path d="m21 21-4.3-4.3" />
-            </svg>
-          </div>
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search companies, industries, locations..."
-            className="h-9 w-64 rounded-lg border border-slate-200 bg-white px-3 text-[13px] text-black placeholder:text-slate-400 shadow-sm focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-500/20"
-          />
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="text-[12px] font-medium text-slate-500">Industry</span>
-          <select
-            value={industryFilter}
-            onChange={(e) => setIndustryFilter(e.target.value)}
-            className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-[13px] text-black shadow-sm focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-500/20"
-          >
-            <option value="">All Industries</option>
-            {uniqueIndustries.map((industry) => (
-              <option key={industry} value={industry!}>
-                {industry}
-              </option>
-            ))}
-          </select>
-        </div>
-        {(search || industryFilter) && (
-          <button
-            type="button"
-            onClick={() => {
-              setSearch("");
-              setIndustryFilter("");
-            }}
-            className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-200"
-          >
-            <svg className="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M18 6 6 18" />
-              <path d="m6 6 12 12" />
-            </svg>
-            Clear
-          </button>
-        )}
-        <div className="ml-auto text-[12px] text-slate-500">
-          Showing {paginatedCompanies.length} of {filteredCompanies.length}
-        </div>
-      </div>
-
-      {/* Companies Grid */}
-      {loading ? (
-        <div className="flex min-h-[40vh] items-center justify-center">
-          <div className="flex flex-col items-center gap-3">
-            <div className="h-10 w-10 animate-spin rounded-full border-4 border-violet-200 border-t-violet-500" />
-            <p className="text-[13px] text-slate-500">Loading companies...</p>
-          </div>
-        </div>
-      ) : error ? (
-        <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-[13px] text-red-700">
-          {error}
-        </div>
-      ) : filteredCompanies.length === 0 ? (
-        <div className="flex min-h-[40vh] flex-col items-center justify-center rounded-xl border border-slate-200/80 bg-white/60 p-8">
-          <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-100 to-purple-100">
-            <svg className="h-8 w-8 text-violet-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M3 21h18" />
-              <path d="M5 21V7l8-4v18" />
-              <path d="M19 21V11l-6-4" />
-            </svg>
-          </div>
-          <p className="mt-4 text-[15px] font-medium text-slate-700">No companies found</p>
-          <p className="mt-1 text-[13px] text-slate-500">
-            {search || industryFilter ? "Try adjusting your filters" : "Create your first company to get started"}
-          </p>
-          {!showForm && (
-            <button
-              type="button"
-              onClick={() => setShowForm(true)}
-              className="mt-4 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-violet-500 to-purple-500 px-4 py-2 text-[13px] font-medium text-white shadow-lg shadow-violet-500/25"
-            >
-              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M12 5v14" />
-                <path d="M5 12h14" />
-              </svg>
-              Add Company
-            </button>
-          )}
-        </div>
-      ) : (
-        <>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {paginatedCompanies.map((company) => {
-            const location = [company.town, company.country].filter(Boolean).join(", ");
-            const industryColor = INDUSTRY_COLORS[company.industry || ""] || "from-slate-400 to-slate-500";
-            const isSelected = selectedCompanies.includes(company.id);
-
-            const cardContent = (
-              <>
-                {/* Industry gradient bar */}
-                <div className={`absolute left-0 top-0 h-1 w-full bg-gradient-to-r ${industryColor}`} />
-                
-                {/* Selection checkbox in merge mode */}
-                {selectMode && (
-                  <div className="absolute right-3 top-3 z-10">
-                    <div className={`w-5 h-5 rounded-md border-2 flex items-center justify-center transition-all ${
-                      isSelected 
-                        ? "bg-amber-500 border-amber-500" 
-                        : "border-slate-300 bg-white"
-                    }`}>
-                      {isSelected && (
-                        <svg className="w-3 h-3 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
-                          <path d="M20 6L9 17l-5-5" />
-                        </svg>
-                      )}
-                    </div>
-                  </div>
-                )}
-                
-                <div className="flex items-start gap-3">
-                  {/* Company avatar/logo */}
-                  <div className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-violet-100 to-purple-100 text-violet-600 font-bold text-lg">
-                    {company.logo_url ? (
-                      <Image
-                        src={company.logo_url}
-                        alt={company.name}
-                        fill
-                        className="object-contain p-1"
-                      />
-                    ) : (
-                      company.name.charAt(0).toUpperCase()
-                    )}
-                  </div>
-                  
-                  <div className="flex-1 min-w-0">
-                    <h3 className="font-semibold text-slate-900 truncate group-hover:text-violet-600 transition-colors">
-                      {company.name}
-                    </h3>
-                    {company.legal_name && (
-                      <p className="text-[11px] text-slate-400 truncate">{company.legal_name}</p>
-                    )}
-                  </div>
-                </div>
-              </>
-            );
-
-            // In select mode, use a div with click handler instead of Link
-            if (selectMode) {
-              return (
-                <div
-                  key={company.id}
-                  onClick={() => {
-                    setSelectedCompanies((prev) =>
-                      isSelected
-                        ? prev.filter((id) => id !== company.id)
-                        : [...prev, company.id]
+              {filterMenuOpen && (
+                <div className="absolute left-0 top-9 z-20 w-60 rounded-xl border border-slate-200 bg-white p-1 shadow-lg">
+                  {QUICK_FILTERS.map((filter) => {
+                    const active = quickFilters.includes(filter.key);
+                    return (
+                      <button
+                        key={filter.key}
+                        type="button"
+                        onClick={() => {
+                          if (filter.key === "recent" && !active) setRecentSince(Date.now() - RECENT_MS);
+                          setQuickFilters((previous) => (active ? previous.filter((key) => key !== filter.key) : [...previous, filter.key]));
+                          resetPaging();
+                          setFilterMenuOpen(false);
+                        }}
+                        className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50"
+                      >
+                        {filter.label}
+                        {active && <span className="text-brand-olive">✓</span>}
+                      </button>
                     );
+                  })}
+                </div>
+              )}
+            </div>
+            {quickFilters.map((key) => (
+              <span key={key} className="inline-flex items-center gap-1 rounded-full bg-brand-olive-tint px-3 py-1 text-xs font-medium text-brand-brown">
+                {QUICK_FILTERS.find((filter) => filter.key === key)?.label}
+                <button
+                  type="button"
+                  aria-label="Remove filter"
+                  onClick={() => {
+                    setQuickFilters((previous) => previous.filter((value) => value !== key));
+                    resetPaging();
                   }}
-                  className={`group relative overflow-hidden rounded-xl border bg-white p-4 shadow-sm transition-all cursor-pointer ${
-                    isSelected
-                      ? "border-amber-400 ring-2 ring-amber-200 shadow-amber-100"
-                      : "border-slate-200/80 hover:shadow-lg hover:shadow-violet-100/50 hover:border-violet-200"
-                  }`}
+                  className="ml-1 text-brand-muted hover:text-brand-brown"
                 >
-                  {cardContent}
-
-                  <div className="mt-3 flex items-center gap-2 flex-wrap">
-                    {company.industry && (
-                      <span className={`inline-flex rounded-full bg-gradient-to-r px-2 py-0.5 text-[10px] font-semibold text-white ${industryColor}`}>
-                        {company.industry}
-                      </span>
-                    )}
-                    {location && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600">
-                        <svg className="h-2.5 w-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                          <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
-                          <circle cx="12" cy="10" r="3" />
-                        </svg>
-                        {location}
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="mt-3 grid grid-cols-2 gap-2 text-[11px]">
-                    <div className="rounded-lg bg-slate-50 px-2 py-1.5">
-                      <span className="text-slate-400">Email</span>
-                      <p className="font-medium text-slate-700 truncate">{company.email || "—"}</p>
-                    </div>
-                    <div className="rounded-lg bg-slate-50 px-2 py-1.5">
-                      <span className="text-slate-400">Phone</span>
-                      <p className="font-medium text-slate-700 truncate">{company.phone || "—"}</p>
-                    </div>
-                  </div>
-
-                  {company.website && (
-                    <div className="mt-2 flex items-center gap-1 text-[11px] text-violet-600">
-                      <svg className="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                        <circle cx="12" cy="12" r="10" />
-                        <path d="M2 12h20" />
-                        <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
-                      </svg>
-                      <span className="truncate">{company.website.replace(/^https?:\/\//, "")}</span>
-                    </div>
-                  )}
-
-                  <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-2">
-                    <span className="text-[10px] text-slate-400">Added {formatShortDate(company.created_at)}</span>
-                    <span className="text-[10px] font-medium text-amber-500">
-                      Click to select
-                    </span>
-                  </div>
-                </div>
-              );
-            }
-
-            // Normal mode - use Link
-            return (
-              <Link
-                key={company.id}
-                href={`/companies/${company.id}`}
-                className="group relative overflow-hidden rounded-xl border border-slate-200/80 bg-white p-4 shadow-sm transition-all hover:shadow-lg hover:shadow-violet-100/50 hover:border-violet-200"
-              >
-                {cardContent}
-
-                <div className="mt-3 flex items-center gap-2 flex-wrap">
-                  {company.industry && (
-                    <span className={`inline-flex rounded-full bg-gradient-to-r px-2 py-0.5 text-[10px] font-semibold text-white ${industryColor}`}>
-                      {company.industry}
-                    </span>
-                  )}
-                  {location && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600">
-                      <svg className="h-2.5 w-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                        <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
-                        <circle cx="12" cy="10" r="3" />
-                      </svg>
-                      {location}
-                    </span>
-                  )}
-                </div>
-
-                <div className="mt-3 grid grid-cols-2 gap-2 text-[11px]">
-                  <div className="rounded-lg bg-slate-50 px-2 py-1.5">
-                    <span className="text-slate-400">Email</span>
-                    <p className="font-medium text-slate-700 truncate">{company.email || "—"}</p>
-                  </div>
-                  <div className="rounded-lg bg-slate-50 px-2 py-1.5">
-                    <span className="text-slate-400">Phone</span>
-                    <p className="font-medium text-slate-700 truncate">{company.phone || "—"}</p>
-                  </div>
-                </div>
-
-                {company.website && (
-                  <div className="mt-2 flex items-center gap-1 text-[11px] text-violet-600">
-                    <svg className="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                      <circle cx="12" cy="12" r="10" />
-                      <path d="M2 12h20" />
-                      <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
-                    </svg>
-                    <span className="truncate">{company.website.replace(/^https?:\/\//, "")}</span>
-                  </div>
-                )}
-
-                <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-2">
-                  <span className="text-[10px] text-slate-400">Added {formatShortDate(company.created_at)}</span>
-                  <span className="text-[10px] font-medium text-violet-500 opacity-0 group-hover:opacity-100 transition-opacity">
-                    View details →
-                  </span>
-                </div>
-              </Link>
-            );
-          })}
+                  ×
+                </button>
+              </span>
+            ))}
+          </div>
         </div>
 
-        {/* Pagination Controls */}
-        {totalPages > 1 && (
-          <div className="flex items-center justify-center gap-2 pt-4">
-            <button
-              type="button"
-              onClick={() => setCurrentPage(1)}
-              disabled={currentPage === 1}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 transition-colors hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="m11 17-5-5 5-5" />
-                <path d="m18 17-5-5 5-5" />
-              </svg>
-            </button>
-            <button
-              type="button"
-              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-              disabled={currentPage === 1}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 transition-colors hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="m15 18-6-6 6-6" />
-              </svg>
-            </button>
-            <div className="flex items-center gap-1">
-              {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-                let pageNum: number;
-                if (totalPages <= 5) {
-                  pageNum = i + 1;
-                } else if (currentPage <= 3) {
-                  pageNum = i + 1;
-                } else if (currentPage >= totalPages - 2) {
-                  pageNum = totalPages - 4 + i;
-                } else {
-                  pageNum = currentPage - 2 + i;
-                }
-                return (
-                  <button
-                    key={pageNum}
-                    type="button"
-                    onClick={() => setCurrentPage(pageNum)}
-                    className={`inline-flex h-8 min-w-[2rem] items-center justify-center rounded-lg px-2 text-[13px] font-medium transition-colors ${
-                      currentPage === pageNum
-                        ? "bg-gradient-to-r from-violet-500 to-purple-500 text-white shadow-md"
-                        : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-                    }`}
-                  >
-                    {pageNum}
+        {/* Count, actions, columns, search */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3 text-sm">
+            {selected.size > 0 ? (
+              <>
+                <span className="rounded-full bg-brand-olive-tint px-2.5 py-0.5 font-medium text-brand-brown">{selected.size} selected</span>
+                {selected.size >= 2 && (
+                  <button type="button" onClick={() => setShowMergeModal(true)} className="font-semibold text-brand-olive hover:underline">
+                    Merge
                   </button>
-                );
-              })}
-            </div>
-            <button
-              type="button"
-              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-              disabled={currentPage === totalPages}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 transition-colors hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="m9 18 6-6-6-6" />
-              </svg>
-            </button>
-            <button
-              type="button"
-              onClick={() => setCurrentPage(totalPages)}
-              disabled={currentPage === totalPages}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 transition-colors hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="m13 17 5-5-5-5" />
-                <path d="m6 17 5-5-5-5" />
-              </svg>
-            </button>
-            <span className="ml-2 text-[12px] text-slate-500">
-              Page {currentPage} of {totalPages}
-            </span>
+                )}
+                <button type="button" onClick={() => exportCsv(selectedCompanies)} className="font-semibold text-brand-olive hover:underline">
+                  Export CSV
+                </button>
+                <button type="button" onClick={() => setSelected(new Set())} className="text-slate-500 hover:underline">
+                  Clear
+                </button>
+              </>
+            ) : (
+              <>
+                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 font-medium text-slate-700">
+                  {loading ? "…" : `${filtered.length.toLocaleString("en-GB")} ${filtered.length === 1 ? "company" : "companies"}`}
+                </span>
+                {filtered.length > 0 && (
+                  <button type="button" onClick={() => exportCsv(filtered)} className="font-semibold text-brand-olive hover:underline">
+                    Export CSV
+                  </button>
+                )}
+              </>
+            )}
           </div>
-        )}
-        </>
-      )}
+          <div className="flex items-center gap-3">
+            <div className="relative">
+              <button type="button" onClick={() => setColumnsMenuOpen((open) => !open)} className="text-sm font-semibold text-brand-olive hover:underline">
+                Customise columns
+              </button>
+              {columnsMenuOpen && (
+                <div className="absolute right-0 top-7 z-20 w-60 rounded-xl border border-slate-200 bg-white p-2 shadow-lg">
+                  {COLUMNS.map((column) => (
+                    <label key={column.key} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-slate-700 hover:bg-slate-50">
+                      <input
+                        type="checkbox"
+                        checked={visibleColumns.includes(column.key)}
+                        onChange={(event) =>
+                          persistColumns(
+                            event.target.checked
+                              ? COLUMNS.map((item) => item.key).filter((key) => key === column.key || visibleColumns.includes(key))
+                              : visibleColumns.filter((key) => key !== column.key),
+                          )
+                        }
+                        className="h-4 w-4 rounded border-slate-300"
+                      />
+                      {column.label}
+                    </label>
+                  ))}
+                </div>
+              )}
+            </div>
+            <div className="relative">
+              <svg className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+                <circle cx="11" cy="11" r="8" />
+                <path d="m21 21-4.35-4.35" />
+              </svg>
+              <input
+                type="search"
+                value={search}
+                onChange={(event) => {
+                  setSearch(event.target.value);
+                  resetPaging();
+                }}
+                placeholder="Company name, domain"
+                className="h-9 w-64 rounded-lg border border-slate-300 bg-white pl-9 pr-3 text-sm text-slate-900 placeholder-slate-400 focus:border-brand-olive focus:outline-none"
+              />
+            </div>
+          </div>
+        </div>
 
-      {/* Merge Companies Modal */}
-      {showMergeModal && (
-        <MergeCompaniesModal
-          companies={companies.filter((c) => selectedCompanies.includes(c.id))}
-          onClose={() => setShowMergeModal(false)}
-          onMergeComplete={() => {
-            setShowMergeModal(false);
-            setSelectMode(false);
-            setSelectedCompanies([]);
-            // Reload companies
-            window.location.reload();
-          }}
-        />
-      )}
-    </div>
+        {loadError && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{loadError}</p>}
+
+        {/* Table */}
+        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+          <div className="overflow-x-auto">
+            <table className="w-full border-separate border-spacing-0 text-sm">
+              <thead>
+                <tr>
+                  <th className="sticky left-0 z-10 min-w-[260px] border-b border-r border-slate-200 bg-white px-4 py-3 text-left">
+                    <div className="flex items-center gap-3">
+                      <input
+                        type="checkbox"
+                        checked={allOnPageSelected}
+                        onChange={togglePageSelection}
+                        aria-label="Select all on this page"
+                        className="h-4 w-4 rounded border-slate-300"
+                      />
+                      <button type="button" onClick={() => toggleSort("name")} className="flex flex-1 items-center justify-between gap-2 font-semibold text-slate-900">
+                        Company name {sortIcon("name")}
+                      </button>
+                    </div>
+                  </th>
+                  {columns.map((column) => (
+                    <th key={column.key} className={`${column.width} border-b border-slate-200 px-4 py-3 text-left`}>
+                      <button
+                        type="button"
+                        onClick={() => toggleSort(column.key)}
+                        className="flex w-full items-center justify-between gap-2 whitespace-nowrap font-semibold text-slate-900"
+                      >
+                        {column.label} {sortIcon(column.key)}
+                      </button>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {loading ? (
+                  Array.from({ length: 8 }, (_, index) => (
+                    <tr key={index}>
+                      <td colSpan={columns.length + 1} className="border-b border-slate-100 px-4 py-3.5">
+                        <div className="h-5 animate-pulse rounded bg-slate-100" />
+                      </td>
+                    </tr>
+                  ))
+                ) : pageRows.length === 0 ? (
+                  <tr>
+                    <td colSpan={columns.length + 1} className="px-4 py-12 text-center text-sm text-slate-500">
+                      No companies match. Try clearing the search or filters.
+                    </td>
+                  </tr>
+                ) : (
+                  pageRows.map((company) => {
+                    const isSelected = selected.has(company.id);
+                    const companyContacts = contactsByCompany.get(company.id) ?? [];
+                    return (
+                      <tr key={company.id} className={`group ${isSelected ? "bg-brand-cream/60" : "hover:bg-slate-50"}`}>
+                        <td className={`sticky left-0 z-10 border-b border-r border-slate-200 px-4 py-3 ${isSelected ? "bg-brand-cream" : "bg-white group-hover:bg-slate-50"}`}>
+                          <div className="flex items-center gap-3">
+                            <input
+                              type="checkbox"
+                              checked={isSelected}
+                              onChange={() => toggleOne(company.id)}
+                              aria-label={`Select ${company.name}`}
+                              className="h-4 w-4 rounded border-slate-300"
+                            />
+                            <Link href={`/companies/${company.id}`} className="truncate font-semibold text-slate-900 hover:text-brand-olive hover:underline">
+                              {company.name}
+                            </Link>
+                          </div>
+                        </td>
+                        {columns.map((column) => (
+                          <td key={column.key} className="max-w-[340px] border-b border-slate-100 px-4 py-3 text-slate-700">
+                            <CompanyCell column={column.key} company={company} companyContacts={companyContacts} />
+                          </td>
+                        ))}
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Pagination */}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-4 py-3 text-sm text-slate-600">
+            <label className="flex items-center gap-2">
+              Rows per page
+              <select
+                value={pageSize}
+                onChange={(event) => {
+                  setPageSize(Number(event.target.value));
+                  resetPaging();
+                }}
+                className="h-8 rounded-lg border border-slate-300 bg-white px-2 text-sm text-slate-900"
+              >
+                {PAGE_SIZES.map((size) => (
+                  <option key={size} value={size}>
+                    {size}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="flex items-center gap-3">
+              <span>
+                {filtered.length === 0
+                  ? "0"
+                  : `${((currentPage - 1) * pageSize + 1).toLocaleString("en-GB")}–${Math.min(currentPage * pageSize, filtered.length).toLocaleString("en-GB")}`}{" "}
+                of {filtered.length.toLocaleString("en-GB")}
+              </span>
+              <button
+                type="button"
+                onClick={() => setPage(currentPage - 1)}
+                disabled={currentPage <= 1}
+                className="rounded-lg border border-slate-300 px-3 py-1 font-medium hover:bg-slate-50 disabled:opacity-40"
+              >
+                Previous
+              </button>
+              <button
+                type="button"
+                onClick={() => setPage(currentPage + 1)}
+                disabled={currentPage >= totalPages}
+                className="rounded-lg border border-slate-300 px-3 py-1 font-medium hover:bg-slate-50 disabled:opacity-40"
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Merge */}
+      {showMergeModal && selectedCompanies.length >= 2 &&
+        createPortal(
+          <MergeCompaniesModal
+            companies={selectedCompanies}
+            onClose={() => setShowMergeModal(false)}
+            onMergeComplete={() => {
+              setShowMergeModal(false);
+              window.location.reload();
+            }}
+          />,
+          document.body,
+        )}
+
+      {/* Create company */}
+      {draft &&
+        createPortal(
+          <div className="fixed inset-0 z-[99999] flex justify-end bg-black/30" onClick={(event) => event.target === event.currentTarget && setDraft(null)}>
+            <div className="flex h-full w-full max-w-md flex-col bg-white shadow-2xl">
+              <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
+                <h2 className="text-lg font-semibold text-slate-900">Create company</h2>
+                <button type="button" onClick={() => setDraft(null)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100" aria-label="Close">
+                  ×
+                </button>
+              </div>
+              <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
+                <Field label="Company name *" value={draft.name} onChange={(value) => setDraft({ ...draft, name: value })} />
+                <Field label="Legal name" value={draft.legal_name} onChange={(value) => setDraft({ ...draft, legal_name: value })} />
+                <div className="grid grid-cols-2 gap-3">
+                  <SelectField label="Sector" value={draft.industry} options={[...new Set([...INDUSTRIES, ...industries])]} onChange={(value) => setDraft({ ...draft, industry: value })} />
+                  <SelectField label="Size" value={draft.size} options={SIZES} onChange={(value) => setDraft({ ...draft, size: value })} />
+                </div>
+                <Field label="Website" type="url" value={draft.website} onChange={(value) => setDraft({ ...draft, website: value })} />
+                <div className="grid grid-cols-2 gap-3">
+                  <Field label="Email" type="email" value={draft.email} onChange={(value) => setDraft({ ...draft, email: value })} />
+                  <Field label="Phone number" type="tel" value={draft.phone} onChange={(value) => setDraft({ ...draft, phone: value })} />
+                </div>
+                <Field label="Street address" value={draft.street_address} onChange={(value) => setDraft({ ...draft, street_address: value })} />
+                <div className="grid grid-cols-3 gap-3">
+                  <Field label="City" value={draft.town} onChange={(value) => setDraft({ ...draft, town: value })} />
+                  <Field label="Country" value={draft.country} onChange={(value) => setDraft({ ...draft, country: value })} />
+                  <Field label="Postal code" value={draft.postal_code} onChange={(value) => setDraft({ ...draft, postal_code: value })} />
+                </div>
+                <Field label="TRN" value={draft.trn} onChange={(value) => setDraft({ ...draft, trn: value })} />
+                <label className="block">
+                  <span className="mb-1 block text-sm font-medium text-slate-700">Notes</span>
+                  <textarea
+                    value={draft.notes}
+                    onChange={(event) => setDraft({ ...draft, notes: event.target.value })}
+                    rows={3}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-brand-olive focus:outline-none"
+                  />
+                </label>
+                {saveError && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{saveError}</p>}
+              </div>
+              <div className="flex flex-row-reverse justify-end gap-2 border-t border-slate-200 px-6 py-4">
+                <button type="button" onClick={() => setDraft(null)} className="rounded-full px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100">
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void createCompany()}
+                  disabled={saving}
+                  className="rounded-full bg-brand-brown px-5 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
+                >
+                  {saving ? "Creating…" : "Create company"}
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
+
+      {/* Import */}
+      {importOpen &&
+        createPortal(
+          <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/40 p-4">
+            <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
+              <div className="mb-4 flex items-center justify-between">
+                <h2 className="text-lg font-semibold text-slate-900">Import companies</h2>
+                <button type="button" onClick={() => setImportOpen(false)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100" aria-label="Close">
+                  ×
+                </button>
+              </div>
+              <p className="text-sm text-slate-600">
+                Upload a CSV with a Company name column, plus any of Legal name, Website, Email, Phone, Sector, Size, City, Country,
+                Address, Postal code, TRN and Notes. Companies already in Cream (same name) are skipped.
+              </p>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".csv,text/csv"
+                className="hidden"
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  if (file) void handleImportFile(file);
+                  event.target.value = "";
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="mt-4 w-full rounded-xl border-2 border-dashed border-slate-300 px-4 py-6 text-sm font-semibold text-slate-700 hover:border-brand-olive hover:text-brand-olive"
+              >
+                Choose a CSV file
+              </button>
+              {importRows && (
+                <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-700">
+                  <strong>{importRows.length}</strong> ready to import
+                  {importDuplicates > 0 && <> · {importDuplicates} already in Cream or repeated in the file (skipped)</>}
+                </p>
+              )}
+              {importError && <p className="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{importError}</p>}
+              {importResult && <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{importResult}</p>}
+              <div className="mt-5 flex justify-end gap-2">
+                <button type="button" onClick={() => setImportOpen(false)} className="rounded-full px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100">
+                  {importResult ? "Done" : "Cancel"}
+                </button>
+                {importRows && importRows.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => void runImport()}
+                    disabled={importing}
+                    className="rounded-full bg-brand-brown px-5 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
+                  >
+                    {importing ? "Importing…" : `Import ${importRows.length}`}
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
     </RequireAdmin>
   );
 }
 
-function NewCompanyForm({
-  onCreated,
-  onCancel,
-}: {
-  onCreated: (company: CompanyRow) => void;
-  onCancel: () => void;
-}) {
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const formData = new FormData(form);
-
-    const name = (formData.get("name") as string | null)?.trim();
-    const legalName = (formData.get("legal_name") as string | null)?.trim();
-    const website = (formData.get("website") as string | null)?.trim();
-    const email = (formData.get("email") as string | null)?.trim();
-    const phone = (formData.get("phone") as string | null)?.trim();
-    const industry = (formData.get("industry") as string | null)?.trim();
-    const size = (formData.get("size") as string | null)?.trim();
-    const town = (formData.get("town") as string | null)?.trim();
-    const country = (formData.get("country") as string | null)?.trim();
-    const streetAddress = (formData.get("street_address") as string | null)?.trim();
-    const postalCode = (formData.get("postal_code") as string | null)?.trim();
-    const trn = (formData.get("trn") as string | null)?.trim();
-    const notes = (formData.get("notes") as string | null)?.trim();
-
-    if (!name) {
-      setError("Company name is required.");
-      return;
+function CompanyCell({ column, company, companyContacts }: { column: ColumnKey; company: CompanyRow; companyContacts: ContactLite[] }) {
+  const empty = <span className="text-slate-400">--</span>;
+  switch (column) {
+    case "phone":
+      return company.phone ? <a href={`tel:${company.phone}`} className="whitespace-nowrap hover:text-brand-olive hover:underline">{company.phone}</a> : empty;
+    case "domain": {
+      const domain = domainOf(company.website);
+      if (!domain || !company.website) return empty;
+      const href = /^https?:\/\//i.test(company.website) ? company.website : `https://${company.website}`;
+      return (
+        <a href={href} target="_blank" rel="noopener noreferrer" className="block truncate hover:text-brand-olive hover:underline">
+          {domain}
+        </a>
+      );
     }
-
-    setLoading(true);
-    setError(null);
-
-    try {
-      const { data: authData } = await supabaseClient.auth.getUser();
-      const user = authData?.user ?? null;
-
-      let createdByUserId: string | null = null;
-      let createdBy: string | null = null;
-
-      if (user) {
-        const meta = (user.user_metadata || {}) as Record<string, unknown>;
-        const first = (meta["first_name"] as string) || "";
-        const last = (meta["last_name"] as string) || "";
-        const full = [first, last].filter(Boolean).join(" ").trim();
-        createdByUserId = user.id;
-        createdBy = full || user.email || null;
-      }
-
-      const { data, error: insertError } = await supabaseClient
-        .from("companies")
-        .insert({
-          name,
-          legal_name: legalName || null,
-          website: website || null,
-          email: email || null,
-          phone: phone || null,
-          industry: industry || null,
-          size: size || null,
-          town: town || null,
-          country: country || null,
-          street_address: streetAddress || null,
-          postal_code: postalCode || null,
-          trn: trn || null,
-          notes: notes || null,
-          created_by_user_id: createdByUserId,
-          created_by: createdBy,
-        })
-        .select(
-          "id, name, legal_name, website, email, phone, industry, size, town, country, created_at",
-        )
-        .single();
-
-      if (insertError || !data) {
-        setError(insertError?.message ?? "Failed to create company.");
-        setLoading(false);
-        return;
-      }
-
-      onCreated(data as CompanyRow);
-      form.reset();
-      setLoading(false);
-    } catch {
-      setError("Failed to create company.");
-      setLoading(false);
+    case "email":
+      return company.email ? <a href={`mailto:${company.email}`} className="block truncate hover:text-brand-olive hover:underline">{company.email}</a> : empty;
+    case "contacts": {
+      if (companyContacts.length === 0) return empty;
+      const shown = companyContacts.slice(0, 2);
+      return (
+        <div className="flex flex-nowrap items-center gap-1.5">
+          {shown.map((contact) => (
+            <span key={contact.id} className="inline-flex max-w-[140px] shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-brand-olive-tint/70 px-2 py-0.5 text-xs text-brand-brown">
+              <svg className="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden>
+                <circle cx="12" cy="12" r="10" />
+                <circle cx="12" cy="10" r="3" />
+                <path d="M6.2 18.4a7 7 0 0 1 11.6 0" />
+              </svg>
+              <span className="truncate">{contactName(contact)}</span>
+            </span>
+          ))}
+          {companyContacts.length > 2 && (
+            <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">+{companyContacts.length - 2}</span>
+          )}
+        </div>
+      );
+    }
+    case "created_at":
+      return <span className="whitespace-nowrap">{formatDate(company.created_at) || "--"}</span>;
+    default: {
+      const value = company[column] as string | null;
+      return value ? <span className="block truncate">{value}</span> : empty;
     }
   }
+}
 
+function Field({ label, value, onChange, type = "text" }: { label: string; value: string; onChange: (value: string) => void; type?: string }) {
   return (
-    <form
-      onSubmit={handleSubmit}
-      className="relative overflow-hidden rounded-2xl border border-violet-200/50 bg-white p-6 shadow-xl shadow-violet-500/10"
-    >
-      {/* Decorative gradient */}
-      <div className="pointer-events-none absolute -right-20 -top-20 h-40 w-40 rounded-full bg-gradient-to-br from-violet-200/40 to-purple-200/30 blur-3xl" />
-      <div className="pointer-events-none absolute -left-10 -bottom-10 h-32 w-32 rounded-full bg-gradient-to-br from-pink-200/30 to-rose-200/20 blur-2xl" />
-      
-      <div className="relative space-y-5">
-        {/* Header */}
-        <div className="flex items-start gap-4">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-purple-500 shadow-lg shadow-violet-500/30">
-            <svg className="h-6 w-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M3 21h18" />
-              <path d="M5 21V7l8-4v18" />
-              <path d="M19 21V11l-6-4" />
-            </svg>
-          </div>
-          <div>
-            <h2 className="text-lg font-semibold text-slate-900">Add New Company</h2>
-            <p className="text-[13px] text-slate-500">
-              Create a new organization in your network
-            </p>
-          </div>
-        </div>
+    <label className="block">
+      <span className="mb-1 block text-sm font-medium text-slate-700">{label}</span>
+      <input
+        type={type}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className="h-10 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 focus:border-brand-olive focus:outline-none"
+      />
+    </label>
+  );
+}
 
-        {/* Form Grid */}
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="sm:col-span-2 space-y-1.5">
-            <label htmlFor="name" className="block text-[12px] font-semibold text-slate-700 uppercase tracking-wide">
-              Company Name *
-            </label>
-            <input
-              id="name"
-              name="name"
-              type="text"
-              required
-              placeholder="Enter company name"
-              className="block w-full rounded-xl border border-slate-200 bg-slate-50/50 px-4 py-2.5 text-sm text-black placeholder:text-slate-400 shadow-sm transition-all focus:border-violet-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-violet-500/20"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label htmlFor="legal_name" className="block text-[12px] font-semibold text-slate-700 uppercase tracking-wide">
-              Legal Name
-            </label>
-            <input
-              id="legal_name"
-              name="legal_name"
-              type="text"
-              placeholder="Official registered name"
-              className="block w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-black placeholder:text-slate-400 shadow-sm transition-all focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-500/20"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label htmlFor="industry" className="block text-[12px] font-semibold text-slate-700 uppercase tracking-wide">
-              Industry
-            </label>
-            <select
-              id="industry"
-              name="industry"
-              className="block w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-black shadow-sm transition-all focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-500/20"
-            >
-              <option value="">Select industry</option>
-              <option value="Healthcare">Healthcare</option>
-              <option value="Finance">Finance</option>
-              <option value="Technology">Technology</option>
-              <option value="Hospitality">Hospitality</option>
-              <option value="Retail">Retail</option>
-              <option value="Education">Education</option>
-              <option value="Manufacturing">Manufacturing</option>
-              <option value="Real Estate">Real Estate</option>
-            </select>
-          </div>
-
-          <div className="space-y-1.5">
-            <label htmlFor="website" className="block text-[12px] font-semibold text-slate-700 uppercase tracking-wide">
-              Website
-            </label>
-            <input
-              id="website"
-              name="website"
-              type="url"
-              placeholder="https://example.com"
-              className="block w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-black placeholder:text-slate-400 shadow-sm transition-all focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-500/20"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label htmlFor="email" className="block text-[12px] font-semibold text-slate-700 uppercase tracking-wide">
-              Email
-            </label>
-            <input
-              id="email"
-              name="email"
-              type="email"
-              placeholder="contact@company.com"
-              className="block w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-black placeholder:text-slate-400 shadow-sm transition-all focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-500/20"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label htmlFor="phone" className="block text-[12px] font-semibold text-slate-700 uppercase tracking-wide">
-              Phone
-            </label>
-            <input
-              id="phone"
-              name="phone"
-              type="tel"
-              placeholder="+971 4 123 4567"
-              className="block w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-black placeholder:text-slate-400 shadow-sm transition-all focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-500/20"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label htmlFor="size" className="block text-[12px] font-semibold text-slate-700 uppercase tracking-wide">
-              Company Size
-            </label>
-            <select
-              id="size"
-              name="size"
-              className="block w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-black shadow-sm transition-all focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-500/20"
-            >
-              <option value="">Select size</option>
-              <option value="1-10">1-10 employees</option>
-              <option value="11-50">11-50 employees</option>
-              <option value="51-200">51-200 employees</option>
-              <option value="201-500">201-500 employees</option>
-              <option value="500+">500+ employees</option>
-            </select>
-          </div>
-
-          <div className="space-y-1.5">
-            <label htmlFor="town" className="block text-[12px] font-semibold text-slate-700 uppercase tracking-wide">
-              City
-            </label>
-            <input
-              id="town"
-              name="town"
-              type="text"
-              placeholder="Dubai"
-              className="block w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-black placeholder:text-slate-400 shadow-sm transition-all focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-500/20"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label htmlFor="country" className="block text-[12px] font-semibold text-slate-700 uppercase tracking-wide">
-              Country
-            </label>
-            <input
-              id="country"
-              name="country"
-              type="text"
-              placeholder="UAE"
-              className="block w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-black placeholder:text-slate-400 shadow-sm transition-all focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-500/20"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label htmlFor="postal_code" className="block text-[12px] font-semibold text-slate-700 uppercase tracking-wide">
-              Postal Code
-            </label>
-            <input
-              id="postal_code"
-              name="postal_code"
-              type="text"
-              placeholder="00000"
-              className="block w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-black placeholder:text-slate-400 shadow-sm transition-all focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-500/20"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label htmlFor="street_address" className="block text-[12px] font-semibold text-slate-700 uppercase tracking-wide">
-              Street Address
-            </label>
-            <input
-              id="street_address"
-              name="street_address"
-              type="text"
-              placeholder="123 Business Bay"
-              className="block w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-black placeholder:text-slate-400 shadow-sm transition-all focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-500/20"
-            />
-          </div>
-
-          <div className="sm:col-span-2 space-y-1.5">
-            <label htmlFor="trn" className="block text-[12px] font-semibold text-slate-700 uppercase tracking-wide">
-              TRN
-            </label>
-            <input
-              id="trn"
-              name="trn"
-              type="text"
-              placeholder="Enter tax registration number"
-              className="block w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-black placeholder:text-slate-400 shadow-sm transition-all focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-500/20"
-            />
-          </div>
-
-          <div className="sm:col-span-2 space-y-1.5">
-            <label htmlFor="notes" className="block text-[12px] font-semibold text-slate-700 uppercase tracking-wide">
-              Notes
-            </label>
-            <textarea
-              id="notes"
-              name="notes"
-              rows={3}
-              placeholder="Additional information about this company..."
-              className="block w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-black placeholder:text-slate-400 shadow-sm transition-all focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-500/20 resize-none"
-            />
-          </div>
-        </div>
-
-        {error && (
-          <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[13px] text-red-700">
-            {error}
-          </div>
-        )}
-
-        {/* Actions */}
-        <div className="flex items-center justify-end gap-3 pt-2">
-          <button
-            type="button"
-            onClick={onCancel}
-            className="inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-[13px] font-medium text-slate-600 transition-all hover:bg-slate-100"
-          >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            disabled={loading}
-            className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-violet-500 to-purple-500 px-6 py-2.5 text-[13px] font-medium text-white shadow-lg shadow-violet-500/25 transition-all hover:shadow-xl hover:shadow-violet-500/30 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {loading ? (
-              <>
-                <div className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
-                Creating...
-              </>
-            ) : (
-              <>
-                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M12 5v14" />
-                  <path d="M5 12h14" />
-                </svg>
-                Create Company
-              </>
-            )}
-          </button>
-        </div>
-      </div>
-    </form>
+function SelectField({ label, value, options, onChange }: { label: string; value: string; options: string[]; onChange: (value: string) => void }) {
+  return (
+    <label className="block">
+      <span className="mb-1 block text-sm font-medium text-slate-700">{label}</span>
+      <select
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900"
+      >
+        <option value="">Select</option>
+        {options.map((option) => (
+          <option key={option} value={option}>
+            {option}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }

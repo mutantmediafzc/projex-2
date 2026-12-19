@@ -178,6 +178,7 @@ export default function SocialMediaPage() {
             social_media_specialist_ids, performance_marketer_ids, email_whatsapp_specialist_ids,
             website_blogs_specialist_ids, content_creator_ids, production_traffic_coordinator_ids`,
           )
+          .eq("service", "social")
           .order("name", { ascending: true }),
         supabaseClient.from("companies").select("id, name, logo_url").order("name"),
         supabaseClient.from("social_posts").select("project_id, scheduled_date, workflow_status"),

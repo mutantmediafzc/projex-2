@@ -208,7 +208,7 @@ export default function ProjectWorkspace({ project: initialProject, company, con
     Promise.all([
       supabaseClient.from("users").select("id, full_name, email").or("is_active.is.null,is_active.eq.true").order("full_name"),
       project.company_id
-        ? supabaseClient.from("social_projects").select("id, name").eq("company_id", project.company_id).order("name")
+        ? supabaseClient.from("social_projects").select("id, name").eq("company_id", project.company_id).eq("service", "social").order("name")
         : Promise.resolve({ data: [] as Calendar[] }),
       supabaseClient.from("projects").select("id, status, created_at, is_archived").eq("is_archived", project.is_archived).order("created_at", { ascending: false }),
     ]).then(([usersRes, calendarsRes, siblingsRes]) => {

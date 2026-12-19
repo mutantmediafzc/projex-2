@@ -29,70 +29,35 @@ type TeamAssignment = {
 type Props = {
   projectId: string;
   onUpdate?: () => void;
+  /** Which roles to show, grouped (defaults to the social media roles). */
+  groups?: RoleGroup[];
+  /** Per-role label and description overrides, e.g. for SEO & GEO clients. */
+  roleText?: Partial<Record<keyof TeamAssignment, { label: string; description: string }>>;
 };
 
+export type RoleGroup = { title: string; keys: (keyof TeamAssignment)[] };
+
 const ROLE_CONFIG = [
-  { 
-    key: "project_manager_ids" as const, 
-    label: "Project Manager", 
-    description: "Oversees project execution"
-  },
-  { 
-    key: "account_manager_ids" as const, 
-    label: "Account Manager", 
-    description: "Manages client relationship"
-  },
-  { 
-    key: "creative_team_lead_ids" as const, 
-    label: "Creative Team Lead", 
-    description: "Leads creative direction"
-  },
-  { 
-    key: "creative_ids" as const, 
-    label: "Creative", 
-    description: "Creates visual assets"
-  },
-  { 
-    key: "videographer_ids" as const, 
-    label: "Videographer", 
-    description: "Handles video production & shoots"
-  },
-  { 
-    key: "social_media_specialist_ids" as const, 
-    label: "Social Media Specialist", 
-    description: "Handles captions & publishing"
-  },
-  { 
-    key: "performance_marketer_ids" as const, 
-    label: "Performance Marketer", 
-    description: "Manages boosted content"
-  },
-  { 
-    key: "email_whatsapp_specialist_ids" as const, 
-    label: "Email & WhatsApp", 
-    description: "Handles email & WhatsApp campaigns"
-  },
-  { 
-    key: "website_blogs_specialist_ids" as const, 
-    label: "SEO Specialist", 
-    description: "Manages SEO & blog content"
-  },
-  { 
-    key: "content_creator_ids" as const, 
-    label: "Content Creator", 
-    description: "Creates content for all platforms"
-  },
-  {
-    key: "production_traffic_coordinator_ids" as const,
-    label: "Production & Traffic Coordinator",
-    description: "Coordinates production schedules and workflow traffic"
-  },
+  { key: "project_manager_ids" as const, label: "Project Management", description: "Oversees project execution" },
+  { key: "account_manager_ids" as const, label: "Account Management", description: "Manages the client relationship" },
+  { key: "creative_team_lead_ids" as const, label: "Creative Team Lead", description: "Leads creative direction" },
+  { key: "creative_ids" as const, label: "Creative", description: "Creates visual assets" },
+  { key: "content_creator_ids" as const, label: "Content Creation", description: "Creates content for all platforms" },
+  { key: "production_traffic_coordinator_ids" as const, label: "Production & Traffic Coordination", description: "Coordinates production schedules and workflow traffic" },
+  { key: "videographer_ids" as const, label: "Photography/Videography", description: "Handles photo and video shoots" },
+  { key: "social_media_specialist_ids" as const, label: "Social Media", description: "Handles captions and publishing" },
+  { key: "performance_marketer_ids" as const, label: "Performance Marketing", description: "Manages boosted content" },
+  { key: "email_whatsapp_specialist_ids" as const, label: "Email & WhatsApp", description: "Handles email and WhatsApp campaigns" },
+  { key: "website_blogs_specialist_ids" as const, label: "SEO & GEO", description: "Manages SEO and articles" },
 ];
 
-const ROLE_GROUPS: { title: string; keys: (keyof TeamAssignment)[] }[] = [
-  { title: "Client and project", keys: ["project_manager_ids", "account_manager_ids", "production_traffic_coordinator_ids"] },
-  { title: "Creative and production", keys: ["creative_team_lead_ids", "creative_ids", "videographer_ids", "content_creator_ids"] },
-  { title: "Channels", keys: ["social_media_specialist_ids", "performance_marketer_ids", "email_whatsapp_specialist_ids", "website_blogs_specialist_ids"] },
+const ROLE_GROUPS: RoleGroup[] = [
+  { title: "Client and project", keys: ["project_manager_ids", "account_manager_ids"] },
+  {
+    title: "Creative and production",
+    keys: ["creative_team_lead_ids", "creative_ids", "content_creator_ids", "production_traffic_coordinator_ids", "videographer_ids"],
+  },
+  { title: "Channels", keys: ["social_media_specialist_ids"] },
 ];
 
 function fullName(user: User) {
@@ -188,7 +153,7 @@ function AddPersonPicker({ users, selectedIds, onChange, disabled }: { users: Us
   );
 }
 
-export default function TeamAssignments({ projectId, onUpdate }: Props) {
+export default function TeamAssignments({ projectId, onUpdate, groups = ROLE_GROUPS, roleText }: Props) {
   const [users, setUsers] = useState<User[]>([]);
   const [assignments, setAssignments] = useState<TeamAssignment>({
     project_manager_ids: [],
@@ -280,15 +245,7 @@ export default function TeamAssignments({ projectId, onUpdate }: Props) {
   }
 
   // Get all unique assigned user IDs for the header avatars
-  function getAllAssignedUserIds(): string[] {
-    const allIds = new Set<string>();
-    Object.values(assignments).forEach(ids => {
-      if (Array.isArray(ids)) {
-        ids.forEach(id => allIds.add(id));
-      }
-    });
-    return Array.from(allIds);
-  }
+
 
   if (loading) {
     return (
@@ -299,10 +256,11 @@ export default function TeamAssignments({ projectId, onUpdate }: Props) {
     );
   }
 
-  const assignedRolesCount = ROLE_CONFIG.filter((role) => assignments[role.key]?.length).length;
-  const allAssignedUserIds = getAllAssignedUserIds();
+  const shownKeys = groups.flatMap((group) => group.keys);
+  const assignedRolesCount = shownKeys.filter((key) => assignments[key]?.length).length;
+  const allAssignedUserIds = [...new Set(shownKeys.flatMap((key) => assignments[key] || []))];
   const people = allAssignedUserIds.map((id) => users.find((user) => user.id === id)).filter((user): user is User => Boolean(user));
-  const roleByKey = Object.fromEntries(ROLE_CONFIG.map((role) => [role.key, role]));
+  const roleByKey = Object.fromEntries(ROLE_CONFIG.map((role) => [role.key, { ...role, ...(roleText?.[role.key] ?? {}) }]));
 
   return (
     <div className="space-y-4">
@@ -310,7 +268,7 @@ export default function TeamAssignments({ projectId, onUpdate }: Props) {
         <div>
           <h2 className="text-xl font-semibold text-slate-900">Team</h2>
           <p className="text-sm text-slate-500">
-            {assignedRolesCount} of {ROLE_CONFIG.length} roles filled, {people.length} {people.length === 1 ? "person" : "people"}. Everyone here gets this client&apos;s workflow notifications and can open its calendar.
+            {assignedRolesCount} of {shownKeys.length} roles filled, {people.length} {people.length === 1 ? "person" : "people"}. Everyone here gets this client&apos;s workflow notifications and can open its calendar.
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -328,7 +286,7 @@ export default function TeamAssignments({ projectId, onUpdate }: Props) {
         </div>
       </div>
 
-      {ROLE_GROUPS.map((group) => (
+      {groups.map((group) => (
         <section key={group.title} className="rounded-2xl border border-slate-200 bg-white">
           <p className="border-b border-slate-200 px-5 py-3 text-xs font-semibold uppercase tracking-wide text-slate-900">{group.title}</p>
           <div className="divide-y divide-slate-100">

@@ -9,13 +9,26 @@ export async function POST(request: NextRequest, context: { params: Promise<{ to
   if (!link) return NextResponse.json({ error }, { status });
 
   const body = await request.json().catch(() => ({}));
+  const blogId = typeof body.blogId === "string" ? body.blogId : "";
   const postId = typeof body.postId === "string" ? body.postId : "";
   const action = body.action === "approved" || body.action === "changes_requested" ? body.action : null;
   const name = typeof body.name === "string" ? body.name.trim().slice(0, 80) : "";
   const comment = typeof body.comment === "string" ? body.comment.trim().slice(0, 2000) : "";
-  if (!postId || !action) return NextResponse.json({ error: "Choose approve or request changes." }, { status: 400 });
+  if ((!postId && !blogId) || !action) return NextResponse.json({ error: "Choose approve or request changes." }, { status: 400 });
   if (!name) return NextResponse.json({ error: "Add your name so the team knows who replied." }, { status: 400 });
   if (action === "changes_requested" && !comment) return NextResponse.json({ error: "Tell the team what to change." }, { status: 400 });
+
+  if (blogId) {
+    const { data: article } = await supabaseAdmin.from("website_blogs").select("id").eq("id", blogId).eq("project_id", link.project_id).neq("status", "draft").maybeSingle();
+    if (!article) return NextResponse.json({ error: "This article isn't part of the shared calendar." }, { status: 404 });
+    const { data, error: insertError } = await supabaseAdmin
+      .from("social_content_feedback")
+      .insert({ blog_id: blogId, action, client_name: name, comment: comment || null })
+      .select("id, blog_id, action, client_name, comment, created_at")
+      .single();
+    if (insertError) return NextResponse.json({ error: "Could not save your reply. Try again." }, { status: 500 });
+    return NextResponse.json({ feedback: data });
+  }
 
   const { data: post } = await supabaseAdmin.from("social_posts").select("id").eq("id", postId).eq("project_id", link.project_id).maybeSingle();
   if (!post) return NextResponse.json({ error: "This post isn't part of the shared calendar." }, { status: 404 });

@@ -16,6 +16,10 @@ type RichTextEditorProps = {
   onChange: (value: string) => void;
   placeholder?: string;
   minHeight?: string;
+  /** "article" adds headings, links and quotes for long-form writing. */
+  toolbar?: "basic" | "article";
+  /** "rtl" for Arabic. */
+  dir?: "ltr" | "rtl";
 };
 
 function isEmptyHtml(html: string): boolean {
@@ -29,19 +33,20 @@ export default function RichTextEditor({
   onChange,
   placeholder = "Enter text...",
   minHeight = "100px",
+  toolbar = "basic",
+  dir = "ltr",
 }: RichTextEditorProps) {
   const modules = useMemo(
     () => ({
-      toolbar: [
-        ["bold", "italic", "underline"],
-        [{ list: "ordered" }, { list: "bullet" }],
-        ["clean"],
-      ],
+      toolbar:
+        toolbar === "article"
+          ? [[{ header: 2 }, { header: 3 }], ["bold", "italic", "underline"], [{ list: "ordered" }, { list: "bullet" }], ["link", "blockquote"], ["clean"]]
+          : [["bold", "italic", "underline"], [{ list: "ordered" }, { list: "bullet" }], ["clean"]],
     }),
-    []
+    [toolbar]
   );
 
-  const formats = ["bold", "italic", "underline", "list", "bullet"];
+  const formats = toolbar === "article" ? ["header", "bold", "italic", "underline", "list", "bullet", "link", "blockquote"] : ["bold", "italic", "underline", "list", "bullet"];
 
   const handleChange = (content: string) => {
     // If content is empty HTML like <p><br></p>, convert to empty string
@@ -53,7 +58,7 @@ export default function RichTextEditor({
   };
 
   return (
-    <div className="rich-text-editor">
+    <div className={`rich-text-editor${dir === "rtl" ? " rich-text-rtl" : ""}`} dir={dir}>
       <ReactQuill
         theme="snow"
         value={value}
@@ -86,6 +91,14 @@ export default function RichTextEditor({
         }
         .rich-text-editor .ql-container:focus-within {
           border-color: rgb(244 114 182);
+        }
+        .rich-text-editor.rich-text-rtl .ql-editor {
+          direction: rtl;
+          text-align: right;
+        }
+        .rich-text-editor.rich-text-rtl .ql-editor.ql-blank::before {
+          left: auto;
+          right: 15px;
         }
         .rich-text-editor .ql-toolbar.ql-snow + .ql-container.ql-snow {
           border-top: 0;

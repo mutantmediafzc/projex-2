@@ -18,6 +18,9 @@ export async function GET(request: NextRequest, context: { params: Promise<{ tok
   const from = new Date(Date.UTC(year, month, 1)).toISOString();
   const to = new Date(Date.UTC(year, month + 1, 1)).toISOString();
 
+  const { data: owner } = await supabaseAdmin.from("social_projects").select("service").eq("id", link.project_id).maybeSingle();
+  if (owner?.service === "seo") return articlesResponse(link.project_id, link.expires_at, year, month);
+
   // ?all=1 returns every dated post (the list view); otherwise one month (the calendar view).
   const all = request.nextUrl.searchParams.get("all") === "1";
   let postsQuery = supabaseAdmin
@@ -49,6 +52,37 @@ export async function GET(request: NextRequest, context: { params: Promise<{ tok
       video_url: post.video_url && VIDEO.test(post.video_url) ? post.video_url : null,
       media_urls: Array.isArray(post.media_urls) ? post.media_urls.filter((item: { url?: unknown }) => typeof item?.url === "string") : [],
     })),
+    feedback: feedback ?? [],
+  });
+}
+
+/** SEO & GEO clients share their articles instead of posts. Drafts stay internal. */
+async function articlesResponse(projectId: string, expiresAt: string | null, year: number, month: number) {
+  const key = `${year}-${String(month + 1).padStart(2, "0")}`;
+  const last = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  const [{ data: project }, { data: articles }] = await Promise.all([
+    supabaseAdmin.from("social_projects").select("name, brand_color, company:companies(name, logo_url)").eq("id", projectId).maybeSingle(),
+    supabaseAdmin
+      .from("website_blogs")
+      .select("id, scheduled_date, scheduled_time, title, title_ar, content, content_ar, faqs, faqs_ar, image_url, content_type, platforms, status")
+      .eq("project_id", projectId)
+      .neq("status", "draft")
+      .gte("scheduled_date", `${key}-01`)
+      .lte("scheduled_date", `${key}-${String(last).padStart(2, "0")}`)
+      .order("scheduled_date", { ascending: true })
+      .limit(500),
+  ]);
+  const ids = (articles ?? []).map((article) => article.id);
+  const { data: feedback } = ids.length
+    ? await supabaseAdmin.from("social_content_feedback").select("id, blog_id, action, client_name, comment, created_at").in("blog_id", ids).order("created_at", { ascending: false })
+    : { data: [] };
+  const company = Array.isArray(project?.company) ? project?.company[0] : project?.company;
+  return NextResponse.json({
+    kind: "seo",
+    project: { name: project?.name ?? "", brandColor: project?.brand_color ?? null, companyName: company?.name ?? null, logoUrl: company?.logo_url ?? null },
+    expiresAt,
+    month: key,
+    articles: articles ?? [],
     feedback: feedback ?? [],
   });
 }

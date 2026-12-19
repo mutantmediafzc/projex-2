@@ -92,13 +92,6 @@ const WORKFLOW_LABELS: Record<WorkflowStatus, string> = {
   published: "Live",
 };
 
-/** Pipeline stages as the teams group them; the cards at the top filter the calendar by stage. */
-const PIPELINE_STAGES: { key: string; label: string; statuses: WorkflowStatus[]; chip: string; ring: string }[] = [
-  { key: "production", label: "Production", statuses: ["production"], chip: "bg-orange-50 text-orange-700 ring-orange-200", ring: "border-orange-300" },
-  { key: "creative", label: "Creative", statuses: ["creatives_approval", "creative_approval"], chip: "bg-blue-50 text-blue-700 ring-blue-200", ring: "border-blue-300" },
-  { key: "approval", label: "Copy & approval", statuses: ["captions", "final_approval"], chip: "bg-fuchsia-50 text-fuchsia-700 ring-fuchsia-200", ring: "border-fuchsia-300" },
-  { key: "scheduled", label: "Scheduled", statuses: ["for_publishing"], chip: "bg-green-50 text-green-700 ring-green-200", ring: "border-green-300" },
-];
 
 // Order of workflow statuses for display
 const WORKFLOW_ORDER: WorkflowStatus[] = [
@@ -120,6 +113,110 @@ const PLATFORM_ICONS: Record<string, string> = {
   youtube: "▶️",
 };
 
+
+type FilterOption = { value: string; label: string; count: number; dot?: string };
+
+/** Multi-select filter that stays closed until clicked (used for clients and formats). */
+function FilterPopover({
+  label,
+  noun,
+  options,
+  selected,
+  onChange,
+  searchable = false,
+}: {
+  label: string;
+  noun: string;
+  options: FilterOption[];
+  selected: string[];
+  onChange: (next: string[]) => void;
+  searchable?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    function onPointer(event: MouseEvent) {
+      if (!ref.current?.contains(event.target as Node)) setOpen(false);
+    }
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("mousedown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  const term = query.trim().toLowerCase();
+  const shown = term ? options.filter((option) => option.label.toLowerCase().includes(term)) : options;
+  const buttonLabel =
+    selected.length === 0
+      ? label
+      : selected.length === 1
+        ? options.find((option) => option.value === selected[0])?.label ?? `1 ${noun}`
+        : `${selected.length} ${noun}s`;
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        aria-expanded={open}
+        className={`inline-flex h-9 max-w-64 items-center gap-2 rounded-lg border bg-white px-3 text-sm font-medium ${
+          selected.length > 0 ? "border-brand-olive text-brand-brown" : "border-slate-300 text-slate-900"
+        }`}
+      >
+        <span className="truncate">{buttonLabel}</span>
+        <svg className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${open ? "rotate-180" : ""}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </button>
+      {open && (
+        <div className="absolute left-0 top-11 z-40 w-72 rounded-xl border border-slate-200 bg-white p-2 shadow-xl">
+          {searchable && (
+            <input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={`Search ${noun}s`}
+              autoFocus
+              className="mb-2 h-9 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 placeholder-slate-400 focus:border-brand-olive focus:outline-none"
+            />
+          )}
+          <div className="max-h-72 overflow-y-auto">
+            {shown.map((option) => {
+              const checked = selected.includes(option.value);
+              return (
+                <label key={option.value} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-slate-700 hover:bg-slate-50">
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => onChange(checked ? selected.filter((value) => value !== option.value) : [...selected, option.value])}
+                    className="h-4 w-4 rounded border-slate-300"
+                  />
+                  {option.dot && <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: option.dot }} />}
+                  <span className="min-w-0 flex-1 truncate">{option.label}</span>
+                  <span className="text-xs text-slate-400">{option.count}</span>
+                </label>
+              );
+            })}
+            {shown.length === 0 && <p className="px-2 py-3 text-sm text-slate-500">No matches.</p>}
+          </div>
+          {selected.length > 0 && (
+            <button type="button" onClick={() => onChange([])} className="mt-1 w-full rounded-lg px-2 py-1.5 text-left text-sm font-semibold text-brand-olive hover:bg-slate-50">
+              Clear
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function ContentCalendar2026() {
   const { role, userId, loading: roleLoading } = useUserRole();
   const isAdmin = role === "admin" || role === "hr";
@@ -133,7 +230,6 @@ export default function ContentCalendar2026() {
   const [selectedBrands, setSelectedBrands] = useState<string[]>([]);
   const [selectedContentTypes, setSelectedContentTypes] = useState<string[]>([]);
   const [statusFilter, setStatusFilter] = useState<WorkflowStatus | "all">("all");
-  const [stageFilter, setStageFilter] = useState<string | null>(null);
   const [shootFilter, setShootFilter] = useState<"all" | "pending" | "scheduled" | "completed">("all");
   
   // Drag and drop
@@ -142,10 +238,9 @@ export default function ContentCalendar2026() {
   const [isDragging, setIsDragging] = useState(false);
   
   // UI
-  const [showFilters, setShowFilters] = useState(true);
   const [hoveredPost, setHoveredPost] = useState<string | null>(null);
+  const [expandedDays, setExpandedDays] = useState<Set<string>>(new Set());
   const [viewMode, setViewMode] = useState<"calendar" | "list" | "grid">("calendar");
-  const [sidebarView, setSidebarView] = useState<"calendars">("calendars");
   
   // Edit modal
   const [editingPost, setEditingPost] = useState<Post | null>(null);
@@ -333,10 +428,6 @@ export default function ContentCalendar2026() {
     if (statusFilter !== "all" && post.workflow_status !== statusFilter) {
       return false;
     }
-    // Pipeline stage card filter
-    if (stageFilter && !PIPELINE_STAGES.find((stage) => stage.key === stageFilter)?.statuses.includes(post.workflow_status)) {
-      return false;
-    }
     // Shoot filter
     if (shootFilter !== "all" && post.shoot_status !== shootFilter) {
       return false;
@@ -456,11 +547,6 @@ export default function ContentCalendar2026() {
   const periodPostCount = periodPosts.length;
   const postsWithShootPending = filteredPosts.filter(p => p.shoot_status === "pending").length;
   
-  // Status counts for period (not filtered by status)
-  const periodStatusCounts = WORKFLOW_ORDER.reduce((acc, status) => {
-    acc[status] = periodPosts.filter(p => p.workflow_status === status).length;
-    return acc;
-  }, {} as Record<WorkflowStatus, number>);
   
   // Content type counts for period
   const contentTypeCounts = CONTENT_TYPES.reduce((acc, type) => {
@@ -470,348 +556,141 @@ export default function ContentCalendar2026() {
   
   // Format period dates for display
   const formatPeriodDate = (date: Date) => {
-    return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    return date.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
   };
 
-  return (
-    <div className="min-h-screen bg-slate-50">
-      {/* Header */}
-      <div className="sticky top-0 z-30 bg-white border-b border-slate-200 shadow-sm">
-        <div className="px-4 sm:px-6 lg:px-8 py-4">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex items-center gap-4">
-              <Link
-                href="/social-media"
-                className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition-colors"
-              >
-                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M15 18l-6-6 6-6" />
-                </svg>
-              </Link>
-              <div>
-                <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-                  <span className="bg-gradient-to-r from-pink-500 to-fuchsia-600 bg-clip-text text-transparent">
-                    All clients calendar
-                  </span>
-                  <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-pink-100 text-pink-700">
-                    {periodPostCount} posts
-                  </span>
-                </h1>
-                <p className="text-sm text-slate-500">
-                  <span className="font-medium text-pink-600">Period: {formatPeriodDate(currentPeriod.start)} - {formatPeriodDate(currentPeriod.displayEnd)}</span>
-                  <span className="mx-2">•</span>
-                  Drag & drop content across dates
-                </p>
-              </div>
-            </div>
+  const clientOptions = [...projects]
+    .filter((project) => project.status !== "paused" || selectedBrands.includes(project.id))
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((project) => ({
+      value: project.id,
+      label: project.name,
+      count: posts.filter((post) => post.project_id === project.id).length,
+      dot: project.brand_color || "#66683F",
+    }));
+  const formatOptions = CONTENT_TYPES.map((type) => ({ value: type, label: type, count: contentTypeCounts[type] || 0 }));
+  const hasFilters = selectedBrands.length > 0 || selectedContentTypes.length > 0 || statusFilter !== "all";
+  const viewButton = (mode: "calendar" | "list" | "grid", label: string) => (
+    <button
+      type="button"
+      onClick={() => setViewMode(mode)}
+      className={`px-3 py-1.5 text-sm font-medium ${viewMode === mode ? "bg-brand-olive text-white" : "bg-white text-slate-600 hover:bg-slate-50"}`}
+    >
+      {label}
+    </button>
+  );
 
-            {/* Month Navigation */}
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setCurrentDate(new Date(year, month - 1, 1))}
-                className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition-colors"
-              >
-                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M15 18l-6-6 6-6" />
-                </svg>
-              </button>
-              <h2 className="min-w-[160px] text-center text-lg font-semibold text-slate-900">
-                {monthNames[month]} {year}
-              </h2>
-              <button
-                onClick={() => setCurrentDate(new Date(year, month + 1, 1))}
-                className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition-colors"
-              >
-                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M9 18l6-6-6-6" />
-                </svg>
-              </button>
-              <button
-                onClick={() => setCurrentDate(new Date())}
-                className="ml-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-50 transition-colors"
-              >
-                Today
-              </button>
-              <button
-                onClick={() => setShowFilters(!showFilters)}
-                title="Filter"
-                className={`relative group ml-2 flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors ${
-                  showFilters
-                    ? "border-pink-300 bg-pink-50 text-pink-700"
-                    : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-                }`}
-              >
-                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z" />
-                </svg>
-                <span className="absolute -bottom-8 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-slate-900 px-2 py-1 text-[10px] text-white opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50">Filter</span>
-              </button>
-              {/* View Mode Toggle */}
-              <div className="flex rounded-lg border border-slate-200 overflow-hidden">
-                <button
-                  onClick={() => setViewMode("calendar")}
-                  title="Calendar View"
-                  className={`relative group px-3 py-1.5 text-sm font-medium transition-colors ${
-                    viewMode === "calendar"
-                      ? "bg-pink-500 text-white"
-                      : "bg-white text-slate-600 hover:bg-slate-50"
-                  }`}
-                >
-                  <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <rect x="3" y="4" width="18" height="18" rx="2" />
-                    <path d="M16 2v4M8 2v4M3 10h18" />
-                  </svg>
-                  <span className="absolute -bottom-8 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-slate-900 px-2 py-1 text-[10px] text-white opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50">Calendar</span>
-                </button>
-                <button
-                  onClick={() => setViewMode("list")}
-                  title="List View"
-                  className={`relative group px-3 py-1.5 text-sm font-medium transition-colors ${
-                    viewMode === "list"
-                      ? "bg-pink-500 text-white"
-                      : "bg-white text-slate-600 hover:bg-slate-50"
-                  }`}
-                >
-                  <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <line x1="8" y1="6" x2="21" y2="6" />
-                    <line x1="8" y1="12" x2="21" y2="12" />
-                    <line x1="8" y1="18" x2="21" y2="18" />
-                    <line x1="3" y1="6" x2="3.01" y2="6" />
-                    <line x1="3" y1="12" x2="3.01" y2="12" />
-                    <line x1="3" y1="18" x2="3.01" y2="18" />
-                  </svg>
-                  <span className="absolute -bottom-8 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-slate-900 px-2 py-1 text-[10px] text-white opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50">List</span>
-                </button>
-                <button
-                  onClick={() => setViewMode("grid")}
-                  title="Grid View"
-                  className={`relative group px-3 py-1.5 text-sm font-medium transition-colors ${
-                    viewMode === "grid"
-                      ? "bg-pink-500 text-white"
-                      : "bg-white text-slate-600 hover:bg-slate-50"
-                  }`}
-                >
-                  <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <rect x="3" y="3" width="7" height="7" rx="1" />
-                    <rect x="14" y="3" width="7" height="7" rx="1" />
-                    <rect x="3" y="14" width="7" height="7" rx="1" />
-                    <rect x="14" y="14" width="7" height="7" rx="1" />
-                  </svg>
-                  <span className="absolute -bottom-8 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-slate-900 px-2 py-1 text-[10px] text-white opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50">Grid</span>
-                </button>
-              </div>
-            </div>
+  return (
+    <div className="space-y-4">
+      {/* Title row */}
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex min-w-0 items-center gap-3">
+          <Link href="/social-media" aria-label="Back to Social Media" className="rounded-lg p-1.5 text-brand-olive hover:bg-brand-olive-tint">
+            <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M9 14 4 9l5-5" />
+              <path d="M4 9h11a5 5 0 0 1 0 10h-3" />
+            </svg>
+          </Link>
+          <div>
+            <h1 className="text-2xl font-semibold text-slate-900">All clients calendar</h1>
+            <p className="text-sm text-slate-500">
+              Period {formatPeriodDate(currentPeriod.start)} to {formatPeriodDate(currentPeriod.displayEnd)}:{" "}
+              <strong className="text-slate-800">
+                {periodPostCount} {periodPostCount === 1 ? "post" : "posts"}
+              </strong>
+              . Drag a post to another day to reschedule it.
+            </p>
           </div>
         </div>
-
-        {/* Pipeline across the clients you can see (all dates, not yet live) */}
-        <div className="grid gap-3 border-b border-slate-100 px-4 py-3 sm:grid-cols-2 sm:px-6 lg:px-8 xl:grid-cols-4">
-          {PIPELINE_STAGES.map((stage) => {
-            const count = posts.filter((post) => stage.statuses.includes(post.workflow_status)).length;
-            const active = stageFilter === stage.key;
-            return (
-              <button
-                key={stage.key}
-                type="button"
-                onClick={() => {
-                  setStageFilter(active ? null : stage.key);
-                  setStatusFilter("all");
-                }}
-                className={`flex items-center justify-between rounded-2xl border bg-white px-4 py-3 text-left transition-colors ${
-                  active ? stage.ring : "border-slate-200 hover:border-slate-300"
-                }`}
-              >
-                <span className="text-sm text-slate-600">{stage.label}</span>
-                <span className={`rounded-full px-2.5 py-0.5 text-sm font-semibold ring-1 ring-inset ${stage.chip}`}>{count}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Top Filter Bar - Workflow Status & Content Types */}
-        <div className="px-4 sm:px-6 lg:px-8 py-3 border-b border-slate-100 bg-slate-50/50">
-          <div className="flex flex-wrap items-center gap-4">
-            {/* Workflow Status Pills */}
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-medium text-slate-500">Status:</span>
-              <div className="flex flex-wrap gap-1">
-                <button
-                  onClick={() => {
-                    setStatusFilter("all");
-                    setStageFilter(null);
-                  }}
-                  className={`px-2.5 py-1 rounded-full text-xs font-medium transition-colors ${
-                    statusFilter === "all"
-                      ? "bg-slate-800 text-white"
-                      : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
-                  }`}
-                >
-                  All
-                </button>
-                {WORKFLOW_ORDER.map((status) => {
-                  const colors = WORKFLOW_COLORS[status];
-                  const count = periodStatusCounts[status] || 0;
-                  return (
-                    <button
-                      key={status}
-                      onClick={() => {
-                        setStatusFilter(status);
-                        setStageFilter(null);
-                      }}
-                      className={`px-2.5 py-1 rounded-full text-xs font-medium transition-colors flex items-center gap-1.5 ${
-                        statusFilter === status
-                          ? `${colors.bg} ${colors.text}`
-                          : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
-                      }`}
-                    >
-                      <span className={`w-1.5 h-1.5 rounded-full ${colors.dot}`} />
-                      {WORKFLOW_LABELS[status]}
-                      <span className={statusFilter === status ? "opacity-75" : "text-slate-400"}>({count})</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="h-4 w-px bg-slate-200" />
-
-            {/* Content Type Pills */}
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-medium text-slate-500">Format:</span>
-              <div className="flex flex-wrap gap-1">
-                <button
-                  onClick={() => setSelectedContentTypes([])}
-                  className={`px-2.5 py-1 rounded-full text-xs font-medium transition-colors ${
-                    selectedContentTypes.length === 0
-                      ? "bg-purple-600 text-white"
-                      : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
-                  }`}
-                >
-                  All
-                </button>
-                {CONTENT_TYPES.map((type) => {
-                  const count = contentTypeCounts[type] || 0;
-                  const isSelected = selectedContentTypes.includes(type);
-                  const shortName = type.split(" ")[0] + (type.includes("(") ? " " + type.match(/\([^)]+\)/)?.[0] : "");
-                  const icon = type === "Reel (9:16)" ? "🎬"
-                    : type === "Static Post (4:5)" ? "🖼️" 
-                    : type === "Static Post (4:5) + Story (9:16)" ? "📱"
-                    : type === "Story (9:16)" ? "📲"
-                    : type === "Carousel Post (4:5)" ? "🎠"
-                    : type === "Long-Form Video (16:9)" ? "🎞️"
-                    : type === "WhatsApp (1:1)" ? "💬"
-                    : type === "Ad Creatives (Check dimensions on notes)" ? "📢"
-                    : "📝";
-                  return (
-                    <button
-                      key={type}
-                      onClick={() => {
-                        setSelectedContentTypes((prev) =>
-                          isSelected
-                            ? prev.filter((t) => t !== type)
-                            : [...prev, type]
-                        );
-                      }}
-                      className={`px-2.5 py-1 rounded-full text-xs font-medium transition-colors flex items-center gap-1 ${
-                        isSelected
-                          ? "bg-purple-100 text-purple-700 border border-purple-300"
-                          : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
-                      }`}
-                      title={type}
-                    >
-                      <span>{icon}</span>
-                      <span className="text-slate-400">({count})</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setCurrentDate(new Date(year, month - 1, 1))}
+            aria-label="Previous month"
+            className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
+          >
+            ←
+          </button>
+          <span className="min-w-[150px] text-center text-base font-semibold text-slate-900">
+            {monthNames[month]} {year}
+          </span>
+          <button
+            type="button"
+            onClick={() => setCurrentDate(new Date(year, month + 1, 1))}
+            aria-label="Next month"
+            className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
+          >
+            →
+          </button>
+          <button
+            type="button"
+            onClick={() => setCurrentDate(new Date())}
+            className="h-9 rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          >
+            Today
+          </button>
+          <div className="ml-1 flex overflow-hidden rounded-lg border border-slate-300">
+            {viewButton("calendar", "Calendar")}
+            {viewButton("list", "List")}
+            {viewButton("grid", "Grid")}
           </div>
         </div>
       </div>
 
-      <div className="flex">
-        {/* Sidebar with Tab Switcher */}
-        {showFilters && (
-          <div className="w-64 flex-shrink-0 border-r border-slate-200 bg-white overflow-y-auto max-h-[calc(100vh-160px)] sticky top-40">
-            {/* Sidebar Header */}
-            <div className="px-3 py-2.5 border-b border-slate-200 bg-gradient-to-r from-pink-50 to-purple-50">
-              <div className="flex items-center justify-between">
-                <h3 className="text-xs font-semibold text-slate-700 flex items-center gap-2">
-                  <span className="text-pink-500">📅</span>
-                  Calendars
-                </h3>
-              </div>
-            </div>
-            
-            <div className="p-3">
-              <div className="space-y-1">
-                <button
-                  onClick={() => setSelectedBrands([])}
-                  className={`w-full text-left px-3 py-2 rounded-lg text-sm transition-colors ${
-                    selectedBrands.length === 0
-                      ? "bg-pink-100 text-pink-700 font-medium"
-                      : "text-slate-600 hover:bg-slate-100"
-                  }`}
-                >
-                  All Calendars ({projects.filter((project) => project.status !== "paused").length})
-                </button>
-                {[...projects]
-                  .filter((project) => project.status !== "paused")
-                  .sort((a, b) => {
-                    const nameA = a.name.toLowerCase();
-                    const nameB = b.name.toLowerCase();
-                    return nameA.localeCompare(nameB);
-                  }).map((project) => {
-                  const postCount = posts.filter(p => p.project_id === project.id).length;
-                  const isSelected = selectedBrands.includes(project.id);
-                  const displayName = project.name;
-                  const statusColor = project.status === "active" ? "#22c55e" : "#eab308"; // green for active, yellow for paused
-                  return (
-                    <button
-                      key={project.id}
-                      onClick={() => {
-                        setSelectedBrands((prev) =>
-                          isSelected
-                            ? prev.filter((id) => id !== project.id)
-                            : [...prev, project.id]
-                        );
-                      }}
-                      className={`w-full text-left px-3 py-1.5 rounded-lg text-sm transition-colors flex items-center gap-2 ${
-                        isSelected
-                          ? "bg-pink-100 text-pink-700 font-medium"
-                          : "text-slate-600 hover:bg-slate-100"
-                      }`}
-                      title={`Filter by ${displayName}`}
-                    >
-                      <span
-                        className="w-2.5 h-2.5 rounded-full flex-shrink-0"
-                        style={{ backgroundColor: statusColor }}
-                        title={project.status === "active" ? "Active" : "Paused"}
-                      />
-                      <span className="truncate flex-1 text-xs">
-                        {displayName}
-                      </span>
-                      <span className="text-[10px] text-slate-400">
-                        ({postCount})
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-        )}
+      {/* One card per status for the current period; clicking a card filters the calendar */}
+      <div className="flex flex-wrap gap-2">
+        {WORKFLOW_ORDER.map((status) => {
+          const colors = WORKFLOW_COLORS[status];
+          const count = periodPosts.filter((post) => post.workflow_status === status).length;
+          const active = statusFilter === status;
+          return (
+            <button
+              key={status}
+              type="button"
+              onClick={() => {
+                setStatusFilter(active ? "all" : status);
+              }}
+              className={`inline-flex items-center gap-3 rounded-2xl border bg-white px-3.5 py-2.5 text-left transition-colors ${
+                active ? `${colors.border} ring-1 ring-inset ${colors.border.replace("border-", "ring-")}` : "border-slate-200 hover:border-slate-300"
+              }`}
+            >
+              <span className="flex items-center gap-2 whitespace-nowrap text-sm text-slate-700">
+                <span className={`h-2 w-2 shrink-0 rounded-full ${colors.dot}`} />
+                {WORKFLOW_LABELS[status]}
+              </span>
+              <span className={`rounded-full px-2 py-0.5 text-sm font-semibold ${colors.bg} ${colors.text}`}>{count}</span>
+            </button>
+          );
+        })}
+      </div>
 
-        {/* Calendar/List View */}
-        <div className="flex-1 p-4 sm:p-6 overflow-x-auto">
+      {/* Filters (closed until clicked) */}
+      <div className="flex flex-wrap items-center gap-2">
+        <FilterPopover label="All clients" noun="client" options={clientOptions} selected={selectedBrands} onChange={setSelectedBrands} searchable />
+        <FilterPopover label="All formats" noun="format" options={formatOptions} selected={selectedContentTypes} onChange={setSelectedContentTypes} />
+        {hasFilters && (
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedBrands([]);
+              setSelectedContentTypes([]);
+              setStatusFilter("all");
+            }}
+            className="text-sm font-semibold text-brand-olive hover:underline"
+          >
+            Clear filters
+          </button>
+        )}
+      </div>
+
+      <div className="overflow-x-auto">
           {loading ? (
             <div className="flex items-center justify-center py-12">
-              <div className="h-8 w-8 animate-spin rounded-full border-4 border-pink-500 border-t-transparent" />
+              <div className="h-8 w-8 animate-spin rounded-full border-4 border-brand-olive border-t-transparent" />
             </div>
           ) : viewMode === "list" ? (
             /* List View */
-            <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto table-scroll">
+            <div className="bg-white rounded-2xl border border-slate-200 overflow-x-auto table-scroll">
               <table className="w-full min-w-[1200px]">
                 <thead className="bg-slate-50 border-b border-slate-200">
                   <tr>
@@ -845,7 +724,7 @@ export default function ContentCalendar2026() {
                       })
                       .map((post) => {
                         const style = getWorkflowStyle(post.workflow_status);
-                        const brandColor = post.project?.brand_color || "#ec4899";
+                        const brandColor = post.project?.brand_color || "#66683F";
                         return (
                           <tr 
                               key={post.id} 
@@ -876,7 +755,7 @@ export default function ContentCalendar2026() {
                                     {(post.project?.name || "?")[0]}
                                   </span>
                                 )}
-                                <span className="text-sm text-slate-700 truncate max-w-[120px] hover:text-pink-600 hover:underline">
+                                <span className="text-sm text-slate-700 truncate max-w-[120px] hover:text-brand-olive hover:underline">
                                   {post.project?.name || "Unknown"}
                                 </span>
                               </Link>
@@ -951,7 +830,7 @@ export default function ContentCalendar2026() {
                     return new Date(a.scheduled_date).getTime() - new Date(b.scheduled_date).getTime();
                   })
                   .map((post) => {
-                    const brandColor = post.project?.brand_color || "#ec4899";
+                    const brandColor = post.project?.brand_color || "#66683F";
                     const style = getWorkflowStyle(post.workflow_status);
                     return (
                       <div
@@ -988,7 +867,7 @@ export default function ContentCalendar2026() {
                           )}
                           {/* Boosted badge overlay */}
                           {post.post_type === "boosted" && (
-                            <span className="absolute top-2 right-2 px-2 py-0.5 text-[10px] font-semibold bg-purple-600 text-white rounded-full shadow">Boosted</span>
+                            <span className="absolute top-2 right-2 px-2 py-0.5 text-[10px] font-semibold bg-brand-brown text-white rounded-full">Boosted</span>
                           )}
                         </div>
                         
@@ -1028,7 +907,7 @@ export default function ContentCalendar2026() {
                               target="_blank" 
                               rel="noopener noreferrer"
                               onClick={(e) => e.stopPropagation()}
-                              className="text-xs text-purple-600 hover:underline"
+                              className="text-xs font-semibold text-brand-olive hover:underline"
                             >
                               View Asset
                             </a>
@@ -1041,11 +920,11 @@ export default function ContentCalendar2026() {
             </div>
           ) : (
             /* Calendar View */
-            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm min-w-[800px]">
+            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white min-w-[800px]">
               {/* Weekday Headers */}
-              <div className="grid grid-cols-7 border-b border-slate-100 bg-slate-50">
+              <div className="grid grid-cols-7 border-b border-slate-200 bg-white">
                 {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
-                  <div key={day} className="px-2 py-3 text-center text-xs font-semibold text-slate-500 uppercase tracking-wide">
+                  <div key={day} className="px-2 py-3 text-center text-xs font-semibold text-slate-900 uppercase tracking-wide">
                     {day}
                   </div>
                 ))}
@@ -1064,7 +943,7 @@ export default function ContentCalendar2026() {
                       key={idx}
                       className={`min-h-[140px] border-b border-r border-slate-100 p-2 transition-all ${
                         dayInfo.isCurrentMonth ? "bg-white" : "bg-slate-50/50"
-                      } ${isDragOver ? "bg-pink-50 ring-2 ring-inset ring-pink-400" : ""} ${
+                      } ${isDragOver ? "bg-brand-cream ring-2 ring-inset ring-brand-olive" : ""} ${
                         isDragging ? "cursor-copy" : ""
                       }`}
                       onDragOver={(e) => handleDragOver(e, dateKey)}
@@ -1076,7 +955,7 @@ export default function ContentCalendar2026() {
                         <span
                           className={`text-sm font-medium ${
                             isTodayDate
-                              ? "flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-r from-pink-500 to-fuchsia-600 text-white shadow-lg shadow-pink-500/30"
+                              ? "flex h-7 w-7 items-center justify-center rounded-full bg-brand-olive text-white"
                               : dayInfo.isCurrentMonth
                               ? "text-slate-700"
                               : "text-slate-400"
@@ -1093,9 +972,9 @@ export default function ContentCalendar2026() {
 
                       {/* Posts */}
                       <div className="space-y-1">
-                        {dayPosts.slice(0, 4).map((post) => {
+                        {(expandedDays.has(dateKey) ? dayPosts : dayPosts.slice(0, 4)).map((post) => {
                           const style = getWorkflowStyle(post.workflow_status);
-                          const brandColor = post.project?.brand_color || "#ec4899";
+                          const brandColor = post.project?.brand_color || "#66683F";
                           const isHovered = hoveredPost === post.id;
 
                           return (
@@ -1207,9 +1086,20 @@ export default function ContentCalendar2026() {
                           );
                         })}
                         {dayPosts.length > 4 && (
-                          <div className="text-[10px] font-medium text-slate-500 pl-1">
-                            +{dayPosts.length - 4} more
-                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setExpandedDays((current) => {
+                                const next = new Set(current);
+                                if (next.has(dateKey)) next.delete(dateKey);
+                                else next.add(dateKey);
+                                return next;
+                              })
+                            }
+                            className="pl-1 text-[11px] font-semibold text-brand-olive hover:underline"
+                          >
+                            {expandedDays.has(dateKey) ? "Show less" : `+${dayPosts.length - 4} more`}
+                          </button>
                         )}
                       </div>
                     </div>
@@ -1225,7 +1115,6 @@ export default function ContentCalendar2026() {
               Drop on a date to reschedule
             </div>
           )}
-        </div>
       </div>
 
       {/* Post Edit Modal */}

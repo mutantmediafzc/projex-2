@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { supabaseClient } from "@/lib/supabaseClient";
+import GoogleCalendarConnect, { pushToGoogleCalendar } from "@/components/GoogleCalendarConnect";
 
 type AppointmentStatus =
   | "scheduled"
@@ -66,18 +67,6 @@ const MEETING_TYPE_OPTIONS = [
   { value: "shooting", label: "Shooting Schedule" },
 ];
 
-function generateMeetCode(): string {
-  const chars = "abcdefghijklmnopqrstuvwxyz";
-  const segments = [3, 4, 3];
-  return segments.map(len => 
-    Array.from({ length: len }, () => chars[Math.floor(Math.random() * chars.length)]).join("")
-  ).join("-");
-}
-
-function generateGoogleMeetLink(): string {
-  return `https://meet.google.com/${generateMeetCode()}`;
-}
-
 // Location is now open entry - no predefined options
 
 type CalendarAppointment = {
@@ -96,6 +85,11 @@ type CalendarAppointment = {
     id: string;
     name: string | null;
   } | null;
+  calendar_owner_id?: string | null;
+  attendee_ids?: string[] | null;
+  google_meet_link?: string | null;
+  google_event_id?: string | null;
+  source?: string | null;
 };
 
 type CalendarView = "month" | "day" | "range";
@@ -450,6 +444,11 @@ export default function CalendarPage() {
   const [editError, setEditError] = useState<string | null>(null);
   const [savingEdit, setSavingEdit] = useState(false);
   const [draftMeetLink, setDraftMeetLink] = useState("");
+  const [draftCreateMeet, setDraftCreateMeet] = useState(true);
+  const [draftGuestEmails, setDraftGuestEmails] = useState("");
+  const [googleConnected, setGoogleConnected] = useState(false);
+  const [googleNotice, setGoogleNotice] = useState<string | null>(null);
+  const [refreshKey, setRefreshKey] = useState(0);
   const [editMeetLink, setEditMeetLink] = useState("");
   const [attendeeIds, setAttendeeIds] = useState<string[]>([]);
   const [attendeeSearch, setAttendeeSearch] = useState("");
@@ -477,7 +476,7 @@ export default function CalendarPage() {
         const { data, error } = await supabaseClient
           .from("appointments")
           .select(
-            "id, patient_id, provider_id, start_time, end_time, status, reason, location, patient:patients(id, first_name, last_name, email, phone), provider:providers(id, name)",
+            "id, calendar_owner_id, attendee_ids, google_meet_link, google_event_id, source, patient_id, provider_id, start_time, end_time, status, reason, location, patient:patients(id, first_name, last_name, email, phone), provider:providers(id, name)",
           )
           .neq("status", "cancelled")
           .gte("start_time", fromIso)
@@ -508,7 +507,7 @@ export default function CalendarPage() {
     return () => {
       isMounted = false;
     };
-  }, [monthStart, monthEnd]);
+  }, [monthStart, monthEnd, refreshKey]);
 
   useEffect(() => {
     let isMounted = true;
@@ -751,16 +750,28 @@ export default function CalendarPage() {
       .filter((calendar) => calendar.selected)
       .map((calendar) => calendar.name.trim().toLowerCase())
       .filter((value) => value.length > 0);
+    const selectedCalendarIds = new Set(
+      doctorCalendars.filter((calendar) => calendar.selected).map((calendar) => calendar.providerId),
+    );
     const hasAnyCalendars = doctorCalendars.length > 0;
+    // The same Google meeting can arrive from several connected calendars; show it once.
+    const seenGoogleEvents = new Set<string>();
 
     appointments.forEach((appt) => {
       if (hasAnyCalendars) {
         const doctorFromReason = getDoctorNameFromReason(appt.reason);
         const providerName = (appt.provider?.name ?? "").trim().toLowerCase();
         const doctorKey = (doctorFromReason ?? providerName).trim().toLowerCase();
-        if (!doctorKey) return;
-        if (selectedDoctorNames.length === 0) return;
-        if (!selectedDoctorNames.includes(doctorKey)) return;
+        const onSelectedStaffCalendar =
+          (appt.calendar_owner_id ? selectedCalendarIds.has(appt.calendar_owner_id) : false) ||
+          (appt.attendee_ids ?? []).some((id) => selectedCalendarIds.has(id));
+        const onSelectedNamedCalendar = Boolean(doctorKey) && selectedDoctorNames.includes(doctorKey);
+        if (!onSelectedStaffCalendar && !onSelectedNamedCalendar) return;
+      }
+
+      if (appt.google_event_id) {
+        if (seenGoogleEvents.has(appt.google_event_id)) return;
+        seenGoogleEvents.add(appt.google_event_id);
       }
 
       const key = appt.start_time ? appt.start_time.slice(0, 10) : null;
@@ -1050,6 +1061,11 @@ export default function CalendarPage() {
       const reason = bookingStatus
         ? `${baseReason}${doctorTag} [Status: ${bookingStatus}]`
         : `${baseReason}${doctorTag}`;
+      const guestEmails = draftGuestEmails
+        .split(/[\s,;]+/)
+        .map((email) => email.trim().toLowerCase())
+        .filter((email) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email));
+      const wantsGoogleMeet = bookingStatus === "online" && draftCreateMeet;
 
       const { data, error } = await supabaseClient
         .from("appointments")
@@ -1060,11 +1076,14 @@ export default function CalendarPage() {
           end_time: endIso,
           reason,
           location: draftLocation || null,
+          notes: draftDescription.trim() || null,
+          guest_emails: guestEmails,
+          google_meet_link: wantsGoogleMeet ? null : draftMeetLink.trim() || null,
           source: "manual",
           attendee_ids: attendeeIds.length > 0 ? attendeeIds : [],
         })
         .select(
-          "id, patient_id, contact_id, provider_id, start_time, end_time, status, reason, location, patient:patients(id, first_name, last_name, email, phone), contact:contacts(id, first_name, last_name, email, phone), provider:providers(id, name)",
+          "id, calendar_owner_id, attendee_ids, google_meet_link, google_event_id, source, patient_id, contact_id, provider_id, start_time, end_time, status, reason, location, patient:patients(id, first_name, last_name, email, phone), contact:contacts(id, first_name, last_name, email, phone), provider:providers(id, name)",
         )
         .single();
 
@@ -1075,6 +1094,23 @@ export default function CalendarPage() {
       }
 
       const inserted = data as unknown as CalendarAppointment;
+
+      // Put the meeting on the organiser's Google Calendar, invite everyone and add a Meet link.
+      if (googleConnected) {
+        const pushed = await pushToGoogleCalendar(inserted.id, wantsGoogleMeet);
+        if (pushed.pushed) {
+          inserted.google_meet_link = pushed.meetLink ?? inserted.google_meet_link ?? null;
+          setGoogleNotice(
+            inserted.google_meet_link
+              ? `Added to Google Calendar with invites sent. Meet link: ${inserted.google_meet_link}`
+              : "Added to Google Calendar with invites sent.",
+          );
+        } else {
+          setGoogleNotice(`Saved in Cream, but not sent to Google Calendar (${pushed.reason}).`);
+        }
+      } else if (wantsGoogleMeet || guestEmails.length > 0) {
+        setGoogleNotice("Saved in Cream. Connect your Google Calendar to send invites and create Meet links.");
+      }
 
       // Focus calendar on the booked date so the new appointment is visible
       const insertedStart = new Date(inserted.start_time);
@@ -1110,6 +1146,8 @@ export default function CalendarPage() {
       setDraftTime("");
       setDraftLocation("");
       setDraftDescription("");
+      setDraftGuestEmails("");
+      setDraftMeetLink("");
       setCreatePatientSearch("");
       setCreatePatientId(null);
       setCreatePatientName("");
@@ -1206,7 +1244,7 @@ export default function CalendarPage() {
         })
         .eq("id", editingAppointment.id)
         .select(
-          "id, patient_id, provider_id, start_time, end_time, status, reason, location, patient:patients(id, first_name, last_name, email, phone), provider:providers(id, name)",
+          "id, calendar_owner_id, attendee_ids, google_meet_link, google_event_id, source, patient_id, provider_id, start_time, end_time, status, reason, location, patient:patients(id, first_name, last_name, email, phone), provider:providers(id, name)",
         )
         .single();
 
@@ -1217,6 +1255,14 @@ export default function CalendarPage() {
       }
 
       const updated = data as unknown as CalendarAppointment;
+
+      // Keep Google in step: move or cancel the event there too.
+      if (updated.google_event_id || googleConnected) {
+        const pushed = await pushToGoogleCalendar(updated.id, false);
+        if (!pushed.pushed && pushed.reason !== "deleted" && pushed.reason !== "not_connected") {
+          setGoogleNotice(`Saved in Cream, but Google Calendar was not updated (${pushed.reason}).`);
+        }
+      }
 
       setAppointments((prev) => {
         if (updated.status === "cancelled") {
@@ -1470,6 +1516,18 @@ export default function CalendarPage() {
 
       {/* Main month view */}
       <div className="flex min-w-0 flex-1 flex-col space-y-4">
+        <GoogleCalendarConnect
+          onSynced={() => setRefreshKey((key) => key + 1)}
+          onStatusChange={setGoogleConnected}
+        />
+        {googleNotice && (
+          <div className="flex items-start justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+            <span className="break-all">{googleNotice}</span>
+            <button type="button" onClick={() => setGoogleNotice(null)} className="shrink-0 font-semibold">
+              Dismiss
+            </button>
+          </div>
+        )}
         {/* Calendar header controls */}
         <div className="flex items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3">
@@ -1972,6 +2030,16 @@ export default function CalendarPage() {
                     <option value={45}>45 minutes</option>
                   </select>
                 </div>
+                {editingAppointment?.google_meet_link && (
+                  <a
+                    href={editingAppointment.google_meet_link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-100"
+                  >
+                    Join Google Meet
+                  </a>
+                )}
                 <div className="space-y-1">
                   <p className="text-[11px] font-medium text-slate-600">Location</p>
                   <input
@@ -2188,38 +2256,39 @@ export default function CalendarPage() {
                 </div>
                 {bookingStatus === "online" && (
                   <div className="space-y-1">
-                    <div className="flex items-center justify-between">
-                      <p className="text-[11px] font-medium text-slate-600">Google Meet Link</p>
-                      <button
-                        type="button"
-                        onClick={() => setDraftMeetLink(generateGoogleMeetLink())}
-                        className="text-[10px] font-medium text-sky-600 hover:text-sky-700"
-                      >
-                        Generate Link
-                      </button>
-                    </div>
-                    <div className="flex gap-2">
+                    <label className="flex items-center gap-2 text-[11px] font-medium text-slate-600">
                       <input
-                        type="text"
+                        type="checkbox"
+                        checked={draftCreateMeet}
+                        onChange={(event) => setDraftCreateMeet(event.target.checked)}
+                        disabled={!googleConnected}
+                        className="h-3.5 w-3.5 rounded border-slate-300"
+                      />
+                      Create a Google Meet link
+                      {!googleConnected && <span className="font-normal text-slate-400">(connect Google Calendar first)</span>}
+                    </label>
+                    {(!googleConnected || !draftCreateMeet) && (
+                      <input
+                        type="url"
                         value={draftMeetLink}
                         onChange={(event) => setDraftMeetLink(event.target.value)}
-                        placeholder="https://meet.google.com/xxx-xxxx-xxx"
-                        className="flex-1 rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-1.5 text-xs text-slate-900 shadow-sm focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
+                        placeholder="Or paste a meeting link"
+                        className="w-full rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-1.5 text-xs text-slate-900 shadow-sm focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
                       />
-                      {draftMeetLink && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            navigator.clipboard.writeText(draftMeetLink);
-                          }}
-                          className="inline-flex items-center rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[10px] font-medium text-slate-600 shadow-sm hover:bg-slate-50"
-                        >
-                          Copy
-                        </button>
-                      )}
-                    </div>
+                    )}
                   </div>
                 )}
+                <div className="space-y-1">
+                  <p className="text-[11px] font-medium text-slate-600">Invite guests (emails)</p>
+                  <input
+                    type="text"
+                    value={draftGuestEmails}
+                    onChange={(event) => setDraftGuestEmails(event.target.value)}
+                    placeholder="client@company.com, someone@gmail.com"
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-1.5 text-xs text-slate-900 shadow-sm focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
+                  />
+                  <p className="text-[10px] text-slate-400">Staff picked under Members get their invite automatically.</p>
+                </div>
                 <div className="space-y-1">
                   <p className="text-[11px] font-medium text-slate-600">Location</p>
                   <input

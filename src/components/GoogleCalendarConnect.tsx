@@ -1,0 +1,168 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { supabaseClient } from "@/lib/supabaseClient";
+
+type Status = {
+  configured: boolean;
+  connected: boolean;
+  googleEmail: string | null;
+  lastSyncedAt: string | null;
+  lastSyncError: string | null;
+};
+
+const RESULT_MESSAGES: Record<string, string> = {
+  connected: "Google Calendar connected.",
+  cancelled: "Google sign-in was cancelled.",
+  invalid: "That Google sign-in link expired. Try connecting again.",
+  failed: "Could not connect Google Calendar. Try again.",
+};
+
+async function authHeaders(): Promise<Record<string, string>> {
+  const { data } = await supabaseClient.auth.getSession();
+  const token = data.session?.access_token;
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+/** Calls a Google Calendar API route with the signed-in user's token. */
+export async function googleCalendarRequest<T>(path: string, body?: unknown): Promise<T> {
+  const response = await fetch(`/api/google-calendar/${path}`, {
+    method: body === undefined && path === "status" ? "GET" : "POST",
+    headers: { "Content-Type": "application/json", ...(await authHeaders()) },
+    body: body === undefined || path === "status" ? undefined : JSON.stringify(body),
+  });
+  const data = (await response.json().catch(() => ({}))) as T & { error?: string };
+  if (!response.ok) throw new Error(data.error || "Google Calendar request failed.");
+  return data;
+}
+
+/** Sends a Cream meeting to Google. Never throws: the meeting is already saved in Cream. */
+export async function pushToGoogleCalendar(appointmentId: string, createMeet: boolean) {
+  try {
+    return await googleCalendarRequest<{ pushed: boolean; meetLink?: string | null; reason?: string }>("push", {
+      appointmentId,
+      createMeet,
+    });
+  } catch (error) {
+    return { pushed: false, reason: error instanceof Error ? error.message : "failed" };
+  }
+}
+
+type Props = {
+  /** Called after Google changes have been pulled, so the calendar can reload. */
+  onSynced: () => void;
+  onStatusChange?: (connected: boolean) => void;
+};
+
+export default function GoogleCalendarConnect({ onSynced, onStatusChange }: Props) {
+  const [status, setStatus] = useState<Status | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(() => {
+    if (typeof window === "undefined") return null;
+    const result = new URLSearchParams(window.location.search).get("google");
+    return result ? RESULT_MESSAGES[result] ?? null : null;
+  });
+  const onSyncedRef = useRef(onSynced);
+  const onStatusRef = useRef(onStatusChange);
+
+  useEffect(() => {
+    onSyncedRef.current = onSynced;
+    onStatusRef.current = onStatusChange;
+  });
+
+  const sync = useCallback(async () => {
+    setBusy(true);
+    try {
+      await googleCalendarRequest("sync", {});
+      const next = await googleCalendarRequest<Status>("status");
+      setStatus(next);
+      onSyncedRef.current();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Sync failed.");
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let mounted = true;
+    googleCalendarRequest<Status>("status")
+      .then((next) => {
+        if (!mounted) return;
+        setStatus(next);
+        onStatusRef.current?.(next.connected);
+        // Pull fresh Google events whenever the calendar is opened.
+        if (next.configured) void sync();
+      })
+      .catch(() => undefined);
+    return () => {
+      mounted = false;
+    };
+  }, [sync]);
+
+  async function connect() {
+    setBusy(true);
+    try {
+      const { url } = await googleCalendarRequest<{ url: string }>("connect", {});
+      window.location.assign(url);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not start Google sign-in.");
+      setBusy(false);
+    }
+  }
+
+  async function disconnectGoogle() {
+    if (!window.confirm("Disconnect your Google Calendar from Cream? Your Google events will stop updating here.")) return;
+    setBusy(true);
+    try {
+      await googleCalendarRequest("disconnect", {});
+      setStatus((previous) => (previous ? { ...previous, connected: false, googleEmail: null } : previous));
+      onStatusRef.current?.(false);
+      setMessage("Google Calendar disconnected.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not disconnect.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!status) return null;
+
+  return (
+    <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600">
+      <svg className="h-4 w-4 text-brand-olive" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <path d="M8 2v4M16 2v4M3 10h18" />
+        <rect x="3" y="4" width="18" height="18" rx="2" />
+      </svg>
+      {!status.configured ? (
+        <span>Google Calendar sync is not set up on the server yet.</span>
+      ) : status.connected ? (
+        <>
+          <span>
+            Google Calendar: <strong className="text-slate-900">{status.googleEmail}</strong>
+            {status.lastSyncedAt && (
+              <span className="text-slate-400">
+                {" "}· synced {new Date(status.lastSyncedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}
+              </span>
+            )}
+          </span>
+          {status.lastSyncError && <span className="text-rose-600">Last sync failed: {status.lastSyncError}</span>}
+          <button type="button" onClick={() => void sync()} disabled={busy} className="rounded-lg border border-slate-200 px-2.5 py-1 font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">
+            {busy ? "Syncing…" : "Sync now"}
+          </button>
+          <button type="button" onClick={() => void disconnectGoogle()} disabled={busy} className="rounded-lg px-2 py-1 text-slate-500 hover:text-rose-600 disabled:opacity-50">
+            Disconnect
+          </button>
+        </>
+      ) : (
+        <>
+          <span>Connect your Google Calendar to see your Google events here and send invites with Google Meet links.</span>
+          <button type="button" onClick={() => void connect()} disabled={busy} className="rounded-lg bg-brand-olive px-3 py-1 font-semibold text-brand-cream hover:opacity-90 disabled:opacity-50">
+            Connect Google Calendar
+          </button>
+        </>
+      )}
+      {message && <span className="basis-full text-slate-500">{message}</span>}
+    </div>
+  );
+}

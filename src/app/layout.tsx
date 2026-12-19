@@ -6,7 +6,6 @@ import "./globals.css";
 import RequireAuth from "@/components/RequireAuth";
 import { ShellSidebar, ShellHeader, ShellFrame } from "@/components/ShellVisibility";
 import HeaderUser from "@/components/HeaderUser";
-import HeaderMessagesButton from "@/components/HeaderMessagesButton";
 import HeaderNotificationsButton from "@/components/HeaderNotificationsButton";
 import HeaderSearch from "@/components/HeaderSearch";
 import { MessagesUnreadProvider } from "@/components/MessagesUnreadContext";
@@ -40,12 +39,12 @@ const dmMono = DM_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Projex by Mutant",
-  description: "Project management and collaboration platform",
+  title: "Cream",
+  description: "Cream by Mutant Media: CRM, production, HR and finance in one place",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "Projex",
+    title: "Cream",
   },
   formatDetection: {
     telephone: false,
@@ -99,14 +98,14 @@ export default function RootLayout({
               className="peer sr-only"
             />
             <ShellSidebar>
-              <aside className="hidden w-60 bg-white px-3 py-4 transition-all duration-200 ease-out sm:flex sm:flex-col peer-checked:sm:w-0 peer-checked:sm:px-0 peer-checked:sm:opacity-0 peer-checked:sm:pointer-events-none app-shell-sidebar relative overflow-hidden shrink-0">
-              <div className="relative mb-5 flex justify-center px-2">
+              <aside className="hidden w-52 bg-white px-2.5 py-3 transition-all duration-200 ease-out sm:flex sm:flex-col peer-checked:sm:w-14 peer-checked:sm:px-1.5 app-shell-sidebar relative overflow-hidden shrink-0">
+              <div className="cream-sidebar-logo relative mb-3 flex justify-center px-2">
                 <Image
                   src="/logos/cream-logo.png"
                   alt="Cream logo"
                   width={120}
                   height={28}
-                  className="h-8 w-auto"
+                  className="h-6 w-auto"
                 />
               </div>
               <SidebarNav />
@@ -162,7 +161,6 @@ export default function RootLayout({
                       </div>
                       <div className="flex items-center gap-1.5 sm:gap-2 text-slate-500 shrink-0">
                         <HeaderNotificationsButton />
-                        <HeaderMessagesButton />
                         <HeaderUser />
                       </div>
                     </header>

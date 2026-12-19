@@ -1,297 +1,37 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { isQaAdminEmail } from "@/lib/qaTracking";
-import BrandIcon from "@/components/BrandIcon";
+import { NAV_GROUPS, isNavLinkActive, type NavGroup } from "@/lib/navConfig";
+import NavIcon from "@/components/NavIcon";
 
-type NavItem = {
-  href: string;
-  label: string;
-  icon: React.ReactNode;
-  gradient: { from: string; to: string; hover: string; shadow: string };
-  adminOnly?: boolean;
-  qaAdminOnly?: boolean;
-};
+const COLLAPSED_STORAGE_KEY = "cream-nav-collapsed-groups";
 
-const NAV_ITEMS: NavItem[] = [
-  {
-    href: "/",
-    label: "Dashboard",
-    gradient: { from: "from-purple-100 to-violet-100", to: "from-purple-500 to-violet-500", hover: "from-purple-50 to-violet-50", shadow: "shadow-purple-500/25" },
-    icon: (
-      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M4 11.5 12 4l8 7.5" />
-        <path d="M5 10.5V20h4v-5h6v5h4v-9.5" />
-      </svg>
-    ),
-  },
-  {
-    href: "/companies",
-    label: "Companies",
-    adminOnly: true,
-    gradient: { from: "from-purple-100 to-violet-100", to: "from-purple-500 to-violet-500", hover: "from-purple-50 to-violet-50", shadow: "shadow-purple-500/25" },
-    icon: <BrandIcon name="companies" size={16} />,
-  },
-  {
-    href: "/contacts",
-    label: "Contacts",
-    adminOnly: true,
-    gradient: { from: "from-purple-100 to-violet-100", to: "from-purple-500 to-violet-500", hover: "from-purple-50 to-violet-50", shadow: "shadow-purple-500/25" },
-    icon: <BrandIcon name="contacts" size={16} />,
-  },
-  {
-    href: "/accounts",
-    label: "Accounts",
-    adminOnly: true,
-    gradient: { from: "from-purple-100 to-violet-100", to: "from-purple-500 to-violet-500", hover: "from-purple-50 to-violet-50", shadow: "shadow-purple-500/25" },
-    icon: (
-      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-        <circle cx="9" cy="7" r="4" />
-        <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
-        <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-      </svg>
-    ),
-  },
-  {
-    href: "/projects",
-    label: "Projects",
-    gradient: { from: "from-purple-100 to-violet-100", to: "from-purple-500 to-violet-500", hover: "from-purple-50 to-violet-50", shadow: "shadow-purple-500/25" },
-    icon: (
-      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
-        <path d="M12 11v6" />
-        <path d="M9 14h6" />
-      </svg>
-    ),
-  },
-  {
-    href: "/lms",
-    label: "LMS",
-    gradient: { from: "from-sky-100 to-cyan-100", to: "from-sky-500 to-cyan-500", hover: "from-sky-50 to-cyan-50", shadow: "shadow-sky-500/25" },
-    icon: <BrandIcon name="pipeline" size={16} />,
-  },
-  {
-    href: "/brand-briefing-form",
-    label: "Brand Briefing Form",
-    gradient: { from: "from-sky-100 to-cyan-100", to: "from-sky-500 to-cyan-500", hover: "from-sky-50 to-cyan-50", shadow: "shadow-sky-500/25" },
-    icon: (
-      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M14 3v4a1 1 0 0 0 1 1h4" />
-        <path d="M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2Z" />
-        <path d="M9 13h6M9 17h6M9 9h1" />
-      </svg>
-    ),
-  },
-  {
-    href: "/design-requests",
-    label: "Design Requests",
-    gradient: { from: "from-sky-100 to-cyan-100", to: "from-sky-500 to-cyan-500", hover: "from-sky-50 to-cyan-50", shadow: "shadow-sky-500/25" },
-    icon: (
-      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M12 19l7-7 3 3-7 7-3-3z" />
-        <path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z" />
-        <path d="M2 2l7.586 7.586" />
-        <circle cx="11" cy="11" r="2" />
-      </svg>
-    ),
-  },
-  {
-    href: "/social-media",
-    label: "Integrated Marketing",
-    gradient: { from: "from-purple-100 to-violet-100", to: "from-purple-500 to-violet-500", hover: "from-purple-50 to-violet-50", shadow: "shadow-purple-500/25" },
-    icon: (
-      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z" />
-      </svg>
-    ),
-  },
-  {
-    href: "/qa",
-    label: "QA Tracking",
-    qaAdminOnly: true,
-    gradient: { from: "from-emerald-100 to-teal-100", to: "from-emerald-500 to-teal-500", hover: "from-emerald-50 to-teal-50", shadow: "shadow-emerald-500/25" },
-    icon: (
-      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M9 11l3 3L22 4" />
-        <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
-      </svg>
-    ),
-  },
-  {
-    href: "/seo",
-    label: "SEO",
-    gradient: { from: "from-emerald-100 to-teal-100", to: "from-emerald-500 to-teal-500", hover: "from-emerald-50 to-teal-50", shadow: "shadow-emerald-500/25" },
-    icon: (
-      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <circle cx="11" cy="11" r="8" />
-        <path d="m21 21-4.3-4.3" />
-        <path d="M11 8v6M8 11h6" />
-      </svg>
-    ),
-  },
-  {
-    href: "/appointments",
-    label: "Calendar",
-    gradient: { from: "from-purple-100 to-violet-100", to: "from-purple-500 to-violet-500", hover: "from-purple-50 to-violet-50", shadow: "shadow-purple-500/25" },
-    icon: <BrandIcon name="meetings" size={16} />,
-  },
-  {
-    href: "/financials",
-    label: "Financials",
-    adminOnly: true,
-    gradient: { from: "from-purple-100 to-violet-100", to: "from-purple-500 to-violet-500", hover: "from-purple-50 to-violet-50", shadow: "shadow-purple-500/25" },
-    icon: (
-      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <rect x="3" y="6" width="18" height="12" rx="2" />
-        <path d="M7 10h4M7 14h2" />
-      </svg>
-    ),
-  },
-  {
-    href: "/tasks",
-    label: "Tasks",
-    gradient: { from: "from-purple-100 to-violet-100", to: "from-purple-500 to-violet-500", hover: "from-purple-50 to-violet-50", shadow: "shadow-purple-500/25" },
-    icon: <BrandIcon name="tasks" size={16} />,
-  },
-  {
-    href: "/leaves",
-    label: "Leaves",
-    gradient: { from: "from-emerald-100 to-teal-100", to: "from-emerald-500 to-teal-500", hover: "from-emerald-50 to-teal-50", shadow: "shadow-emerald-500/25" },
-    icon: (
-      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 18 2 18 2c1 5-1 10-5 12" />
-        <path d="M2 21c0-3 1.85-5.36 5.08-6.94C9.4 12.92 12.5 12 16 12" />
-      </svg>
-    ),
-  },
-  {
-    href: "/request-documents",
-    label: "Request Documents",
-    gradient: { from: "from-blue-100 to-indigo-100", to: "from-blue-500 to-indigo-500", hover: "from-blue-50 to-indigo-50", shadow: "shadow-blue-500/25" },
-    icon: (
-      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-        <path d="M14 2v6h6M8 13h8M8 17h5" />
-      </svg>
-    ),
-  },
-  {
-    href: "/motion",
-    label: "Motion",
-    gradient: { from: "from-purple-100 to-violet-100", to: "from-purple-500 to-violet-500", hover: "from-purple-50 to-violet-50", shadow: "shadow-purple-500/25" },
-    icon: (
-      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z" />
-        <path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z" />
-        <path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0" />
-        <path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5" />
-      </svg>
-    ),
-  },
-  {
-    href: "/users",
-    label: "User Management",
-    adminOnly: true,
-    gradient: { from: "from-purple-100 to-violet-100", to: "from-purple-500 to-violet-500", hover: "from-purple-50 to-violet-50", shadow: "shadow-purple-500/25" },
-    icon: (
-      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-        <circle cx="9" cy="7" r="4" />
-        <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
-        <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-      </svg>
-    ),
-  },
-  {
-    href: "/admin/scorecards",
-    label: "Scorecards",
-    adminOnly: true,
-    gradient: { from: "from-violet-100 to-purple-100", to: "from-violet-500 to-purple-500", hover: "from-violet-50 to-purple-50", shadow: "shadow-violet-500/25" },
-    icon: (
-      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M9 11l3 3L22 4"/>
-        <path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/>
-      </svg>
-    ),
-  },
-  {
-    href: "/admin/activity",
-    label: "Activity Monitor",
-    adminOnly: true,
-    gradient: { from: "from-emerald-100 to-teal-100", to: "from-emerald-500 to-teal-500", hover: "from-emerald-50 to-teal-50", shadow: "shadow-emerald-500/25" },
-    icon: (
-      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <rect x="2" y="3" width="20" height="14" rx="2" />
-        <path d="M8 21h8M12 17v4" />
-        <path d="M6 12l3-3 3 2 4-4" />
-      </svg>
-    ),
-  },
-  {
-    href: "/chat",
-    label: "Chat with Colton",
-    gradient: { from: "from-purple-100 to-violet-100", to: "from-purple-500 to-violet-500", hover: "from-purple-50 to-violet-50", shadow: "shadow-purple-500/25" },
-    icon: <BrandIcon name="messages" size={16} />,
-  },
-  {
-    href: "/danote",
-    label: "Danote",
-    gradient: { from: "from-purple-100 to-violet-100", to: "from-purple-500 to-violet-500", hover: "from-purple-50 to-violet-50", shadow: "shadow-purple-500/25" },
-    icon: (
-      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <rect x="3" y="3" width="7" height="7" rx="1" />
-        <rect x="14" y="3" width="7" height="7" rx="1" />
-        <rect x="3" y="14" width="7" height="7" rx="1" />
-        <rect x="14" y="14" width="7" height="7" rx="1" />
-      </svg>
-    ),
-  },
-  {
-    href: "/dischat",
-    label: "Dischat",
-    gradient: { from: "from-purple-100 to-violet-100", to: "from-purple-500 to-violet-500", hover: "from-purple-50 to-violet-50", shadow: "shadow-purple-500/25" },
-    icon: (
-      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
-        <path d="M8 12h.01" />
-        <path d="M12 12h.01" />
-        <path d="M16 12h.01" />
-      </svg>
-    ),
-  },
-  {
-    href: "/ws-reports",
-    label: "WS Reports",
-    gradient: { from: "from-purple-100 to-violet-100", to: "from-purple-500 to-violet-500", hover: "from-purple-50 to-violet-50", shadow: "shadow-purple-500/25" },
-    icon: (
-      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
-      </svg>
-    ),
-  },
-  {
-    href: "/brand-guidelines",
-    label: "Brand Guidelines",
-    gradient: { from: "from-purple-100 to-violet-100", to: "from-purple-500 to-violet-500", hover: "from-purple-50 to-violet-50", shadow: "shadow-purple-500/25" },
-    icon: <BrandIcon name="proposals" size={16} />,
-  },
-];
+function readCollapsedGroups(): string[] {
+  try {
+    const raw = window.localStorage.getItem(COLLAPSED_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.filter((value): value is string => typeof value === "string") : [];
+  } catch {
+    return [];
+  }
+}
 
-const NAV_GROUPS = [
-  { label: "Finance", hrefs: ["/financials", "/accounts"] },
-  { label: "Marketing and Sales", hrefs: ["/companies", "/contacts", "/lms", "/brand-briefing-form", "/design-requests", "/social-media"] },
-  { label: "Operations", hrefs: ["/projects", "/tasks", "/qa", "/seo"] },
-  { label: "HR", hrefs: ["/leaves", "/request-documents", "/users", "/admin/activity"] },
-] as const;
+function writeCollapsedGroups(ids: string[]) {
+  try {
+    window.localStorage.setItem(COLLAPSED_STORAGE_KEY, JSON.stringify(ids));
+  } catch {
+    // Storage can be unavailable (private mode); collapsing still works for this visit.
+  }
+}
 
-const GROUPED_HREFS = new Set<string>(NAV_GROUPS.flatMap((group) => group.hrefs));
-
-export default function SidebarNav() {
-  const { role, loading } = useUserRole();
+/** Groups and links the signed-in user is allowed to see. */
+export function useVisibleNavGroups() {
+  const { role, hasExpenseAccess, loading } = useUserRole();
   const isAdmin = role === "admin";
   const [isQaAdmin, setIsQaAdmin] = useState(false);
 
@@ -305,57 +45,105 @@ export default function SidebarNav() {
     };
   }, []);
 
-  // Filter nav items based on role
-  const visibleItems = NAV_ITEMS.filter(item => {
-    if (item.adminOnly && !isAdmin) return false;
-    if (item.qaAdminOnly && !isQaAdmin) return false;
-    return true;
-  });
-  const standaloneItems = visibleItems.filter((item) => !GROUPED_HREFS.has(item.href));
+  const groups: NavGroup[] = NAV_GROUPS.map((group) => ({
+    ...group,
+    items: group.items.filter((item) => {
+      if (item.adminOnly && !isAdmin) return false;
+      if (item.qaAdminOnly && !isQaAdmin) return false;
+      if (item.expenseAccessOnly && !hasExpenseAccess) return false;
+      return true;
+    }),
+  })).filter((group) => group.items.length > 0);
 
-  const renderItem = (item: NavItem) => (
-    <Link
-      key={item.href}
-      href={item.href}
-      className="group flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium text-brand-body transition-all hover:bg-brand-cream hover:text-brand-brown"
-    >
-      <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-brand-olive-tint text-brand-olive transition-all group-hover:bg-brand-olive group-hover:text-brand-cream">
-        {item.icon}
-      </span>
-      <span>{item.label}</span>
-    </Link>
+  return { groups, loading };
+}
+
+type NavListProps = {
+  variant?: "desktop" | "mobile";
+};
+
+export function NavList({ variant = "desktop" }: NavListProps) {
+  const pathname = usePathname();
+  const { groups, loading } = useVisibleNavGroups();
+  // The list renders a loading skeleton first, so reading storage here cannot cause a hydration mismatch.
+  const [collapsed, setCollapsed] = useState<string[]>(() =>
+    typeof window === "undefined" ? [] : readCollapsedGroups(),
   );
+  const isMobile = variant === "mobile";
+
+  function toggleGroup(id: string) {
+    setCollapsed((previous) => {
+      const next = previous.includes(id) ? previous.filter((value) => value !== id) : [...previous, id];
+      writeCollapsedGroups(next);
+      return next;
+    });
+  }
 
   if (loading) {
     return (
       <nav className="relative mt-1 flex-1 space-y-1 text-sm">
-        {[1, 2, 3, 4, 5].map(i => (
-          <div key={i} className="h-10 rounded-xl bg-slate-100 animate-pulse" />
+        {[1, 2, 3, 4, 5, 6].map((i) => (
+          <div key={i} className="h-7 rounded-lg bg-slate-100 animate-pulse" />
         ))}
       </nav>
     );
   }
 
   return (
-    <nav className="relative mt-1 flex-1 space-y-1 text-sm">
-      {standaloneItems[0] && renderItem(standaloneItems[0])}
-      {NAV_GROUPS.map((group) => {
-        const items = group.hrefs
-          .map((href) => visibleItems.find((item) => item.href === href))
-          .filter((item): item is NavItem => Boolean(item));
-
-        if (items.length === 0) return null;
+    <nav className="cream-nav relative mt-1 flex-1 space-y-2 overflow-y-auto text-sm" aria-label="Main">
+      {groups.map((group) => {
+        const containsActive = group.items.some((item) => isNavLinkActive(item, pathname));
+        const isOpen = containsActive || !collapsed.includes(group.id);
 
         return (
-          <section key={group.label} className="pt-3">
-            <h2 className="px-3 pb-1.5 font-label text-[10px] uppercase text-brand-olive">
-              {group.label}
-            </h2>
-            <div className="space-y-1">{items.map(renderItem)}</div>
+          <section key={group.id}>
+            <button
+              type="button"
+              onClick={() => toggleGroup(group.id)}
+              aria-expanded={isOpen}
+              className="cream-nav-group-label flex w-full items-center justify-between rounded-md px-2.5 py-1 font-label text-[10px] uppercase tracking-wide text-brand-olive hover:text-brand-brown"
+            >
+              <span>{group.label}</span>
+              <NavIcon
+                name="chevron"
+                size={12}
+                className={`transition-transform ${isOpen ? "" : "-rotate-90"}`}
+              />
+            </button>
+            <div className={`cream-nav-items mt-0.5 space-y-px ${isOpen ? "" : "hidden"}`}>
+              {group.items.map((item) => {
+                const active = isNavLinkActive(item, pathname);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    title={item.label}
+                    aria-current={active ? "page" : undefined}
+                    className={`cream-nav-link flex items-center gap-2.5 rounded-lg px-2.5 font-medium transition-colors ${
+                      isMobile ? "py-2.5 text-[14px]" : "py-1.5 text-[13px]"
+                    } ${
+                      active
+                        ? "bg-brand-olive text-brand-cream"
+                        : "text-brand-body hover:bg-brand-cream hover:text-brand-brown"
+                    }`}
+                  >
+                    <NavIcon
+                      name={item.icon}
+                      size={isMobile ? 18 : 16}
+                      className={`shrink-0 ${active ? "text-brand-cream" : "text-brand-olive"}`}
+                    />
+                    <span className="cream-nav-text truncate">{item.label}</span>
+                  </Link>
+                );
+              })}
+            </div>
           </section>
         );
       })}
-      {standaloneItems.slice(1).map(renderItem)}
     </nav>
   );
+}
+
+export default function SidebarNav() {
+  return <NavList variant="desktop" />;
 }

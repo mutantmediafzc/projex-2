@@ -112,3 +112,25 @@ export function isDropboxLink(link: string | null | undefined) {
 
 export const IMAGE_EXTENSIONS = [".jpg", ".jpeg", ".png", ".webp", ".gif", ".heic"];
 export const VIDEO_EXTENSIONS = [".mp4", ".mov", ".m4v", ".webm"];
+
+/** True when the link or file name points at a video file (not a folder or page). */
+export function isVideoFile(link: string | null | undefined) {
+  if (!link) return false;
+  let path = link;
+  try {
+    path = new URL(link).pathname;
+  } catch {
+    /* a plain file name */
+  }
+  return VIDEO_EXTENSIONS.some((ext) => path.toLowerCase().endsWith(ext));
+}
+
+/**
+ * Small, compressed version of a Dropbox image for previews (calendar cards, the post panel),
+ * served through Next's image optimiser so the full-size file is not downloaded.
+ * Other links (older uploads) are returned unchanged.
+ */
+export function assetPreviewSrc(link: string, width: 256 | 384 | 640 = 384) {
+  if (!link || !isDropboxLink(link)) return link;
+  return `/_next/image?url=${encodeURIComponent(link)}&w=${width}&q=75`;
+}

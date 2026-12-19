@@ -6,6 +6,7 @@ import PostModal from "./PostModal";
 import { PLATFORM_ICONS } from "./socialMediaUtils";
 import BoostedDownload from "./BoostedDownload";
 import FilterPopover from "@/components/FilterPopover";
+import { assetPreviewSrc } from "@/lib/dropbox";
 
 // Helper to properly encode image URLs with spaces in path
 function getImageUrl(url: string | null): string {
@@ -551,7 +552,8 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
                                 <div className="relative h-10 w-full overflow-hidden bg-slate-100">
                                   {post.image_asset_url ? (
                                     <img
-                                      src={getImageUrl(post.image_asset_url)}
+                                      src={assetPreviewSrc(getImageUrl(post.image_asset_url), 256)}
+                                      loading="lazy"
                                       alt=""
                                       draggable={false}
                                       className="h-full w-full object-cover"
@@ -658,7 +660,7 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
                   <div className="w-24 h-24 flex-shrink-0 overflow-hidden bg-slate-100 relative">
                     {post.image_asset_url ? (
                       <img 
-                        src={getImageUrl(post.image_asset_url)} 
+                        src={assetPreviewSrc(getImageUrl(post.image_asset_url), 256)} 
                         alt="" 
                         className="w-full h-full object-cover"
                         onError={(e) => {
@@ -767,7 +769,7 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
                         </div>
                       )}
                       {post.image_asset_url ? (
-                        <img src={getImageUrl(post.image_asset_url)} alt="" className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
+                        <img src={assetPreviewSrc(getImageUrl(post.image_asset_url), 640)} loading="lazy" alt="" className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
                       ) : (
                         <div className="w-full h-full flex items-center justify-center">
                           <svg className="w-12 h-12 text-slate-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">

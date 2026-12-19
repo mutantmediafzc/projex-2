@@ -15,6 +15,10 @@ const nextConfig: NextConfig = {
         hostname: "xzrqndztwcpdqaimsmam.supabase.co",
         pathname: "/storage/v1/object/public/**",
       },
+      // Creatives picked from Dropbox, shown as small previews on the calendars
+      { protocol: "https", hostname: "www.dropbox.com", pathname: "/scl/**" },
+      { protocol: "https", hostname: "www.dropbox.com", pathname: "/s/**" },
+      { protocol: "https", hostname: "**.dropboxusercontent.com" },
     ],
   },
   webpack: (config) => {

@@ -70,7 +70,6 @@ export default function ArticleCalendar({ client }: { client: ArticleClient }) {
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [dragged, setDragged] = useState<Article | null>(null);
   const [dragOver, setDragOver] = useState<string | null>(null);
-  const writers = useWriters();
 
   useEffect(() => {
     let cancelled = false;
@@ -372,7 +371,7 @@ export default function ArticleCalendar({ client }: { client: ArticleClient }) {
               Nothing {hasFilters ? "matches these filters" : "planned"} for {monthLabel(month)}.
             </div>
           ) : (
-            filtered.map((article) => <ArticleRow key={article.id} article={article} writer={writers.get(article.author_id ?? "")} onOpen={() => setEditing(article)} />)
+            filtered.map((article) => <ArticleRow key={article.id} article={article} writer={article.author ?? undefined} onOpen={() => setEditing(article)} />)
           )}
         </div>
       )}
@@ -383,7 +382,7 @@ export default function ArticleCalendar({ client }: { client: ArticleClient }) {
             No date yet <span className="font-normal normal-case tracking-normal text-slate-500">{unscheduled.length}</span>
           </p>
           {unscheduled.map((article) => (
-            <ArticleRow key={article.id} article={article} writer={writers.get(article.author_id ?? "")} onOpen={() => setEditing(article)} />
+            <ArticleRow key={article.id} article={article} writer={article.author ?? undefined} onOpen={() => setEditing(article)} />
           ))}
         </div>
       )}
@@ -432,22 +431,4 @@ function ArticleRow({ article, writer, onOpen }: { article: Article; writer?: st
       </div>
     </button>
   );
-}
-
-/** Active users by id, for showing writer names. */
-export function useWriters() {
-  const [map, setMap] = useState<Map<string, string>>(new Map());
-  useEffect(() => {
-    let cancelled = false;
-    supabaseClient
-      .from("users")
-      .select("id, full_name")
-      .then(({ data }) => {
-        if (!cancelled) setMap(new Map((data ?? []).map((user) => [user.id as string, (user.full_name as string) || ""])));
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-  return map;
 }

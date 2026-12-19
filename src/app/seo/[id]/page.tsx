@@ -96,7 +96,7 @@ const SEO_TEAM: RoleGroup[] = [
   { title: "SEO & content", keys: ["website_blogs_specialist_ids", "content_creator_ids"] },
 ];
 const SEO_ROLE_TEXT = {
-  website_blogs_specialist_ids: { label: "SEO & GEO", description: "Owns keywords, on-page SEO and GEO" },
+  website_blogs_specialist_ids: { label: "Technical SEO & GEO", description: "Owns keywords, technical and on-page SEO, and GEO" },
   content_creator_ids: { label: "Content Writing", description: "Writes the articles and press releases" },
 };
 
@@ -429,7 +429,7 @@ export default function SeoClientPage({ params }: { params: Promise<{ id: string
           </div>
         )}
         {activeTab === "quarterly" && <SeoReports projectId={project.id} />}
-        {activeTab === "client" && <ClientAccess projectId={project.id} projectName={project.name} />}
+        {activeTab === "client" && <ClientAccess projectId={project.id} projectName={project.name} viewPath="/seo/view" itemNoun="article" />}
       </div>
 
       {/* Delete Confirmation Modal */}

@@ -10,7 +10,6 @@ import {
 } from "react";
 import LMSTaskEditModal from "@/components/LMSTaskEditModal";
 import { supabaseClient } from "@/lib/supabaseClient";
-import BrandIcon from "@/components/BrandIcon";
 import { PIPELINE_STAGES, type PipelineStageKey } from "@/lib/brandTheme";
 
 const COLUMNS = [
@@ -222,77 +221,18 @@ function relativeDue(date: string | null) {
   return `${Math.abs(days)} days overdue`;
 }
 
-function TaskRows({
-  tasks,
-  onEdit,
-  onComplete,
-}: {
-  tasks: LeadTask[];
-  onEdit: (id: string) => void;
-  onComplete: (task: LeadTask) => void;
-}) {
-  const activeTasks = tasks.filter((task) => task.status !== "completed");
-  if (!activeTasks.length) return null;
-  return (
-    <div className="mt-3 space-y-1 border-t border-slate-100 pt-2">
-      {activeTasks.map((task) => (
-        <div key={task.id} className="rounded-md px-1 py-1.5 text-[11px] text-slate-600 hover:bg-slate-50">
-          <div className="flex items-center gap-2">
-            <span className="text-slate-700">◷</span>
-            <span className="min-w-0 flex-1 truncate">
-              {taskLabels[task.type] || task.type}
-            </span>
-            <span className="shrink-0 text-slate-400">
-              {relativeDue(task.activity_date)}
-            </span>
-            <button
-              type="button"
-              title="Set as complete"
-              aria-label="Set task as complete"
-              onClick={(event) => {
-                event.stopPropagation();
-                onComplete(task);
-              }}
-              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-emerald-600 hover:bg-emerald-50 hover:text-emerald-700"
-            >
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                className="h-3.5 w-3.5"
-              >
-                <path strokeLinecap="round" strokeLinejoin="round" d="m5 12 4 4L19 6" />
-              </svg>
-            </button>
-            <button
-              type="button"
-              title="Edit task"
-              aria-label="Edit task"
-              onClick={(event) => {
-                event.stopPropagation();
-                onEdit(task.id);
-              }}
-              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-700"
-            >
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                className="h-3.5 w-3.5"
-              >
-                <path strokeLinecap="round" strokeLinejoin="round" d="M12 20h9" />
-                <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z" />
-              </svg>
-            </button>
-          </div>
-        </div>
-      ))}
-    </div>
-  );
+function isOverdue(date: string | null) {
+  if (!date) return false;
+  const due = new Date(date);
+  if (Number.isNaN(due.getTime())) return false;
+  const today = new Date();
+  return Date.UTC(due.getFullYear(), due.getMonth(), due.getDate()) < Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+}
+
+function ownerName(users: CRMUser[], id: string | null) {
+  if (!id) return null;
+  const user = users.find((item) => item.id === id);
+  return user ? user.full_name || user.email : null;
 }
 
 export default function LMSPage() {
@@ -311,6 +251,13 @@ export default function LMSPage() {
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [assigneeFilter, setAssigneeFilter] = useState("all");
   const [sourceFilter, setSourceFilter] = useState("all");
+  const [pipelineFilter, setPipelineFilter] = useState("all");
+  const [pipelineMenuOpen, setPipelineMenuOpen] = useState(false);
+  const [filterMenuOpen, setFilterMenuOpen] = useState(false);
+  const [overdueOnly, setOverdueOnly] = useState(false);
+  const [boardView, setBoardView] = useState<"cards" | "list">("cards");
+  const [sortBy, setSortBy] = useState<"newest" | "oldest" | "amount" | "close_date" | "name">("newest");
+  const [dealSearch, setDealSearch] = useState("");
   const [createLeadOpen, setCreateLeadOpen] = useState(false);
   const [createLeadSaving, setCreateLeadSaving] = useState(false);
   const [createLeadError, setCreateLeadError] = useState("");
@@ -361,7 +308,7 @@ export default function LMSPage() {
   const loadLeads = useCallback(async () => {
     const response = await authFetch("/api/lms");
     const result = await response.json();
-    if (!response.ok) throw new Error(result.error || "Unable to load leads.");
+    if (!response.ok) throw new Error(result.error || "Unable to load deals.");
     const normalized = result.leads.map((lead: Lead) => ({
       ...lead,
       contact: getContact(lead),
@@ -383,23 +330,56 @@ export default function LMSPage() {
     loadLeads()
       .catch((reason) =>
         setError(
-          reason instanceof Error ? reason.message : "Unable to load leads.",
+          reason instanceof Error ? reason.message : "Unable to load deals.",
         ),
       )
       .finally(() => setLoading(false));
   }, [loadLeads]);
-  const filteredLeads = useMemo(
-    () =>
-      leads.filter(
-        (lead) =>
-          (assigneeFilter === "all" ||
-            (assigneeFilter === "unassigned"
-              ? !lead.assigned_user_id
-              : lead.assigned_user_id === assigneeFilter)) &&
-          (sourceFilter === "all" || lead.form_slug === sourceFilter),
-      ),
-    [assigneeFilter, leads, sourceFilter],
-  );
+  const filteredLeads = useMemo(() => {
+    const term = dealSearch.trim().toLowerCase();
+    const rows = leads.filter(
+      (lead) =>
+        (assigneeFilter === "all" ||
+          (assigneeFilter === "unassigned"
+            ? !lead.assigned_user_id
+            : lead.assigned_user_id === assigneeFilter)) &&
+        (sourceFilter === "all" || lead.form_slug === sourceFilter) &&
+        (pipelineFilter === "all" || pipelineLabel(lead) === pipelineFilter) &&
+        (!overdueOnly || lead.tasks.some((task) => task.status !== "completed" && isOverdue(task.activity_date))) &&
+        (!term ||
+          [leadName(lead), lead.email, lead.website, lead.contact?.name]
+            .filter(Boolean)
+            .some((value) => String(value).toLowerCase().includes(term))),
+    );
+    const byDate = (lead: Lead) => new Date(lead.created_at).getTime() || 0;
+    return rows.sort((a, b) => {
+      switch (sortBy) {
+        case "oldest":
+          return byDate(a) - byDate(b);
+        case "amount":
+          return Number(b.amount || 0) - Number(a.amount || 0);
+        case "close_date":
+          return (a.close_date ? new Date(a.close_date).getTime() : Infinity) - (b.close_date ? new Date(b.close_date).getTime() : Infinity);
+        case "name":
+          return leadName(a).localeCompare(leadName(b), undefined, { sensitivity: "base" });
+        default:
+          return byDate(b) - byDate(a);
+      }
+    });
+  }, [assigneeFilter, dealSearch, leads, overdueOnly, pipelineFilter, sortBy, sourceFilter]);
+  const ownerTabs = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const lead of leads) {
+      if (pipelineFilter !== "all" && pipelineLabel(lead) !== pipelineFilter) continue;
+      const key = lead.assigned_user_id || "unassigned";
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    const named = users
+      .filter((user) => counts.has(user.id))
+      .map((user) => ({ id: user.id, label: (user.full_name || user.email).split(" ")[0], count: counts.get(user.id) ?? 0 }))
+      .sort((a, b) => b.count - a.count);
+    return counts.has("unassigned") ? [...named, { id: "unassigned", label: "Unassigned", count: counts.get("unassigned") ?? 0 }] : named;
+  }, [leads, pipelineFilter, users]);
   const sourceOptions = useMemo(
     () =>
       Array.from(new Set(leads.map((lead) => lead.form_slug))).sort((a, b) =>
@@ -454,7 +434,7 @@ export default function LMSPage() {
         body: JSON.stringify({ id, status }),
       });
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Unable to move lead.");
+      if (!response.ok) throw new Error(result.error || "Unable to move deal.");
       if (result.history) {
         setLeads((items) =>
           items.map((lead) =>
@@ -479,7 +459,7 @@ export default function LMSPage() {
       setLeads(previous);
       setSelected((lead) => (lead?.id === id ? previousSelected : lead));
       setError(
-        reason instanceof Error ? reason.message : "Unable to move lead.",
+        reason instanceof Error ? reason.message : "Unable to move deal.",
       );
     }
   }
@@ -505,7 +485,7 @@ export default function LMSPage() {
       });
       const result = await response.json();
       if (!response.ok)
-        throw new Error(result.error || "Unable to assign lead.");
+        throw new Error(result.error || "Unable to assign deal.");
       if (result.history) {
         setLeads((items) =>
           items.map((item) =>
@@ -536,7 +516,7 @@ export default function LMSPage() {
         item?.id === lead.id ? { ...item, assigned_user_id: previous } : item,
       );
       setError(
-        reason instanceof Error ? reason.message : "Unable to assign lead.",
+        reason instanceof Error ? reason.message : "Unable to assign deal.",
       );
     }
   }
@@ -703,7 +683,7 @@ export default function LMSPage() {
       });
       const result = await response.json();
       if (!response.ok)
-        throw new Error(result.error || "Unable to create lead.");
+        throw new Error(result.error || "Unable to create deal.");
       setCreateLeadOpen(false);
       setNewLeadName("");
       setNewContactId("");
@@ -721,7 +701,7 @@ export default function LMSPage() {
       await loadLeads();
     } catch (reason) {
       setCreateLeadError(
-        reason instanceof Error ? reason.message : "Unable to create lead.",
+        reason instanceof Error ? reason.message : "Unable to create deal.",
       );
     } finally {
       setCreateLeadSaving(false);
@@ -729,75 +709,163 @@ export default function LMSPage() {
   }
 
   return (
-    <main className="min-h-full bg-slate-50 px-5 py-6 sm:px-8">
-      <div className="mb-6 space-y-4">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-violet-600">
-              Lead Management System
-            </p>
-            <h1 className="mt-1 text-2xl font-bold text-slate-900">
-              Campaign Leads
+    <main className="min-h-full">
+      <div className="mb-4 space-y-4">
+        {/* Title: pipeline + create */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="relative flex items-baseline gap-3">
+            <h1 className="text-2xl font-semibold text-slate-900">
+              {pipelineFilter === "all" ? "All pipelines" : pipelineFilter}
             </h1>
-            <p className="mt-1 text-sm text-slate-500">
-              Drag a lead to update its pipeline stage.
-            </p>
-          </div>
-          <div className="flex items-center gap-3">
             <button
               type="button"
-              onClick={() => {
-                setCreateLeadError("");
-                setCreateLeadOpen(true);
-              }}
-              className="rounded-xl bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-violet-700"
+              onClick={() => setPipelineMenuOpen((open) => !open)}
+              className="text-sm font-semibold text-brand-olive hover:underline"
             >
-              + Create lead
+              Change ▾
             </button>
-            <div className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm text-slate-600 shadow-sm">
-              <strong className="text-slate-900">{filteredLeads.length}</strong>
-              {filteredLeads.length !== leads.length
-                ? ` of ${leads.length}`
-                : ""}{" "}
-              total leads
+            {pipelineMenuOpen && (
+              <div className="absolute left-0 top-10 z-30 w-64 rounded-xl border border-slate-200 bg-white p-1 shadow-lg">
+                {["all", ...pipelineOptions].map((pipeline) => (
+                  <button
+                    key={pipeline}
+                    type="button"
+                    onClick={() => {
+                      setPipelineFilter(pipeline);
+                      setPipelineMenuOpen(false);
+                    }}
+                    className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50"
+                  >
+                    {pipeline === "all" ? "All pipelines" : pipeline}
+                    <span className="text-xs text-slate-400">
+                      {pipeline === "all" ? leads.length : leads.filter((lead) => pipelineLabel(lead) === pipeline).length}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setCreateLeadError("");
+              if (pipelineFilter !== "all") setNewPipeline(pipelineFilter);
+              setCreateLeadOpen(true);
+            }}
+            className="rounded-full bg-brand-brown px-5 py-2 text-sm font-semibold text-white hover:opacity-90"
+          >
+            Create a deal
+          </button>
+        </div>
+
+        {/* Owner tabs */}
+        <div className="flex gap-1 overflow-x-auto border-b border-slate-200">
+          {[{ id: "all", label: "All deals", count: pipelineFilter === "all" ? leads.length : leads.filter((lead) => pipelineLabel(lead) === pipelineFilter).length }, ...ownerTabs].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setAssigneeFilter(tab.id)}
+              className={`-mb-px shrink-0 border-b-2 px-3 py-2 text-sm font-medium ${
+                assigneeFilter === tab.id ? "border-brand-olive text-brand-olive" : "border-transparent text-slate-500 hover:text-slate-800"
+              }`}
+            >
+              {tab.label} <span className="text-slate-400">{tab.count}</span>
+            </button>
+          ))}
+        </div>
+
+        {/* Toolbar */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="flex rounded-lg bg-slate-100 p-1">
+              {(["cards", "list"] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => setBoardView(mode)}
+                  className={`rounded-md px-3 py-1 text-sm font-medium ${boardView === mode ? "bg-white text-brand-brown shadow-sm" : "text-slate-500 hover:text-slate-800"}`}
+                >
+                  {mode === "cards" ? "Cards" : "List"}
+                </button>
+              ))}
+            </div>
+            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-sm font-medium text-slate-700">
+              {filteredLeads.length.toLocaleString("en-GB")} {filteredLeads.length === 1 ? "deal" : "deals"}
+            </span>
+            {(sourceFilter !== "all" || overdueOnly) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSourceFilter("all");
+                  setOverdueOnly(false);
+                }}
+                className="text-sm text-slate-500 hover:underline"
+              >
+                Clear filters
+              </button>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="flex items-center gap-1.5 text-sm font-semibold text-brand-olive">
+              Sort
+              <select
+                value={sortBy}
+                onChange={(event) => setSortBy(event.target.value as typeof sortBy)}
+                className="h-9 rounded-lg border border-slate-300 bg-white px-2 text-sm font-normal text-slate-900"
+              >
+                <option value="newest">Newest first</option>
+                <option value="oldest">Oldest first</option>
+                <option value="amount">Highest amount</option>
+                <option value="close_date">Close date</option>
+                <option value="name">Deal name</option>
+              </select>
+            </label>
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setFilterMenuOpen((open) => !open)}
+                className="text-sm font-semibold text-brand-olive hover:underline"
+              >
+                Filter{sourceFilter !== "all" || overdueOnly ? " •" : ""}
+              </button>
+              {filterMenuOpen && (
+                <div className="absolute right-0 top-7 z-30 w-72 space-y-3 rounded-xl border border-slate-200 bg-white p-3 shadow-lg">
+                  <label className="block text-xs font-semibold text-slate-600">
+                    Source
+                    <select
+                      value={sourceFilter}
+                      onChange={(event) => setSourceFilter(event.target.value)}
+                      className="mt-1 h-9 w-full rounded-lg border border-slate-300 bg-white px-2 text-sm font-normal text-slate-900"
+                    >
+                      <option value="all">All sources</option>
+                      {sourceOptions.map((source) => (
+                        <option key={source} value={source}>
+                          {sourceLabel(source)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="flex items-center gap-2 text-sm text-slate-700">
+                    <input type="checkbox" checked={overdueOnly} onChange={(event) => setOverdueOnly(event.target.checked)} className="h-4 w-4 rounded border-slate-300" />
+                    Only deals with an overdue task
+                  </label>
+                </div>
+              )}
+            </div>
+            <div className="relative">
+              <svg className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+                <circle cx="11" cy="11" r="8" />
+                <path d="m21 21-4.35-4.35" />
+              </svg>
+              <input
+                type="search"
+                value={dealSearch}
+                onChange={(event) => setDealSearch(event.target.value)}
+                placeholder="Deal name"
+                className="h-9 w-56 rounded-lg border border-slate-300 bg-white pl-9 pr-3 text-sm text-slate-900 placeholder-slate-400 focus:border-brand-olive focus:outline-none"
+              />
             </div>
           </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
-          <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-            Filter leads
-          </span>
-          <label className="text-xs font-medium text-slate-600">
-            Assigned
-            <select
-              value={assigneeFilter}
-              onChange={(event) => setAssigneeFilter(event.target.value)}
-              className="ml-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs"
-            >
-              <option value="all">Everyone</option>
-              <option value="unassigned">Unassigned</option>
-              {users.map((user) => (
-                <option key={user.id} value={user.id}>
-                  {user.full_name || user.email}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="text-xs font-medium text-slate-600">
-            Source
-            <select
-              value={sourceFilter}
-              onChange={(event) => setSourceFilter(event.target.value)}
-              className="ml-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs"
-            >
-              <option value="all">All sources</option>
-              {sourceOptions.map((source) => (
-                <option key={source} value={source}>
-                  {sourceLabel(source)}
-                </option>
-              ))}
-            </select>
-          </label>
         </div>
       </div>
       {error && (
@@ -807,7 +875,72 @@ export default function LMSPage() {
       )}
       {loading ? (
         <div className="py-20 text-center text-sm text-slate-500">
-          Loading leads…
+          Loading deals…
+        </div>
+      ) : boardView === "list" ? (
+        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+          <div className="overflow-x-auto">
+            <table className="w-full border-separate border-spacing-0 text-sm">
+              <thead>
+                <tr className="text-left">
+                  {["Deal", "Stage", "Contact", "Amount", "Owner", "Next task", "Close date", "Source", "Created"].map((heading, index) => (
+                    <th
+                      key={heading}
+                      className={`whitespace-nowrap border-b border-slate-200 bg-white px-4 py-3 font-semibold text-slate-900 ${index === 0 ? "sticky left-0 z-10 min-w-[240px] border-r" : ""}`}
+                    >
+                      {heading}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {filteredLeads.length === 0 ? (
+                  <tr>
+                    <td colSpan={9} className="px-4 py-12 text-center text-slate-500">
+                      No deals match. Try another tab, filter or search.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredLeads.map((lead) => {
+                    const nextTask = lead.tasks.filter((task) => task.status !== "completed").sort((x, y) => (x.activity_date ?? "9").localeCompare(y.activity_date ?? "9"))[0];
+                    return (
+                      <tr
+                        key={lead.id}
+                        onClick={() => {
+                          setSelected(lead);
+                          setActiveTab("details");
+                          setAnswersExpanded(false);
+                        }}
+                        className="group cursor-pointer hover:bg-slate-50"
+                      >
+                        <td className="sticky left-0 z-10 border-b border-r border-slate-200 bg-white px-4 py-3 font-medium text-slate-900 group-hover:bg-slate-50">
+                          <span className="underline decoration-slate-300 underline-offset-2">{leadName(lead)}</span>
+                        </td>
+                        <td className="whitespace-nowrap border-b border-slate-100 px-4 py-3 text-slate-700">{statusLabel(lead.lead_status)}</td>
+                        <td className="whitespace-nowrap border-b border-slate-100 px-4 py-3 text-slate-700">{lead.contact?.name || <span className="text-slate-400">--</span>}</td>
+                        <td className="whitespace-nowrap border-b border-slate-100 px-4 py-3 text-slate-700">{formatAmount(Number(lead.amount || 0))}</td>
+                        <td className="whitespace-nowrap border-b border-slate-100 px-4 py-3 text-slate-700">{ownerName(users, lead.assigned_user_id) || <span className="text-slate-400">Unassigned</span>}</td>
+                        <td className="whitespace-nowrap border-b border-slate-100 px-4 py-3">
+                          {nextTask ? (
+                            <span className={isOverdue(nextTask.activity_date) ? "text-orange-600" : "text-slate-700"}>
+                              {taskLabels[nextTask.type] || nextTask.type} · {relativeDue(nextTask.activity_date)}
+                            </span>
+                          ) : (
+                            <span className="text-slate-400">--</span>
+                          )}
+                        </td>
+                        <td className="whitespace-nowrap border-b border-slate-100 px-4 py-3 text-slate-700">
+                          {lead.close_date ? new Date(lead.close_date).toLocaleDateString("en-GB") : <span className="text-slate-400">--</span>}
+                        </td>
+                        <td className="whitespace-nowrap border-b border-slate-100 px-4 py-3 text-slate-700">{sourceLabel(lead.form_slug)}</td>
+                        <td className="whitespace-nowrap border-b border-slate-100 px-4 py-3 text-slate-500">{new Date(lead.created_at).toLocaleDateString("en-GB")}</td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
       ) : (
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
@@ -815,143 +948,168 @@ export default function LMSPage() {
             ref={boardHeaderRef}
             onScroll={(event) => {
               if (boardBodyRef.current) {
-                boardBodyRef.current.scrollLeft =
-                  event.currentTarget.scrollLeft;
+                boardBodyRef.current.scrollLeft = event.currentTarget.scrollLeft;
               }
             }}
             className="overflow-x-auto"
           >
             <div className="flex min-w-max">
               {COLUMNS.map(([status, label]) => (
-                <header
-                  key={status}
-                  className="flex w-72 shrink-0 items-start justify-between border-r border-t-4 border-slate-200 bg-white px-4 py-3 last:border-r-0"
-                  style={{ borderTopColor: PIPELINE_STAGES[COLUMN_STAGE[status]].background }}
-                >
-                  <div>
-                    <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-700">
+                <header key={status} className="w-72 shrink-0 border-r border-slate-200 bg-white px-4 py-3 last:border-r-0">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="flex min-w-0 items-center gap-2 text-sm font-semibold text-slate-900">
                       <span
-                        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full"
-                        style={{
-                          backgroundColor: PIPELINE_STAGES[COLUMN_STAGE[status]].background,
-                          color: PIPELINE_STAGES[COLUMN_STAGE[status]].text,
-                        }}
-                      >
-                        <BrandIcon
-                          name={PIPELINE_STAGES[COLUMN_STAGE[status]].icon}
-                          size={14}
-                        />
-                      </span>
-                      {label}
+                        className="h-2 w-2 shrink-0 rounded-full"
+                        style={{ backgroundColor: PIPELINE_STAGES[COLUMN_STAGE[status]].background }}
+                      />
+                      <span className="truncate">{label}</span>
                     </h2>
-                    <p className="mt-1 text-[11px] text-slate-500">
-                      Total amount{" "}
-                      <span className="font-semibold text-slate-700">
-                        {formatAmount(
-                          grouped[status].reduce(
-                            (total, lead) => total + Number(lead.amount || 0),
-                            0,
-                          ),
-                        )}
-                      </span>
-                    </p>
+                    <span className="text-sm text-slate-500">{grouped[status].length}</span>
                   </div>
-                  <span className="text-xs font-semibold text-slate-500">
-                    {grouped[status].length}
-                  </span>
+                  <div className="mt-1.5 flex items-center justify-between text-xs text-slate-500">
+                    <span>Est. revenue</span>
+                    <span className="font-medium text-slate-700">
+                      {formatAmount(grouped[status].reduce((total, lead) => total + Number(lead.amount || 0), 0))}
+                    </span>
+                  </div>
                 </header>
               ))}
             </div>
           </div>
-          <div
-            ref={boardBodyRef}
-            className="overflow-x-hidden"
-            aria-label="Campaign lead columns"
-          >
+          <div ref={boardBodyRef} className="overflow-x-hidden border-t border-slate-200" aria-label="Deal stages">
             <div className="flex min-w-max items-stretch">
               {COLUMNS.map(([status, label]) => (
                 <section
                   key={status}
                   aria-label={label}
-                  className="w-72 shrink-0 border-r border-slate-200 bg-slate-50/70 p-3 last:border-r-0"
+                  className="w-72 shrink-0 border-r border-slate-200 bg-slate-50/80 p-3 last:border-r-0"
                   onDragOver={(event) => event.preventDefault()}
                   onDrop={() => draggedId && moveLead(draggedId, status)}
                 >
                   <div className="min-h-32 space-y-3">
-                    {grouped[status].map((lead) => (
-                      <div
-                        key={lead.id}
-                        role="button"
-                        tabIndex={0}
-                        draggable
-                        onDragStart={() => setDraggedId(lead.id)}
-                        onClick={() => {
-                          setSelected(lead);
-                          setActiveTab("details");
-                          setAnswersExpanded(false);
-                        }}
-                        onKeyDown={(event) => {
-                          if (event.key === "Enter" || event.key === " ") {
-                            event.preventDefault();
-                            setSelected(lead);
-                            setActiveTab("details");
-                            setAnswersExpanded(false);
-                          }
-                        }}
-                        className="block w-full cursor-grab rounded-xl border border-slate-200 bg-white p-4 text-left shadow-sm hover:border-violet-200"
-                      >
-                        <div className="mb-2 flex items-start justify-between gap-2">
-                          <span className="font-semibold text-slate-900">
-                            {leadName(lead)}
-                          </span>
-                          <span
-                            title={lead.form_slug}
-                            className="font-label inline-flex max-w-28 items-center gap-1 rounded-full border border-brand-brown px-2 py-0.5 text-[10px] uppercase text-brand-brown"
-                          >
-                            {/^mm\d+-/i.test(lead.form_slug) && (
-                              <BrandIcon
-                                name="source-campaign"
-                                size={12}
-                                className="shrink-0"
-                              />
+                    {grouped[status].map((lead) => {
+                      const openTasks = lead.tasks
+                        .filter((task) => task.status !== "completed")
+                        .sort((x, y) => (x.activity_date ?? "9").localeCompare(y.activity_date ?? "9"));
+                      const nextTask = openTasks[0];
+                      const owner = ownerName(users, lead.assigned_user_id);
+                      const openDeal = () => {
+                        setSelected(lead);
+                        setActiveTab("details");
+                        setAnswersExpanded(false);
+                      };
+                      return (
+                        <div
+                          key={lead.id}
+                          role="button"
+                          tabIndex={0}
+                          draggable
+                          onDragStart={() => setDraggedId(lead.id)}
+                          onClick={openDeal}
+                          onKeyDown={(event) => {
+                            if (event.key === "Enter" || event.key === " ") {
+                              event.preventDefault();
+                              openDeal();
+                            }
+                          }}
+                          className="block w-full cursor-grab overflow-hidden rounded-xl border border-slate-200 bg-white text-left shadow-sm transition-colors hover:border-brand-olive/50"
+                        >
+                          <div className="space-y-1.5 p-3.5">
+                            <div className="flex items-start justify-between gap-2">
+                              <span className="text-sm font-medium leading-snug text-slate-900">{leadName(lead)}</span>
+                              <span
+                                title={lead.form_slug}
+                                className="inline-flex max-w-24 shrink-0 items-center rounded-full border border-brand-hairline px-1.5 py-0.5 text-[10px] font-medium uppercase text-brand-muted"
+                              >
+                                <span className="truncate">{sourceLabel(lead.form_slug)}</span>
+                              </span>
+                            </div>
+                            {lead.contact?.name && (
+                              <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-brand-olive-tint/70 px-2 py-0.5 text-xs text-brand-brown">
+                                <svg className="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden>
+                                  <circle cx="12" cy="12" r="10" />
+                                  <circle cx="12" cy="10" r="3" />
+                                  <path d="M6.2 18.4a7 7 0 0 1 11.6 0" />
+                                </svg>
+                                <span className="truncate">{lead.contact.name}</span>
+                              </span>
                             )}
-                            <span className="truncate">
-                              {sourceLabel(lead.form_slug)}
-                            </span>
-                          </span>
+                            <p className="text-xs text-slate-600">{formatAmount(Number(lead.amount || 0))}</p>
+                            {owner && <p className="truncate text-xs text-slate-500">{owner}</p>}
+                            {lead.close_date && (
+                              <p className="text-xs text-slate-400">Close date: {new Date(lead.close_date).toLocaleDateString("en-GB")}</p>
+                            )}
+                          </div>
+                          <div className="border-t border-slate-100 px-3.5 py-2">
+                            {nextTask ? (
+                              <div className="flex items-center gap-2 text-xs">
+                                {isOverdue(nextTask.activity_date) ? (
+                                  <svg className="h-4 w-4 shrink-0 text-orange-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+                                    <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" />
+                                    <path d="M12 9v4M12 17h.01" />
+                                  </svg>
+                                ) : (
+                                  <svg className="h-4 w-4 shrink-0 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+                                    <circle cx="12" cy="12" r="9" />
+                                    <path d="M12 7v5l3 2" />
+                                  </svg>
+                                )}
+                                <span className="min-w-0 flex-1 truncate font-medium text-slate-700">{taskLabels[nextTask.type] || nextTask.type}</span>
+                                <span className={isOverdue(nextTask.activity_date) ? "shrink-0 text-orange-600" : "shrink-0 text-slate-400"}>
+                                  {relativeDue(nextTask.activity_date)}
+                                </span>
+                                <button
+                                  type="button"
+                                  title="Mark as done"
+                                  aria-label="Mark task as done"
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    void completeTask(nextTask);
+                                  }}
+                                  className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-emerald-600 hover:bg-emerald-50"
+                                >
+                                  <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="m5 12 4 4L19 6" />
+                                  </svg>
+                                </button>
+                                <button
+                                  type="button"
+                                  title="Edit task"
+                                  aria-label="Edit task"
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    setTaskDetailId(nextTask.id);
+                                  }}
+                                  className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100"
+                                >
+                                  <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 20h9" />
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z" />
+                                  </svg>
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  setSelected(lead);
+                                  setActiveTab("tasks");
+                                  setAnswersExpanded(false);
+                                  setTaskFormOpen(true);
+                                }}
+                                className="w-full py-0.5 text-center text-xs font-semibold text-brand-olive hover:underline"
+                              >
+                                Choose action ▾
+                              </button>
+                            )}
+                            {openTasks.length > 1 && (
+                              <p className="mt-1 text-[11px] text-slate-400">+{openTasks.length - 1} more open task{openTasks.length > 2 ? "s" : ""}</p>
+                            )}
+                          </div>
                         </div>
-                        <p className="truncate text-xs text-slate-500">
-                          {lead.email}
-                        </p>
-                        <p className="truncate text-xs text-slate-500">
-                          {lead.website}
-                        </p>
-                        {lead.amount > 0 && (
-                          <p className="mt-2 text-xs font-semibold text-slate-700">
-                            AED {Number(lead.amount).toLocaleString()}
-                          </p>
-                        )}
-                        <TaskRows
-                          tasks={lead.tasks}
-                          onEdit={setTaskDetailId}
-                          onComplete={completeTask}
-                        />
-                        {lead.assigned_user_id && (
-                          <p className="mt-2 truncate text-[11px] font-medium text-violet-600">
-                            Assigned to{" "}
-                            {users.find(
-                              (user) => user.id === lead.assigned_user_id,
-                            )?.full_name ||
-                              users.find(
-                                (user) => user.id === lead.assigned_user_id,
-                              )?.email}
-                          </p>
-                        )}
-                        <p className="mt-3 text-[11px] text-slate-400">
-                          {new Date(lead.created_at).toLocaleDateString()}
-                        </p>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </section>
               ))}
@@ -972,17 +1130,17 @@ export default function LMSPage() {
             aria-labelledby="create-lead-title"
             className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
           >
-            <div className="flex shrink-0 items-center justify-between bg-gradient-to-r from-lime-200 to-emerald-200 px-7 py-5">
+            <div className="flex shrink-0 items-center justify-between bg-gradient-to-r from-brand-olive-tint to-brand-sand px-7 py-5">
               <h2
                 id="create-lead-title"
                 className="text-xl font-bold text-slate-900"
               >
-                Create a lead
+                Create a deal
               </h2>
               <button
                 type="button"
                 onClick={() => setCreateLeadOpen(false)}
-                aria-label="Close create lead form"
+                aria-label="Close create deal form"
                 className="text-2xl text-slate-600 hover:text-slate-900"
               >
                 ×
@@ -994,7 +1152,7 @@ export default function LMSPage() {
             >
               <div className="flex-1 space-y-4 overflow-y-auto px-7 py-6">
                 <label className="block text-sm font-semibold text-slate-700">
-                  Associate lead to contact
+                  Associate deal with a contact
                   <select
                     value={newContactId}
                     onChange={(event) => {
@@ -1025,7 +1183,7 @@ export default function LMSPage() {
                   </select>
                 </label>
                 {newContactId === "__create_new__" && (
-                  <div className="grid gap-3 rounded-xl border border-violet-100 bg-violet-50/50 p-3 sm:grid-cols-2">
+                  <div className="grid gap-3 rounded-xl border border-brand-olive-tint bg-brand-olive-tint/50 p-3 sm:grid-cols-2">
                     <label className="block text-sm font-semibold text-slate-700">
                       First name <span className="text-rose-500">*</span>
                       <input
@@ -1066,7 +1224,7 @@ export default function LMSPage() {
                   </div>
                 )}
                 <label className="block text-sm font-semibold text-slate-700">
-                  Associate lead to company
+                  Associate deal with a company
                   <select
                     required={newContactId === "__create_new__"}
                     value={newCompanyId}
@@ -1190,7 +1348,7 @@ export default function LMSPage() {
                     type="checkbox"
                     checked={newCreateTask}
                     onChange={(event) => setNewCreateTask(event.target.checked)}
-                    className="h-4 w-4 rounded border-slate-300 text-violet-600"
+                    className="h-4 w-4 rounded border-slate-300 text-brand-olive"
                   />
                   Create a task to follow up on this lead
                 </label>
@@ -1207,7 +1365,7 @@ export default function LMSPage() {
                 <button
                   type="button"
                   onClick={() => setCreateLeadOpen(false)}
-                  className="font-semibold text-violet-600"
+                  className="font-semibold text-brand-olive"
                 >
                   Cancel
                 </button>
@@ -1255,7 +1413,7 @@ export default function LMSPage() {
             <div className="flex border-b border-slate-200 px-6">
               {(
                 [
-                  ["details", "Lead details"],
+                  ["details", "Deal details"],
                   [
                     "tasks",
                     `Tasks${selected.tasks.length ? ` (${selected.tasks.length})` : ""}`,
@@ -1267,7 +1425,7 @@ export default function LMSPage() {
                   key={tab}
                   type="button"
                   onClick={() => setActiveTab(tab)}
-                  className={`border-b-2 px-3 py-3 text-sm font-semibold ${activeTab === tab ? "border-violet-500 text-violet-700" : "border-transparent text-slate-500"}`}
+                  className={`border-b-2 px-3 py-3 text-sm font-semibold ${activeTab === tab ? "border-brand-olive text-brand-olive" : "border-transparent text-slate-500"}`}
                 >
                   {label}
                 </button>
@@ -1276,8 +1434,8 @@ export default function LMSPage() {
             <div className="space-y-5 p-6">
               {activeTab === "details" && (
                 <>
-                  <section className="rounded-xl border border-violet-100 bg-violet-50/60 p-4">
-                    <h3 className="text-xs font-semibold uppercase tracking-wider text-violet-700">
+                  <section className="rounded-xl border border-brand-olive-tint bg-brand-olive-tint/60 p-4">
+                    <h3 className="text-xs font-semibold uppercase tracking-wider text-brand-olive">
                       Contact details
                     </h3>
                     {(() => {
@@ -1379,8 +1537,8 @@ export default function LMSPage() {
                       </label>
                     </div>
                   </section>
-                  <section className="rounded-xl border border-violet-100 bg-violet-50/60 p-4">
-                    <label className="block text-xs font-semibold uppercase tracking-wider text-violet-700">
+                  <section className="rounded-xl border border-brand-olive-tint bg-brand-olive-tint/60 p-4">
+                    <label className="block text-xs font-semibold uppercase tracking-wider text-brand-olive">
                       Lead status
                       <select
                         aria-label="Lead status"
@@ -1391,7 +1549,7 @@ export default function LMSPage() {
                             event.target.value as LeadStatus,
                           )
                         }
-                        className="mt-3 w-full rounded-xl border border-violet-200 bg-white px-3 py-2.5 text-sm font-normal text-slate-900"
+                        className="mt-3 w-full rounded-xl border border-brand-olive/40 bg-white px-3 py-2.5 text-sm font-normal text-slate-900"
                       >
                         <option value="" disabled>
                           Select a status
@@ -1440,15 +1598,15 @@ export default function LMSPage() {
                       </div>
                     )}
                   </section>
-                  <section className="rounded-xl border border-violet-100 bg-violet-50/60 p-4">
-                    <label className="block text-xs font-semibold uppercase tracking-wider text-violet-700">
+                  <section className="rounded-xl border border-brand-olive-tint bg-brand-olive-tint/60 p-4">
+                    <label className="block text-xs font-semibold uppercase tracking-wider text-brand-olive">
                       Assigned user
                       <select
                         value={selected.assigned_user_id || ""}
                         onChange={(event) =>
                           assignLead(selected, event.target.value || null)
                         }
-                        className="mt-3 w-full rounded-xl border border-violet-200 bg-white px-3 py-2.5 text-sm"
+                        className="mt-3 w-full rounded-xl border border-brand-olive/40 bg-white px-3 py-2.5 text-sm"
                       >
                         <option value="">Unassigned</option>
                         {users.map((user) => (
@@ -1589,7 +1747,7 @@ export default function LMSPage() {
                       )}
                       <button
                         disabled={taskSaving}
-                        className="w-full rounded-lg bg-violet-600 p-2.5 text-sm font-semibold text-white"
+                        className="w-full rounded-lg bg-brand-olive p-2.5 text-sm font-semibold text-white"
                       >
                         {taskSaving ? "Saving…" : "Save task"}
                       </button>
@@ -1612,16 +1770,16 @@ export default function LMSPage() {
               )}
               {activeTab === "history" && (
                 <section>
-                  <h3 className="text-sm font-semibold">Lead history</h3>
+                  <h3 className="text-sm font-semibold">Deal history</h3>
                   <div className="mt-4 space-y-4">
                     {selected.status_history.map((entry) => (
                       <div
                         key={entry.id}
-                        className="border-l-2 border-violet-200 pl-4"
+                        className="border-l-2 border-brand-olive/40 pl-4"
                       >
                         <p className="text-sm">
                           {entry.event_type === "assignment_changed"
-                            ? `Assigned lead to ${entry.assigned_user_name || "Unassigned"}`
+                            ? `Assigned deal to ${entry.assigned_user_name || "Unassigned"}`
                             : `Moved from ${statusLabel(entry.from_status)} to ${statusLabel(entry.to_status)}`}
                         </p>
                         <p className="text-xs text-slate-500">

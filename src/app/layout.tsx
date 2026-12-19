@@ -102,8 +102,8 @@ export default function RootLayout({
                 <Image
                   src="/logos/cream-logo.png"
                   alt="Cream logo"
-                  width={120}
-                  height={28}
+                  width={1200}
+                  height={256}
                   className="cream-sidebar-logo h-6 w-auto"
                 />
                 <label

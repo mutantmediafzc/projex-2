@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabaseClient } from "@/lib/supabaseClient";
+import NavIcon, { type NavIconName } from "@/components/NavIcon";
 
 type SearchResult = {
   id: string;
@@ -141,38 +142,29 @@ export default function HeaderSearch() {
     router.push(`/search?q=${encodeURIComponent(query)}`);
   }
 
-  function getTypeIcon(type: SearchResult["type"]) {
-    switch (type) {
-      case "company":
-        return <span className="text-sky-600">🏢</span>;
-      case "contact":
-        return <span className="text-emerald-600">👤</span>;
-      case "project":
-        return <span className="text-violet-600">📁</span>;
-      case "quotation":
-        return <span className="text-amber-600">📋</span>;
-      case "invoice":
-        return <span className="text-rose-600">📄</span>;
-    }
-  }
+  const TYPE_ICON: Record<SearchResult["type"], NavIconName> = {
+    company: "companies",
+    contact: "people",
+    project: "projects",
+    quotation: "quote",
+    invoice: "invoice",
+  };
 
-  function getTypeBadge(type: SearchResult["type"]) {
-    const colors = {
-      company: "bg-sky-100 text-sky-700",
-      contact: "bg-emerald-100 text-emerald-700",
-      project: "bg-violet-100 text-violet-700",
-      quotation: "bg-amber-100 text-amber-700",
-      invoice: "bg-rose-100 text-rose-700",
-    };
-    return colors[type];
-  }
+  // Cream palette only: olive, sand, gold and terracotta tints.
+  const TYPE_BADGE: Record<SearchResult["type"], string> = {
+    company: "bg-brand-olive-tint text-brand-brown",
+    contact: "bg-brand-sand text-brand-brown",
+    project: "bg-brand-cream text-brand-brown ring-1 ring-brand-hairline",
+    quotation: "bg-brand-gold/20 text-brand-brown",
+    invoice: "bg-brand-terracotta/15 text-brand-brown",
+  };
 
   return (
     <div ref={containerRef} className="relative w-full z-[100]">
       <form onSubmit={handleSubmit} className="relative w-full group">
-        <div className="pointer-events-none absolute inset-0 rounded-full bg-gradient-to-r from-sky-400/40 via-emerald-400/40 to-violet-400/40 opacity-0 blur-sm transition duration-300 group-hover:opacity-100" />
+        <div className="pointer-events-none absolute inset-0 rounded-full bg-brand-gold/30 opacity-0 blur-sm transition duration-300 group-hover:opacity-100" />
         <div className="relative flex items-center gap-2 rounded-full border border-slate-200/80 bg-white/90 px-3 py-1.5 text-[11px] text-slate-600 shadow-[0_10px_30px_rgba(15,23,42,0.12)] backdrop-blur">
-          <div className="flex h-5 w-5 items-center justify-center rounded-full bg-sky-500/90 text-[10px] text-white shadow-sm">
+          <div className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-gold text-[10px] text-white shadow-sm">
             {loading ? (
               <div className="h-3 w-3 animate-spin rounded-full border-2 border-white/30 border-t-white" />
             ) : (
@@ -192,7 +184,7 @@ export default function HeaderSearch() {
           />
           <button
             type="submit"
-            className="hidden sm:inline-flex items-center rounded-full bg-slate-900 px-3 py-1 text-[10px] font-semibold text-white shadow-sm hover:bg-slate-800"
+            className="hidden sm:inline-flex items-center rounded-full bg-brand-brown px-3 py-1 text-[10px] font-semibold text-white shadow-sm hover:opacity-90"
           >
             Search
           </button>
@@ -201,7 +193,7 @@ export default function HeaderSearch() {
 
       {/* Live search dropdown */}
       {showDropdown && (
-        <div className="absolute left-0 right-0 top-full z-[9999] mt-2 max-h-80 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-2xl">
+        <div className="absolute left-0 right-0 top-full z-[9999] mt-2 max-h-80 overflow-y-auto overflow-x-hidden rounded-xl border border-brand-hairline bg-white shadow-2xl">
           {results.map((result) => (
             <Link
               key={`${result.type}-${result.id}`}
@@ -210,23 +202,25 @@ export default function HeaderSearch() {
                 setShowDropdown(false);
                 setValue("");
               }}
-              className="flex items-center gap-3 px-4 py-2.5 hover:bg-slate-50 border-b border-slate-100 last:border-b-0"
+              className="flex items-center gap-3 px-4 py-2.5 hover:bg-brand-cream border-b border-brand-hairline/60 last:border-b-0"
             >
-              <span className="text-base">{getTypeIcon(result.type)}</span>
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-olive-tint text-brand-olive">
+                <NavIcon name={TYPE_ICON[result.type]} size={16} />
+              </span>
               <div className="flex-1 min-w-0">
                 <p className="text-xs font-medium text-slate-900 truncate">{result.title}</p>
                 <p className="text-[10px] text-slate-500 truncate">{result.subtitle}</p>
               </div>
-              <span className={`px-2 py-0.5 rounded-full text-[9px] font-medium capitalize ${getTypeBadge(result.type)}`}>
+              <span className={`px-2 py-0.5 rounded-full text-[9px] font-medium capitalize ${TYPE_BADGE[result.type]}`}>
                 {result.type}
               </span>
             </Link>
           ))}
-          <div className="px-4 py-2 border-t border-slate-100 bg-slate-50">
+          <div className="px-4 py-2 border-t border-brand-hairline bg-brand-cream/60">
             <button
               type="button"
               onClick={handleSubmit}
-              className="text-[10px] text-sky-600 hover:text-sky-700 font-medium"
+              className="text-[10px] text-brand-olive hover:text-brand-brown font-medium"
             >
               View all results for "{value}" →
             </button>

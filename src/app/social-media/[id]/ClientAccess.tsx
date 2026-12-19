@@ -14,11 +14,15 @@ type PublicLink = {
 type Props = {
   projectId: string;
   projectName: string;
+  /** Where the public page lives: social calendars use /social-media/view, SEO & GEO uses /seo/view. */
+  viewPath?: string;
+  /** What the client reviews, for the description ("post" or "article"). */
+  itemNoun?: string;
 };
 
 
-function linkUrl(token: string) {
-  return `${window.location.origin}/social-media/view/${token}`;
+function linkUrl(token: string, viewPath: string) {
+  return `${window.location.origin}${viewPath}/${token}`;
 }
 
 function formatDate(value: string) {
@@ -26,7 +30,7 @@ function formatDate(value: string) {
 }
 
 /** Share Calendar: links that let a client see this calendar without logging in to Cream. */
-export default function ClientAccess({ projectId, projectName }: Props) {
+export default function ClientAccess({ projectId, projectName, viewPath = "/social-media/view", itemNoun = "post" }: Props) {
   const [links, setLinks] = useState<PublicLink[]>([]);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
@@ -54,7 +58,7 @@ export default function ClientAccess({ projectId, projectName }: Props) {
 
   async function copy(link: PublicLink) {
     try {
-      await navigator.clipboard.writeText(linkUrl(link.token));
+      await navigator.clipboard.writeText(linkUrl(link.token, viewPath));
       setCopiedId(link.id);
       setTimeout(() => setCopiedId((current) => (current === link.id ? null : current)), 2000);
     } catch {
@@ -107,7 +111,7 @@ export default function ClientAccess({ projectId, projectName }: Props) {
       <div>
         <h2 className="text-xl font-semibold text-slate-900">Share calendar</h2>
         <p className="text-sm text-slate-500">
-          Create a link {projectName ? `${projectName} can` : "the client can"} open without logging in. It stays open until you revoke it. They see this calendar&apos;s posts month by month and can approve a post or ask for changes. Nothing
+          Create a link {projectName ? `${projectName} can` : "the client can"} open without logging in. It stays open until you revoke it. They see this calendar&apos;s {itemNoun}s month by month and can approve {itemNoun === "article" ? "an" : "a"} {itemNoun} or ask for changes. Nothing
           else in Cream is visible to them.
         </p>
       </div>
@@ -148,7 +152,7 @@ export default function ClientAccess({ projectId, projectName }: Props) {
                 return (
                   <tr key={link.id} className={dead ? "text-slate-400" : "text-slate-900"}>
                     <td className="max-w-[260px] px-5 py-3">
-                      <span className="block truncate font-mono text-xs">/social-media/view/{link.token.slice(0, 8)}…</span>
+                      <span className="block truncate font-mono text-xs">{viewPath}/{link.token.slice(0, 8)}…</span>
                     </td>
                     <td className="whitespace-nowrap px-3 py-3">{formatDate(link.created_at)}</td>
                     <td className="px-3 py-3">
@@ -172,7 +176,7 @@ export default function ClientAccess({ projectId, projectName }: Props) {
                               <button type="button" onClick={() => void copy(link)} className="text-brand-olive hover:underline">
                                 {copiedId === link.id ? "Copied" : "Copy"}
                               </button>
-                              <a href={`/social-media/view/${link.token}`} target="_blank" rel="noopener noreferrer" className="text-brand-olive hover:underline">
+                              <a href={`${viewPath}/${link.token}`} target="_blank" rel="noopener noreferrer" className="text-brand-olive hover:underline">
                                 Open
                               </a>
                             </>

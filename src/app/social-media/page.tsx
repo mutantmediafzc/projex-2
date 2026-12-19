@@ -224,15 +224,10 @@ export default function SocialMediaPage() {
 
   const stats = useMemo(() => {
     const byProject: Record<string, ClientStats> = {};
-    const totals: Record<string, number> = Object.fromEntries(STAGES.map((stage) => [stage.key, 0]));
-    const visibleIds = new Set(projects.filter((project) => project.status !== "completed").map((project) => project.id));
     posts.forEach((post) => {
       const entry = (byProject[post.project_id] ??= { stages: {}, monthTotal: 0, monthLive: 0, nextPost: null });
       const stage = STAGES.find((item) => item.statuses.includes(post.workflow_status || ""));
-      if (stage) {
-        entry.stages[stage.key] = (entry.stages[stage.key] || 0) + 1;
-        if (visibleIds.has(post.project_id)) totals[stage.key] += 1;
-      }
+      if (stage) entry.stages[stage.key] = (entry.stages[stage.key] || 0) + 1;
       const date = post.scheduled_date;
       if (date && date >= window_.monthStart && date < window_.nextMonth) {
         entry.monthTotal += 1;
@@ -240,8 +235,8 @@ export default function SocialMediaPage() {
       }
       if (date && date >= window_.today && post.workflow_status !== "published" && (!entry.nextPost || date < entry.nextPost)) entry.nextPost = date;
     });
-    return { byProject, totals };
-  }, [posts, projects, window_]);
+    return { byProject };
+  }, [posts, window_]);
 
   const searched = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -416,20 +411,6 @@ export default function SocialMediaPage() {
             All clients calendar
           </Link>
         </div>
-      </div>
-
-      {/* Pipeline across active and paused clients, for the creative team */}
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {STAGES.map((stage) => (
-          <Link
-            key={stage.key}
-            href="/social-media/calendar"
-            className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white px-4 py-3 transition-colors hover:border-brand-olive"
-          >
-            <span className="text-sm text-slate-600">{stage.label}</span>
-            <span className={`rounded-full px-2.5 py-0.5 text-sm font-semibold ring-1 ring-inset ${stage.chip}`}>{loading ? "-" : stats.totals[stage.key]}</span>
-          </Link>
-        ))}
       </div>
 
       {/* Status tabs */}

@@ -198,9 +198,12 @@ const PLATFORM_ICONS: Record<string, { icon: React.ReactNode; color: string; bg:
 export default function SocialProjectPage({ params }: { params: Promise<{ id: string }> }) {
   const resolvedParams = use(params);
   const router = useRouter();
-  const { role } = useUserRole();
+  const { role, userId, loading: roleLoading } = useUserRole();
   const isAdmin = role === "admin";
+  // Admins (and HR) see every client; everyone else only clients they are on the team for, as on the list.
+  const seesAllClients = role === "admin" || role === "hr";
   const [project, setProject] = useState<SocialProject | null>(null);
+  const [teamIds, setTeamIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("calendar");
   const [showIdeasModal, setShowIdeasModal] = useState(false);
@@ -241,7 +244,10 @@ export default function SocialProjectPage({ params }: { params: Promise<{ id: st
       .select(`
         id, name, description, brand_color, logo_url, status, platforms, created_at,
         manychat_subscribers, meta_verified, whatsapp_subscribers, newsletter_subscribers,
-        company:companies(id, name, logo_url)
+        company:companies(id, name, logo_url),
+        project_manager_ids, account_manager_ids, creative_team_lead_ids, creative_ids, videographer_ids,
+        social_media_specialist_ids, performance_marketer_ids, email_whatsapp_specialist_ids,
+        website_blogs_specialist_ids, content_creator_ids, production_traffic_coordinator_ids
       `)
       .eq("id", resolvedParams.id)
       .single();
@@ -253,6 +259,12 @@ export default function SocialProjectPage({ params }: { params: Promise<{ id: st
         company: Array.isArray(data.company) ? data.company[0] || null : data.company,
       } as SocialProject;
       setProject(proj);
+      const row = data as unknown as Record<string, unknown>;
+      setTeamIds(
+        Object.keys(row)
+          .filter((key) => key.endsWith("_ids"))
+          .flatMap((key) => (Array.isArray(row[key]) ? (row[key] as string[]) : [])),
+      );
       setEditedName(proj.name);
       setEditedPlatforms(proj.platforms);
     }
@@ -333,10 +345,22 @@ export default function SocialProjectPage({ params }: { params: Promise<{ id: st
     setDeleting(false);
   }
 
-  if (loading) {
+  if (loading || roleLoading) {
     return (
       <div className="flex min-h-screen items-center justify-center">
         <div className="h-10 w-10 animate-spin rounded-full border-4 border-pink-500 border-t-transparent" />
+      </div>
+    );
+  }
+
+  if (project && !seesAllClients && !(userId && teamIds.includes(userId))) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center p-4 text-center">
+        <h1 className="mb-2 text-xl font-semibold text-slate-900">You&apos;re not on this client&apos;s team</h1>
+        <p className="mb-4 text-sm text-slate-500">Ask an admin to add you to {project.name} if you need its calendar.</p>
+        <Link href="/social-media" className="font-semibold text-brand-olive hover:underline">
+          Back to Social Media
+        </Link>
       </div>
     );
   }

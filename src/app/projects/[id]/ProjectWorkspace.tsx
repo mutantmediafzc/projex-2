@@ -1,5 +1,6 @@
 "use client";
 
+import { formatTaskDateTime } from "@/lib/taskDates";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -107,10 +108,7 @@ function formatDay(value: string | null) {
 }
 
 function formatDateTime(value: string | null) {
-  if (!value) return "";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  return formatTaskDateTime(value);
 }
 
 function dueText(value: string | null, today: number) {
@@ -157,13 +155,12 @@ type Props = {
   company: WorkspaceCompany | null;
   contact: WorkspaceContact | null;
   initialView: WorkspaceView;
-  headerActions: ReactNode;
   tasksTab: ReactNode;
   workflowTab: ReactNode;
   adminTab: ReactNode;
 };
 
-export default function ProjectWorkspace({ project: initialProject, company, contact, initialView, headerActions, tasksTab, workflowTab, adminTab }: Props) {
+export default function ProjectWorkspace({ project: initialProject, company, contact, initialView, tasksTab, workflowTab, adminTab }: Props) {
   const router = useRouter();
   const { role } = useUserRole();
   const isAdmin = role === "admin";
@@ -458,7 +455,6 @@ export default function ProjectWorkspace({ project: initialProject, company, con
               </svg>
               WhatsApp
             </a>
-            {headerActions}
           </div>
         </div>
       </div>

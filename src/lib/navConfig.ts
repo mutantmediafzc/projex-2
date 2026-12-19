@@ -53,6 +53,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/seo", label: "SEO & GEO", icon: "seo" },
       { href: "/email-whatsapp", label: "Email & WhatsApp", icon: "email" },
       { href: "/qa", label: "QA Tracking", icon: "qa", qaAdminOnly: true },
+      { href: "/performance-marketing", label: "Performance Marketing", icon: "performance" },
     ],
   },
   {

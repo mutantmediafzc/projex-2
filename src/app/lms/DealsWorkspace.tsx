@@ -1,5 +1,6 @@
 "use client";
 
+import { formatTaskDateTime } from "@/lib/taskDates";
 import {
   useCallback,
   useEffect,
@@ -1564,10 +1565,7 @@ function dayLabel(days: number) {
 }
 
 function formatDateTime(date: string | null) {
-  if (!date) return "No date";
-  const value = new Date(date);
-  if (Number.isNaN(value.getTime())) return "No date";
-  return `${value.toLocaleDateString("en-GB")} at ${value.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`;
+  return formatTaskDateTime(date, "No date");
 }
 
 const TASK_ICON_PATHS: Record<string, string[]> = {

@@ -96,7 +96,7 @@ export default function RootLayout({
               className="peer sr-only"
             />
             <ShellSidebar>
-              <aside className="hidden w-52 bg-white px-2.5 py-3 transition-all duration-200 ease-out sm:flex sm:flex-col peer-checked:sm:w-14 peer-checked:sm:px-1.5 app-shell-sidebar relative overflow-hidden shrink-0">
+              <aside className="hidden w-56 bg-white px-2.5 py-3 transition-all duration-200 ease-out sm:flex sm:flex-col peer-checked:sm:w-14 peer-checked:sm:px-1.5 app-shell-sidebar relative overflow-hidden shrink-0">
               <div className="cream-sidebar-top relative mb-3 flex h-10 items-center justify-between gap-2 px-1.5">
                 <Image
                   src="/logos/cream-logo.png"

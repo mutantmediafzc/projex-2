@@ -1,5 +1,6 @@
 "use client";
 
+import { calendarDate, isDateOnly } from "@/lib/taskDates";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
@@ -81,13 +82,12 @@ const STATUS_TEXT: Record<string, string> = { not_started: "To do", in_progress:
 
 function dateParts(value: string | null) {
   if (!value) return { date: "", time: "" };
-  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return { date: value, time: "" };
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return { date: "", time: "" };
+  const date = calendarDate(value);
+  if (!date) return { date: "", time: "" };
   const pad = (n: number) => String(n).padStart(2, "0");
   return {
     date: `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`,
-    time: `${pad(date.getHours())}:${pad(date.getMinutes())}`,
+    time: isDateOnly(value) ? "" : `${pad(date.getHours())}:${pad(date.getMinutes())}`,
   };
 }
 

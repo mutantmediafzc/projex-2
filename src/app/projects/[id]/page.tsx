@@ -1,10 +1,7 @@
 import { supabaseClient } from "@/lib/supabaseClient";
-import CollapseSidebarOnMount from "@/components/CollapseSidebarOnMount";
 import ProjectNotesTasksCard from "./ProjectNotesTasksCard";
 import ProjectWorkspace, { type WorkspaceView } from "./ProjectWorkspace";
 import ProjectWorkflowsWrapper from "./ProjectWorkflowsWrapper";
-import ProjectDanoteButton from "./ProjectDanoteButton";
-import PerformanceMarketingButton from "./PerformanceMarketingButton";
 import AdminTabsClient from "./AdminTabsClient";
 
 interface ProjectPageProps {
@@ -167,19 +164,12 @@ export default async function ProjectPage({
 
   return (
     <>
-      <CollapseSidebarOnMount />
       <ProjectWorkspace
         key={project.id}
         project={project}
         company={company}
         contact={primaryContact}
         initialView={initialView}
-        headerActions={
-          <>
-            <ProjectDanoteButton projectId={project.id} projectName={project.name} />
-            <PerformanceMarketingButton projectId={project.id} />
-          </>
-        }
         tasksTab={<ProjectNotesTasksCard projectId={project.id} />}
         workflowTab={<ProjectWorkflowsWrapper projectId={project.id} projectType={project.project_type} />}
         adminTab={

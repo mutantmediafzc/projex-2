@@ -1,5 +1,6 @@
 "use client";
 
+import { calendarDate, isDateOnly } from "@/lib/taskDates";
 import { FormEvent, useEffect, useState } from "react";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { useProjectActivityFeed, ActivitySource } from "./ProjectActivityFeed";
@@ -1468,10 +1469,10 @@ export default function ProjectNotesTasksCard({
                         </div>
                         <div className="shrink-0 text-right">
                           <p className="text-[10px] font-medium text-slate-500">
-                            {item.at ? new Date(item.at).toLocaleDateString() : "—"}
+                            {item.at ? calendarDate(item.at)?.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) ?? "—" : "—"}
                           </p>
                           <p className="text-[9px] text-slate-400">
-                            {item.at ? new Date(item.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ""}
+                            {item.at && !isDateOnly(item.at) ? new Date(item.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ""}
                           </p>
                         </div>
                       </div>

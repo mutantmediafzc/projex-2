@@ -3,31 +3,14 @@ import LoginForm from "./LoginForm";
 
 export default function LoginPage() {
   return (
-    <div className="flex min-h-[70vh] items-center justify-center">
-      <div className="w-full max-w-md rounded-3xl border border-white/70 bg-white/90 p-6 text-sm shadow-[0_22px_50px_rgba(15,23,42,0.18)] backdrop-blur-xl">
-        <div className="mb-5 flex items-center justify-between gap-4">
-          <Image
-            src="/logos/cream-logo.png"
-            alt="Cream logo"
-            width={1200}
-            height={255}
-            className="h-8 w-auto"
-          />
-          <Image
-            src="/logos/mutant-logo.avif"
-            alt="Maison Tōa logo"
-            width={96}
-            height={32}
-            className="h-7 w-auto"
-          />
+    <div className="flex min-h-[calc(100vh-4rem)] w-full items-center justify-center">
+      <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white px-7 py-8 shadow-[0_18px_40px_rgba(60,40,20,0.08)]">
+        <div className="mb-6 flex justify-center">
+          <Image src="/logos/cream-logo.png" alt="Cream" width={1200} height={255} priority className="h-6 w-auto" />
         </div>
-        <div className="mb-5 space-y-1 text-center">
-          <h1 className="text-base font-semibold text-slate-900">
-            Sign in to your CRM
-          </h1>
-          <p className="text-xs text-slate-500">
-            Use the credentials provided by your administrator.
-          </p>
+        <div className="mb-6 space-y-1 text-center">
+          <h1 className="text-lg font-semibold text-slate-900">Sign in</h1>
+          <p className="text-sm text-slate-500">Use the details your administrator gave you.</p>
         </div>
         <LoginForm />
       </div>

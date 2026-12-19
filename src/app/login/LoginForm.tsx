@@ -46,10 +46,10 @@ export default function LoginForm() {
       onSubmit={handleSubmit}
       className="space-y-4"
     >
-      <div className="space-y-1">
+      <div className="space-y-1.5">
         <label
           htmlFor="email"
-          className="block text-xs font-medium text-slate-700"
+          className="block text-xs font-medium text-slate-600"
         >
           Email
         </label>
@@ -58,13 +58,13 @@ export default function LoginForm() {
           name="email"
           type="email"
           required
-          className="block w-full rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-2 text-xs text-slate-900 shadow-[0_4px_14px_rgba(15,23,42,0.08)] focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
+          className="block h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-brand-olive focus:outline-none"
         />
       </div>
-      <div className="space-y-1">
+      <div className="space-y-1.5">
         <label
           htmlFor="password"
-          className="block text-xs font-medium text-slate-700"
+          className="block text-xs font-medium text-slate-600"
         >
           Password
         </label>
@@ -74,7 +74,7 @@ export default function LoginForm() {
             name="password"
             type={showPassword ? "text" : "password"}
             required
-            className="block w-full rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-2 pr-9 text-xs text-slate-900 shadow-[0_4px_14px_rgba(15,23,42,0.08)] focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
+            className="block h-11 w-full rounded-lg border border-slate-300 bg-white px-3 pr-10 text-sm text-slate-900 focus:border-brand-olive focus:outline-none"
           />
           <button
             type="button"
@@ -86,7 +86,7 @@ export default function LoginForm() {
             </span>
             {showPassword ? (
               <svg
-                className="h-3.5 w-3.5"
+                className="h-4 w-4"
                 viewBox="0 0 24 24"
                 aria-hidden="true"
                 fill="none"
@@ -101,7 +101,7 @@ export default function LoginForm() {
               </svg>
             ) : (
               <svg
-                className="h-3.5 w-3.5"
+                className="h-4 w-4"
                 viewBox="0 0 24 24"
                 aria-hidden="true"
                 fill="none"
@@ -117,11 +117,11 @@ export default function LoginForm() {
           </button>
         </div>
       </div>
-      {error ? <p className="text-xs text-red-600">{error}</p> : null}
+      {error ? <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700">{error}</p> : null}
       <button
         type="submit"
         disabled={loading}
-        className="inline-flex w-full items-center justify-center rounded-full border border-sky-200/80 bg-sky-600 px-4 py-2 text-xs font-medium text-white shadow-[0_10px_25px_rgba(15,23,42,0.22)] backdrop-blur hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-60"
+        className="inline-flex h-11 w-full items-center justify-center rounded-full bg-brand-brown px-4 text-sm font-semibold text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
       >
         {loading ? "Signing in..." : "Sign in"}
       </button>

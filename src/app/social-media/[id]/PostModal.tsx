@@ -6,7 +6,7 @@ import Link from "next/link";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { PLATFORM_ICONS, EMOJI_LIST } from "./socialMediaUtils";
 import DropboxChooseButton from "@/components/DropboxChooseButton";
-import { IMAGE_EXTENSIONS, VIDEO_EXTENSIONS, isDropboxLink, toDropboxRawLink } from "@/lib/dropbox";
+import { IMAGE_EXTENSIONS, VIDEO_EXTENSIONS, assetPreviewSrc, chooseFromDropbox, fallBackToFullImage, isDropboxConfigured, isDropboxLink, isVideoFile, toDropboxRawLink } from "@/lib/dropbox";
 
 // Helper to properly encode image URLs with spaces in path
 function getImageUrl(url: string | null): string {
@@ -60,11 +60,6 @@ type Post = {
   published_urls: Record<string, string>;
   assigned_creative_ids: string[];
   created_at: string;
-};
-
-type DanoteBoard = {
-  id: string;
-  name: string;
 };
 
 type ProjectInfo = {
@@ -146,21 +141,14 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
   
   // Danote board association
   const [danoteBoardId, setDanoteBoardId] = useState(post?.danote_board_id || "");
-  const [danoteBoards, setDanoteBoards] = useState<DanoteBoard[]>([]);
-  const [boardSearch, setBoardSearch] = useState("");
-  const [showBoardDropdown, setShowBoardDropdown] = useState(false);
-  const [selectedBoardName, setSelectedBoardName] = useState("");
   
   // UI state
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
-  const [showVideoPreview, setShowVideoPreview] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [uploadingImage, setUploadingImage] = useState(false);
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
   const [activeTab, setActiveTab] = useState<"post" | "shoot" | "creative">("post");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const captionRef = useRef<HTMLTextAreaElement>(null);
-  const imageInputRef = useRef<HTMLInputElement>(null);
 
   // Sync state when post prop changes (rehydration)
   useEffect(() => {
@@ -200,21 +188,6 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
     fetchUsers();
   }, []);
 
-  // Fetch Danote boards
-  useEffect(() => {
-    async function fetchBoards() {
-      const { data } = await supabaseClient.from("danote_boards").select("id, name").order("name");
-      if (data) {
-        setDanoteBoards(data);
-        // Set initial selected board name if editing
-        if (post?.danote_board_id) {
-          const board = data.find(b => b.id === post.danote_board_id);
-          if (board) setSelectedBoardName(board.name);
-        }
-      }
-    }
-    fetchBoards();
-  }, [post?.danote_board_id]);
 
   const hashtagCount = (caption.match(/#\w+/g) || []).length + (hashtags.match(/#?\w+/g) || []).length;
 
@@ -227,22 +200,25 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
     setShowEmojiPicker(false);
   };
 
-  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    
-    setUploadingImage(true);
-    const fileExt = file.name.split(".").pop();
-    const fileName = `${Date.now()}.${fileExt}`;
-    const filePath = `social-posts/${projectId}/${fileName}`;
-    
-    const { error } = await supabaseClient.storage.from("social-media").upload(filePath, file);
-    if (!error) {
-      const { data: { publicUrl } } = supabaseClient.storage.from("social-media").getPublicUrl(filePath);
-      setImageAssetUrl(publicUrl);
+  const videoIsFile = isVideoFile(videoUrl);
+  const [pickError, setPickError] = useState<string | null>(null);
+
+  async function pickCreative() {
+    setPickError(null);
+    try {
+      const [file] = await chooseFromDropbox({ extensions: [...IMAGE_EXTENSIONS, ...VIDEO_EXTENSIONS] });
+      if (!file) return;
+      const link = toDropboxRawLink(file.link);
+      if (isVideoFile(file.name)) {
+        setVideoUrl(link);
+        setImageAssetUrl("");
+      } else {
+        setImageAssetUrl(link);
+      }
+    } catch (error) {
+      setPickError(error instanceof Error ? error.message : "Could not open Dropbox.");
     }
-    setUploadingImage(false);
-  };
+  }
 
   const updatePlatformBudget = (platform: string, budget: number) => {
     setPlatformBudgets(prev => ({ ...prev, [platform]: budget }));
@@ -385,7 +361,7 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
       return "Complete the shoot and add the raw assets link first";
     }
     const afterCreatives = ["creative_approval", "captions", "final_approval", "for_publishing", "published"];
-    if (workflowStatus === "creatives_approval" && afterCreatives.includes(stepKey) && !imageAssetUrl) return "Add the image or cover first";
+    if (workflowStatus === "creatives_approval" && afterCreatives.includes(stepKey) && !imageAssetUrl && !videoIsFile) return "Choose the creative from Dropbox first";
     const afterCaptions = ["final_approval", "for_publishing", "published"];
     if (workflowStatus === "captions" && afterCaptions.includes(stepKey) && !caption.trim()) return "Add the caption first";
     if (workflowStatus === "for_publishing" && stepKey === "published" && postType === "boosted" && totalBudget === 0) return "Set the boost budget first";
@@ -502,17 +478,28 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
         </div>
 
         <div className="flex min-h-0 flex-1 flex-col sm:flex-row">
-          {/* Left: asset */}
+          {/* Left: the creative, picked from Dropbox */}
           <aside className="shrink-0 border-b border-slate-200 bg-slate-50 p-4 sm:w-80 sm:overflow-y-auto sm:border-b-0 sm:border-r">
             <p className={`${sectionTitle} mb-2`}>Creative</p>
-            {imageAssetUrl ? (
+            {imageAssetUrl || videoIsFile ? (
               <div className="group relative mx-auto aspect-[4/5] w-40 overflow-hidden rounded-xl border border-slate-200 bg-white sm:w-full">
-                <img src={getImageUrl(imageAssetUrl)} alt="Post creative" className="h-full w-full object-contain" />
-                <div className="absolute inset-x-0 bottom-0 flex gap-2 bg-gradient-to-t from-black/60 to-transparent p-2 opacity-100 sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100">
-                  <button type="button" onClick={() => imageInputRef.current?.click()} className="flex-1 rounded-lg bg-white/95 px-2 py-1.5 text-xs font-semibold text-slate-900 hover:bg-white">
+                {imageAssetUrl ? (
+                  <img src={assetPreviewSrc(getImageUrl(imageAssetUrl), 640)} onError={(e) => fallBackToFullImage(e.currentTarget, imageAssetUrl)} alt="Post creative" loading="lazy" className="h-full w-full object-contain" />
+                ) : (
+                  <video src={videoUrl} muted playsInline controls preload="metadata" className="h-full w-full bg-black object-contain" />
+                )}
+                <div className="absolute inset-x-0 top-0 flex gap-2 bg-gradient-to-b from-black/50 to-transparent p-2 opacity-100 sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100">
+                  <button type="button" onClick={() => void pickCreative()} className="flex-1 rounded-lg bg-white/95 px-2 py-1.5 text-xs font-semibold text-slate-900 hover:bg-white">
                     Replace
                   </button>
-                  <button type="button" onClick={() => setImageAssetUrl("")} className="rounded-lg bg-white/95 px-2 py-1.5 text-xs font-semibold text-rose-600 hover:bg-white">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (imageAssetUrl) setImageAssetUrl("");
+                      else setVideoUrl("");
+                    }}
+                    className="rounded-lg bg-white/95 px-2 py-1.5 text-xs font-semibold text-rose-600 hover:bg-white"
+                  >
                     Remove
                   </button>
                 </div>
@@ -520,116 +507,34 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
             ) : (
               <button
                 type="button"
-                onClick={() => imageInputRef.current?.click()}
-                disabled={uploadingImage}
-                className="mx-auto flex aspect-[4/5] w-40 flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-300 bg-white text-slate-500 hover:border-brand-olive hover:text-brand-olive sm:w-full"
+                onClick={() => void pickCreative()}
+                disabled={!isDropboxConfigured()}
+                className="mx-auto flex aspect-[4/5] w-40 flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-300 bg-white px-4 text-center text-slate-500 enabled:hover:border-[#0061FE] enabled:hover:text-[#0061FE] disabled:cursor-not-allowed sm:w-full"
               >
-                {uploadingImage ? (
-                  <div className="h-8 w-8 animate-spin rounded-full border-2 border-brand-olive border-t-transparent" />
-                ) : (
+                <svg className="h-9 w-9" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+                  <path d="M6 2 0 5.9l6 3.9 6-3.9L6 2Zm12 0-6 3.9 6 3.9 6-3.9L18 2ZM0 13.7l6 3.9 6-3.9-6-3.9-6 3.9Zm18-3.9-6 3.9 6 3.9 6-3.9-6-3.9ZM6 18.9l6 3.9 6-3.9-6-3.9-6 3.9Z" />
+                </svg>
+                {isDropboxConfigured() ? (
                   <>
-                    <svg className="h-10 w-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
-                      <rect x="3" y="3" width="18" height="18" rx="2" />
-                      <circle cx="8.5" cy="8.5" r="1.5" />
-                      <path d="M21 15l-5-5L5 21" />
-                    </svg>
-                    <span className="text-sm font-medium">Upload image</span>
-                    <span className="text-[11px] text-slate-400">4:5 works best</span>
+                    <span className="text-sm font-medium">Choose from Dropbox</span>
+                    <span className="text-[11px] text-slate-400">Image or video, 4:5 works best</span>
                   </>
+                ) : (
+                  <span className="text-xs">Dropbox isn&apos;t connected to Cream yet</span>
                 )}
               </button>
             )}
-            <input ref={imageInputRef} type="file" accept="image/*" className="hidden" onChange={handleImageUpload} />
-            <DropboxChooseButton
-              className="mt-2 w-full"
-              label={imageAssetUrl ? "Replace from Dropbox" : "Choose image from Dropbox"}
-              extensions={IMAGE_EXTENSIONS}
-              onChoose={(file) => setImageAssetUrl(toDropboxRawLink(file.link))}
-            />
-
-            <div className="mt-4 space-y-3">
-              <div>
-                <label className={label}>Asset link (video or files)</label>
-                <div className="flex gap-2">
-                  <input type="url" value={videoUrl} onChange={(e) => setVideoUrl(e.target.value)} placeholder="https://..." className={field} />
-                  <DropboxChooseButton
-                    compact
-                    label="Choose asset from Dropbox"
-                    extensions={[...VIDEO_EXTENSIONS, ...IMAGE_EXTENSIONS, ".pdf"]}
-                    onChoose={(file) => setVideoUrl(toDropboxRawLink(file.link))}
-                  />
-                </div>
-                {videoUrl && (
-                  <button type="button" onClick={() => setShowVideoPreview(true)} className="mt-1.5 text-xs font-semibold text-brand-olive hover:underline">
-                    Preview asset
-                  </button>
-                )}
-              </div>
-
-              <div className="relative">
-                <label className={label}>Danote board</label>
-                <div className="relative">
-                  <input
-                    type="text"
-                    value={showBoardDropdown ? boardSearch : selectedBoardName}
-                    onChange={(e) => {
-                      setBoardSearch(e.target.value);
-                      setShowBoardDropdown(true);
-                    }}
-                    onFocus={() => setShowBoardDropdown(true)}
-                    placeholder="Search boards"
-                    className={`${field} pr-8`}
-                  />
-                  {selectedBoardName && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setDanoteBoardId("");
-                        setSelectedBoardName("");
-                        setBoardSearch("");
-                      }}
-                      aria-label="Unlink board"
-                      className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600"
-                    >
-                      ×
-                    </button>
-                  )}
-                </div>
-                {danoteBoardId && (
-                  <a href={`/danote/${danoteBoardId}`} target="_blank" rel="noopener noreferrer" className="mt-1.5 inline-block text-xs font-semibold text-brand-olive hover:underline">
-                    Open board
-                  </a>
-                )}
-                {showBoardDropdown && (
-                  <>
-                    <div className="fixed inset-0 z-10" onClick={() => setShowBoardDropdown(false)} />
-                    <div className="absolute z-20 mt-1 max-h-48 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-lg">
-                      {danoteBoards
-                        .filter((board) => board.name.toLowerCase().includes(boardSearch.toLowerCase()))
-                        .slice(0, 10)
-                        .map((board) => (
-                          <button
-                            key={board.id}
-                            type="button"
-                            onClick={() => {
-                              setDanoteBoardId(board.id);
-                              setSelectedBoardName(board.name);
-                              setBoardSearch("");
-                              setShowBoardDropdown(false);
-                            }}
-                            className={`w-full px-3 py-2 text-left text-sm hover:bg-brand-cream ${danoteBoardId === board.id ? "font-semibold text-brand-brown" : "text-slate-700"}`}
-                          >
-                            {board.name}
-                          </button>
-                        ))}
-                      {danoteBoards.filter((board) => board.name.toLowerCase().includes(boardSearch.toLowerCase())).length === 0 && (
-                        <div className="px-3 py-2 text-sm text-slate-400">No boards found</div>
-                      )}
-                    </div>
-                  </>
-                )}
-              </div>
-            </div>
+            {pickError && <p className="mt-2 text-xs text-rose-600">{pickError}</p>}
+            {(imageAssetUrl || videoIsFile) && (
+              <a
+                href={(imageAssetUrl || videoUrl).replace("raw=1", "dl=0")}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-2 inline-block text-xs font-semibold text-brand-olive hover:underline"
+              >
+                Open full size
+              </a>
+            )}
           </aside>
 
           {/* Right: details in tabs */}
@@ -965,22 +870,6 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
         </div>
       </div>
 
-      {/* Asset preview */}
-      {showVideoPreview && videoUrl && (
-        <div className="fixed inset-0 z-[100000] flex items-center justify-center bg-black/70" onClick={() => setShowVideoPreview(false)}>
-          <div className="mx-4 w-full max-w-3xl rounded-2xl bg-white p-4" onClick={(e) => e.stopPropagation()}>
-            <div className="mb-3 flex items-center justify-between">
-              <h3 className="font-semibold text-slate-900">Asset preview</h3>
-              <button type="button" onClick={() => setShowVideoPreview(false)} aria-label="Close" className="rounded-lg p-1.5 text-xl leading-none text-slate-500 hover:bg-slate-100">
-                ×
-              </button>
-            </div>
-            <div className="aspect-video overflow-hidden rounded-lg bg-slate-900">
-              <iframe src={videoUrl} className="h-full w-full" allowFullScreen />
-            </div>
-          </div>
-        </div>
-      )}
     </div>,
     document.body,
   );

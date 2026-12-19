@@ -112,3 +112,50 @@ export function isDropboxLink(link: string | null | undefined) {
 
 export const IMAGE_EXTENSIONS = [".jpg", ".jpeg", ".png", ".webp", ".gif", ".heic"];
 export const VIDEO_EXTENSIONS = [".mp4", ".mov", ".m4v", ".webm"];
+
+/** True when the link or file name points at a video file (not a folder or page). */
+export function isVideoFile(link: string | null | undefined) {
+  if (!link) return false;
+  let path = link;
+  try {
+    path = new URL(link).pathname;
+  } catch {
+    /* a plain file name */
+  }
+  return VIDEO_EXTENSIONS.some((ext) => path.toLowerCase().endsWith(ext));
+}
+
+/**
+ * Direct file address for a Dropbox shared link (dl.dropboxusercontent.com), which serves the
+ * file without the redirect www.dropbox.com does. Only used to read the image for previews.
+ */
+export function toDropboxDirectLink(link: string) {
+  try {
+    const url = new URL(link);
+    if (url.hostname !== "www.dropbox.com" && url.hostname !== "dropbox.com") return link;
+    url.hostname = "dl.dropboxusercontent.com";
+    url.searchParams.delete("raw");
+    url.searchParams.delete("dl");
+    return url.toString();
+  } catch {
+    return link;
+  }
+}
+
+/**
+ * Small, compressed version of a Dropbox image for previews (calendar cards, the post panel).
+ * Nothing is stored in Cream: the image is read from Dropbox and resized on the fly.
+ * Other links (older images stored in Cream) are returned unchanged.
+ */
+export function assetPreviewSrc(link: string, width: 256 | 384 | 640 = 384) {
+  if (!link || !isDropboxLink(link)) return link;
+  return `/_next/image?url=${encodeURIComponent(toDropboxDirectLink(link))}&w=${width}&q=75`;
+}
+
+/** If a resized Dropbox preview fails, show the Dropbox file itself instead. Returns true when it switched. */
+export function fallBackToFullImage(img: HTMLImageElement, link: string | null | undefined) {
+  if (!link || !img.src.includes("/_next/image") || img.dataset.fellBack) return false;
+  img.dataset.fellBack = "1";
+  img.src = link;
+  return true;
+}

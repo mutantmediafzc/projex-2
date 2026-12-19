@@ -98,7 +98,7 @@ export default function RootLayout({
             />
             <ShellSidebar>
               <aside className="hidden w-52 bg-white px-2.5 py-3 transition-all duration-200 ease-out sm:flex sm:flex-col peer-checked:sm:w-14 peer-checked:sm:px-1.5 app-shell-sidebar relative overflow-hidden shrink-0">
-              <div className="cream-sidebar-top relative mb-3 flex items-center justify-between gap-2 px-1.5">
+              <div className="cream-sidebar-top relative mb-3 flex h-10 items-center justify-between gap-2 px-1.5">
                 <Image
                   src="/logos/cream-logo.png"
                   alt="Cream logo"
@@ -109,7 +109,7 @@ export default function RootLayout({
                 <label
                   htmlFor="sidebar-toggle"
                   title="Collapse or expand the menu"
-                  className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-brand-olive-tint/70 text-brand-brown transition-colors hover:bg-brand-olive-tint"
+                  className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-brand-olive-tint/70 text-brand-brown transition-colors hover:bg-brand-olive-tint"
                 >
                   <span className="sr-only">Toggle sidebar</span>
                   <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>

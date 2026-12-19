@@ -265,9 +265,9 @@ export default function SharedCalendarPage({ params }: { params: Promise<{ token
           </div>
         )}
 
-        <footer className="flex items-center justify-between pt-4 text-xs text-slate-500">
-          <span>{data?.expiresAt ? `This link works until ${new Date(data.expiresAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}.` : ""}</span>
-          <Image src="/logos/cream-logo.png" alt="Cream" width={1200} height={255} className="h-4 w-auto opacity-60" />
+        <footer className="flex flex-col items-center justify-between gap-3 border-t border-slate-200 pt-5 text-xs text-slate-500 sm:flex-row">
+          <Image src="/logos/cream-logo.png" alt="Cream" width={1200} height={255} className="h-5 w-auto" />
+          <p>© Cream 2027. All Rights Reserved. Created by Mutant Media</p>
         </footer>
       </main>
 
@@ -394,7 +394,7 @@ function PostPanel({ token, post, history, onClose, onSaved }: { token: string; 
 
         <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5">
           {postMedia(post).length ? (
-            <MediaCarousel items={postMedia(post)} poster={post.image_asset_url} />
+            <MediaCarousel items={postMedia(post)} poster={post.image_asset_url} downloadable />
           ) : (
             <p className="rounded-xl border border-slate-200 bg-slate-100 py-16 text-center text-sm text-slate-500">The creative is still being made.</p>
           )}

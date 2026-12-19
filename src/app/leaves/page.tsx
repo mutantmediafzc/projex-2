@@ -171,9 +171,9 @@ function LeavesPageContent() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-xl font-semibold text-slate-900">Leaves</h1>
+        <h1 className="text-xl font-semibold text-slate-900">Holiday Tracker</h1>
         <p className="mt-1 text-sm text-slate-500">
-          View your leave balance, file a request, and track its status.
+          Your leave balance, leave requests and the team holiday calendar.
         </p>
       </div>
 

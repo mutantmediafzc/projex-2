@@ -478,7 +478,6 @@ export default function SocialMediaPage() {
                     Client {sortDirection === "asc" ? "↑" : "↓"}
                   </button>
                 </th>
-                <th className={th}>Platforms</th>
                 <th className={th}>{window_.monthName}</th>
                 <th className={`${th} min-w-[340px]`}>In the pipeline</th>
                 <th className={th}>Next post</th>
@@ -492,14 +491,14 @@ export default function SocialMediaPage() {
               {loading ? (
                 Array.from({ length: 6 }).map((_, index) => (
                   <tr key={index}>
-                    <td colSpan={7} className="border-b border-slate-100 px-4 py-3">
+                    <td colSpan={6} className="border-b border-slate-100 px-4 py-3">
                       <div className="h-4 w-1/2 animate-pulse rounded bg-slate-100" />
                     </td>
                   </tr>
                 ))
               ) : visible.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-12 text-center text-sm text-slate-500">
+                  <td colSpan={6} className="px-4 py-12 text-center text-sm text-slate-500">
                     {projects.length === 0 && !isAdmin ? "You're not on the team for any social media client yet." : "No clients here."}
                   </td>
                 </tr>
@@ -522,22 +521,6 @@ export default function SocialMediaPage() {
                             </Link>
                             <span className="block truncate text-xs text-slate-500">{project.company?.name || "No company linked"}</span>
                           </div>
-                        </div>
-                      </td>
-                      <td className={td}>
-                        <div className="flex items-center gap-1.5 text-slate-500">
-                          {project.platforms.length === 0 ? (
-                            <span className="text-slate-400">None</span>
-                          ) : (
-                            project.platforms.map((platform) => {
-                              const meta = PLATFORM_ICONS[platform.toLowerCase()];
-                              return (
-                                <span key={platform} title={platform} className="flex h-6 w-6 items-center justify-center rounded-md bg-slate-100 [&_svg]:h-3.5 [&_svg]:w-3.5">
-                                  {meta ? meta.icon : platform.slice(0, 2)}
-                                </span>
-                              );
-                            })
-                          )}
                         </div>
                       </td>
                       <td className={`${td} whitespace-nowrap text-slate-700`}>

@@ -28,6 +28,7 @@ export type WorkspaceProject = {
   pipeline: string | null;
   project_type: string | null;
   social_calendar_id: string | null;
+  seo_client_id: string | null;
   value: number | null;
   start_date: string | null;
   due_date: string | null;
@@ -173,6 +174,7 @@ export default function ProjectWorkspace({ project: initialProject, company, con
   const [tasksLoading, setTasksLoading] = useState(true);
   const [users, setUsers] = useState<{ id: string; name: string }[]>([]);
   const [calendars, setCalendars] = useState<Calendar[]>([]);
+  const [seoClients, setSeoClients] = useState<Calendar[]>([]);
   const [siblings, setSiblings] = useState<{ id: string }[]>([]);
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -211,10 +213,14 @@ export default function ProjectWorkspace({ project: initialProject, company, con
         ? supabaseClient.from("social_projects").select("id, name").eq("company_id", project.company_id).eq("service", "social").order("name")
         : Promise.resolve({ data: [] as Calendar[] }),
       supabaseClient.from("projects").select("id, status, created_at, is_archived").eq("is_archived", project.is_archived).order("created_at", { ascending: false }),
-    ]).then(([usersRes, calendarsRes, siblingsRes]) => {
+      project.company_id
+        ? supabaseClient.from("social_projects").select("id, name").eq("company_id", project.company_id).eq("service", "seo").order("name")
+        : Promise.resolve({ data: [] as Calendar[] }),
+    ]).then(([usersRes, calendarsRes, siblingsRes, seoRes]) => {
       if (!active) return;
       setUsers((usersRes.data ?? []).map((row) => ({ id: row.id as string, name: (row.full_name as string | null) || (row.email as string) })));
       setCalendars((calendarsRes.data ?? []) as Calendar[]);
+      setSeoClients((seoRes.data ?? []) as Calendar[]);
       const mine = normaliseProjectStatus(project.status);
       setSiblings(((siblingsRes.data ?? []) as { id: string; status: string | null }[]).filter((row) => normaliseProjectStatus(row.status) === mine));
     });
@@ -250,12 +256,13 @@ export default function ProjectWorkspace({ project: initialProject, company, con
   async function changeStatus(next: ProjectStatus) {
     if (next === status) return;
     const ok = await save({ status: next });
-    if (ok && project.social_calendar_id) {
-      // Keep the linked social calendar in step: cancelled projects close it, anything else keeps it active.
+    const linked = [project.social_calendar_id, project.seo_client_id].filter(Boolean) as string[];
+    if (ok && linked.length) {
+      // Keep the linked Social Media and SEO & GEO clients in step: cancelled projects close them, anything else keeps them active.
       await supabaseClient
         .from("social_projects")
         .update({ status: next === "Cancelled" ? "completed" : "active" })
-        .eq("id", project.social_calendar_id);
+        .in("id", linked);
     }
   }
 
@@ -263,8 +270,9 @@ export default function ProjectWorkspace({ project: initialProject, company, con
     setBusy(true);
     const archived = !project.is_archived;
     const ok = await save({ is_archived: archived });
-    if (ok && project.social_calendar_id) {
-      await supabaseClient.from("social_projects").update({ status: archived ? "archived" : "active" }).eq("id", project.social_calendar_id);
+    const linked = [project.social_calendar_id, project.seo_client_id].filter(Boolean) as string[];
+    if (ok && linked.length) {
+      await supabaseClient.from("social_projects").update({ status: archived ? "archived" : "active" }).in("id", linked);
     }
     setBusy(false);
   }
@@ -272,10 +280,15 @@ export default function ProjectWorkspace({ project: initialProject, company, con
   async function deleteProject() {
     setBusy(true);
     setError(null);
-    if (project.social_calendar_id) {
-      await supabaseClient.from("social_projects").delete().eq("id", project.social_calendar_id);
-    }
     const { error: deleteError } = await supabaseClient.from("projects").delete().eq("id", project.id);
+    // A client can be shared by several projects of the same company, so only remove it when nothing else uses it.
+    if (!deleteError) {
+      for (const [column, id] of [["social_calendar_id", project.social_calendar_id], ["seo_client_id", project.seo_client_id]] as const) {
+        if (!id) continue;
+        const { count } = await supabaseClient.from("projects").select("id", { count: "exact", head: true }).eq(column, id);
+        if (!count) await supabaseClient.from("social_projects").delete().eq("id", id);
+      }
+    }
     if (deleteError) {
       setError(deleteError.message);
       setBusy(false);
@@ -339,6 +352,7 @@ export default function ProjectWorkspace({ project: initialProject, company, con
   const due = dueText(project.due_date, today);
   const stepIndex = status ? STATUS_STEPS.indexOf(status) : -1;
   const linkedCalendar = calendars.find((calendar) => calendar.id === project.social_calendar_id) ?? null;
+  const linkedSeoClient = seoClients.find((client) => client.id === project.seo_client_id) ?? null;
   const contactName = contact ? [contact.first_name, contact.last_name].filter(Boolean).join(" ") : "";
   const phoneDigits = contact?.phone?.replace(/\D/g, "") ?? "";
   const socials = company
@@ -625,6 +639,32 @@ export default function ProjectWorkspace({ project: initialProject, company, con
               </section>
             )}
 
+            {(type?.hasSeoClient || project.seo_client_id) && (
+              <section className={card}>
+                <h2 className="font-semibold text-slate-900">SEO &amp; GEO</h2>
+                {linkedSeoClient ? (
+                  <Link href={`/seo/${linkedSeoClient.id}`} className="mt-3 block font-medium text-brand-olive hover:underline">
+                    {linkedSeoClient.name}
+                  </Link>
+                ) : (
+                  <p className="mt-3 text-sm text-slate-500">Not linked yet.</p>
+                )}
+                <select
+                  aria-label="Linked SEO & GEO client"
+                  value={project.seo_client_id ?? ""}
+                  onChange={(event) => void save({ seo_client_id: event.target.value || null })}
+                  className={fieldClass}
+                >
+                  <option value="">Not linked</option>
+                  {seoClients.map((client) => (
+                    <option key={client.id} value={client.id}>
+                      {client.name}
+                    </option>
+                  ))}
+                </select>
+              </section>
+            )}
+
             <section className={card}>
               <h2 className="font-semibold text-slate-900">Manage</h2>
               <div className="mt-3 flex flex-wrap gap-2">
@@ -648,7 +688,7 @@ export default function ProjectWorkspace({ project: initialProject, company, con
               {confirmDelete && (
                 <div className="mt-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">
                   <p>
-                    Delete &ldquo;{project.name}&rdquo; permanently?{project.social_calendar_id ? " Its linked social media calendar is deleted too." : ""} This can&apos;t be
+                    Delete &ldquo;{project.name}&rdquo; permanently?{project.social_calendar_id || project.seo_client_id ? " Its Social Media and SEO & GEO clients are removed too unless another project uses them." : ""} This can&apos;t be
                     undone.
                   </p>
                   <div className="mt-2 flex gap-2">

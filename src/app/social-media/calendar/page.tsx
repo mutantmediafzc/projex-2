@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import OverdueBadge, { OVERDUE_CARD, isOverdue } from "@/components/OverdueBadge";
 import Link from "next/link";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
@@ -625,14 +626,16 @@ export default function ContentCalendar2026() {
                       .map((post) => {
                         const style = getWorkflowStyle(post.workflow_status);
                         const brandColor = post.project?.brand_color || "#66683F";
+                        const overdue = isOverdue(post.scheduled_date, post.workflow_status === "published");
                         return (
                           <tr 
                               key={post.id} 
                               onClick={() => { setEditingPost(post); setShowPostModal(true); }}
-                              className="hover:bg-slate-50 transition-colors cursor-pointer"
+                              className={`${overdue ? "bg-rose-50 hover:bg-rose-100" : "hover:bg-slate-50"} transition-colors cursor-pointer`}
                             >
                             <td className="px-4 py-3 w-28">
-                              <span className="text-sm text-slate-900 whitespace-nowrap">
+                              <span className="flex items-center gap-1.5 text-sm text-slate-900 whitespace-nowrap">
+                                {overdue && <OverdueBadge />}
                                 {post.scheduled_date ? new Date(post.scheduled_date).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) : "No date"}
                               </span>
                             </td>
@@ -732,11 +735,12 @@ export default function ContentCalendar2026() {
                   .map((post) => {
                     const brandColor = post.project?.brand_color || "#66683F";
                     const style = getWorkflowStyle(post.workflow_status);
+                    const overdue = isOverdue(post.scheduled_date, post.workflow_status === "published");
                     return (
                       <div
                         key={post.id}
                         onClick={() => { setEditingPost(post); setShowPostModal(true); }}
-                        className="bg-white rounded-xl border border-slate-200 overflow-hidden hover:shadow-lg transition-shadow cursor-pointer group"
+                        className={`rounded-xl border overflow-hidden hover:shadow-lg transition-shadow cursor-pointer group ${overdue ? OVERDUE_CARD : "bg-white border-slate-200"}`}
                       >
                         {/* Header with brand */}
                         <div className="flex items-center gap-2 px-3 py-2 border-b border-slate-100">
@@ -774,7 +778,8 @@ export default function ContentCalendar2026() {
                         {/* Content */}
                         <div className="p-3 space-y-2">
                           {/* Date */}
-                          <p className="text-xs font-semibold text-slate-900">
+                          <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-900">
+                            {overdue && <OverdueBadge />}
                             {post.scheduled_date ? new Date(post.scheduled_date).toLocaleDateString("en-US", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : "No date"}
                             {post.scheduled_time && <span className="font-normal text-slate-500 ml-1">{post.scheduled_time}</span>}
                           </p>
@@ -876,6 +881,7 @@ export default function ContentCalendar2026() {
                           const style = getWorkflowStyle(post.workflow_status);
                           const brandColor = post.project?.brand_color || "#66683F";
                           const isHovered = hoveredPost === post.id;
+                          const overdue = isOverdue(post.scheduled_date, post.workflow_status === "published");
 
                           return (
                             <div
@@ -888,7 +894,7 @@ export default function ContentCalendar2026() {
                               onMouseLeave={() => setHoveredPost(null)}
                               className={`group cursor-pointer active:cursor-grabbing rounded-lg overflow-hidden border transition-all ${
                                 isHovered ? "scale-105 shadow-lg z-10 relative" : ""
-                              } ${style.border} ${style.bg}`}
+                              } ${overdue ? OVERDUE_CARD : `${style.border} ${style.bg}`}`}
                               style={{
                                 borderLeftWidth: "3px",
                                 borderLeftColor: brandColor,
@@ -961,6 +967,7 @@ export default function ContentCalendar2026() {
                                   <span className="text-[9px] font-medium text-slate-700 truncate flex-1">
                                     {post.project?.name || "Unknown"}
                                   </span>
+                                  {overdue && <OverdueBadge />}
                                   {/* Status dot */}
                                   <span
                                     className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${style.dot}`}

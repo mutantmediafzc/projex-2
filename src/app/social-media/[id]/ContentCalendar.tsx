@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import OverdueBadge, { OVERDUE_CARD, isOverdue } from "@/components/OverdueBadge";
 import { supabaseClient } from "@/lib/supabaseClient";
 import PostModal from "./PostModal";
 import { PLATFORM_ICONS } from "./socialMediaUtils";
@@ -500,6 +501,7 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
                           {(expanded ? dayPosts : dayPosts.slice(0, 4)).map((post) => {
                             const style = getWorkflowStyle(post.workflow_status);
                             const isSelected = selectedPosts.has(post.id);
+                            const overdue = isOverdue(post.scheduled_date, post.workflow_status === "published");
                             return (
                               <div
                                 key={post.id}
@@ -529,7 +531,7 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
                                   setContextMenu({ x: e.clientX, y: e.clientY, post });
                                 }}
                                 title={`${post.subject || "No subject"}${post.content_type ? ` · ${post.content_type}` : ""} · ${WORKFLOW_LABELS[post.workflow_status || "captions"]}`}
-                                className={`group relative cursor-pointer overflow-hidden rounded-lg border transition-all hover:shadow-md active:cursor-grabbing ${style.border} ${style.bg} ${
+                                className={`group relative cursor-pointer overflow-hidden rounded-lg border transition-all hover:shadow-md active:cursor-grabbing ${overdue ? OVERDUE_CARD : `${style.border} ${style.bg}`} ${
                                   draggedPost?.id === post.id ? "opacity-50" : ""
                                 } ${isSelected ? "ring-2 ring-brand-olive ring-offset-1" : ""}`}
                                 style={{ borderLeftWidth: "3px", borderLeftColor: brandColor || "#66683F" }}
@@ -586,6 +588,7 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
                                       {post.scheduled_time && post.content_type ? " · " : ""}
                                       {post.content_type ? post.content_type.replace(/ \([^)]*\)/g, "") : ""}
                                     </span>
+                                    {overdue && <OverdueBadge />}
                                     <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${style.dot}`} title={WORKFLOW_LABELS[post.workflow_status || "captions"]} />
                                   </div>
                                   <div className="line-clamp-1 text-[10px] font-medium text-slate-900">{post.subject || post.caption?.slice(0, 30) || "No subject"}</div>
@@ -632,6 +635,7 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
           }).map((post) => {
             const style = getWorkflowStyle(post.workflow_status);
             const isSelected = selectedPosts.has(post.id);
+            const overdue = isOverdue(post.scheduled_date, post.workflow_status === "published");
             return (
               <div key={post.id} 
                 onClick={() => {
@@ -646,7 +650,7 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
                   e.preventDefault();
                   setContextMenu({ x: e.clientX, y: e.clientY, post });
                 }}
-                className={`cursor-pointer rounded-2xl border ${style.border} bg-white overflow-hidden transition-all hover:shadow-lg ${
+                className={`cursor-pointer rounded-2xl border ${overdue ? OVERDUE_CARD : `${style.border} bg-white`} overflow-hidden transition-all hover:shadow-lg ${
                   isSelected ? "ring-2 ring-brand-olive ring-offset-2" : ""
                 }`}>
                 <div className="flex relative">
@@ -702,6 +706,7 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
                   </div>
                   <div className="flex-1 p-4">
                     <div className="flex items-center gap-2 mb-2">
+                      {overdue && <OverdueBadge size="md" />}
                       {(post.platforms || []).map((p) => <span key={p} className="flex h-6 w-6 items-center justify-center rounded-md bg-slate-100 text-slate-600">{PLATFORM_ICONS[p.toLowerCase()]}</span>)}
                       <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ${style.bg} ${style.text}`}>
                         <span className={`h-1.5 w-1.5 rounded-full ${style.dot}`} />
@@ -747,6 +752,7 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
               .map((post) => {
                 const style = getWorkflowStyle(post.workflow_status);
                 const isSelected = selectedPosts.has(post.id);
+                const overdue = isOverdue(post.scheduled_date, post.workflow_status === "published");
                 return (
                   <div
                     key={post.id}
@@ -758,7 +764,7 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
                         setShowPostModal(true);
                       }
                     }}
-                    className={`bg-white rounded-xl border border-slate-200 overflow-hidden hover:shadow-lg transition-shadow cursor-pointer group ${
+                    className={`rounded-xl border overflow-hidden hover:shadow-lg transition-shadow cursor-pointer group ${overdue ? OVERDUE_CARD : "bg-white border-slate-200"} ${
                       isSelected ? "ring-2 ring-brand-olive" : ""
                     }`}
                   >
@@ -792,7 +798,8 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
                     {/* Content */}
                     <div className="p-3 space-y-2">
                       {/* Date */}
-                      <p className="text-xs font-semibold text-slate-900">
+                      <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-900">
+                        {overdue && <OverdueBadge />}
                         {post.scheduled_date ? new Date(post.scheduled_date).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : "No date"}
                         {post.scheduled_time && <span className="font-normal text-slate-500 ml-1">{post.scheduled_time}</span>}
                       </p>

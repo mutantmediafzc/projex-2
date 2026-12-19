@@ -896,3 +896,29 @@ textarea::placeholder {
 .stat-flash {
   animation: stat-flash 0.55s ease-out;
 }
+
+/* Collapsed sidebar: compact icon rail instead of hiding it completely */
+@media (min-width: 640px) {
+  #sidebar-toggle:checked ~ .app-shell-sidebar .cream-sidebar-logo,
+  #sidebar-toggle:checked ~ .app-shell-sidebar .cream-nav-group-label,
+  #sidebar-toggle:checked ~ .app-shell-sidebar .cream-nav-text {
+    display: none;
+  }
+
+  #sidebar-toggle:checked ~ .app-shell-sidebar .cream-nav-link {
+    justify-content: center;
+    padding-left: 0;
+    padding-right: 0;
+  }
+
+  #sidebar-toggle:checked ~ .app-shell-sidebar .cream-nav > section + section {
+    border-top: 1px solid var(--color-brand-hairline);
+    padding-top: 0.5rem;
+  }
+}
+
+@media (min-width: 640px) {
+  #sidebar-toggle:checked ~ .app-shell-sidebar .cream-nav-items {
+    display: block;
+  }
+}

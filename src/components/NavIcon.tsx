@@ -1,0 +1,56 @@
+import type { SVGProps } from "react";
+
+const NAV_ICON_PATHS = {
+  home: ["M4 11.5 12 4l8 7.5", "M5 10.5V20h4v-5h6v5h4v-9.5"],
+  todo: ["M9 11l3 3 8-8", "M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"],
+  calendar: ["M8 2v4", "M16 2v4", "M3 10h18", "M5 4h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"],
+  people: ["M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2", "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z", "M22 21v-2a4 4 0 0 0-3-3.87", "M16 3.13a4 4 0 0 1 0 7.75"],
+  companies: ["M3 21h18", "M5 21V7l7-4 7 4v14", "M9 9h.01", "M15 9h.01", "M9 13h.01", "M15 13h.01", "M10 21v-4h4v4"],
+  deals: ["M3 4h18l-7 8.5V19l-4 2v-8.5z"],
+  projects: ["M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"],
+  branding: ["M12 2a10 10 0 1 0 0 20c1.1 0 2-.9 2-2v-.5c0-.6.4-1 1-1h1.5a4.5 4.5 0 0 0 4.5-4.5C21 7.4 17 2 12 2z", "M7.5 11.5h.01", "M10.5 7.5h.01", "M15.5 8.5h.01"],
+  social: ["M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6z", "M6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z", "M18 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6z", "M8.6 13.5l6.8 4", "M15.4 6.5l-6.8 4"],
+  seo: ["M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z", "M21 21l-4.3-4.3", "M8 11l2 2 4-4"],
+  email: ["M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z", "M22 6l-10 7L2 6"],
+  qa: ["M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z", "M9 12l2 2 4-4"],
+  holiday: ["M12 3v2", "M12 19v2", "M5.6 5.6l1.4 1.4", "M17 17l1.4 1.4", "M3 12h2", "M19 12h2", "M5.6 18.4 7 17", "M17 7l1.4-1.4", "M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"],
+  document: ["M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z", "M14 2v6h6", "M8 13h8", "M8 17h5"],
+  quote: ["M9 2h6v4H9z", "M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2", "M8 12h8", "M8 16h5"],
+  invoice: ["M4 2v20l3-2 3 2 3-2 3 2 3-2 1 .7V2l-1 .7-3-2-3 2-3-2-3 2-3-2z", "M8 8h8", "M8 12h8", "M8 16h4"],
+  expense: ["M3 6h18v12H3z", "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z", "M6 12h.01", "M18 12h.01"],
+  reports: ["M3 3v18h18", "M7 15l4-4 3 3 5-6"],
+  accounts: ["M4 4h16v16H4z", "M9 9a2 2 0 1 0 4 0 2 2 0 0 0-4 0", "M7.5 16a3.5 3.5 0 0 1 7 0", "M16 9h1", "M16 13h1"],
+  profile: ["M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z", "M4 21a8 8 0 0 1 16 0"],
+  users: ["M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2", "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z", "M19 8v6", "M22 11h-6"],
+  chevron: ["M6 9l6 6 6-6"],
+} as const;
+
+export type NavIconName = keyof typeof NAV_ICON_PATHS;
+
+type NavIconProps = Omit<SVGProps<SVGSVGElement>, "name"> & {
+  name: NavIconName;
+  size?: number;
+};
+
+/** Small line icon used in the sidebar. Colour comes from `currentColor`. */
+export default function NavIcon({ name, size = 16, strokeWidth = 1.75, ...props }: NavIconProps) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+      {...props}
+    >
+      {NAV_ICON_PATHS[name].map((d) => (
+        <path key={d} d={d} />
+      ))}
+    </svg>
+  );
+}

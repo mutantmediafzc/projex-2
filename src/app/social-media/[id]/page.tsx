@@ -40,7 +40,7 @@ const TABS = [
   { id: "articles", label: "Blogs & Articles", icon: ArticleIcon },
   { id: "analytics", label: "Strategies & KPIs", icon: ChartIcon },
   { id: "quarterly", label: "Reports", icon: ReportIcon },
-  { id: "client", label: "Share Access", icon: LinkIcon },
+  { id: "client", label: "Share Calendar", icon: LinkIcon },
 ];
 
 function CalendarIcon() {

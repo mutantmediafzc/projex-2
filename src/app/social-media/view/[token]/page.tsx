@@ -1,351 +1,413 @@
 "use client";
 
-import { useEffect, useState, use } from "react";
+import { use, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
-import { supabaseClient } from "@/lib/supabaseClient";
-
-type PublicLink = {
-  id: string;
-  project_id: string;
-  link_type: "content_review" | "report";
-  expires_at: string | null;
-};
-
-type SocialProject = {
-  id: string;
-  name: string;
-  brand_color: string | null;
-  logo_url: string | null;
-  company: { name: string; logo_url: string | null } | null;
-};
+import { assetPreviewSrc, fallBackToFullImage, videoPlaybackSrc } from "@/lib/dropbox";
 
 type Post = {
   id: string;
-  platforms: string[];
-  caption: string | null;
-  media_urls: { url: string; type: "image" | "video" }[];
   scheduled_date: string | null;
-  status: string;
+  scheduled_time: string | null;
+  subject: string | null;
+  caption: string | null;
+  content_type: string | null;
+  platforms: string[] | null;
+  image_asset_url: string | null;
+  video_url: string | null;
+  workflow_status: string | null;
+  first_comment: string | null;
 };
 
-type Feedback = {
-  id: string;
-  post_id: string | null;
-  action: "approved" | "changes_requested";
-  client_name: string;
-  comment: string | null;
-  created_at: string;
+type Feedback = { id: string; post_id: string; action: "approved" | "changes_requested"; client_name: string; comment: string | null; created_at: string };
+
+type Data = {
+  project: { name: string; brandColor: string | null; companyName: string | null; logoUrl: string | null };
+  expiresAt: string | null;
+  month: string;
+  posts: Post[];
+  feedback: Feedback[];
 };
 
-const PLATFORM_ICONS: Record<string, React.ReactNode> = {
-  instagram: <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073z"/></svg>,
-  linkedin: <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452z"/></svg>,
-  tiktok: <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z"/></svg>,
-  x: <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>,
-  facebook: <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>,
-};
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const PLATFORM_NAMES: Record<string, string> = { instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok", linkedin: "LinkedIn", x: "X", youtube: "YouTube", whatsapp: "WhatsApp", pinterest: "Pinterest" };
 
-export default function PublicViewPage({ params }: { params: Promise<{ token: string }> }) {
-  const resolvedParams = use(params);
-  const [link, setLink] = useState<PublicLink | null>(null);
-  const [project, setProject] = useState<SocialProject | null>(null);
-  const [posts, setPosts] = useState<Post[]>([]);
-  const [feedback, setFeedback] = useState<Feedback[]>([]);
-  const [loading, setLoading] = useState(true);
+/** What the client sees instead of the team's internal workflow steps. */
+function clientStatus(status: string | null) {
+  if (status === "published") return { label: "Live", tone: "bg-green-100 text-green-800", dot: "bg-green-600" };
+  if (status === "for_publishing") return { label: "Scheduled", tone: "bg-blue-100 text-blue-800", dot: "bg-blue-600" };
+  if (status === "final_approval") return { label: "Ready for your review", tone: "bg-amber-100 text-amber-800", dot: "bg-amber-500" };
+  return { label: "In progress", tone: "bg-slate-100 text-slate-700", dot: "bg-slate-400" };
+}
+
+function dateKey(value: string) {
+  return value.slice(0, 10);
+}
+
+export default function SharedCalendarPage({ params }: { params: Promise<{ token: string }> }) {
+  const { token } = use(params);
+  const [month, setMonth] = useState(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  });
+  const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [clientName, setClientName] = useState("");
-  const [showNamePrompt, setShowNamePrompt] = useState(false);
-  const [selectedPost, setSelectedPost] = useState<Post | null>(null);
-  const [comment, setComment] = useState("");
-  const [submitting, setSubmitting] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [view, setView] = useState<"calendar" | "list">("calendar");
+  const [openId, setOpenId] = useState<string | null>(null);
 
   useEffect(() => {
-    loadData();
-  }, [resolvedParams.token]);
+    let cancelled = false;
+    fetch(`/api/share/calendar/${encodeURIComponent(token)}?month=${month}`)
+      .then(async (response) => ({ ok: response.ok, body: await response.json().catch(() => ({})) }))
+      .then(({ ok, body }) => {
+        if (cancelled) return;
+        if (!ok) setError(body.error ?? "This link isn't working.");
+        else {
+          setError(null);
+          setData(body as Data);
+        }
+        setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [token, month]);
 
-  async function loadData() {
+  useEffect(() => {
+    // Phones get the list view; the month grid is too wide for them.
+    const timer = setTimeout(() => {
+      if (window.matchMedia("(max-width: 767px)").matches) setView("list");
+    }, 0);
+    return () => clearTimeout(timer);
+  }, []);
+
+  const [year, monthIndex] = month.split("-").map(Number);
+  function shift(delta: number) {
+    const date = new Date(year, monthIndex - 1 + delta, 1);
     setLoading(true);
-    
-    // Get link
-    const { data: linkData, error: linkError } = await supabaseClient
-      .from("social_public_links")
-      .select("*")
-      .eq("token", resolvedParams.token)
-      .single();
-
-    if (linkError || !linkData) {
-      setError("Invalid or expired link");
-      setLoading(false);
-      return;
-    }
-
-    // Check expiry
-    if (linkData.expires_at && new Date(linkData.expires_at) < new Date()) {
-      setError("This link has expired");
-      setLoading(false);
-      return;
-    }
-
-    setLink(linkData as PublicLink);
-
-    // Get project
-    const { data: projectData } = await supabaseClient
-      .from("social_projects")
-      .select("id, name, brand_color, logo_url, company:companies(name, logo_url)")
-      .eq("id", linkData.project_id)
-      .single();
-
-    if (projectData) {
-      setProject({
-        ...projectData,
-        company: Array.isArray(projectData.company) ? projectData.company[0] : projectData.company,
-      } as SocialProject);
-    }
-
-    // Get content for review
-    if (linkData.link_type === "content_review") {
-      const { data: postsData } = await supabaseClient
-        .from("social_posts")
-        .select("*")
-        .eq("project_id", linkData.project_id)
-        .in("status", ["pending", "approved"])
-        .order("scheduled_date", { ascending: true });
-
-      if (postsData) setPosts(postsData as Post[]);
-
-      // Get existing feedback
-      const postIds = (postsData || []).map((p: any) => p.id);
-      if (postIds.length > 0) {
-        const { data: feedbackData } = await supabaseClient
-          .from("social_content_feedback")
-          .select("*")
-          .in("post_id", postIds)
-          .order("created_at", { ascending: false });
-
-        if (feedbackData) setFeedback(feedbackData as Feedback[]);
-      }
-    }
-
-    // Check for stored client name
-    const storedName = localStorage.getItem(`client_name_${resolvedParams.token}`);
-    if (storedName) {
-      setClientName(storedName);
-    }
-
-    setLoading(false);
+    setMonth(`${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`);
   }
 
-  async function submitFeedback(postId: string, action: "approved" | "changes_requested") {
-    if (!clientName) {
-      setShowNamePrompt(true);
-      return;
+  const latestFeedback = useMemo(() => {
+    const map = new Map<string, Feedback>();
+    for (const item of data?.feedback ?? []) if (!map.has(item.post_id)) map.set(item.post_id, item);
+    return map;
+  }, [data]);
+
+  const byDay = useMemo(() => {
+    const map = new Map<string, Post[]>();
+    for (const post of data?.posts ?? []) {
+      if (!post.scheduled_date) continue;
+      const key = dateKey(post.scheduled_date);
+      map.set(key, [...(map.get(key) ?? []), post]);
     }
+    return map;
+  }, [data]);
 
-    setSubmitting(true);
-    
-    const { data, error } = await supabaseClient
-      .from("social_content_feedback")
-      .insert({
-        post_id: postId,
-        action,
-        client_name: clientName,
-        comment: comment || null,
-      })
-      .select()
-      .single();
-
-    if (!error && data) {
-      setFeedback((prev) => [data as Feedback, ...prev]);
-      setSelectedPost(null);
-      setComment("");
-    }
-    
-    setSubmitting(false);
-  }
-
-  function saveClientName() {
-    localStorage.setItem(`client_name_${resolvedParams.token}`, clientName);
-    setShowNamePrompt(false);
-  }
-
-  if (loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50">
-        <div className="h-10 w-10 animate-spin rounded-full border-4 border-pink-500 border-t-transparent" />
-      </div>
-    );
-  }
+  const openPost = data?.posts.find((post) => post.id === openId) ?? null;
+  const brand = data?.project.brandColor || "#66683F";
+  const waiting = (data?.posts ?? []).filter((post) => post.workflow_status === "final_approval" && !latestFeedback.has(post.id)).length;
 
   if (error) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-slate-50 p-4">
-        <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-red-100 text-red-500">
-          <svg className="h-8 w-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <circle cx="12" cy="12" r="10" />
-            <path d="M15 9l-6 6M9 9l6 6" />
-          </svg>
+      <div className="flex min-h-screen flex-col items-center justify-center bg-brand-cream p-6 text-center">
+        <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white px-7 py-8">
+          <Image src="/logos/cream-logo.png" alt="Cream" width={1200} height={255} className="mx-auto mb-6 h-5 w-auto" />
+          <h1 className="text-lg font-semibold text-slate-900">Calendar unavailable</h1>
+          <p className="mt-1 text-sm text-slate-500">{error}</p>
         </div>
-        <h1 className="mb-2 text-xl font-semibold text-slate-900">{error}</h1>
-        <p className="text-sm text-slate-500">Please contact your account manager for a new link.</p>
       </div>
     );
   }
 
+  const first = new Date(year, monthIndex - 1, 1);
+  const daysInMonth = new Date(year, monthIndex, 0).getDate();
+  const cells: (number | null)[] = [...Array(first.getDay()).fill(null), ...Array.from({ length: daysInMonth }, (_, i) => i + 1)];
+  while (cells.length % 7) cells.push(null);
+  const today = new Date();
+
   return (
-    <div className="min-h-screen bg-slate-50">
-      {/* Header */}
-      <header className="border-b border-slate-200 bg-white px-4 py-4 sm:px-6">
-        <div className="mx-auto flex max-w-5xl items-center justify-between">
+    <div className="min-h-screen bg-brand-cream">
+      <header className="border-b border-slate-200 bg-white">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6">
           <div className="flex items-center gap-3">
-            {project?.company?.logo_url ? (
-              <Image src={project.company.logo_url} alt="" width={40} height={40} className="h-10 w-10 rounded-xl object-cover" />
+            {data?.project.logoUrl ? (
+              <img src={data.project.logoUrl} alt="" className="h-11 w-11 rounded-xl border border-slate-200 object-contain p-0.5" />
             ) : (
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-pink-500 to-fuchsia-600 text-white font-bold">
-                {project?.name?.charAt(0) || "?"}
-              </div>
+              <span className="flex h-11 w-11 items-center justify-center rounded-xl text-base font-bold text-white" style={{ backgroundColor: brand }}>
+                {(data?.project.name || "?").charAt(0)}
+              </span>
             )}
             <div>
-              <h1 className="font-semibold text-slate-900">{project?.name}</h1>
-              <p className="text-xs text-slate-500">{project?.company?.name}</p>
+              <h1 className="text-lg font-semibold text-slate-900">{data?.project.name || "Content calendar"}</h1>
+              <p className="text-sm text-slate-500">Content calendar</p>
             </div>
           </div>
-          {clientName && (
-            <div className="text-sm text-slate-500">
-              Reviewing as <span className="font-medium text-slate-700">{clientName}</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" onClick={() => shift(-1)} aria-label="Previous month" className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-600 hover:bg-slate-50">
+              ←
+            </button>
+            <span className="min-w-[140px] text-center text-base font-semibold text-slate-900">
+              {MONTHS[monthIndex - 1]} {year}
+            </span>
+            <button type="button" onClick={() => shift(1)} aria-label="Next month" className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-600 hover:bg-slate-50">
+              →
+            </button>
+            <div className="ml-1 flex overflow-hidden rounded-lg border border-slate-300">
+              {(["calendar", "list"] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => setView(mode)}
+                  className={`px-3 py-1.5 text-sm font-medium capitalize ${view === mode ? "bg-brand-olive text-white" : "bg-white text-slate-600 hover:bg-slate-50"}`}
+                >
+                  {mode}
+                </button>
+              ))}
             </div>
-          )}
+          </div>
         </div>
       </header>
 
-      {/* Content */}
-      <main className="mx-auto max-w-5xl p-4 sm:p-6">
-        {link?.link_type === "content_review" && (
-          <>
-            <div className="mb-6">
-              <h2 className="text-lg font-semibold text-slate-900">Content for Review</h2>
-              <p className="text-sm text-slate-500">Review scheduled posts and provide feedback</p>
-            </div>
+      <main className="mx-auto max-w-6xl space-y-4 px-4 py-6 sm:px-6">
+        <p className="text-sm text-slate-600">
+          {loading ? "Loading" : `${data?.posts.length ?? 0} ${(data?.posts.length ?? 0) === 1 ? "post" : "posts"} this month.`}
+          {!loading && waiting > 0 && <strong className="text-amber-800"> {waiting} ready for your review.</strong>} Open a post to see it in full and approve it or ask for changes.
+        </p>
 
-            {posts.length === 0 ? (
-              <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center">
-                <p className="text-slate-500">No content pending review at this time.</p>
+        {view === "calendar" ? (
+          <div className="overflow-x-auto">
+            <div className="min-w-[760px] overflow-hidden rounded-2xl border border-slate-200 bg-white">
+              <div className="grid grid-cols-7 border-b border-slate-200">
+                {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
+                  <div key={day} className="px-2 py-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-900">
+                    {day}
+                  </div>
+                ))}
               </div>
-            ) : (
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {posts.map((post) => {
-                  const postFeedback = feedback.filter((f) => f.post_id === post.id);
-                  const latestFeedback = postFeedback[0];
-
+              <div className="grid grid-cols-7">
+                {cells.map((day, index) => {
+                  const key = day ? `${year}-${String(monthIndex).padStart(2, "0")}-${String(day).padStart(2, "0")}` : "";
+                  const posts = day ? byDay.get(key) ?? [] : [];
+                  const isToday = day !== null && today.getFullYear() === year && today.getMonth() === monthIndex - 1 && today.getDate() === day;
                   return (
-                    <div key={post.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-                      {/* Media */}
-                      <div className="aspect-square bg-slate-100 relative">
-                        {post.media_urls?.[0] ? (
-                          post.media_urls[0].type === "video" ? (
-                            <video src={post.media_urls[0].url} className="h-full w-full object-cover" controls />
-                          ) : (
-                            <Image src={post.media_urls[0].url} alt="" fill className="object-cover" />
-                          )
-                        ) : (
-                          <div className="flex h-full items-center justify-center text-slate-300">
-                            <svg className="h-12 w-12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-                              <rect x="3" y="3" width="18" height="18" rx="2" />
-                              <circle cx="8.5" cy="8.5" r="1.5" />
-                              <path d="M21 15l-5-5L5 21" />
-                            </svg>
-                          </div>
-                        )}
-                        {/* Status badge */}
-                        {latestFeedback && (
-                          <div className={`absolute top-2 right-2 rounded-full px-2 py-1 text-xs font-medium ${latestFeedback.action === "approved" ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}>
-                            {latestFeedback.action === "approved" ? "Approved" : "Changes Requested"}
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Content */}
-                      <div className="p-4">
-                        <div className="mb-2 flex items-center gap-1.5">
-                          {(post.platforms || []).map((p) => (
-                            <span key={p} className="flex h-6 w-6 items-center justify-center rounded-md bg-slate-100 text-slate-600">
-                              {PLATFORM_ICONS[p.toLowerCase()]}
-                            </span>
-                          ))}
-                        </div>
-                        <p className="mb-2 line-clamp-3 text-sm text-slate-700">{post.caption || "No caption"}</p>
-                        <div className="text-xs text-slate-500">
-                          Scheduled: {post.scheduled_date ? new Date(post.scheduled_date).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }) : "TBD"}
-                        </div>
-
-                        {/* Actions */}
-                        <div className="mt-4 flex gap-2">
-                          <button onClick={() => submitFeedback(post.id, "approved")}
-                            className="flex-1 rounded-lg bg-emerald-500 px-3 py-2 text-xs font-medium text-white hover:bg-emerald-600">
-                            Approve
-                          </button>
-                          <button onClick={() => setSelectedPost(post)}
-                            className="flex-1 rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50">
-                            Request Changes
-                          </button>
-                        </div>
-
-                        {/* Previous feedback */}
-                        {postFeedback.length > 0 && (
-                          <div className="mt-3 border-t border-slate-100 pt-3">
-                            <p className="text-xs font-medium text-slate-500 mb-2">Feedback History</p>
-                            {postFeedback.slice(0, 2).map((f) => (
-                              <div key={f.id} className="text-xs text-slate-600 mb-1">
-                                <span className="font-medium">{f.client_name}</span>: {f.action === "approved" ? "Approved" : f.comment || "Changes requested"}
-                              </div>
+                    <div key={index} className={`min-h-[130px] border-b border-r border-slate-100 p-2 ${day ? "bg-white" : "bg-slate-50/50"}`}>
+                      {day && (
+                        <>
+                          <span className={`mb-1.5 inline-flex text-sm font-medium ${isToday ? "h-7 w-7 items-center justify-center rounded-full bg-brand-olive text-white" : "text-slate-700"}`}>{day}</span>
+                          <div className="space-y-1">
+                            {posts.map((post) => (
+                              <PostCard key={post.id} post={post} feedback={latestFeedback.get(post.id)} onOpen={() => setOpenId(post.id)} compact />
                             ))}
                           </div>
-                        )}
-                      </div>
+                        </>
+                      )}
                     </div>
                   );
                 })}
               </div>
-            )}
-          </>
+            </div>
+          </div>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {(data?.posts ?? []).map((post) => (
+              <PostCard key={post.id} post={post} feedback={latestFeedback.get(post.id)} onOpen={() => setOpenId(post.id)} />
+            ))}
+            {!loading && (data?.posts.length ?? 0) === 0 && <p className="col-span-full rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">Nothing planned for this month yet.</p>}
+          </div>
         )}
+
+        <footer className="flex items-center justify-between pt-4 text-xs text-slate-500">
+          <span>{data?.expiresAt ? `This link works until ${new Date(data.expiresAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}.` : ""}</span>
+          <Image src="/logos/cream-logo.png" alt="Cream" width={1200} height={255} className="h-4 w-auto opacity-60" />
+        </footer>
       </main>
 
-      {/* Name Prompt Modal */}
-      {showNamePrompt && (
-        <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl">
-            <h3 className="mb-4 text-lg font-semibold text-slate-900">Enter Your Name</h3>
-            <input type="text" value={clientName} onChange={(e) => setClientName(e.target.value)} placeholder="Your name"
-              className="mb-4 w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm focus:border-pink-300 focus:outline-none" />
-            <button onClick={saveClientName} disabled={!clientName.trim()}
-              className="w-full rounded-xl bg-gradient-to-r from-pink-500 to-fuchsia-600 py-2.5 text-sm font-medium text-white disabled:opacity-50">
-              Continue
-            </button>
-          </div>
-        </div>
+      {openPost && (
+        <PostPanel
+          token={token}
+          post={openPost}
+          history={(data?.feedback ?? []).filter((item) => item.post_id === openPost.id)}
+          onClose={() => setOpenId(null)}
+          onSaved={(item) => setData((current) => (current ? { ...current, feedback: [item, ...current.feedback] } : current))}
+        />
       )}
+    </div>
+  );
+}
 
-      {/* Comment Modal */}
-      {selectedPost && (
-        <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
-            <h3 className="mb-4 text-lg font-semibold text-slate-900">Request Changes</h3>
-            <textarea value={comment} onChange={(e) => setComment(e.target.value)} rows={4}
-              placeholder="Describe the changes you'd like..."
-              className="mb-4 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm focus:border-pink-300 focus:outline-none resize-none" />
-            <div className="flex gap-3">
-              <button onClick={() => { setSelectedPost(null); setComment(""); }}
-                className="flex-1 rounded-xl border border-slate-200 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50">
-                Cancel
+function PostCard({ post, feedback, onOpen, compact = false }: { post: Post; feedback?: Feedback; onOpen: () => void; compact?: boolean }) {
+  const status = clientStatus(post.workflow_status);
+  const thumb = post.image_asset_url ? assetPreviewSrc(post.image_asset_url, compact ? 256 : 640) : null;
+  return (
+    <button type="button" onClick={onOpen} className="block w-full overflow-hidden rounded-lg border border-slate-200 bg-white text-left transition-shadow hover:shadow-md">
+      <div className={`relative flex items-center justify-center overflow-hidden bg-slate-100 ${compact ? "h-12" : "h-44"}`}>
+        {thumb ? (
+          <img src={thumb} alt="" loading="lazy" onError={(e) => fallBackToFullImage(e.currentTarget, post.image_asset_url)} className="h-full w-full object-cover" />
+        ) : (
+          <span className="text-[10px] font-medium text-slate-400">{post.video_url ? "Video" : "Creative in progress"}</span>
+        )}
+        {post.video_url && (
+          <span className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/70 text-white">
+            <svg className="ml-px h-2.5 w-2.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+              <path d="M6 4l15 8-15 8z" />
+            </svg>
+          </span>
+        )}
+      </div>
+      <div className={compact ? "px-1.5 py-1" : "space-y-1 p-3"}>
+        {!compact && post.scheduled_date && (
+          <p className="text-xs text-slate-500">
+            {new Date(post.scheduled_date).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}
+            {post.content_type ? ` · ${post.content_type}` : ""}
+          </p>
+        )}
+        <div className="flex items-center gap-1.5">
+          <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${feedback ? (feedback.action === "approved" ? "bg-green-600" : "bg-rose-500") : status.dot}`} />
+          <span className={`truncate font-medium text-slate-900 ${compact ? "text-[10px]" : "text-sm"}`}>{post.subject || "Untitled post"}</span>
+        </div>
+        {!compact && (
+          <span className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${feedback ? (feedback.action === "approved" ? "bg-green-100 text-green-800" : "bg-rose-100 text-rose-700") : status.tone}`}>
+            {feedback ? (feedback.action === "approved" ? "You approved this" : "Changes requested") : status.label}
+          </span>
+        )}
+      </div>
+    </button>
+  );
+}
+
+function PostPanel({ token, post, history, onClose, onSaved }: { token: string; post: Post; history: Feedback[]; onClose: () => void; onSaved: (item: Feedback) => void }) {
+  const [name, setName] = useState(() => {
+    try {
+      return localStorage.getItem(`cream_share_name_${token}`) ?? "";
+    } catch {
+      return "";
+    }
+  });
+  const [comment, setComment] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState<string | null>(null);
+  const status = clientStatus(post.workflow_status);
+
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") onClose();
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  async function send(action: "approved" | "changes_requested") {
+    setError(null);
+    setBusy(true);
+    try {
+      localStorage.setItem(`cream_share_name_${token}`, name.trim());
+    } catch {
+      /* private browsing */
+    }
+    const response = await fetch(`/api/share/calendar/${encodeURIComponent(token)}/feedback`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ postId: post.id, action, name, comment }),
+    });
+    const body = await response.json().catch(() => ({}));
+    setBusy(false);
+    if (!response.ok) {
+      setError(body.error ?? "Could not send. Try again.");
+      return;
+    }
+    onSaved(body.feedback as Feedback);
+    setComment("");
+    setSaved(action === "approved" ? "Approved. Thank you." : "Sent. The team will update this post.");
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex justify-end bg-black/40" onClick={(event) => event.target === event.currentTarget && onClose()}>
+      <aside className="flex h-full w-full max-w-xl flex-col bg-white shadow-2xl">
+        <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-5 py-4">
+          <div className="min-w-0">
+            <h2 className="truncate text-lg font-semibold text-slate-900">{post.subject || "Untitled post"}</h2>
+            <p className="text-xs text-slate-500">
+              {post.scheduled_date && new Date(post.scheduled_date).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}
+              {post.scheduled_time ? `, ${post.scheduled_time.slice(0, 5)}` : ""}
+              {post.content_type ? ` · ${post.content_type}` : ""}
+            </p>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Close" className="rounded-lg p-2 text-xl leading-none text-slate-500 hover:bg-slate-100">
+            ×
+          </button>
+        </div>
+
+        <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5">
+          <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
+            {post.video_url ? (
+              <video src={videoPlaybackSrc(post.video_url)} poster={post.image_asset_url ? assetPreviewSrc(post.image_asset_url, 640) : undefined} controls playsInline preload="metadata" className="block max-h-[60vh] w-full bg-black object-contain" />
+            ) : post.image_asset_url ? (
+              <img src={assetPreviewSrc(post.image_asset_url, 640)} onError={(e) => fallBackToFullImage(e.currentTarget, post.image_asset_url)} alt="" className="block max-h-[60vh] w-full object-contain" />
+            ) : (
+              <p className="py-16 text-center text-sm text-slate-500">The creative is still being made.</p>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${status.tone}`}>{status.label}</span>
+            {(post.platforms ?? []).map((platform) => (
+              <span key={platform} className="rounded-full border border-slate-200 px-2.5 py-0.5 text-xs text-slate-600">
+                {PLATFORM_NAMES[platform.toLowerCase()] ?? platform}
+              </span>
+            ))}
+          </div>
+
+          {post.caption && (
+            <div>
+              <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-900">Caption</p>
+              <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-800">{post.caption}</p>
+            </div>
+          )}
+          {post.first_comment && (
+            <div>
+              <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-900">First comment</p>
+              <p className="whitespace-pre-wrap text-sm text-slate-800">{post.first_comment}</p>
+            </div>
+          )}
+
+          {history.length > 0 && (
+            <div>
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-900">Replies</p>
+              <ul className="space-y-2">
+                {history.map((item) => (
+                  <li key={item.id} className="rounded-lg border border-slate-200 px-3 py-2 text-sm">
+                    <span className="font-medium text-slate-900">{item.client_name}</span>{" "}
+                    <span className={item.action === "approved" ? "text-green-700" : "text-rose-700"}>{item.action === "approved" ? "approved" : "asked for changes"}</span>
+                    <span className="text-xs text-slate-400"> · {new Date(item.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span>
+                    {item.comment && <p className="mt-1 text-slate-700">{item.comment}</p>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+
+        {post.workflow_status !== "published" && (
+          <div className="space-y-3 border-t border-slate-200 px-5 py-4">
+            <div className="grid gap-2 sm:grid-cols-2">
+              <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" className="h-10 rounded-lg border border-slate-300 px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
+              <input value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Comment (needed for changes)" className="h-10 rounded-lg border border-slate-300 px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
+            </div>
+            {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700">{error}</p>}
+            {saved && <p className="rounded-lg bg-green-50 px-3 py-2 text-xs text-green-800">{saved}</p>}
+            <div className="flex gap-2">
+              <button type="button" disabled={busy} onClick={() => void send("changes_requested")} className="flex-1 rounded-full border border-slate-300 bg-white py-2.5 text-sm font-semibold text-slate-900 hover:bg-slate-50 disabled:opacity-50">
+                Request changes
               </button>
-              <button onClick={() => submitFeedback(selectedPost.id, "changes_requested")} disabled={submitting}
-                className="flex-1 rounded-xl bg-gradient-to-r from-pink-500 to-fuchsia-600 py-2.5 text-sm font-medium text-white disabled:opacity-50">
-                {submitting ? "Submitting..." : "Submit Feedback"}
+              <button type="button" disabled={busy} onClick={() => void send("approved")} className="flex-1 rounded-full bg-brand-brown py-2.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50">
+                {busy ? "Sending..." : "Approve"}
               </button>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </aside>
     </div>
   );
 }

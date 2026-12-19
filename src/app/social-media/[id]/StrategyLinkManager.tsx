@@ -83,29 +83,26 @@ export default function StrategyLinkManager({ projectId, projectName }: Props) {
     <div className="rounded-2xl border border-slate-200 bg-white p-5">
       <div className="flex items-center justify-between mb-4">
         <div>
-          <h3 className="text-sm font-semibold text-slate-900">Strategy & KPI Links</h3>
-          <p className="text-xs text-slate-500">Create shareable strategy documents for clients</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-900">Strategy documents</p>
+          <p className="text-xs text-slate-500">Shareable strategy pages for the client.</p>
         </div>
         <button
           onClick={() => { setEditingLink(null); setShowModal(true); }}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-pink-500 to-fuchsia-600 px-3 py-1.5 text-xs font-medium text-white shadow-lg shadow-pink-500/25 hover:shadow-xl"
+          className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50"
         >
           <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <path d="M12 5v14M5 12h14" />
           </svg>
-          New Strategy
+          New strategy
         </button>
       </div>
 
       {loading ? (
         <div className="flex items-center justify-center py-8">
-          <div className="h-6 w-6 animate-spin rounded-full border-4 border-pink-500 border-t-transparent" />
+          <div className="h-6 w-6 animate-spin rounded-full border-4 border-brand-olive border-t-transparent" />
         </div>
       ) : links.length === 0 ? (
-        <div className="rounded-xl bg-slate-50 p-6 text-center">
-          <p className="text-sm text-slate-500">No strategy links created yet.</p>
-          <p className="text-xs text-slate-400 mt-1">Create a strategy link to share with clients.</p>
-        </div>
+        <p className="py-4 text-center text-sm text-slate-500">No strategy documents yet.</p>
       ) : (
         <div className="space-y-3">
           {links.map((link) => (
@@ -266,7 +263,7 @@ function StrategyModal({
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-black focus:border-pink-300 focus:outline-none"
+              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-black focus:border-brand-olive focus:outline-none"
               placeholder="Strategy title..."
             />
           </div>
@@ -277,7 +274,7 @@ function StrategyModal({
               <select
                 value={year}
                 onChange={(e) => setYear(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-black focus:border-pink-300 focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-black focus:border-brand-olive focus:outline-none"
               >
                 {[currentYear - 1, currentYear, currentYear + 1].map((y) => (
                   <option key={y} value={y}>{y}</option>
@@ -289,7 +286,7 @@ function StrategyModal({
               <select
                 value={quarter}
                 onChange={(e) => setQuarter(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-black focus:border-pink-300 focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-black focus:border-brand-olive focus:outline-none"
               >
                 {QUARTERS.map((q) => (
                   <option key={q.value} value={q.value}>{q.label}</option>
@@ -356,7 +353,7 @@ function StrategyModal({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50"
+              className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50"
             >
               Cancel
             </button>
@@ -364,7 +361,7 @@ function StrategyModal({
               type="button"
               onClick={handleSubmit}
               disabled={saving || !title.trim()}
-              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-pink-500 to-fuchsia-600 px-5 py-2.5 text-sm font-medium text-white shadow-lg shadow-pink-500/25 hover:shadow-xl disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-full bg-brand-brown px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
             >
               {saving ? "Saving..." : link ? "Update Strategy" : "Create Strategy"}
             </button>

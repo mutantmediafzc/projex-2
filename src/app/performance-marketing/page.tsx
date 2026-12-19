@@ -158,7 +158,7 @@ export default function PerformanceMarketingPage() {
     [filtered, view, totals],
   );
 
-  const th = "border-b border-slate-200 px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-900";
+  const th = "whitespace-nowrap border-b border-slate-200 px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-900";
   const td = "whitespace-nowrap border-b border-slate-100 px-4 py-2.5 text-slate-700";
 
   return (

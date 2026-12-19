@@ -27,11 +27,6 @@ const ROLE_COLORS: Record<string, string> = {
   staff: "from-slate-500 to-gray-500",
 };
 
-const STATUS_CONFIG: Record<WorkStatus, { label: string; color: string; bg: string; icon: string }> = {
-  available: { label: "Available", color: "text-emerald-700", bg: "bg-emerald-100", icon: "🟢" },
-  on_leave: { label: "On Leave", color: "text-amber-700", bg: "bg-amber-100", icon: "🟡" },
-  wfh: { label: "WFH", color: "text-blue-700", bg: "bg-blue-100", icon: "🏠" },
-};
 
 interface Props {
   users: UserRow[];
@@ -39,7 +34,6 @@ interface Props {
 
 export default function UsersPageClient({ users }: Props) {
   const [activeTab, setActiveTab] = useState<"active" | "inactive">("active");
-  const [statusFilter, setStatusFilter] = useState<WorkStatus | "all">("all");
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingUser, setEditingUser] = useState<UserRow | null>(null);
 
@@ -49,19 +43,9 @@ export default function UsersPageClient({ users }: Props) {
   const adminCount = users.filter(u => u.role === "admin").length;
   const staffCount = users.filter(u => u.role !== "admin").length;
 
-  // Status counts (only for active users)
-  const statusCounts = {
-    available: activeUsers.filter(u => u.work_status === "available").length,
-    on_leave: activeUsers.filter(u => u.work_status === "on_leave").length,
-    wfh: activeUsers.filter(u => u.work_status === "wfh").length,
-  };
-
   // Filter users by active tab, then by status, then sort alphabetically
   const tabUsers = activeTab === "active" ? activeUsers : inactiveUsers;
-  const filteredUsers = (statusFilter === "all" || activeTab === "inactive"
-    ? tabUsers 
-    : tabUsers.filter(u => u.work_status === statusFilter)
-  ).sort((a, b) => {
+  const filteredUsers = [...tabUsers].sort((a, b) => {
     const nameA = [a.firstName, a.lastName].filter(Boolean).join(" ").toLowerCase();
     const nameB = [b.firstName, b.lastName].filter(Boolean).join(" ").toLowerCase();
     return nameA.localeCompare(nameB);
@@ -129,7 +113,7 @@ export default function UsersPageClient({ users }: Props) {
       <div className="flex items-center gap-4">
         <div className="flex rounded-xl border border-slate-200 bg-white p-1">
           <button
-            onClick={() => { setActiveTab("active"); setStatusFilter("all"); }}
+            onClick={() => setActiveTab("active")}
             className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
               activeTab === "active" 
                 ? "bg-emerald-500 text-white shadow" 
@@ -139,7 +123,7 @@ export default function UsersPageClient({ users }: Props) {
             Active ({activeUsers.length})
           </button>
           <button
-            onClick={() => { setActiveTab("inactive"); setStatusFilter("all"); }}
+            onClick={() => setActiveTab("inactive")}
             className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
               activeTab === "inactive" 
                 ? "bg-slate-500 text-white shadow" 
@@ -150,41 +134,6 @@ export default function UsersPageClient({ users }: Props) {
           </button>
         </div>
       </div>
-
-      {/* Status Filter - Only show for Active tab */}
-      {activeTab === "active" && (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-medium text-slate-500">Filter by status:</span>
-          <button
-            onClick={() => setStatusFilter("all")}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
-              statusFilter === "all" 
-                ? "bg-slate-800 text-white" 
-                : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-            }`}
-          >
-            All ({activeUsers.length})
-          </button>
-          {(Object.keys(STATUS_CONFIG) as WorkStatus[]).map((status) => {
-            const config = STATUS_CONFIG[status];
-            const count = statusCounts[status];
-            return (
-              <button
-                key={status}
-                onClick={() => setStatusFilter(status)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 ${
-                  statusFilter === status 
-                    ? `${config.bg} ${config.color} ring-2 ring-offset-1 ring-current` 
-                    : `${config.bg} ${config.color} opacity-70 hover:opacity-100`
-                }`}
-              >
-                <span>{config.icon}</span>
-                {config.label} ({count})
-              </button>
-            );
-          })}
-        </div>
-      )}
 
       {/* Team Members Card */}
       <div className="relative overflow-hidden rounded-2xl border border-slate-200/50 bg-white shadow-xl shadow-slate-200/30">
@@ -207,7 +156,7 @@ export default function UsersPageClient({ users }: Props) {
             <div>
               <h2 className="text-sm font-semibold text-slate-900">Team Members</h2>
               <p className="text-[11px] text-slate-500">
-                {filteredUsers.length} {activeTab} user{filteredUsers.length !== 1 ? "s" : ""} {statusFilter !== "all" && activeTab === "active" ? `(${STATUS_CONFIG[statusFilter].label})` : ""} • Sorted A-Z
+                {filteredUsers.length} {activeTab} user{filteredUsers.length !== 1 ? "s" : ""} • Sorted A-Z
               </p>
             </div>
           </div>
@@ -223,7 +172,7 @@ export default function UsersPageClient({ users }: Props) {
               </div>
               <p className="mt-4 text-[14px] font-medium text-slate-700">No team members found</p>
               <p className="mt-1 text-[12px] text-slate-500">
-                {statusFilter !== "all" ? "Try changing the filter" : "Add your first team member"}
+                Add your first team member
               </p>
             </div>
           ) : (
@@ -232,7 +181,6 @@ export default function UsersPageClient({ users }: Props) {
                 const fullName = [user.firstName, user.lastName].filter(Boolean).join(" ");
                 const initials = `${(user.firstName || "U").charAt(0)}${(user.lastName || "").charAt(0)}`.toUpperCase();
                 const roleColor = ROLE_COLORS[user.role || "staff"] || ROLE_COLORS.staff;
-                const statusConfig = STATUS_CONFIG[user.work_status || "available"];
 
                 return (
                   <div
@@ -262,10 +210,6 @@ export default function UsersPageClient({ users }: Props) {
                         </p>
                         <span className={`inline-flex rounded-full bg-gradient-to-r px-2 py-0.5 text-[10px] font-semibold text-white capitalize ${roleColor}`}>
                           {user.role || "staff"}
-                        </span>
-                        <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium ${statusConfig.bg} ${statusConfig.color}`}>
-                          <span>{statusConfig.icon}</span>
-                          {statusConfig.label}
                         </span>
                       </div>
                       <p className="text-[11px] text-slate-500 truncate">

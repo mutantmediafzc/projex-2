@@ -92,13 +92,6 @@ const WORKFLOW_LABELS: Record<WorkflowStatus, string> = {
   published: "Live",
 };
 
-/** Pipeline stages as the teams group them; the cards at the top filter the calendar by stage. */
-const PIPELINE_STAGES: { key: string; label: string; statuses: WorkflowStatus[]; chip: string; ring: string }[] = [
-  { key: "production", label: "Production", statuses: ["production"], chip: "bg-orange-50 text-orange-700 ring-orange-200", ring: "border-orange-300" },
-  { key: "creative", label: "Creative", statuses: ["creatives_approval", "creative_approval"], chip: "bg-blue-50 text-blue-700 ring-blue-200", ring: "border-blue-300" },
-  { key: "approval", label: "Copy & approval", statuses: ["captions", "final_approval"], chip: "bg-fuchsia-50 text-fuchsia-700 ring-fuchsia-200", ring: "border-fuchsia-300" },
-  { key: "scheduled", label: "Scheduled", statuses: ["for_publishing"], chip: "bg-green-50 text-green-700 ring-green-200", ring: "border-green-300" },
-];
 
 // Order of workflow statuses for display
 const WORKFLOW_ORDER: WorkflowStatus[] = [
@@ -237,7 +230,6 @@ export default function ContentCalendar2026() {
   const [selectedBrands, setSelectedBrands] = useState<string[]>([]);
   const [selectedContentTypes, setSelectedContentTypes] = useState<string[]>([]);
   const [statusFilter, setStatusFilter] = useState<WorkflowStatus | "all">("all");
-  const [stageFilter, setStageFilter] = useState<string | null>(null);
   const [shootFilter, setShootFilter] = useState<"all" | "pending" | "scheduled" | "completed">("all");
   
   // Drag and drop
@@ -247,6 +239,7 @@ export default function ContentCalendar2026() {
   
   // UI
   const [hoveredPost, setHoveredPost] = useState<string | null>(null);
+  const [expandedDays, setExpandedDays] = useState<Set<string>>(new Set());
   const [viewMode, setViewMode] = useState<"calendar" | "list" | "grid">("calendar");
   
   // Edit modal
@@ -435,10 +428,6 @@ export default function ContentCalendar2026() {
     if (statusFilter !== "all" && post.workflow_status !== statusFilter) {
       return false;
     }
-    // Pipeline stage card filter
-    if (stageFilter && !PIPELINE_STAGES.find((stage) => stage.key === stageFilter)?.statuses.includes(post.workflow_status)) {
-      return false;
-    }
     // Shoot filter
     if (shootFilter !== "all" && post.shoot_status !== shootFilter) {
       return false;
@@ -580,7 +569,7 @@ export default function ContentCalendar2026() {
       dot: project.brand_color || "#66683F",
     }));
   const formatOptions = CONTENT_TYPES.map((type) => ({ value: type, label: type, count: contentTypeCounts[type] || 0 }));
-  const hasFilters = selectedBrands.length > 0 || selectedContentTypes.length > 0 || statusFilter !== "all" || stageFilter !== null;
+  const hasFilters = selectedBrands.length > 0 || selectedContentTypes.length > 0 || statusFilter !== "all";
   const viewButton = (mode: "calendar" | "list" | "grid", label: string) => (
     <button
       type="button"
@@ -648,25 +637,28 @@ export default function ContentCalendar2026() {
         </div>
       </div>
 
-      {/* Pipeline for the current period, for the clients shown */}
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {PIPELINE_STAGES.map((stage) => {
-          const count = periodPosts.filter((post) => stage.statuses.includes(post.workflow_status)).length;
-          const active = stageFilter === stage.key;
+      {/* One card per status for the current period; clicking a card filters the calendar */}
+      <div className="flex flex-wrap gap-2">
+        {WORKFLOW_ORDER.map((status) => {
+          const colors = WORKFLOW_COLORS[status];
+          const count = periodPosts.filter((post) => post.workflow_status === status).length;
+          const active = statusFilter === status;
           return (
             <button
-              key={stage.key}
+              key={status}
               type="button"
               onClick={() => {
-                setStageFilter(active ? null : stage.key);
-                setStatusFilter("all");
+                setStatusFilter(active ? "all" : status);
               }}
-              className={`flex items-center justify-between rounded-2xl border bg-white px-4 py-3 text-left transition-colors ${
-                active ? stage.ring : "border-slate-200 hover:border-slate-300"
+              className={`inline-flex items-center gap-3 rounded-2xl border bg-white px-3.5 py-2.5 text-left transition-colors ${
+                active ? `${colors.border} ring-1 ring-inset ${colors.border.replace("border-", "ring-")}` : "border-slate-200 hover:border-slate-300"
               }`}
             >
-              <span className="text-sm text-slate-600">{stage.label}</span>
-              <span className={`rounded-full px-2.5 py-0.5 text-sm font-semibold ring-1 ring-inset ${stage.chip}`}>{count}</span>
+              <span className="flex items-center gap-2 whitespace-nowrap text-sm text-slate-700">
+                <span className={`h-2 w-2 shrink-0 rounded-full ${colors.dot}`} />
+                {WORKFLOW_LABELS[status]}
+              </span>
+              <span className={`rounded-full px-2 py-0.5 text-sm font-semibold ${colors.bg} ${colors.text}`}>{count}</span>
             </button>
           );
         })}
@@ -683,7 +675,6 @@ export default function ContentCalendar2026() {
               setSelectedBrands([]);
               setSelectedContentTypes([]);
               setStatusFilter("all");
-              setStageFilter(null);
             }}
             className="text-sm font-semibold text-brand-olive hover:underline"
           >
@@ -981,7 +972,7 @@ export default function ContentCalendar2026() {
 
                       {/* Posts */}
                       <div className="space-y-1">
-                        {dayPosts.slice(0, 4).map((post) => {
+                        {(expandedDays.has(dateKey) ? dayPosts : dayPosts.slice(0, 4)).map((post) => {
                           const style = getWorkflowStyle(post.workflow_status);
                           const brandColor = post.project?.brand_color || "#66683F";
                           const isHovered = hoveredPost === post.id;
@@ -1095,9 +1086,20 @@ export default function ContentCalendar2026() {
                           );
                         })}
                         {dayPosts.length > 4 && (
-                          <div className="text-[10px] font-medium text-slate-500 pl-1">
-                            +{dayPosts.length - 4} more
-                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setExpandedDays((current) => {
+                                const next = new Set(current);
+                                if (next.has(dateKey)) next.delete(dateKey);
+                                else next.add(dateKey);
+                                return next;
+                              })
+                            }
+                            className="pl-1 text-[11px] font-semibold text-brand-olive hover:underline"
+                          >
+                            {expandedDays.has(dateKey) ? "Show less" : `+${dayPosts.length - 4} more`}
+                          </button>
                         )}
                       </div>
                     </div>

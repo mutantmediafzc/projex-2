@@ -4,6 +4,7 @@ import { use, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import { assetPreviewSrc, fallBackToFullImage } from "@/lib/dropbox";
 import MediaCarousel, { postMedia, type MediaItem } from "@/components/MediaCarousel";
+import SharedArticles, { type ArticleFeedback, type SharedArticle } from "./SharedArticles";
 
 type Post = {
   id: string;
@@ -23,10 +24,13 @@ type Post = {
 type Feedback = { id: string; post_id: string; action: "approved" | "changes_requested"; client_name: string; comment: string | null; created_at: string };
 
 type Data = {
+  /** "seo" when the link belongs to an SEO & GEO client: articles instead of posts. */
+  kind?: "seo";
   project: { name: string; brandColor: string | null; companyName: string | null; logoUrl: string | null };
   expiresAt: string | null;
   month: string;
   posts: Post[];
+  articles?: SharedArticle[];
   feedback: Feedback[];
 };
 
@@ -95,21 +99,22 @@ export default function SharedCalendarPage({ params }: { params: Promise<{ token
 
   const latestFeedback = useMemo(() => {
     const map = new Map<string, Feedback>();
-    for (const item of data?.feedback ?? []) if (!map.has(item.post_id)) map.set(item.post_id, item);
+    for (const item of data?.feedback ?? []) if (item.post_id && !map.has(item.post_id)) map.set(item.post_id, item);
     return map;
   }, [data]);
 
   const byDay = useMemo(() => {
     const map = new Map<string, Post[]>();
     for (const post of data?.posts ?? []) {
-      if (!post.scheduled_date) continue;
+      if (!post?.scheduled_date) continue;
       const key = dateKey(post.scheduled_date);
       map.set(key, [...(map.get(key) ?? []), post]);
     }
     return map;
   }, [data]);
 
-  const openPost = data?.posts.find((post) => post.id === openId) ?? null;
+  const isSeo = data?.kind === "seo";
+  const openPost = data?.posts?.find((post) => post.id === openId) ?? null;
   const brand = data?.project.brandColor || "#66683F";
   const waiting = (data?.posts ?? []).filter((post) => post.workflow_status === "final_approval" && !latestFeedback.has(post.id)).length;
 
@@ -145,7 +150,7 @@ export default function SharedCalendarPage({ params }: { params: Promise<{ token
             )}
             <div>
               <h1 className="text-lg font-semibold text-slate-900">{data?.project.name || "Content calendar"}</h1>
-              <p className="text-sm text-slate-500">Content calendar</p>
+              <p className="text-sm text-slate-500">{isSeo ? "Articles calendar" : "Content calendar"}</p>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -177,8 +182,19 @@ export default function SharedCalendarPage({ params }: { params: Promise<{ token
       </header>
 
       <main className="mx-auto max-w-6xl space-y-4 px-4 py-6 sm:px-6">
+        {isSeo ? (
+          <SharedArticles
+            token={token}
+            month={month}
+            view={view}
+            loading={loading}
+            data={data ? { articles: data.articles ?? [], feedback: data.feedback as unknown as ArticleFeedback[] } : null}
+            onFeedback={(item) => setData((current) => (current ? { ...current, feedback: [item as unknown as Feedback, ...current.feedback] } : current))}
+          />
+        ) : (
+          <>
         <p className="text-sm text-slate-600">
-          {loading ? "Loading" : `${data?.posts.length ?? 0} ${(data?.posts.length ?? 0) === 1 ? "post" : "posts"} in ${MONTHS[monthIndex - 1]} ${year}.`}
+          {loading ? "Loading" : `${data?.posts?.length ?? 0} ${(data?.posts?.length ?? 0) === 1 ? "post" : "posts"} in ${MONTHS[monthIndex - 1]} ${year}.`}
           {!loading && waiting > 0 && <strong className="text-amber-800"> {waiting} ready for your review.</strong>} Open a post to see it in full and approve it or ask for changes.
         </p>
 
@@ -217,19 +233,21 @@ export default function SharedCalendarPage({ params }: { params: Promise<{ token
           </div>
         ) : (
           <div>
-            {(data?.posts.length ?? 0) > 0 && (
+            {(data?.posts?.length ?? 0) > 0 && (
               <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
                 {(data?.posts ?? []).map((post) => (
                   <PostCard key={post.id} post={post} feedback={latestFeedback.get(post.id)} onOpen={() => setOpenId(post.id)} />
                 ))}
               </div>
             )}
-            {!loading && (data?.posts.length ?? 0) === 0 && (
+            {!loading && (data?.posts?.length ?? 0) === 0 && (
               <p className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
                 Nothing planned for {MONTHS[monthIndex - 1]} {year}. Use the arrows to see other months.
               </p>
             )}
           </div>
+        )}
+          </>
         )}
 
         <footer className="flex flex-col items-center justify-between gap-3 border-t border-slate-200 pt-5 text-xs text-slate-500 sm:flex-row">
@@ -238,7 +256,7 @@ export default function SharedCalendarPage({ params }: { params: Promise<{ token
         </footer>
       </main>
 
-      {openPost && (
+      {openPost && !isSeo && (
         <PostPanel
           token={token}
           post={openPost}

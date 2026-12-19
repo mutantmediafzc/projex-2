@@ -180,6 +180,7 @@ export default function ContentCalendar2026() {
         website_blogs_specialist_ids, content_creator_ids, production_traffic_coordinator_ids
       `)
       .in("status", ["active", "paused"])
+      .eq("service", "social")
       .order("name");
     
     if (projectsData) {

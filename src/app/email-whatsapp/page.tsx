@@ -77,6 +77,7 @@ function EmailWhatsAppContent() {
       const { data, error: projectError } = await supabaseClient
         .from("social_projects")
         .select(`id, name, status, company:companies(name), ${ASSIGNMENT_COLUMNS.join(", ")}`)
+        .eq("service", "social")
         .order("name", { ascending: true });
 
       if (!mounted) return;

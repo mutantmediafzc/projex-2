@@ -23,6 +23,7 @@ type ProjectRow = {
   project_type: string | null;
   social_calendar_id: string | null;
   seo_client_id: string | null;
+  email_client_id: string | null;
   value: number | null;
   start_date: string | null;
   due_date: string | null;
@@ -62,7 +63,7 @@ async function getProjectWithRelations(id: string): Promise<{
     const { data: project, error } = await supabaseClient
       .from("projects")
       .select(
-        "id, company_id, primary_contact_id, name, description, status, processed_outcome, pipeline, project_type, social_calendar_id, seo_client_id, value, start_date, due_date, created_at, is_archived",
+        "id, company_id, primary_contact_id, name, description, status, processed_outcome, pipeline, project_type, social_calendar_id, seo_client_id, email_client_id, value, start_date, due_date, created_at, is_archived",
       )
       .eq("id", id)
       .single();

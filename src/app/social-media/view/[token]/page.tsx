@@ -25,7 +25,7 @@ type Feedback = { id: string; post_id: string; action: "approved" | "changes_req
 
 type Data = {
   /** "seo" when the link belongs to an SEO & GEO client: articles instead of posts. */
-  kind?: "seo";
+  kind?: "seo" | "email";
   project: { name: string; brandColor: string | null; companyName: string | null; logoUrl: string | null };
   expiresAt: string | null;
   month: string;
@@ -113,7 +113,8 @@ export default function SharedCalendarPage({ params }: { params: Promise<{ token
     return map;
   }, [data]);
 
-  const isSeo = data?.kind === "seo";
+  const isSeo = data?.kind === "seo" || data?.kind === "email";
+  const isEmail = data?.kind === "email";
   const openPost = data?.posts?.find((post) => post.id === openId) ?? null;
   const brand = data?.project.brandColor || "#66683F";
   const waiting = (data?.posts ?? []).filter((post) => post.workflow_status === "final_approval" && !latestFeedback.has(post.id)).length;
@@ -150,7 +151,7 @@ export default function SharedCalendarPage({ params }: { params: Promise<{ token
             )}
             <div>
               <h1 className="text-lg font-semibold text-slate-900">{data?.project.name || "Content calendar"}</h1>
-              <p className="text-sm text-slate-500">{isSeo ? "Articles calendar" : "Content calendar"}</p>
+              <p className="text-sm text-slate-500">{isEmail ? "Campaigns calendar" : isSeo ? "Articles calendar" : "Content calendar"}</p>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -184,6 +185,7 @@ export default function SharedCalendarPage({ params }: { params: Promise<{ token
       <main className="mx-auto max-w-6xl space-y-4 px-4 py-6 sm:px-6">
         {isSeo ? (
           <SharedArticles
+            noun={isEmail ? "campaign" : "article"}
             token={token}
             month={month}
             view={view}

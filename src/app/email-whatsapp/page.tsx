@@ -1,276 +1,388 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import Image from "next/image";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
-import EmailWhatsAppCampaigns from "@/components/EmailWhatsAppCampaigns";
+import { ARTICLE_STATUSES } from "@/lib/seoArticles";
 
-type ClientProject = {
+type SocialProject = {
   id: string;
   name: string;
+  description: string | null;
+  brand_color: string | null;
+  logo_url: string | null;
   status: string | null;
-  company_name: string | null;
+  platforms: string[];
+  created_at: string | null;
+  company: {
+    id: string;
+    name: string | null;
+    logo_url: string | null;
+  } | null;
+  _postCount?: number;
+  _articleCount?: number;
 };
 
-type ScheduledCampaign = {
-  id: string;
-  project_id: string;
-  campaign_type: "email" | "whatsapp";
-  status: "not_due" | "in_progress" | "scheduled" | "published";
-  scheduled_date: string | null;
-  scheduled_time: string | null;
-  title: string;
+
+type StatusKey = "active" | "paused" | "completed" | "all";
+
+const STATUS_TABS: { key: StatusKey; label: string }[] = [
+  { key: "active", label: "Active" },
+  { key: "paused", label: "Paused" },
+  { key: "completed", label: "Completed" },
+  { key: "all", label: "All" },
+];
+
+const STATUS_PILL: Record<string, string> = {
+  active: "bg-green-50 text-green-700 ring-green-200",
+  paused: "bg-amber-50 text-amber-800 ring-amber-200",
+  completed: "bg-slate-100 text-slate-600 ring-slate-200",
 };
 
-const ASSIGNMENT_COLUMNS = [
-  "project_manager_ids",
-  "account_manager_ids",
-  "creative_team_lead_ids",
-  "creative_ids",
-  "videographer_ids",
-  "social_media_specialist_ids",
-  "performance_marketer_ids",
-  "email_whatsapp_specialist_ids",
-  "website_blogs_specialist_ids",
-  "content_creator_ids",
-  "production_traffic_coordinator_ids",
-] as const;
+/** Campaign stages still in progress (Live is counted in the month column). */
+const STAGES = ARTICLE_STATUSES.filter((item) => item.key !== "live").map((item) => ({ key: item.key, label: item.label, statuses: [item.key as string], chip: item.chip }));
 
-const STATUS_LABELS: Record<ScheduledCampaign["status"], { label: string; className: string }> = {
-  not_due: { label: "Not Due", className: "bg-slate-100 text-slate-700" },
-  in_progress: { label: "In Progress", className: "bg-amber-100 text-amber-700" },
-  scheduled: { label: "Scheduled", className: "bg-blue-100 text-blue-700" },
-  published: { label: "Published", className: "bg-emerald-100 text-emerald-700" },
-};
+type PostRow = { project_id: string; scheduled_date: string | null; status: string | null };
+type ClientStats = { stages: Record<string, number>; monthTotal: number; monthLive: number; nextPost: string | null };
 
-function formatScheduleDate(date: string | null, time: string | null) {
-  if (!date) return "No date";
-  const parsed = new Date(`${date}T00:00:00`);
-  const day = Number.isNaN(parsed.getTime())
-    ? date
-    : parsed.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
-  return time ? `${day}, ${time}` : day;
+/** Month window and today as YYYY-MM-DD (article dates are plain dates). */
+function timeWindow() {
+  const now = new Date();
+  const iso = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  return {
+    monthStart: iso(new Date(now.getFullYear(), now.getMonth(), 1)),
+    nextMonth: iso(new Date(now.getFullYear(), now.getMonth() + 1, 1)),
+    today: iso(now),
+    monthName: now.toLocaleDateString("en-GB", { month: "long" }),
+  };
 }
 
-function EmailWhatsAppContent() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const selectedClientId = searchParams.get("client") ?? "";
-  const { role, userId, loading: roleLoading } = useUserRole();
-  const isAdmin = role === "admin";
+function formatDay(value: string) {
+  return new Date(`${value.slice(0, 10)}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+}
 
-  const [clients, setClients] = useState<ClientProject[]>([]);
-  const [campaigns, setCampaigns] = useState<ScheduledCampaign[]>([]);
+/** The client name from Companies (not the legal name); falls back to the list's own name. */
+function clientName(project: SocialProject) {
+  return project.company?.name || project.name;
+}
+
+function ClientLogo({ project }: { project: SocialProject }) {
+  const logo = project.logo_url || project.company?.logo_url;
+  if (logo) {
+    return (
+      <span className="relative flex h-9 w-9 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-white">
+        <Image src={logo} alt="" fill sizes="36px" className="object-contain p-1" />
+      </span>
+    );
+  }
+  const initials = clientName(project)
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word[0]?.toUpperCase())
+    .join("");
+  return (
+    <span
+      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-xs font-bold text-white"
+      style={{ backgroundColor: project.brand_color || "#66683F" }}
+    >
+      {initials || "?"}
+    </span>
+  );
+}
+
+export default function EmailClientsPage() {
+  const router = useRouter();
+  const { role, userId, loading: roleLoading } = useUserRole();
+  const isAdmin = role === "admin" || role === "hr";
+
+  const [projects, setProjects] = useState<SocialProject[]>([]);
+  const [posts, setPosts] = useState<PostRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [typeFilter, setTypeFilter] = useState<"all" | "email" | "whatsapp">("all");
-  const [statusFilter, setStatusFilter] = useState<"open" | "all" | ScheduledCampaign["status"]>("open");
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState<StatusKey>("active");
+  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
+
+  const window_ = useMemo(() => timeWindow(), []);
 
   useEffect(() => {
     if (roleLoading) return;
-    let mounted = true;
-
+    let active = true;
     async function load() {
-      setLoading(true);
-      setError(null);
-      const { data, error: projectError } = await supabaseClient
-        .from("social_projects")
-        .select(`id, name, status, company:companies(name), ${ASSIGNMENT_COLUMNS.join(", ")}`)
-        .eq("service", "social")
-        .order("name", { ascending: true });
-
-      if (!mounted) return;
-      if (projectError) {
-        setError(projectError.message);
-        setLoading(false);
-        return;
+      const [projectsRes, postsRes] = await Promise.all([
+        supabaseClient
+          .from("social_projects")
+          .select(
+            `id, name, description, brand_color, logo_url, status, platforms, created_at,
+            company:companies(id, name, logo_url),
+            project_manager_ids, account_manager_ids, creative_team_lead_ids, creative_ids, videographer_ids,
+            social_media_specialist_ids, performance_marketer_ids, email_whatsapp_specialist_ids,
+            website_blogs_specialist_ids, content_creator_ids, production_traffic_coordinator_ids`,
+          )
+          .eq("service", "email")
+          .order("name", { ascending: true }),
+        supabaseClient.from("email_campaigns").select("project_id, scheduled_date, status"),
+      ]);
+      if (!active) return;
+      if (projectsRes.error) {
+        setError(projectsRes.error.message);
+        setProjects([]);
+      } else {
+        const teamFields = [
+          "project_manager_ids",
+          "account_manager_ids",
+          "creative_team_lead_ids",
+          "creative_ids",
+          "videographer_ids",
+          "social_media_specialist_ids",
+          "performance_marketer_ids",
+          "email_whatsapp_specialist_ids",
+          "website_blogs_specialist_ids",
+          "content_creator_ids",
+          "production_traffic_coordinator_ids",
+        ];
+        // Admins see every client; everyone else sees the clients they are on the team for.
+        const visible = (projectsRes.data ?? []).filter(
+          (row) => isAdmin || (userId && teamFields.some((field) => ((row as Record<string, unknown>)[field] as string[] | null)?.includes(userId))),
+        );
+        setProjects(
+          visible.map((row) => ({
+            ...(row as unknown as SocialProject),
+            platforms: (row.platforms as string[] | null) || [],
+            company: Array.isArray(row.company) ? row.company[0] ?? null : row.company,
+          })) as SocialProject[],
+        );
       }
-
-      const rows = (data ?? []) as unknown as Array<Record<string, unknown>>;
-      const accessible = rows.filter((row) => {
-        if (isAdmin) return true;
-        if (!userId) return false;
-        return ASSIGNMENT_COLUMNS.some((column) => {
-          const ids = row[column];
-          return Array.isArray(ids) && ids.includes(userId);
-        });
-      });
-
-      const nextClients: ClientProject[] = accessible.map((row) => {
-        const company = Array.isArray(row.company) ? row.company[0] : row.company;
-        return {
-          id: row.id as string,
-          name: row.name as string,
-          status: (row.status as string | null) ?? null,
-          company_name: (company as { name?: string | null } | null)?.name ?? null,
-        };
-      });
-      setClients(nextClients);
-
-      const ids = nextClients.map((client) => client.id);
-      if (ids.length === 0) {
-        setCampaigns([]);
-        setLoading(false);
-        return;
-      }
-
-      const { data: campaignRows, error: campaignError } = await supabaseClient
-        .from("email_campaigns")
-        .select("id, project_id, campaign_type, status, scheduled_date, scheduled_time, title")
-        .in("project_id", ids)
-        .order("scheduled_date", { ascending: true, nullsFirst: false });
-
-      if (!mounted) return;
-      if (campaignError) setError(campaignError.message);
-      setCampaigns((campaignRows ?? []) as ScheduledCampaign[]);
+      setPosts((postsRes.data ?? []) as PostRow[]);
       setLoading(false);
     }
-
     void load();
     return () => {
-      mounted = false;
+      active = false;
     };
-  }, [roleLoading, isAdmin, userId, selectedClientId]);
+  }, [roleLoading, userId, isAdmin]);
 
-  const clientNames = useMemo(
-    () => new Map(clients.map((client) => [client.id, client.company_name || client.name])),
-    [clients],
-  );
+  const stats = useMemo(() => {
+    const byProject: Record<string, ClientStats> = {};
+    posts.forEach((post) => {
+      const entry = (byProject[post.project_id] ??= { stages: {}, monthTotal: 0, monthLive: 0, nextPost: null });
+      const stage = STAGES.find((item) => item.statuses.includes(post.status || ""));
+      if (stage) entry.stages[stage.key] = (entry.stages[stage.key] || 0) + 1;
+      const date = post.scheduled_date;
+      if (date && date >= window_.monthStart && date < window_.nextMonth) {
+        entry.monthTotal += 1;
+        if (post.status === "live") entry.monthLive += 1;
+      }
+      if (date && date >= window_.today && post.status !== "live" && (!entry.nextPost || date < entry.nextPost)) entry.nextPost = date;
+    });
+    return { byProject };
+  }, [posts, window_]);
 
-  const visibleCampaigns = useMemo(
+  const searched = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return projects.filter(
+      (project) => !term || [project.name, project.company?.name, project.description].filter(Boolean).join(" ").toLowerCase().includes(term),
+    );
+  }, [projects, search]);
+
+  const counts = useMemo(() => {
+    const result = {} as Record<StatusKey, number>;
+    STATUS_TABS.forEach(({ key }) => {
+      result[key] = key === "all" ? searched.length : searched.filter((project) => (project.status || "active") === key).length;
+    });
+    return result;
+  }, [searched]);
+
+  const visible = useMemo(
     () =>
-      campaigns.filter((campaign) => {
-        if (typeFilter !== "all" && campaign.campaign_type !== typeFilter) return false;
-        if (statusFilter === "open") return campaign.status !== "published";
-        if (statusFilter !== "all" && campaign.status !== statusFilter) return false;
-        return true;
-      }),
-    [campaigns, typeFilter, statusFilter],
+      searched
+        .filter((project) => status === "all" || (project.status || "active") === status)
+        .sort((a, b) => (sortDirection === "asc" ? clientName(a).localeCompare(clientName(b)) : clientName(b).localeCompare(clientName(a)))),
+    [searched, status, sortDirection],
   );
 
-  const selectedClient = clients.find((client) => client.id === selectedClientId) ?? null;
-
-  function selectClient(id: string) {
-    router.push(id ? `/email-whatsapp?client=${id}` : "/email-whatsapp");
+  async function updateProjectStatus(projectId: string, newStatus: string) {
+    const previous = projects;
+    setProjects((items) => items.map((project) => (project.id === projectId ? { ...project, status: newStatus } : project)));
+    const { error: updateError } = await supabaseClient.from("social_projects").update({ status: newStatus }).eq("id", projectId);
+    if (updateError) {
+      setProjects(previous);
+      setError(updateError.message);
+    }
   }
 
+  const th = "whitespace-nowrap border-b border-slate-200 px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-900";
+  const td = "border-b border-slate-100 px-4 py-2.5";
+
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold text-slate-900">Email &amp; WhatsApp</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            The schedule of client emails and WhatsApp messages across every client.
-          </p>
+    <div className="space-y-4">
+      {/* Title */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-baseline gap-3">
+          <h1 className="text-2xl font-semibold text-slate-900">Email &amp; WhatsApp</h1>
+          <span className="text-lg text-slate-400">{loading ? "" : counts.active}</span>
         </div>
-        <select
-          value={selectedClientId}
-          onChange={(event) => selectClient(event.target.value)}
-          className="h-9 min-w-56 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 shadow-sm focus:border-brand-olive focus:outline-none"
-          aria-label="Client"
-        >
-          <option value="">All clients</option>
-          {clients.map((client) => (
-            <option key={client.id} value={client.id}>
-              {client.company_name && client.company_name !== client.name
-                ? `${client.company_name} (${client.name})`
-                : client.name}
-            </option>
-          ))}
-        </select>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/email-whatsapp/calendar"
+            className="inline-flex items-center gap-2 rounded-full bg-brand-brown px-4 py-2 text-sm font-semibold text-white hover:opacity-90"
+          >
+            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+              <rect x="3" y="4" width="18" height="18" rx="2" />
+              <path d="M16 2v4M8 2v4M3 10h18" />
+            </svg>
+            All clients calendar
+          </Link>
+        </div>
+      </div>
+
+      {/* Status tabs */}
+      <div className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-slate-200 scrollbar-hide">
+        {STATUS_TABS.map(({ key, label }) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setStatus(key)}
+            className={`-mb-px shrink-0 border-b-2 px-3 py-2 text-sm font-medium ${
+              status === key ? "border-brand-olive text-brand-olive" : "border-transparent text-slate-500 hover:text-slate-800"
+            }`}
+          >
+            {label} <span className="text-slate-400">{loading ? "" : counts[key]}</span>
+          </button>
+        ))}
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-slate-500">Open a client to go to their campaigns. Counts for {window_.monthName} include every stage.</p>
+        <div className="relative">
+          <svg className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.35-4.35" />
+          </svg>
+          <input
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search clients"
+            className="h-9 w-64 rounded-lg border border-slate-300 bg-white pl-9 pr-3 text-sm text-slate-900 placeholder-slate-400 focus:border-brand-olive focus:outline-none"
+          />
+        </div>
       </div>
 
       {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
 
-      {selectedClient ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6">
-          <EmailWhatsAppCampaigns projectId={selectedClient.id} />
-        </div>
-      ) : (
-        <div className="rounded-xl border border-slate-200 bg-white">
-          <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 p-3">
-            {(["all", "email", "whatsapp"] as const).map((type) => (
-              <button
-                key={type}
-                type="button"
-                onClick={() => setTypeFilter(type)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
-                  typeFilter === type ? "bg-brand-olive text-brand-cream" : "text-slate-600 hover:bg-slate-100"
-                }`}
-              >
-                {type === "all" ? "All" : type === "email" ? "Email" : "WhatsApp"}
-              </button>
-            ))}
-            <select
-              value={statusFilter}
-              onChange={(event) => setStatusFilter(event.target.value as typeof statusFilter)}
-              className="ml-auto h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-900"
-              aria-label="Status"
-            >
-              <option value="open">Not yet published</option>
-              <option value="all">All statuses</option>
-              <option value="not_due">Not Due</option>
-              <option value="in_progress">In Progress</option>
-              <option value="scheduled">Scheduled</option>
-              <option value="published">Published</option>
-            </select>
-          </div>
-
-          {loading ? (
-            <div className="space-y-2 p-4">
-              {[1, 2, 3].map((i) => (
-                <div key={i} className="h-9 animate-pulse rounded-lg bg-slate-100" />
-              ))}
-            </div>
-          ) : visibleCampaigns.length === 0 ? (
-            <p className="p-6 text-center text-sm text-slate-500">
-              No emails or WhatsApp messages match. Pick a client above to add one.
-            </p>
-          ) : (
-            <table className="w-full text-left text-sm">
-              <thead className="text-[11px] uppercase tracking-wide text-slate-500">
-                <tr className="border-b border-slate-100">
-                  <th className="px-4 py-2 font-semibold">Date</th>
-                  <th className="px-4 py-2 font-semibold">Client</th>
-                  <th className="px-4 py-2 font-semibold">Channel</th>
-                  <th className="px-4 py-2 font-semibold">Title</th>
-                  <th className="px-4 py-2 font-semibold">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {visibleCampaigns.map((campaign) => (
-                  <tr
-                    key={campaign.id}
-                    onClick={() => selectClient(campaign.project_id)}
-                    className="cursor-pointer border-b border-slate-50 hover:bg-brand-cream/60"
-                  >
-                    <td className="whitespace-nowrap px-4 py-2 text-slate-700">
-                      {formatScheduleDate(campaign.scheduled_date, campaign.scheduled_time)}
-                    </td>
-                    <td className="px-4 py-2 text-slate-900">{clientNames.get(campaign.project_id) ?? "Unknown client"}</td>
-                    <td className="px-4 py-2 text-slate-700">{campaign.campaign_type === "email" ? "Email" : "WhatsApp"}</td>
-                    <td className="px-4 py-2 text-slate-900">{campaign.title}</td>
-                    <td className="px-4 py-2">
-                      <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${STATUS_LABELS[campaign.status]?.className ?? ""}`}>
-                        {STATUS_LABELS[campaign.status]?.label ?? campaign.status}
-                      </span>
+      {/* Clients */}
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+        <div className="overflow-x-auto">
+          <table className="w-full border-separate border-spacing-0 text-sm">
+            <thead>
+              <tr>
+                <th className={`${th} sticky left-0 z-10 min-w-[280px] border-r bg-white`}>
+                  <button type="button" className="uppercase tracking-wide" onClick={() => setSortDirection((direction) => (direction === "asc" ? "desc" : "asc"))}>
+                    Client {sortDirection === "asc" ? "↑" : "↓"}
+                  </button>
+                </th>
+                <th className={th}>{window_.monthName}</th>
+                <th className={`${th} min-w-[340px]`}>In the pipeline</th>
+                <th className={th}>Next campaign</th>
+                <th className={th}>Status</th>
+                <th className={th}>
+                  <span className="sr-only">Open</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                Array.from({ length: 6 }).map((_, index) => (
+                  <tr key={index}>
+                    <td colSpan={6} className="border-b border-slate-100 px-4 py-3">
+                      <div className="h-4 w-1/2 animate-pulse rounded bg-slate-100" />
                     </td>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
+                ))
+              ) : visible.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="px-4 py-12 text-center text-sm text-slate-500">
+                    {projects.length === 0 && !isAdmin ? "You're not on the team for any Email & WhatsApp client yet." : "No clients here."}
+                  </td>
+                </tr>
+              ) : (
+                visible.map((project) => {
+                  const clientStats = stats.byProject[project.id];
+                  const pipeline = STAGES.filter((stage) => (clientStats?.stages[stage.key] || 0) > 0);
+                  return (
+                    <tr key={project.id} onClick={() => router.push(`/email-whatsapp/${project.id}`)} className="group cursor-pointer hover:bg-slate-50">
+                      <td className="sticky left-0 z-10 border-b border-r border-slate-200 bg-white px-4 py-2.5 group-hover:bg-slate-50">
+                        <div className="flex items-center gap-3">
+                          <ClientLogo project={project} />
+                          <div className="min-w-0">
+                            <Link
+                              href={`/email-whatsapp/${project.id}`}
+                              onClick={(event) => event.stopPropagation()}
+                              className="block truncate font-medium text-slate-900 hover:underline"
+                            >
+                              {clientName(project)}
+                            </Link>
+                          </div>
+                        </div>
+                      </td>
+                      <td className={`${td} whitespace-nowrap text-slate-700`}>
+                        {clientStats?.monthTotal ? (
+                          <>
+                            {clientStats.monthTotal} {clientStats.monthTotal === 1 ? "campaign" : "campaigns"}
+                            <span className="text-slate-400"> · {clientStats.monthLive} live</span>
+                          </>
+                        ) : (
+                          <span className="text-slate-400">No campaigns</span>
+                        )}
+                      </td>
+                      <td className={td}>
+                        {pipeline.length === 0 ? (
+                          <span className="text-slate-400">Nothing in progress</span>
+                        ) : (
+                          <div className="flex flex-wrap gap-1.5">
+                            {pipeline.map((stage) => (
+                              <span key={stage.key} className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${stage.chip}`}>
+                                {stage.label} {clientStats!.stages[stage.key]}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </td>
+                      <td className={`${td} whitespace-nowrap text-slate-700`}>
+                        {clientStats?.nextPost ? formatDay(clientStats.nextPost) : <span className="text-slate-400">None planned</span>}
+                      </td>
+                      <td className={td} onClick={(event) => event.stopPropagation()}>
+                        <label className={`relative inline-flex cursor-pointer rounded-full px-2.5 py-1 text-xs font-semibold capitalize ring-1 ring-inset ${STATUS_PILL[project.status || "active"] || STATUS_PILL.active}`}>
+                          {project.status || "active"}
+                          <select
+                            value={project.status || "active"}
+                            onChange={(event) => void updateProjectStatus(project.id, event.target.value)}
+                            className="absolute inset-0 cursor-pointer opacity-0"
+                            aria-label={`Status for ${project.name}`}
+                          >
+                            <option value="active">Active</option>
+                            <option value="paused">Paused</option>
+                            <option value="completed">Completed</option>
+                          </select>
+                        </label>
+                      </td>
+                      <td className={`${td} whitespace-nowrap text-right`}>
+                        <span className="text-sm font-semibold text-brand-olive group-hover:underline">Open →</span>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
         </div>
-      )}
-    </div>
-  );
-}
+      </div>
 
-export default function EmailWhatsAppPage() {
-  return (
-    <Suspense fallback={null}>
-      <EmailWhatsAppContent />
-    </Suspense>
+    </div>
   );
 }

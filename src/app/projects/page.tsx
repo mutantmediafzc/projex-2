@@ -33,6 +33,7 @@ const PROJECT_TYPE_OPTIONS = [
   { value: "social_media_seo", label: "Social Media Marketing", color: "from-pink-500 to-fuchsia-500", icon: "📱", hasCalendar: true },
   { value: "performance_marketing", label: "Performance Marketing", color: "from-orange-500 to-red-500", icon: "🚀", hasCalendar: false },
   { value: "seo_aeo", label: "SEO & GEO", color: "from-emerald-500 to-green-500", icon: "🔍", hasCalendar: false },
+  { value: "email_whatsapp", label: "Email & WhatsApp Marketing", color: "from-emerald-500 to-teal-500", icon: "✉️", hasCalendar: false },
   { value: "app_design", label: "App Design & Development", color: "from-violet-500 to-purple-500", icon: "📲", hasCalendar: false },
   { value: "brand_development", label: "Brand Development", color: "from-amber-500 to-orange-500", icon: "🎨", hasCalendar: false },
   { value: "content_creation", label: "Content Creation", color: "from-rose-500 to-pink-500", icon: "✍️", hasCalendar: false },

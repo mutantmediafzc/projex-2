@@ -1,0 +1,115 @@
+import { NextRequest, NextResponse } from "next/server";
+import Anthropic from "@anthropic-ai/sdk";
+import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { resolveAccess, runTool, toolsFor, TOOL_LABELS, type CreamAccess } from "@/lib/claudeTools";
+
+export const runtime = "nodejs";
+export const maxDuration = 120;
+
+const MODEL = process.env.CLAUDE_MODEL || "claude-sonnet-5-5";
+const MAX_TOOL_ROUNDS = 8;
+const MAX_HISTORY = 24;
+const MAX_MESSAGE_CHARS = 8000;
+
+type ChatTurn = { role: "user" | "assistant"; content: string };
+
+function systemPrompt(access: CreamAccess) {
+  const today = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Dubai" });
+  return [
+    "You are Claude, built into Cream, the internal CRM of Mutant Media FZC, a creative and growth agency in Dubai.",
+    `Today is ${today} (Dubai time). You are talking to ${access.name}${access.email ? ` (${access.email})` : ""}, ${access.isAdmin ? "a Cream admin" : "a Cream team member"}.`,
+    "You can look up Cream data with the tools provided. They are read-only: you cannot create, edit or delete anything, so if asked to change data, say which Cream page to use instead.",
+    access.isAdmin
+      ? `This user can see people, companies, quotations and invoices${access.hasExpenseAccess ? " and expenses" : ""}.`
+      : "This user cannot see People, Companies, Quotations, Invoices, Expenses or project values. If asked, say plainly that this is not available to their Cream account, without guessing.",
+    "Always use the tools for facts about clients, deals, projects, tasks or money. Never invent names, figures or dates. If a lookup returns nothing, say so and suggest what to search instead.",
+    "Amounts are in AED unless a record says otherwise. Format money like AED 12,500.",
+    "Write in British English. Do not use em dashes. Be concise: lead with the answer, then the detail. Use short tables when comparing several records.",
+  ].join("\n");
+}
+
+async function authenticate(request: NextRequest) {
+  const token = request.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
+  if (!token) return null;
+  const { data, error } = await supabaseAdmin.auth.getUser(token);
+  return error ? null : data.user;
+}
+
+export async function POST(request: NextRequest) {
+  const user = await authenticate(request);
+  if (!user) return NextResponse.json({ error: "Sign in to Cream first." }, { status: 401 });
+
+  const apiKey = process.env.ANTHROPIC_API_KEY;
+  if (!apiKey) {
+    return NextResponse.json({ error: "Claude is not set up on the server yet. Add ANTHROPIC_API_KEY to Cream's environment." }, { status: 503 });
+  }
+
+  const body = (await request.json().catch(() => ({}))) as { messages?: ChatTurn[] };
+  const history = (body.messages ?? [])
+    .filter((turn) => (turn.role === "user" || turn.role === "assistant") && typeof turn.content === "string" && turn.content.trim())
+    .slice(-MAX_HISTORY)
+    .map((turn) => ({ role: turn.role, content: turn.content.slice(0, MAX_MESSAGE_CHARS) }));
+  while (history.length && history[0].role !== "user") history.shift();
+  if (!history.length || history[history.length - 1].role !== "user") {
+    return NextResponse.json({ error: "Send a message first." }, { status: 400 });
+  }
+
+  const access = await resolveAccess(user);
+  const tools = toolsFor(access);
+  const client = new Anthropic({ apiKey });
+  const encoder = new TextEncoder();
+
+  const stream = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      const send = (event: Record<string, unknown>) => controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
+      const messages: Anthropic.MessageParam[] = history;
+
+      try {
+        for (let round = 0; round <= MAX_TOOL_ROUNDS; round += 1) {
+          const response = client.messages.stream({
+            model: MODEL,
+            max_tokens: 4096,
+            system: systemPrompt(access),
+            tools: round < MAX_TOOL_ROUNDS ? tools : [],
+            messages,
+          });
+
+          for await (const event of response) {
+            if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
+              send({ type: "text", delta: event.delta.text });
+            }
+          }
+
+          const message = await response.finalMessage();
+          if (message.stop_reason !== "tool_use") break;
+
+          messages.push({ role: "assistant", content: message.content });
+          const results: Anthropic.ToolResultBlockParam[] = [];
+          for (const block of message.content) {
+            if (block.type !== "tool_use") continue;
+            send({ type: "tool", label: TOOL_LABELS[block.name] ?? "Looking through Cream" });
+            let output: unknown;
+            try {
+              output = await runTool(block.name, (block.input ?? {}) as Record<string, unknown>, access);
+            } catch (error) {
+              output = { error: error instanceof Error ? error.message : "Lookup failed." };
+            }
+            results.push({ type: "tool_result", tool_use_id: block.id, content: JSON.stringify(output).slice(0, 60000) });
+          }
+          messages.push({ role: "user", content: results });
+          send({ type: "break" });
+        }
+        send({ type: "done" });
+      } catch (error) {
+        const message = error instanceof Anthropic.APIError ? `Claude could not answer (${error.status ?? "error"}): ${error.message}` : "Claude could not answer. Try again.";
+        send({ type: "error", message });
+      } finally {
+        controller.close();
+      }
+    },
+  });
+
+  return new Response(stream, {
+    headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store" },
+  });
+}

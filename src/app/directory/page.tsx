@@ -109,7 +109,7 @@ export default function DirectoryPage() {
             <h1 className="text-2xl font-semibold text-slate-900">Directory</h1>
             <span className="text-lg text-slate-400">{loading ? "" : people.length}</span>
           </div>
-          <p className="mt-1 text-sm text-slate-500">Everyone on the team and how to reach them. Update your own details in Settings.</p>
+          <p className="mt-1 text-sm text-slate-500">Everyone on the team and how to reach them. Update your own details on your Profile.</p>
         </div>
         <input
           type="search"

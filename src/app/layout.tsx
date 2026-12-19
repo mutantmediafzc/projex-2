@@ -10,6 +10,7 @@ import HeaderSearch from "@/components/HeaderSearch";
 import { MessagesUnreadProvider } from "@/components/MessagesUnreadContext";
 import { TasksNotificationsProvider } from "@/components/TasksNotificationsContext";
 import SupportChat from "@/components/SupportChat";
+import ProfilePrompt from "@/components/ProfilePrompt";
 import { MobileSidebarProvider, MobileMenuButton } from "@/components/MobileSidebarContext";
 import SidebarNav from "@/components/SidebarNav";
 
@@ -137,6 +138,7 @@ export default function RootLayout({
                       <div className="flex items-center gap-1.5 sm:gap-2 text-slate-500 shrink-0">
                         <HeaderNotificationsButton />
                         <HeaderUser />
+                        <ProfilePrompt />
                       </div>
                     </header>
                   </ShellHeader>

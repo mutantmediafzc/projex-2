@@ -115,6 +115,11 @@ export default function ProfileSecurity() {
       setJobTitle(json.profile.job_title ?? "");
       setMobile(json.profile.mobile ?? "");
       setLinkedin(json.profile.linkedin_url ?? "");
+      // Arriving from the "Complete your profile" pop-up opens the form straight away.
+      if (new URLSearchParams(window.location.search).get("edit") === "1") {
+        setEditingName(true);
+        setTimeout(() => document.getElementById("account-information")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+      }
     }
     load();
     return () => { isMounted = false; };
@@ -321,7 +326,7 @@ export default function ProfileSecurity() {
       </div>
 
       {/* Account Info */}
-      <div className="rounded-2xl border border-slate-200/80 bg-white/80 p-6 shadow-lg backdrop-blur">
+      <div id="account-information" className="scroll-mt-4 rounded-2xl border border-slate-200/80 bg-white/80 p-6 shadow-lg backdrop-blur">
         <div className="flex items-center justify-between">
           <div>
             <h3 className="text-sm font-semibold text-slate-900">Account Information</h3>

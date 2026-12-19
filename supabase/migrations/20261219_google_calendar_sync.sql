@@ -24,8 +24,9 @@ ALTER TABLE appointments
   ADD COLUMN IF NOT EXISTS calendar_owner_id uuid REFERENCES auth.users(id) ON DELETE SET NULL,
   ADD COLUMN IF NOT EXISTS google_event_id text,
   ADD COLUMN IF NOT EXISTS google_calendar_id text,
-  ADD COLUMN IF NOT EXISTS meet_link text,
-  ADD COLUMN IF NOT EXISTS description text,
+  -- google_meet_link and notes already exist on appointments and are reused.
+  ADD COLUMN IF NOT EXISTS google_meet_link text,
+  ADD COLUMN IF NOT EXISTS notes text,
   ADD COLUMN IF NOT EXISTS guest_emails text[] NOT NULL DEFAULT '{}',
   ADD COLUMN IF NOT EXISTS google_synced_at timestamptz;
 

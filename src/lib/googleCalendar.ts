@@ -258,7 +258,7 @@ async function applyEvent(connection: GoogleConnection, event: GoogleEvent) {
       if (startIso) update.start_time = startIso;
       if (endIso) update.end_time = endIso;
       update.location = event.location ?? null;
-      update.meet_link = meetLinkOf(event);
+      update.google_meet_link = meetLinkOf(event);
     }
     // Only the organiser's copy may change the meeting; a guest removing it
     // from their own calendar must not cancel it for everyone.
@@ -292,9 +292,9 @@ async function applyEvent(connection: GoogleConnection, event: GoogleEvent) {
       source: "google",
       status: "scheduled",
       reason: event.summary?.trim() || "(No title)",
-      description: event.description ?? null,
+      notes: event.description ?? null,
       location: event.location ?? null,
-      meet_link: meetLinkOf(event),
+      google_meet_link: meetLinkOf(event),
       start_time: startIso,
       end_time: endIso,
       attendee_ids: attendeeIds,
@@ -378,7 +378,7 @@ export async function syncAllConnections(staleAfterMs: number) {
 type AppointmentRow = {
   id: string;
   reason: string | null;
-  description: string | null;
+  notes: string | null;
   location: string | null;
   start_time: string;
   end_time: string | null;
@@ -388,11 +388,11 @@ type AppointmentRow = {
   calendar_owner_id: string | null;
   google_event_id: string | null;
   google_calendar_id: string | null;
-  meet_link: string | null;
+  google_meet_link: string | null;
 };
 
 const APPOINTMENT_COLUMNS =
-  "id, reason, description, location, start_time, end_time, status, attendee_ids, guest_emails, calendar_owner_id, google_event_id, google_calendar_id, meet_link";
+  "id, reason, notes, location, start_time, end_time, status, attendee_ids, guest_emails, calendar_owner_id, google_event_id, google_calendar_id, google_meet_link";
 
 export type PushResult =
   | { pushed: true; meetLink: string | null; googleEventId: string }
@@ -439,14 +439,14 @@ export async function pushAppointment(appointmentId: string, organiserId: string
 
   const body: Record<string, unknown> = {
     summary: cleanTitle(appointment.reason),
-    description: appointment.description ?? undefined,
+    description: appointment.notes ?? undefined,
     location: appointment.location ?? undefined,
     start: { dateTime: start.toISOString(), timeZone: OFFICE_TIMEZONE },
     end: { dateTime: end.toISOString(), timeZone: OFFICE_TIMEZONE },
     attendees: attendeeEmails.map((email) => ({ email })),
     extendedProperties: { shared: { creamAppointmentId: appointment.id } },
   };
-  if (options.createMeet && !appointment.meet_link) {
+  if (options.createMeet && !appointment.google_meet_link) {
     body.conferenceData = {
       createRequest: { requestId: `cream-${appointment.id}-${Date.now()}`, conferenceSolutionKey: { type: "hangoutsMeet" } },
     };
@@ -468,7 +468,7 @@ export async function pushAppointment(appointmentId: string, organiserId: string
 
   const event = result.data;
   if (!event?.id) throw new GoogleCalendarError("Google did not return the event.");
-  const meetLink = meetLinkOf(event) ?? appointment.meet_link;
+  const meetLink = meetLinkOf(event) ?? appointment.google_meet_link;
 
   await supabaseAdmin
     .from("appointments")
@@ -476,7 +476,7 @@ export async function pushAppointment(appointmentId: string, organiserId: string
       calendar_owner_id: connection.user_id,
       google_event_id: event.id,
       google_calendar_id: calendarId,
-      meet_link: meetLink,
+      google_meet_link: meetLink,
       google_synced_at: new Date().toISOString(),
     })
     .eq("id", appointment.id);

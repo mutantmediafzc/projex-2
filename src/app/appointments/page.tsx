@@ -87,7 +87,7 @@ type CalendarAppointment = {
   } | null;
   calendar_owner_id?: string | null;
   attendee_ids?: string[] | null;
-  meet_link?: string | null;
+  google_meet_link?: string | null;
   google_event_id?: string | null;
   source?: string | null;
 };
@@ -476,7 +476,7 @@ export default function CalendarPage() {
         const { data, error } = await supabaseClient
           .from("appointments")
           .select(
-            "id, calendar_owner_id, attendee_ids, meet_link, google_event_id, source, patient_id, provider_id, start_time, end_time, status, reason, location, patient:patients(id, first_name, last_name, email, phone), provider:providers(id, name)",
+            "id, calendar_owner_id, attendee_ids, google_meet_link, google_event_id, source, patient_id, provider_id, start_time, end_time, status, reason, location, patient:patients(id, first_name, last_name, email, phone), provider:providers(id, name)",
           )
           .neq("status", "cancelled")
           .gte("start_time", fromIso)
@@ -1076,14 +1076,14 @@ export default function CalendarPage() {
           end_time: endIso,
           reason,
           location: draftLocation || null,
-          description: draftDescription.trim() || null,
+          notes: draftDescription.trim() || null,
           guest_emails: guestEmails,
-          meet_link: wantsGoogleMeet ? null : draftMeetLink.trim() || null,
+          google_meet_link: wantsGoogleMeet ? null : draftMeetLink.trim() || null,
           source: "manual",
           attendee_ids: attendeeIds.length > 0 ? attendeeIds : [],
         })
         .select(
-          "id, calendar_owner_id, attendee_ids, meet_link, google_event_id, source, patient_id, contact_id, provider_id, start_time, end_time, status, reason, location, patient:patients(id, first_name, last_name, email, phone), contact:contacts(id, first_name, last_name, email, phone), provider:providers(id, name)",
+          "id, calendar_owner_id, attendee_ids, google_meet_link, google_event_id, source, patient_id, contact_id, provider_id, start_time, end_time, status, reason, location, patient:patients(id, first_name, last_name, email, phone), contact:contacts(id, first_name, last_name, email, phone), provider:providers(id, name)",
         )
         .single();
 
@@ -1099,10 +1099,10 @@ export default function CalendarPage() {
       if (googleConnected) {
         const pushed = await pushToGoogleCalendar(inserted.id, wantsGoogleMeet);
         if (pushed.pushed) {
-          inserted.meet_link = pushed.meetLink ?? inserted.meet_link ?? null;
+          inserted.google_meet_link = pushed.meetLink ?? inserted.google_meet_link ?? null;
           setGoogleNotice(
-            inserted.meet_link
-              ? `Added to Google Calendar with invites sent. Meet link: ${inserted.meet_link}`
+            inserted.google_meet_link
+              ? `Added to Google Calendar with invites sent. Meet link: ${inserted.google_meet_link}`
               : "Added to Google Calendar with invites sent.",
           );
         } else {
@@ -1244,7 +1244,7 @@ export default function CalendarPage() {
         })
         .eq("id", editingAppointment.id)
         .select(
-          "id, calendar_owner_id, attendee_ids, meet_link, google_event_id, source, patient_id, provider_id, start_time, end_time, status, reason, location, patient:patients(id, first_name, last_name, email, phone), provider:providers(id, name)",
+          "id, calendar_owner_id, attendee_ids, google_meet_link, google_event_id, source, patient_id, provider_id, start_time, end_time, status, reason, location, patient:patients(id, first_name, last_name, email, phone), provider:providers(id, name)",
         )
         .single();
 
@@ -2030,9 +2030,9 @@ export default function CalendarPage() {
                     <option value={45}>45 minutes</option>
                   </select>
                 </div>
-                {editingAppointment?.meet_link && (
+                {editingAppointment?.google_meet_link && (
                   <a
-                    href={editingAppointment.meet_link}
+                    href={editingAppointment.google_meet_link}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-100"

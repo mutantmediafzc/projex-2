@@ -1,7 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useState, useRef } from "react";
-import { createPortal } from "react-dom";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -52,34 +51,6 @@ type Company = {
   country: string | null;
 };
 
-function formatMoney(value: number | null): string {
-  if (value == null) return "—";
-  return new Intl.NumberFormat(undefined, {
-    style: "currency",
-    currency: "AED",
-    maximumFractionDigits: 0,
-  }).format(value);
-}
-
-function formatDate(value: string | null): string {
-  if (!value) return "—";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "—";
-  return date.toLocaleDateString();
-}
-
-const STATUS_COLORS: Record<string, string> = {
-  "New Lead": "from-sky-500 to-cyan-500",
-  "Processed": "from-violet-500 to-purple-500",
-  "Discovery": "from-amber-500 to-orange-500",
-  "Proposal": "from-pink-500 to-rose-500",
-  "Quotation": "from-indigo-500 to-blue-500",
-  "Invoice": "from-emerald-500 to-teal-500",
-  "Project Ongoing": "from-cyan-500 to-blue-500",
-  "Project Delivered": "from-green-500 to-emerald-500",
-  "Project Lost": "from-red-500 to-rose-500",
-};
-
 const INDUSTRY_COLORS: Record<string, string> = {
   Healthcare: "from-pink-500 to-rose-500",
   Finance: "from-emerald-500 to-teal-500",
@@ -91,667 +62,582 @@ const INDUSTRY_COLORS: Record<string, string> = {
   "Real Estate": "from-lime-500 to-green-500",
 };
 
+type ViewKey = "all" | "ongoing" | "delivered" | "pipeline" | "archived";
+type SortKey = "name" | "type" | "status" | "tasks" | "due" | "created";
+
+const ONGOING_STATUSES = ["Project Ongoing", "Project Started"];
+const PIPELINE_STATUSES = ["New Lead", "Processed", "Discovery", "Proposal", "Quotation", "Invoice"];
+const STATUS_ORDER = [...PIPELINE_STATUSES, "Project Started", "Project Ongoing", "Project Delivered", "Project Lost"];
+
+const VIEWS: { key: ViewKey; label: string }[] = [
+  { key: "all", label: "All projects" },
+  { key: "ongoing", label: "Ongoing" },
+  { key: "pipeline", label: "Leads & proposals" },
+  { key: "delivered", label: "Delivered" },
+  { key: "archived", label: "Archived" },
+];
+
+const PAGE_SIZE = 50;
+
+// Tailwind's sky / emerald / violet / indigo are re-mapped to brand colours in globals.css,
+// so the dots use hues that keep their own colour.
+const TYPE_DOT: Record<string, string> = {
+  web_design: "bg-blue-500",
+  social_media_seo: "bg-pink-500",
+  brand_development: "bg-amber-500",
+  performance_marketing: "bg-orange-500",
+  seo_aeo: "bg-green-600",
+  app_design: "bg-fuchsia-500",
+  digital_marketing: "bg-cyan-500",
+  content_creation: "bg-rose-400",
+  event_services: "bg-teal-500",
+  studio_rental: "bg-lime-600",
+  technical_assistance: "bg-stone-500",
+};
+
+function typeLabel(value: string | null) {
+  if (!value) return null;
+  return PROJECT_TYPE_OPTIONS.find((option) => option.value === value)?.label ?? value.replace(/_/g, " ");
+}
+
+function statusPill(status: string | null) {
+  if (!status) return "bg-slate-100 text-slate-500 ring-slate-200";
+  if (ONGOING_STATUSES.includes(status)) return "bg-amber-50 text-amber-800 ring-amber-200";
+  if (status === "Project Delivered") return "bg-green-50 text-green-700 ring-green-200";
+  if (status === "Project Lost") return "bg-rose-50 text-rose-700 ring-rose-200";
+  return "bg-blue-50 text-blue-700 ring-blue-200";
+}
+
+function statusLabel(status: string | null) {
+  if (!status) return "No status";
+  return status.replace(/^Project /, "");
+}
+
+function matchesView(project: Project, view: ViewKey) {
+  if (view === "archived") return project.is_archived;
+  if (project.is_archived) return false;
+  if (view === "ongoing") return ONGOING_STATUSES.includes(project.status ?? "");
+  if (view === "pipeline") return PIPELINE_STATUSES.includes(project.status ?? "");
+  if (view === "delivered") return project.status === "Project Delivered";
+  return true;
+}
+
+function dayKey(value: string | null): number | null {
+  if (!value) return null;
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T00:00:00`) : new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+}
+
+function formatDay(value: string | null) {
+  const day = dayKey(value);
+  if (day == null) return null;
+  return new Date(day).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+}
+
+/** Midnight today in the viewer's time zone (module helper keeps render pure). */
+function startOfToday() {
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+}
+
+function CompanyLogo({ company }: { company: Project["company"] }) {
+  const name = company?.name || "?";
+  const initials = name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word[0]?.toUpperCase())
+    .join("");
+  if (company?.logo_url) {
+    return (
+      <span className="relative flex h-9 w-9 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-white">
+        <Image src={company.logo_url} alt={name} fill sizes="36px" className="object-contain p-1" />
+      </span>
+    );
+  }
+  return (
+    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-olive-tint text-xs font-bold text-brand-brown">
+      {initials || "?"}
+    </span>
+  );
+}
+
+type TaskCount = { open: number; overdue: number };
+
 export default function ProjectsPage() {
   const { role } = useUserRole();
   const isAdmin = role === "admin";
+  const router = useRouter();
   const [projects, setProjects] = useState<Project[]>([]);
+  const [taskCounts, setTaskCounts] = useState<Record<string, TaskCount>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [showArchived, setShowArchived] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<string>("");
-  const [projectTypeFilter, setProjectTypeFilter] = useState<string>("");
-  const [showTypeDropdown, setShowTypeDropdown] = useState(false);
-  const [typeSearchQuery, setTypeSearchQuery] = useState("");
-  const typeButtonRef = useRef<HTMLButtonElement>(null);
-  const typeDropdownRef = useRef<HTMLDivElement>(null);
-  const [dropdownPosition, setDropdownPosition] = useState({ top: 0, left: 0 });
-  const [showNewProjectModal, setShowNewProjectModal] = useState(false);
-  const [openingProjectId, setOpeningProjectId] = useState<string | null>(null);
-  const router = useRouter();
-  
-  // Merge functionality
-  const [selectMode, setSelectMode] = useState(false);
-  const [selectedProjects, setSelectedProjects] = useState<string[]>([]);
+
+  const [view, setView] = useState<ViewKey>("all");
+  const [typeFilter, setTypeFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [search, setSearch] = useState("");
+  const [sort, setSort] = useState<{ key: SortKey; direction: "asc" | "desc" }>({ key: "created", direction: "desc" });
+  const [page, setPage] = useState(1);
+
+  const [selected, setSelected] = useState<Set<string>>(new Set());
   const [showMergeModal, setShowMergeModal] = useState(false);
-  
-  // Pagination
-  const [currentPage, setCurrentPage] = useState(1);
-  const ITEMS_PER_PAGE = 15;
+  const [showNewProjectModal, setShowNewProjectModal] = useState(false);
 
-  const handleProjectClick = (e: React.MouseEvent, projectId: string) => {
-    e.preventDefault();
-    setOpeningProjectId(projectId);
-    router.push(`/projects/${projectId}`);
-  };
-
-  // Close dropdown on click outside
-  useEffect(() => {
-    if (!showTypeDropdown) return;
-    const handleClickOutside = (e: MouseEvent) => {
-      const target = e.target as Node;
-      const isInsideButton = typeButtonRef.current?.contains(target);
-      const isInsideDropdown = typeDropdownRef.current?.contains(target);
-      if (!isInsideButton && !isInsideDropdown) {
-        setShowTypeDropdown(false);
-        setTypeSearchQuery("");
-      }
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [showTypeDropdown]);
+  const today = useMemo(() => startOfToday(), []);
 
   useEffect(() => {
-    let isMounted = true;
-
-    async function loadProjects() {
-      try {
-        setLoading(true);
-        setError(null);
-
-        let query = supabaseClient
+    let active = true;
+    async function load() {
+      const [projectsRes, tasksRes] = await Promise.all([
+        supabaseClient
           .from("projects")
-          .select(`
-            id, name, description, status, pipeline, project_type, social_calendar_id, value, start_date, due_date, created_at, is_archived,
-            company:companies(id, name, logo_url)
-          `)
-          .order("created_at", { ascending: false });
-
-        const { data, error: fetchError } = await query;
-
-        if (!isMounted) return;
-
-        if (fetchError) {
-          setError(fetchError.message);
-          setProjects([]);
-        } else {
-          // Transform data to handle company as single object
-          const transformed = (data || []).map((row: any) => ({
-            ...row,
-            company: Array.isArray(row.company) ? row.company[0] || null : row.company,
-          }));
-          setProjects(transformed as Project[]);
-        }
-      } catch {
-        if (!isMounted) return;
-        setError("Failed to load projects.");
+          .select(
+            "id, name, description, status, pipeline, project_type, social_calendar_id, value, start_date, due_date, created_at, is_archived, company:companies(id, name, logo_url)",
+          )
+          .order("created_at", { ascending: false }),
+        supabaseClient
+          .from("tasks")
+          .select("project_id, activity_date")
+          .not("project_id", "is", null)
+          .neq("status", "completed")
+          .in("source", ["operations", "admin"]),
+      ]);
+      if (!active) return;
+      if (projectsRes.error) {
+        setError(projectsRes.error.message);
         setProjects([]);
-      } finally {
-        if (isMounted) setLoading(false);
+      } else {
+        setProjects(
+          (projectsRes.data ?? []).map((row) => {
+            const company = Array.isArray(row.company) ? row.company[0] ?? null : row.company;
+            return { ...row, company } as Project;
+          }),
+        );
       }
+      const counts: Record<string, TaskCount> = {};
+      const todayKey = startOfToday();
+      (tasksRes.data ?? []).forEach((row) => {
+        const id = row.project_id as string;
+        counts[id] ??= { open: 0, overdue: 0 };
+        counts[id].open += 1;
+        const due = dayKey(row.activity_date as string | null);
+        if (due != null && due < todayKey) counts[id].overdue += 1;
+      });
+      setTaskCounts(counts);
+      setLoading(false);
     }
-
-    void loadProjects();
-
+    void load();
     return () => {
-      isMounted = false;
+      active = false;
     };
   }, []);
 
-  const filteredProjects = projects.filter((project) => {
-    // Archive filter
-    if (showArchived) {
-      if (!project.is_archived) return false;
-    } else {
-      if (project.is_archived) return false;
-    }
+  const typeOptions = useMemo(() => {
+    const present = new Set(projects.map((project) => project.project_type).filter(Boolean) as string[]);
+    return PROJECT_TYPE_OPTIONS.filter((option) => present.has(option.value));
+  }, [projects]);
 
-    // Status filter
-    if (statusFilter && project.status !== statusFilter) return false;
+  const statusOptions = useMemo(() => {
+    const present = new Set(projects.map((project) => project.status).filter(Boolean) as string[]);
+    return [...STATUS_ORDER.filter((status) => present.has(status)), ...[...present].filter((status) => !STATUS_ORDER.includes(status)).sort()];
+  }, [projects]);
 
-    // Project type filter
-    if (projectTypeFilter && project.project_type !== projectTypeFilter) return false;
+  const baseFiltered = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return projects.filter((project) => {
+      if (typeFilter === "__none" ? project.project_type : typeFilter && project.project_type !== typeFilter) return false;
+      if (statusFilter && project.status !== statusFilter) return false;
+      if (term) {
+        const haystack = [project.name, project.company?.name, project.description].filter(Boolean).join(" ").toLowerCase();
+        if (!haystack.includes(term)) return false;
+      }
+      return true;
+    });
+  }, [projects, typeFilter, statusFilter, search]);
 
-    // Search filter
-    if (searchQuery) {
-      const query = searchQuery.toLowerCase();
-      const matchesName = project.name.toLowerCase().includes(query);
-      const matchesCompany = project.company?.name?.toLowerCase().includes(query);
-      const matchesDescription = project.description?.toLowerCase().includes(query);
-      if (!matchesName && !matchesCompany && !matchesDescription) return false;
-    }
+  const counts = useMemo(() => {
+    const result = {} as Record<ViewKey, number>;
+    VIEWS.forEach(({ key }) => {
+      result[key] = baseFiltered.filter((project) => matchesView(project, key)).length;
+    });
+    return result;
+  }, [baseFiltered]);
 
-    return true;
-  });
+  const visible = useMemo(() => {
+    const rows = baseFiltered.filter((project) => matchesView(project, view));
+    const factor = sort.direction === "asc" ? 1 : -1;
+    const statusRank = (status: string | null) => {
+      const index = STATUS_ORDER.indexOf(status ?? "");
+      return index === -1 ? STATUS_ORDER.length : index;
+    };
+    return [...rows].sort((a, b) => {
+      let result = 0;
+      if (sort.key === "name") result = a.name.localeCompare(b.name);
+      if (sort.key === "type") result = (typeLabel(a.project_type) ?? "~").localeCompare(typeLabel(b.project_type) ?? "~");
+      if (sort.key === "status") result = statusRank(a.status) - statusRank(b.status);
+      if (sort.key === "tasks") result = (taskCounts[a.id]?.open ?? 0) - (taskCounts[b.id]?.open ?? 0);
+      if (sort.key === "created") result = (dayKey(a.created_at) ?? 0) - (dayKey(b.created_at) ?? 0);
+      if (sort.key === "due") {
+        const dayA = dayKey(a.due_date);
+        const dayB = dayKey(b.due_date);
+        if (dayA == null && dayB == null) result = 0;
+        else if (dayA == null) return 1;
+        else if (dayB == null) return -1;
+        else result = dayA - dayB;
+      }
+      return result * factor || a.name.localeCompare(b.name);
+    });
+  }, [baseFiltered, view, sort, taskCounts]);
 
-  const activeCount = projects.filter((p) => !p.is_archived).length;
-  const archivedCount = projects.filter((p) => p.is_archived).length;
-  const totalValue = filteredProjects.reduce((sum, p) => sum + (p.value || 0), 0);
+  const pageCount = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
+  const currentPage = Math.min(page, pageCount);
+  const pageRows = visible.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
 
-  const uniqueStatuses = [...new Set(projects.map((p) => p.status).filter(Boolean))];
-  
-  // Pagination calculations
-  const totalPages = Math.ceil(filteredProjects.length / ITEMS_PER_PAGE);
-  const paginatedProjects = filteredProjects.slice(
-    (currentPage - 1) * ITEMS_PER_PAGE,
-    currentPage * ITEMS_PER_PAGE
-  );
-  
-  // Reset to page 1 when filters change
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [searchQuery, statusFilter, projectTypeFilter, showArchived]);
+  function toggleSort(key: SortKey) {
+    setSort((current) =>
+      current.key === key ? { key, direction: current.direction === "asc" ? "desc" : "asc" } : { key, direction: key === "created" ? "desc" : "asc" },
+    );
+  }
+  const sortIndicator = (key: SortKey) => (sort.key === key ? (sort.direction === "asc" ? " ↑" : " ↓") : "");
+
+  function toggleSelected(id: string) {
+    setSelected((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  const allOnPageSelected = pageRows.length > 0 && pageRows.every((project) => selected.has(project.id));
+  const hasFilters = Boolean(typeFilter || statusFilter);
+  const headerClass = "text-xs font-semibold uppercase tracking-wide text-slate-900";
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="relative">
-        <div className="pointer-events-none absolute -top-10 right-0 h-[300px] w-[400px] overflow-hidden opacity-50">
-          <div className="absolute top-0 right-0 h-[250px] w-[350px] rounded-full bg-gradient-to-br from-emerald-200/60 to-teal-200/40 blur-3xl" />
+    <div className="space-y-4">
+      {/* Title */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-baseline gap-3">
+          <h1 className="text-2xl font-semibold text-slate-900">Projects</h1>
+          <span className="text-lg text-slate-400">{loading ? "" : counts.all.toLocaleString("en-GB")}</span>
         </div>
-        <div className="relative flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-4">
-          <div>
-            <div className="flex items-center gap-3">
-              <div className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-500 shadow-lg shadow-emerald-500/30">
-                <svg className="h-4 w-4 sm:h-5 sm:w-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
-                  <path d="M12 11v6" />
-                  <path d="M9 14h6" />
-                </svg>
-              </div>
-              <div>
-                <h1 className="text-lg sm:text-xl font-semibold text-slate-900">Projects</h1>
-                <p className="text-[12px] sm:text-[13px] text-slate-500">
-                  {showArchived ? `${archivedCount} archived projects` : `${activeCount} active projects`}
-                </p>
-              </div>
-            </div>
-          </div>
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
-            {/* Merge Mode Toggle */}
-            <button
-              type="button"
-              onClick={() => {
-                setSelectMode(!selectMode);
-                setSelectedProjects([]);
-              }}
-              className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-[13px] font-medium transition-all ${
-                selectMode
-                  ? "bg-amber-100 text-amber-700 hover:bg-amber-200"
-                  : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-              }`}
-            >
-              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />
-              </svg>
-              {selectMode ? "Cancel" : "Merge"}
-            </button>
-            
-            {/* Merge Button */}
-            {selectMode && selectedProjects.length >= 2 && (
-              <button
-                type="button"
-                onClick={() => setShowMergeModal(true)}
-                className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-2 text-[13px] font-medium text-white shadow-lg shadow-amber-500/25 hover:shadow-xl"
-              >
-                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M17 8l4 4-4 4M7 8l-4 4 4 4M14 4l-4 16" />
-                </svg>
-                Merge {selectedProjects.length}
-              </button>
-            )}
-            
-            <button
-              type="button"
-              onClick={() => setShowArchived(!showArchived)}
-              className={`group inline-flex items-center gap-2 rounded-full px-4 py-2 text-[13px] font-medium shadow-sm transition-all ${
-                showArchived
-                  ? "bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-amber-500/25"
-                  : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-              }`}
-            >
-              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="m21 8-2 2-1.5-3.7A2 2 0 0 0 15.65 5H8.35a2 2 0 0 0-1.85 1.3L5 10l-2-2" />
-                <path d="M3.5 14h6.5" />
-                <path d="M3.5 18h6.5" />
-                <path d="m21 14-7-1.5V22" />
-              </svg>
-              {showArchived ? "View Active" : "View Archived"}
-              {archivedCount > 0 && !showArchived && (
-                <span className="ml-1 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700">
-                  {archivedCount}
-                </span>
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowNewProjectModal(true)}
-              className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 px-4 py-2 text-[13px] font-medium text-white shadow-lg shadow-emerald-500/25 transition-all hover:shadow-xl hover:shadow-emerald-500/30"
-            >
-              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M12 5v14" />
-                <path d="M5 12h14" />
-              </svg>
-              New Project
-            </button>
-          </div>
-        </div>
+        <button
+          type="button"
+          onClick={() => setShowNewProjectModal(true)}
+          className="rounded-full bg-brand-brown px-4 py-2 text-sm font-semibold text-white hover:opacity-90"
+        >
+          Create a project
+        </button>
       </div>
 
-      {/* Stats Cards */}
-      <div className={`grid grid-cols-2 gap-2 sm:gap-4 ${isAdmin ? "sm:grid-cols-4" : "sm:grid-cols-3"}`}>
-        <div className="rounded-xl border border-emerald-200/50 bg-gradient-to-br from-emerald-50 to-teal-50 p-3 sm:p-4 shadow-sm">
-          <p className="text-[10px] sm:text-[11px] font-medium text-emerald-600 uppercase tracking-wide">Total Projects</p>
-          <p className="mt-0.5 sm:mt-1 text-xl sm:text-2xl font-bold text-emerald-700">{filteredProjects.length}</p>
-        </div>
-        {isAdmin && (
-          <div className="rounded-xl border border-sky-200/50 bg-gradient-to-br from-sky-50 to-cyan-50 p-3 sm:p-4 shadow-sm">
-            <p className="text-[10px] sm:text-[11px] font-medium text-sky-600 uppercase tracking-wide">Total Value</p>
-            <p className="mt-0.5 sm:mt-1 text-xl sm:text-2xl font-bold text-sky-700 truncate">{formatMoney(totalValue)}</p>
-          </div>
-        )}
-        <div className="rounded-xl border border-violet-200/50 bg-gradient-to-br from-violet-50 to-purple-50 p-3 sm:p-4 shadow-sm">
-          <p className="text-[10px] sm:text-[11px] font-medium text-violet-600 uppercase tracking-wide">In Progress</p>
-          <p className="mt-0.5 sm:mt-1 text-xl sm:text-2xl font-bold text-violet-700">
-            {filteredProjects.filter((p) => p.status === "Project Ongoing").length}
-          </p>
-        </div>
-        <div className="rounded-xl border border-amber-200/50 bg-gradient-to-br from-amber-50 to-orange-50 p-3 sm:p-4 shadow-sm">
-          <p className="text-[10px] sm:text-[11px] font-medium text-amber-600 uppercase tracking-wide">Delivered</p>
-          <p className="mt-0.5 sm:mt-1 text-xl sm:text-2xl font-bold text-amber-700">
-            {filteredProjects.filter((p) => p.status === "Project Delivered").length}
-          </p>
-        </div>
+      {/* View tabs */}
+      <div className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-slate-200">
+        {VIEWS.map(({ key, label }) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => {
+              setView(key);
+              setPage(1);
+              setSelected(new Set());
+            }}
+            className={`-mb-px shrink-0 border-b-2 px-3 py-2 text-sm font-medium ${
+              view === key ? "border-brand-olive text-brand-olive" : "border-transparent text-slate-500 hover:text-slate-800"
+            }`}
+          >
+            {label} <span className="text-slate-400">{loading ? "" : counts[key]}</span>
+          </button>
+        ))}
       </div>
 
       {/* Filters */}
-      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3 rounded-xl border border-slate-200/80 bg-white/80 p-3 shadow-sm backdrop-blur overflow-visible">
-        <div className="flex items-center gap-2 flex-1 min-w-0">
-          <div className="hidden sm:flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-slate-100 to-slate-200 text-slate-500">
-            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="11" cy="11" r="8" />
-              <path d="m21 21-4.3-4.3" />
-            </svg>
-          </div>
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search projects, companies..."
-            className="h-10 sm:h-9 w-full sm:w-56 rounded-lg border border-slate-200 bg-white px-3 text-[14px] sm:text-[13px] text-slate-900 shadow-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-          />
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="text-[12px] font-medium text-slate-500 hidden sm:inline">Status</span>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            value={typeFilter}
+            onChange={(event) => {
+              setTypeFilter(event.target.value);
+              setPage(1);
+            }}
+            className="h-9 max-w-72 rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-900"
+            aria-label="Project type"
+          >
+            <option value="">All project types</option>
+            {typeOptions.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+            <option value="__none">No type set</option>
+          </select>
           <select
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="h-10 sm:h-9 flex-1 sm:flex-none rounded-lg border border-slate-200 bg-white px-3 text-[14px] sm:text-[13px] text-black shadow-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+            onChange={(event) => {
+              setStatusFilter(event.target.value);
+              setPage(1);
+            }}
+            className="h-9 rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-900"
+            aria-label="Status"
           >
-            <option value="">All Statuses</option>
-            {uniqueStatuses.map((status) => (
-              <option key={status} value={status!}>
+            <option value="">All statuses</option>
+            {statusOptions.map((status) => (
+              <option key={status} value={status}>
                 {status}
               </option>
             ))}
           </select>
-        </div>
-        
-        {/* Project Type Filter - Searchable Dropdown */}
-        <div className="relative">
-          <button
-            ref={typeButtonRef}
-            type="button"
-            onClick={() => {
-              if (!showTypeDropdown && typeButtonRef.current) {
-                const rect = typeButtonRef.current.getBoundingClientRect();
-                setDropdownPosition({
-                  top: rect.bottom + window.scrollY + 4,
-                  left: rect.right - 288 + window.scrollX, // 288 = w-72 (18rem)
-                });
-              }
-              setShowTypeDropdown(!showTypeDropdown);
-            }}
-            className={`h-10 sm:h-9 inline-flex items-center gap-2 rounded-lg border px-3 text-[14px] sm:text-[13px] shadow-sm transition-all ${
-              projectTypeFilter 
-                ? "border-emerald-300 bg-emerald-50 text-emerald-700" 
-                : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-            }`}
-          >
-            {projectTypeFilter ? (
-              <>
-                <span>{PROJECT_TYPE_OPTIONS.find(t => t.value === projectTypeFilter)?.icon}</span>
-                <span className="max-w-[120px] truncate">{PROJECT_TYPE_OPTIONS.find(t => t.value === projectTypeFilter)?.label}</span>
-              </>
-            ) : (
-              <>
-                <svg className="h-4 w-4 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M4 6h16M4 12h16M4 18h16" />
-                </svg>
-                <span>Project Type</span>
-              </>
-            )}
-            <svg className={`h-4 w-4 transition-transform ${showTypeDropdown ? "rotate-180" : ""}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="m6 9 6 6 6-6" />
-            </svg>
-          </button>
-          
-          {showTypeDropdown && typeof document !== "undefined" && createPortal(
-            <div 
-              ref={typeDropdownRef}
-              className="fixed w-72 rounded-xl border border-slate-200 bg-white p-2 shadow-xl"
-              style={{ top: dropdownPosition.top, left: dropdownPosition.left, zIndex: 9999 }}
+          {hasFilters && (
+            <button
+              type="button"
+              onClick={() => {
+                setTypeFilter("");
+                setStatusFilter("");
+                setPage(1);
+              }}
+              className="text-sm font-semibold text-brand-olive hover:underline"
             >
-              <div className="relative mb-2">
-                <svg className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <circle cx="11" cy="11" r="8" />
-                  <path d="m21 21-4.3-4.3" />
-                </svg>
-                <input
-                  type="text"
-                  value={typeSearchQuery}
-                  onChange={(e) => setTypeSearchQuery(e.target.value)}
-                  placeholder="Search project types..."
-                  className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-3 text-[13px] text-black placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-                  autoFocus
-                />
-              </div>
-              <div className="max-h-[240px] overflow-y-auto">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setProjectTypeFilter("");
-                    setShowTypeDropdown(false);
-                    setTypeSearchQuery("");
-                  }}
-                  className={`w-full flex items-center gap-2 rounded-lg px-3 py-2 text-left text-[13px] transition-colors ${
-                    !projectTypeFilter ? "bg-emerald-50 text-emerald-700" : "text-slate-600 hover:bg-slate-50"
-                  }`}
-                >
-                  <span className="flex h-6 w-6 items-center justify-center rounded-md bg-slate-100 text-sm">✨</span>
-                  <span>All Project Types</span>
-                </button>
-                {PROJECT_TYPE_OPTIONS
-                  .filter(type => type.label.toLowerCase().includes(typeSearchQuery.toLowerCase()))
-                  .map((type) => (
-                    <button
-                      key={type.value}
-                      type="button"
-                      onClick={() => {
-                        setProjectTypeFilter(type.value);
-                        setShowTypeDropdown(false);
-                        setTypeSearchQuery("");
-                      }}
-                      className={`w-full flex items-center gap-2 rounded-lg px-3 py-2 text-left text-[13px] transition-colors ${
-                        projectTypeFilter === type.value ? "bg-emerald-50 text-emerald-700" : "text-slate-600 hover:bg-slate-50"
-                      }`}
-                    >
-                      <span className={`flex h-6 w-6 items-center justify-center rounded-md bg-gradient-to-br ${type.color} text-sm text-white`}>
-                        {type.icon}
-                      </span>
-                      <span className="flex-1">{type.label}</span>
-                      {type.hasCalendar && (
-                        <span className="rounded-full bg-pink-100 px-1.5 py-0.5 text-[10px] font-medium text-pink-600">📅 Calendar</span>
-                      )}
-                    </button>
-                  ))}
-              </div>
-            </div>,
-            document.body
+              Clear filters
+            </button>
           )}
         </div>
-        
-        {(searchQuery || statusFilter || projectTypeFilter) && (
-          <button
-            type="button"
-            onClick={() => {
-              setSearchQuery("");
-              setStatusFilter("");
-              setProjectTypeFilter("");
-              setShowTypeDropdown(false);
+        <div className="relative">
+          <svg className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.35-4.35" />
+          </svg>
+          <input
+            type="search"
+            value={search}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              setPage(1);
             }}
-            className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-200"
-          >
-            <svg className="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M18 6 6 18" />
-              <path d="m6 6 12 12" />
-            </svg>
-            Clear
-          </button>
+            placeholder="Search projects or companies"
+            className="h-9 w-72 rounded-lg border border-slate-300 bg-white pl-9 pr-3 text-sm text-slate-900 placeholder-slate-400 focus:border-brand-olive focus:outline-none"
+          />
+        </div>
+      </div>
+
+      <div className="flex items-center gap-3 text-sm text-slate-500">
+        {isAdmin && selected.size > 0 ? (
+          <>
+            <span className="font-medium text-slate-900">{selected.size} selected</span>
+            {selected.size >= 2 && (
+              <button type="button" onClick={() => setShowMergeModal(true)} className="font-semibold text-brand-olive hover:underline">
+                Merge projects
+              </button>
+            )}
+            <button type="button" onClick={() => setSelected(new Set())} className="hover:underline">
+              Clear
+            </button>
+          </>
+        ) : (
+          <span>{loading ? "Loading projects..." : `${visible.length.toLocaleString("en-GB")} ${visible.length === 1 ? "project" : "projects"}`}</span>
         )}
       </div>
 
-      {/* Projects Grid */}
-      {loading ? (
-        <div className="flex min-h-[40vh] items-center justify-center">
-          <div className="text-[13px] text-slate-500">Loading projects...</div>
+      {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
+
+      {/* Table */}
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+        <div className="overflow-x-auto">
+          <table className="w-full border-separate border-spacing-0 text-sm">
+            <thead>
+              <tr className="text-left">
+                <th className="sticky left-0 z-10 min-w-[320px] border-b border-r border-slate-200 bg-white px-4 py-3">
+                  <div className="flex items-center gap-3">
+                    {isAdmin && (
+                      <input
+                        type="checkbox"
+                        checked={allOnPageSelected}
+                        onChange={() =>
+                          setSelected((current) => {
+                            const next = new Set(current);
+                            pageRows.forEach((project) => (allOnPageSelected ? next.delete(project.id) : next.add(project.id)));
+                            return next;
+                          })
+                        }
+                        aria-label="Select all on this page"
+                        className="h-4 w-4 rounded border-slate-300"
+                      />
+                    )}
+                    <button type="button" onClick={() => toggleSort("name")} className={headerClass}>
+                      Project{sortIndicator("name")}
+                    </button>
+                  </div>
+                </th>
+                <th className="min-w-[200px] border-b border-slate-200 px-4 py-3">
+                  <button type="button" onClick={() => toggleSort("type")} className={headerClass}>
+                    Type{sortIndicator("type")}
+                  </button>
+                </th>
+                <th className="w-36 border-b border-slate-200 px-4 py-3">
+                  <button type="button" onClick={() => toggleSort("status")} className={headerClass}>
+                    Status{sortIndicator("status")}
+                  </button>
+                </th>
+                <th className="w-36 border-b border-slate-200 px-4 py-3">
+                  <button type="button" onClick={() => toggleSort("tasks")} className={headerClass}>
+                    Open tasks{sortIndicator("tasks")}
+                  </button>
+                </th>
+                <th className="w-36 border-b border-slate-200 px-4 py-3">
+                  <button type="button" onClick={() => toggleSort("due")} className={headerClass}>
+                    Due date{sortIndicator("due")}
+                  </button>
+                </th>
+                <th className="w-36 border-b border-slate-200 px-4 py-3">
+                  <button type="button" onClick={() => toggleSort("created")} className={headerClass}>
+                    Created{sortIndicator("created")}
+                  </button>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                Array.from({ length: 8 }).map((_, index) => (
+                  <tr key={index}>
+                    <td colSpan={6} className="border-b border-slate-100 px-4 py-3">
+                      <div className="h-4 w-1/2 animate-pulse rounded bg-slate-100" />
+                    </td>
+                  </tr>
+                ))
+              ) : pageRows.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="px-4 py-12 text-center text-sm text-slate-500">
+                    No projects match these filters.
+                  </td>
+                </tr>
+              ) : (
+                pageRows.map((project) => {
+                  const tasks = taskCounts[project.id];
+                  const type = typeLabel(project.project_type);
+                  const due = dayKey(project.due_date);
+                  const dueLate =
+                    due != null && due < today && !["Project Delivered", "Project Lost"].includes(project.status ?? "") && !project.is_archived;
+                  const isSelected = selected.has(project.id);
+                  return (
+                    <tr
+                      key={project.id}
+                      onClick={() => router.push(`/projects/${project.id}`)}
+                      className={`group cursor-pointer ${isSelected ? "bg-brand-cream/60" : "hover:bg-slate-50"}`}
+                    >
+                      <td
+                        className={`sticky left-0 z-10 border-b border-r border-slate-200 px-4 py-2.5 ${
+                          isSelected ? "bg-brand-cream" : "bg-white group-hover:bg-slate-50"
+                        }`}
+                      >
+                        <div className="flex items-center gap-3">
+                          {isAdmin && (
+                            <input
+                              type="checkbox"
+                              checked={isSelected}
+                              onClick={(event) => event.stopPropagation()}
+                              onChange={() => toggleSelected(project.id)}
+                              aria-label={`Select ${project.name}`}
+                              className="h-4 w-4 shrink-0 rounded border-slate-300"
+                            />
+                          )}
+                          <CompanyLogo company={project.company} />
+                          <div className="min-w-0">
+                            <Link
+                              href={`/projects/${project.id}`}
+                              onClick={(event) => event.stopPropagation()}
+                              className="block truncate font-medium text-slate-900 hover:underline"
+                            >
+                              {project.name}
+                            </Link>
+                            <span className="block truncate text-xs text-slate-500">{project.company?.name || "No company"}</span>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="border-b border-slate-100 px-4 py-2.5">
+                        {type ? (
+                          <span className="inline-flex items-center gap-2 whitespace-nowrap rounded-md bg-brand-cream px-2 py-1 text-xs font-medium text-brand-brown">
+                            <span className={`h-2 w-2 rounded-full ${TYPE_DOT[project.project_type ?? ""] ?? "bg-slate-400"}`} />
+                            {type}
+                          </span>
+                        ) : (
+                          <span className="text-slate-400">Not set</span>
+                        )}
+                      </td>
+                      <td className="border-b border-slate-100 px-4 py-2.5">
+                        <span className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${statusPill(project.status)}`}>
+                          {statusLabel(project.status)}
+                        </span>
+                      </td>
+                      <td className="whitespace-nowrap border-b border-slate-100 px-4 py-2.5 text-slate-700">
+                        {tasks ? (
+                          <>
+                            {tasks.open}
+                            {tasks.overdue > 0 && <span className="ml-1.5 font-semibold text-rose-600">· {tasks.overdue} overdue</span>}
+                          </>
+                        ) : (
+                          <span className="text-slate-400">None</span>
+                        )}
+                      </td>
+                      <td className={`whitespace-nowrap border-b border-slate-100 px-4 py-2.5 ${dueLate ? "font-semibold text-rose-600" : "text-slate-700"}`}>
+                        {formatDay(project.due_date) ?? <span className="font-normal text-slate-400">No date</span>}
+                      </td>
+                      <td className="whitespace-nowrap border-b border-slate-100 px-4 py-2.5 text-slate-500">{formatDay(project.created_at) ?? ""}</td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
         </div>
-      ) : error ? (
-        <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-[13px] text-red-700">
-          {error}
-        </div>
-      ) : filteredProjects.length === 0 ? (
-        <div className="flex min-h-[40vh] flex-col items-center justify-center rounded-xl border border-slate-200/80 bg-white/60 p-8">
-          <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-slate-100 to-slate-200">
-            <svg className="h-8 w-8 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
-            </svg>
-          </div>
-          <p className="mt-4 text-[15px] font-medium text-slate-700">
-            {showArchived ? "No archived projects" : "No projects yet"}
-          </p>
-          <p className="mt-1 text-[13px] text-slate-500">
-            {showArchived
-              ? "Archived projects will appear here."
-              : "Create your first project from a company page."}
-          </p>
-        </div>
-      ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {paginatedProjects.map((project) => {
-            const isSelected = selectedProjects.includes(project.id);
-            
-            return (
+      </div>
+
+      {/* Paging */}
+      {pageCount > 1 && (
+        <div className="flex items-center justify-between text-sm text-slate-500">
+          <span>
+            {(currentPage - 1) * PAGE_SIZE + 1} to {Math.min(currentPage * PAGE_SIZE, visible.length)} of {visible.length}
+          </span>
+          <div className="flex items-center gap-2">
             <button
               type="button"
-              key={project.id}
-              onClick={(e) => {
-                if (selectMode) {
-                  e.preventDefault();
-                  setSelectedProjects((prev) =>
-                    isSelected
-                      ? prev.filter((id) => id !== project.id)
-                      : [...prev, project.id]
-                  );
-                } else {
-                  handleProjectClick(e, project.id);
-                }
-              }}
-              className={`group relative overflow-hidden rounded-xl border bg-white p-4 shadow-sm transition-all text-left w-full ${
-                selectMode && isSelected
-                  ? "border-amber-400 ring-2 ring-amber-200 shadow-amber-100"
-                  : "border-slate-200/80 hover:shadow-lg hover:shadow-slate-200/50"
-              }`}
+              onClick={() => setPage(currentPage - 1)}
+              disabled={currentPage === 1}
+              className="rounded-full border border-slate-300 bg-white px-3 py-1.5 font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-40"
             >
-              {/* Selection checkbox in merge mode */}
-              {selectMode && (
-                <div className="absolute right-3 top-3 z-10">
-                  <div className={`w-5 h-5 rounded-md border-2 flex items-center justify-center transition-all ${
-                    isSelected 
-                      ? "bg-amber-500 border-amber-500" 
-                      : "border-slate-300 bg-white"
-                  }`}>
-                    {isSelected && (
-                      <svg className="w-3 h-3 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
-                        <path d="M20 6L9 17l-5-5" />
-                      </svg>
-                    )}
-                  </div>
-                </div>
-              )}
-              
-              {/* Loading overlay */}
-              {openingProjectId === project.id && !selectMode && (
-                <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-white/95 backdrop-blur-sm rounded-xl">
-                  <div className="relative">
-                    <div className="h-12 w-12 rounded-full border-4 border-emerald-100 border-t-emerald-500 animate-spin" />
-                    <div className="absolute inset-0 flex items-center justify-center">
-                      <svg className="h-5 w-5 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                        <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
-                      </svg>
-                    </div>
-                  </div>
-                  <p className="mt-3 text-sm font-medium text-slate-700">Opening Project File...</p>
-                  <p className="mt-1 text-xs text-slate-500">Please wait</p>
-                </div>
-              )}
-
-              {/* Status gradient bar */}
-              <div
-                className={`absolute left-0 top-0 h-1 w-full bg-gradient-to-r ${
-                  STATUS_COLORS[project.status || ""] || "from-slate-300 to-slate-400"
-                }`}
-              />
-              
-              <div className="flex items-start gap-3">
-                {/* Company logo */}
-                <div className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-100 bg-slate-50">
-                  {project.company?.logo_url ? (
-                    <Image
-                      src={project.company.logo_url}
-                      alt={project.company.name || "Company"}
-                      fill
-                      className="object-contain p-1.5"
-                    />
-                  ) : (
-                    <svg className="h-6 w-6 text-slate-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-                      <path d="M3 21h18" />
-                      <path d="M5 21V7l8-4v18" />
-                      <path d="M19 21V11l-6-4" />
-                    </svg>
-                  )}
-                </div>
-                
-                <div className="flex-1 min-w-0">
-                  <h3 className="font-semibold text-slate-900 truncate group-hover:text-emerald-600 transition-colors">
-                    {project.name}
-                  </h3>
-                  <p className="text-[12px] text-slate-500 truncate">
-                    {project.company?.name || "No company"}
-                  </p>
-                </div>
-              </div>
-
-              <div className="mt-3 flex items-center gap-2">
-                {project.status && (
-                  <span
-                    className={`inline-flex rounded-full bg-gradient-to-r px-2 py-0.5 text-[10px] font-semibold text-white ${
-                      STATUS_COLORS[project.status] || "from-slate-400 to-slate-500"
-                    }`}
-                  >
-                    {project.status}
-                  </span>
-                )}
-                {project.is_archived && (
-                  <span className="inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
-                    Archived
-                  </span>
-                )}
-              </div>
-
-              <div className={`mt-3 grid gap-2 text-[11px] ${isAdmin ? "grid-cols-2" : "grid-cols-1"}`}>
-                {isAdmin && (
-                  <div className="rounded-lg bg-slate-50 px-2 py-1.5">
-                    <span className="text-slate-400">Value</span>
-                    <p className="font-semibold text-slate-700">{formatMoney(project.value)}</p>
-                  </div>
-                )}
-                <div className="rounded-lg bg-slate-50 px-2 py-1.5">
-                  <span className="text-slate-400">Due</span>
-                  <p className="font-semibold text-slate-700">{formatDate(project.due_date)}</p>
-                </div>
-              </div>
-
-              {project.description && (
-                <p className="mt-3 text-[12px] text-slate-500 line-clamp-2">
-                  {project.description}
-                </p>
-              )}
+              Previous
             </button>
-          );
-          })}
-        </div>
-      )}
-
-      {/* Pagination */}
-      {totalPages > 1 && (
-        <div className="flex items-center justify-center gap-2 pt-4">
-          <button
-            type="button"
-            onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
-            disabled={currentPage === 1}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 shadow-sm transition-all hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M15 18l-6-6 6-6" />
-            </svg>
-          </button>
-          
-          <div className="flex items-center gap-1">
-            {Array.from({ length: totalPages }, (_, i) => i + 1)
-              .filter(page => {
-                if (totalPages <= 7) return true;
-                if (page === 1 || page === totalPages) return true;
-                if (Math.abs(page - currentPage) <= 1) return true;
-                return false;
-              })
-              .map((page, idx, arr) => (
-                <span key={page} className="flex items-center">
-                  {idx > 0 && arr[idx - 1] !== page - 1 && (
-                    <span className="px-1 text-slate-400">...</span>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setCurrentPage(page)}
-                    className={`inline-flex h-9 min-w-[36px] items-center justify-center rounded-lg px-3 text-[13px] font-medium transition-all ${
-                      currentPage === page
-                        ? "bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow-lg shadow-emerald-500/25"
-                        : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-                    }`}
-                  >
-                    {page}
-                  </button>
-                </span>
-              ))}
+            <span>
+              Page {currentPage} of {pageCount}
+            </span>
+            <button
+              type="button"
+              onClick={() => setPage(currentPage + 1)}
+              disabled={currentPage === pageCount}
+              className="rounded-full border border-slate-300 bg-white px-3 py-1.5 font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-40"
+            >
+              Next
+            </button>
           </div>
-          
-          <button
-            type="button"
-            onClick={() => setCurrentPage(Math.min(totalPages, currentPage + 1))}
-            disabled={currentPage === totalPages}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 shadow-sm transition-all hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M9 18l6-6-6-6" />
-            </svg>
-          </button>
-          
-          <span className="ml-2 text-[12px] text-slate-500">
-            Page {currentPage} of {totalPages} ({filteredProjects.length} projects)
-          </span>
         </div>
       )}
 
-      {/* Merge Projects Modal */}
       {showMergeModal && (
         <MergeProjectsModal
-          projects={projects.filter((p) => selectedProjects.includes(p.id))}
+          projects={projects.filter((project) => selected.has(project.id))}
           onClose={() => setShowMergeModal(false)}
           onMergeComplete={() => {
             setShowMergeModal(false);
-            setSelectMode(false);
-            setSelectedProjects([]);
+            setSelected(new Set());
             window.location.reload();
           }}
         />
       )}
 
-      {/* New Project Modal */}
       {showNewProjectModal && (
         <NewProjectModal
           onClose={() => setShowNewProjectModal(false)}
           onCreated={(newProject) => {
-            setProjects((prev) => [newProject, ...prev]);
+            setProjects((previous) => [newProject, ...previous]);
             setShowNewProjectModal(false);
           }}
         />

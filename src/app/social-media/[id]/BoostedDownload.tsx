@@ -118,7 +118,7 @@ export default function BoostedDownload({ projectId, projectName }: Props) {
     <>
       <button
         onClick={() => setShowModal(true)}
-        className="inline-flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2 text-sm font-medium text-amber-700 hover:bg-amber-100 transition-colors"
+        className="inline-flex h-9 items-center gap-2 rounded-full border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-900 hover:bg-slate-50"
         title="Download Boosted Posts Report"
       >
         <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -126,7 +126,7 @@ export default function BoostedDownload({ projectId, projectName }: Props) {
           <polyline points="7 10 12 15 17 10" />
           <line x1="12" y1="15" x2="12" y2="3" />
         </svg>
-        Boosted Report
+        Boosted report
       </button>
 
       {showModal && (
@@ -148,7 +148,7 @@ export default function BoostedDownload({ projectId, projectName }: Props) {
                   type="date"
                   value={startDate}
                   onChange={(e) => setStartDate(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-black focus:border-pink-300 focus:outline-none"
+                  className="w-full h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-brand-olive focus:outline-none"
                 />
               </div>
               <div>
@@ -157,7 +157,7 @@ export default function BoostedDownload({ projectId, projectName }: Props) {
                   type="date"
                   value={endDate}
                   onChange={(e) => setEndDate(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-black focus:border-pink-300 focus:outline-none"
+                  className="w-full h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-brand-olive focus:outline-none"
                 />
               </div>
 
@@ -180,14 +180,14 @@ export default function BoostedDownload({ projectId, projectName }: Props) {
             <div className="mt-6 flex items-center justify-end gap-3">
               <button
                 onClick={() => setShowModal(false)}
-                className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50"
+                className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50"
               >
                 Cancel
               </button>
               <button
                 onClick={handleDownload}
                 disabled={downloading || !startDate || !endDate}
-                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 px-5 py-2.5 text-sm font-medium text-white shadow-lg shadow-amber-500/25 hover:shadow-xl disabled:opacity-50"
+                className="inline-flex items-center gap-2 rounded-full bg-brand-brown px-5 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
               >
                 {downloading ? (
                   <>

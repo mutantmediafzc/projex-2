@@ -348,7 +348,7 @@ export default function SocialProjectPage({ params }: { params: Promise<{ id: st
   if (loading || roleLoading) {
     return (
       <div className="flex min-h-screen items-center justify-center">
-        <div className="h-10 w-10 animate-spin rounded-full border-4 border-pink-500 border-t-transparent" />
+        <div className="h-10 w-10 animate-spin rounded-full border-4 border-brand-olive border-t-transparent" />
       </div>
     );
   }
@@ -369,7 +369,7 @@ export default function SocialProjectPage({ params }: { params: Promise<{ id: st
     return (
       <div className="flex min-h-screen flex-col items-center justify-center p-4">
         <h1 className="mb-2 text-xl font-semibold text-slate-900">Project not found</h1>
-        <Link href="/social-media" className="text-pink-600 hover:underline">
+        <Link href="/social-media" className="font-semibold text-brand-olive hover:underline">
           Back to Social Media
         </Link>
       </div>
@@ -379,9 +379,9 @@ export default function SocialProjectPage({ params }: { params: Promise<{ id: st
   return (
     <div className="min-h-screen">
       {/* Header */}
-      <div className="border-b border-slate-200 bg-white px-4 py-4 sm:px-6 lg:px-8">
-        <div className="mb-4 flex items-center gap-2 text-sm">
-          <Link href="/social-media" className="text-slate-500 hover:text-pink-600">
+      <div className="px-4 pt-4 sm:px-6 lg:px-8">
+        <div className="mb-3 flex items-center gap-2 text-sm">
+          <Link href="/social-media" className="text-slate-500 hover:text-brand-olive">
             Social Media
           </Link>
           <span className="text-slate-300">/</span>
@@ -396,12 +396,12 @@ export default function SocialProjectPage({ params }: { params: Promise<{ id: st
                 alt=""
                 width={48}
                 height={48}
-                className="h-12 w-12 rounded-xl object-cover"
+                className="h-12 w-12 rounded-xl border border-slate-200 bg-white object-contain p-0.5"
               />
             ) : (
               <div 
                 className="flex h-12 w-12 items-center justify-center rounded-xl text-white font-bold text-lg"
-                style={{ background: project.brand_color || 'linear-gradient(135deg, #ec4899, #d946ef)' }}
+                style={{ background: project.brand_color || '#66683F' }}
               >
                 {project.name.charAt(0)}
               </div>
@@ -413,7 +413,7 @@ export default function SocialProjectPage({ params }: { params: Promise<{ id: st
                     type="text"
                     value={editedName}
                     onChange={(e) => setEditedName(e.target.value)}
-                    className="text-xl font-bold text-slate-900 border border-pink-300 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-pink-500"
+                    className="text-2xl font-semibold text-slate-900 border border-slate-300 rounded-lg px-2 py-1 focus:border-brand-olive focus:outline-none"
                     autoFocus
                     onKeyDown={(e) => {
                       if (e.key === "Enter") saveProjectName();
@@ -429,10 +429,10 @@ export default function SocialProjectPage({ params }: { params: Promise<{ id: st
                 </div>
               ) : (
                 <div className="flex items-center gap-2 group">
-                  <h1 className="text-xl font-bold text-slate-900">{project.name}</h1>
+                  <h1 className="text-2xl font-semibold text-slate-900">{project.name}</h1>
                   <button 
                     onClick={() => setIsEditingName(true)} 
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-pink-600 hover:bg-pink-50 opacity-0 group-hover:opacity-100 transition-opacity"
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-brand-olive hover:bg-brand-olive-tint opacity-0 group-hover:opacity-100 transition-opacity"
                     title="Edit project name"
                   >
                     <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
@@ -446,7 +446,7 @@ export default function SocialProjectPage({ params }: { params: Promise<{ id: st
           <div className="flex items-center gap-3">
             <button
               onClick={() => setShowIdeasModal(true)}
-              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-violet-500 to-purple-600 px-4 py-2 text-sm font-medium text-white shadow-lg shadow-violet-500/25 transition-all hover:shadow-xl hover:shadow-violet-500/30"
+              className="inline-flex items-center gap-2 rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50"
             >
               <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83" />
@@ -461,7 +461,7 @@ export default function SocialProjectPage({ params }: { params: Promise<{ id: st
             >
               <button
                 onClick={togglePlatformsMenu}
-                className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors"
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-300 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors"
                 title="Settings"
               >
                 <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -589,27 +589,20 @@ export default function SocialProjectPage({ params }: { params: Promise<{ id: st
         </div>
 
         {/* Tabs */}
-        <div className="mt-6 flex gap-2 flex-wrap">
+        <div className="mt-5 flex gap-1 overflow-x-auto border-b border-slate-200">
           {TABS.map((tab) => {
             const isActive = activeTab === tab.id;
             return (
               <button
                 key={tab.id}
+                type="button"
                 onClick={() => setActiveTab(tab.id)}
-                title={!isActive ? tab.label : undefined}
-                className={`relative group flex items-center gap-2 whitespace-nowrap rounded-xl text-sm font-medium transition-all ${
-                  isActive
-                    ? "bg-gradient-to-r from-pink-500 to-fuchsia-600 text-white shadow-lg shadow-pink-500/25 px-4 py-2"
-                    : "text-slate-600 hover:bg-slate-100 p-2 border border-slate-200"
+                className={`-mb-px flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-medium transition-colors ${
+                  isActive ? "border-brand-olive text-brand-olive" : "border-transparent text-slate-500 hover:text-slate-800"
                 }`}
               >
                 <tab.icon />
-                {isActive && <span>{tab.label}</span>}
-                {!isActive && (
-                  <span className="absolute -bottom-8 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-slate-900 px-2 py-1 text-xs text-white opacity-0 transition-opacity group-hover:opacity-100 pointer-events-none z-50">
-                    {tab.label}
-                  </span>
-                )}
+                {tab.label}
               </button>
             );
           })}
@@ -617,12 +610,12 @@ export default function SocialProjectPage({ params }: { params: Promise<{ id: st
       </div>
 
       {/* Tab Content */}
-      <div className="p-4 sm:p-6 lg:p-8">
+      <div className="px-4 py-5 sm:px-6 lg:px-8">
         {activeTab === "team" && (
           <TeamAssignments projectId={project.id} />
         )}
         {activeTab === "calendar" && (
-          <ContentCalendar projectId={project.id} projectName={project.name} platforms={project.platforms} brandColor={project.brand_color} />
+          <ContentCalendar projectId={project.id} projectName={project.name} platforms={project.platforms} brandColor={project.brand_color} company={project.company} />
         )}
         {activeTab === "articles" && (
           <BlogsArticles projectId={project.id} />

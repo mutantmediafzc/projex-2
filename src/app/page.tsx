@@ -120,7 +120,7 @@ function Stat({
 }) {
   return (
     <Link href={href} className={`${card} relative block overflow-hidden transition-colors hover:border-brand-olive`}>
-      <span aria-hidden className={`pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full ${circle}`} />
+      <span aria-hidden className={`pointer-events-none absolute -right-6 -top-6 h-20 w-20 rounded-full ${circle}`} />
       <div className="relative flex items-center gap-3">
         <span className={`flex h-9 w-9 items-center justify-center rounded-xl text-white ${tile}`}>
           <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>

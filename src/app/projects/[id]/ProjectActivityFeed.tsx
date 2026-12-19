@@ -1,5 +1,6 @@
 "use client";
 
+import { formatTaskDateTime } from "@/lib/taskDates";
 import { useEffect, useMemo, useState } from "react";
 import { supabaseClient } from "@/lib/supabaseClient";
 
@@ -26,10 +27,7 @@ function parseTimestamp(value: string | null): number {
 }
 
 function formatShortDateTime(value: string | null): string {
-  if (!value) return "—";
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleString();
+  return formatTaskDateTime(value, "—");
 }
 
 export type ActivitySource = "operations" | "admin" | "all";

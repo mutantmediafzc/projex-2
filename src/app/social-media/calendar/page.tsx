@@ -478,7 +478,7 @@ export default function ContentCalendar2026() {
               <div>
                 <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
                   <span className="bg-gradient-to-r from-pink-500 to-fuchsia-600 bg-clip-text text-transparent">
-                    Content Calendar 2026
+                    All clients calendar
                   </span>
                   <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-pink-100 text-pink-700">
                     {periodPostCount} posts

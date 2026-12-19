@@ -1,6 +1,7 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import { supabaseClient } from "@/lib/supabaseClient";
@@ -81,111 +82,198 @@ const PLATFORM_ICONS: Record<string, { icon: React.ReactNode; color: string }> =
   },
 };
 
-const STATUS_COLORS: Record<string, string> = {
-  active: "from-emerald-500 to-teal-500",
-  paused: "from-amber-500 to-orange-500",
-  completed: "from-green-500 to-emerald-500",
+type StatusKey = "active" | "paused" | "completed" | "all";
+
+const STATUS_TABS: { key: StatusKey; label: string }[] = [
+  { key: "active", label: "Active" },
+  { key: "paused", label: "Paused" },
+  { key: "completed", label: "Completed" },
+  { key: "all", label: "All" },
+];
+
+const STATUS_PILL: Record<string, string> = {
+  active: "bg-green-50 text-green-700 ring-green-200",
+  paused: "bg-amber-50 text-amber-800 ring-amber-200",
+  completed: "bg-slate-100 text-slate-600 ring-slate-200",
 };
 
+/** Post workflow stages grouped the way the teams talk about them (labels match the client calendar). */
+const STAGES: { key: string; label: string; statuses: string[]; chip: string }[] = [
+  { key: "production", label: "Production", statuses: ["production"], chip: "bg-orange-50 text-orange-700 ring-orange-200" },
+  { key: "creative", label: "Creative", statuses: ["creatives_approval", "creative_approval"], chip: "bg-blue-50 text-blue-700 ring-blue-200" },
+  { key: "approval", label: "Copy & approval", statuses: ["captions", "final_approval"], chip: "bg-fuchsia-50 text-fuchsia-700 ring-fuchsia-200" },
+  { key: "scheduled", label: "Scheduled", statuses: ["for_publishing"], chip: "bg-green-50 text-green-700 ring-green-200" },
+];
+
+type PostRow = { project_id: string; scheduled_date: string | null; workflow_status: string | null };
+type ClientStats = { stages: Record<string, number>; monthTotal: number; monthLive: number; nextPost: string | null };
+
+/** Month window and today as ISO strings (module helper keeps render pure). */
+function timeWindow() {
+  const now = new Date();
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  const nextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return { monthStart: monthStart.toISOString(), nextMonth: nextMonth.toISOString(), today: today.toISOString(), monthName: now.toLocaleDateString("en-GB", { month: "long" }) };
+}
+
+function formatDay(value: string) {
+  return new Date(value).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+}
+
+function ClientLogo({ project }: { project: SocialProject }) {
+  const logo = project.logo_url || project.company?.logo_url;
+  if (logo) {
+    return (
+      <span className="relative flex h-9 w-9 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-white">
+        <Image src={logo} alt="" fill sizes="36px" className="object-contain p-1" />
+      </span>
+    );
+  }
+  const initials = project.name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word[0]?.toUpperCase())
+    .join("");
+  return (
+    <span
+      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-xs font-bold text-white"
+      style={{ backgroundColor: project.brand_color || "#66683F" }}
+    >
+      {initials || "?"}
+    </span>
+  );
+}
+
 export default function SocialMediaPage() {
+  const router = useRouter();
   const { role, userId, loading: roleLoading } = useUserRole();
   const isAdmin = role === "admin" || role === "hr";
-  
+
   const [projects, setProjects] = useState<SocialProject[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
+  const [posts, setPosts] = useState<PostRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<string>("active");
-  const [showNewProjectModal, setShowNewProjectModal] = useState(false);
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState<StatusKey>("active");
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
-  const [letterFilter, setLetterFilter] = useState<string>("");
-  const [viewMode, setViewMode] = useState<"list" | "grid">("list");
+  const [showNewProjectModal, setShowNewProjectModal] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  const window_ = useMemo(() => timeWindow(), []);
 
   useEffect(() => {
-    if (!roleLoading) {
-      loadProjects();
-      loadCompanies();
-    }
-  }, [roleLoading, userId, isAdmin]);
-
-  async function loadProjects() {
-    try {
-      setLoading(true);
-      setError(null);
-
-      const { data, error: fetchError } = await supabaseClient
-        .from("social_projects")
-        .select(`
-          id, name, description, brand_color, logo_url, status, platforms, created_at,
-          company:companies(id, name, logo_url),
-          project_manager_ids, account_manager_ids, creative_team_lead_ids, creative_ids, videographer_ids,
-          social_media_specialist_ids, performance_marketer_ids, email_whatsapp_specialist_ids,
-          website_blogs_specialist_ids, content_creator_ids, production_traffic_coordinator_ids
-        `)
-        .order("created_at", { ascending: false });
-
-      if (fetchError) {
-        setError(fetchError.message);
+    if (roleLoading) return;
+    let active = true;
+    async function load() {
+      const [projectsRes, companiesRes, postsRes] = await Promise.all([
+        supabaseClient
+          .from("social_projects")
+          .select(
+            `id, name, description, brand_color, logo_url, status, platforms, created_at,
+            company:companies(id, name, logo_url),
+            project_manager_ids, account_manager_ids, creative_team_lead_ids, creative_ids, videographer_ids,
+            social_media_specialist_ids, performance_marketer_ids, email_whatsapp_specialist_ids,
+            website_blogs_specialist_ids, content_creator_ids, production_traffic_coordinator_ids`,
+          )
+          .order("name", { ascending: true }),
+        supabaseClient.from("companies").select("id, name, logo_url").order("name"),
+        supabaseClient.from("social_posts").select("project_id, scheduled_date, workflow_status"),
+      ]);
+      if (!active) return;
+      if (projectsRes.error) {
+        setError(projectsRes.error.message);
         setProjects([]);
       } else {
-        // Filter projects based on user access (admins see all, users see only assigned)
-        const filteredData = (data || []).filter((p: any) => {
-          if (isAdmin) return true;
-          if (!userId) return false;
-          return (
-            (p.project_manager_ids || []).includes(userId) ||
-            (p.account_manager_ids || []).includes(userId) ||
-            (p.creative_team_lead_ids || []).includes(userId) ||
-            (p.creative_ids || []).includes(userId) ||
-            (p.videographer_ids || []).includes(userId) ||
-            (p.social_media_specialist_ids || []).includes(userId) ||
-            (p.performance_marketer_ids || []).includes(userId) ||
-            (p.email_whatsapp_specialist_ids || []).includes(userId) ||
-            (p.website_blogs_specialist_ids || []).includes(userId) ||
-            (p.content_creator_ids || []).includes(userId) ||
-            (p.production_traffic_coordinator_ids || []).includes(userId)
-          );
-        });
-        
-        const transformed = filteredData.map((row: any) => ({
-          ...row,
-          platforms: row.platforms || [],
-          company: Array.isArray(row.company) ? row.company[0] || null : row.company,
-        }));
-        setProjects(transformed as SocialProject[]);
+        const teamFields = [
+          "project_manager_ids",
+          "account_manager_ids",
+          "creative_team_lead_ids",
+          "creative_ids",
+          "videographer_ids",
+          "social_media_specialist_ids",
+          "performance_marketer_ids",
+          "email_whatsapp_specialist_ids",
+          "website_blogs_specialist_ids",
+          "content_creator_ids",
+          "production_traffic_coordinator_ids",
+        ];
+        // Admins see every client; everyone else sees the clients they are on the team for.
+        const visible = (projectsRes.data ?? []).filter(
+          (row) => isAdmin || (userId && teamFields.some((field) => ((row as Record<string, unknown>)[field] as string[] | null)?.includes(userId))),
+        );
+        setProjects(
+          visible.map((row) => ({
+            ...(row as unknown as SocialProject),
+            platforms: (row.platforms as string[] | null) || [],
+            company: Array.isArray(row.company) ? row.company[0] ?? null : row.company,
+          })) as SocialProject[],
+        );
       }
-    } catch {
-      setError("Failed to load social media projects.");
-      setProjects([]);
-    } finally {
+      setCompanies((companiesRes.data ?? []) as Company[]);
+      setPosts((postsRes.data ?? []) as PostRow[]);
       setLoading(false);
     }
-  }
+    void load();
+    return () => {
+      active = false;
+    };
+  }, [roleLoading, userId, isAdmin, reloadKey]);
 
-  async function loadCompanies() {
-    const { data } = await supabaseClient
-      .from("companies")
-      .select("id, name, logo_url")
-      .order("name");
-    setCompanies(data || []);
-  }
+  const stats = useMemo(() => {
+    const byProject: Record<string, ClientStats> = {};
+    const totals: Record<string, number> = Object.fromEntries(STAGES.map((stage) => [stage.key, 0]));
+    const visibleIds = new Set(projects.filter((project) => project.status !== "completed").map((project) => project.id));
+    posts.forEach((post) => {
+      const entry = (byProject[post.project_id] ??= { stages: {}, monthTotal: 0, monthLive: 0, nextPost: null });
+      const stage = STAGES.find((item) => item.statuses.includes(post.workflow_status || ""));
+      if (stage) {
+        entry.stages[stage.key] = (entry.stages[stage.key] || 0) + 1;
+        if (visibleIds.has(post.project_id)) totals[stage.key] += 1;
+      }
+      const date = post.scheduled_date;
+      if (date && date >= window_.monthStart && date < window_.nextMonth) {
+        entry.monthTotal += 1;
+        if (post.workflow_status === "published") entry.monthLive += 1;
+      }
+      if (date && date >= window_.today && post.workflow_status !== "published" && (!entry.nextPost || date < entry.nextPost)) entry.nextPost = date;
+    });
+    return { byProject, totals };
+  }, [posts, projects, window_]);
+
+  const searched = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return projects.filter(
+      (project) => !term || [project.name, project.company?.name, project.description].filter(Boolean).join(" ").toLowerCase().includes(term),
+    );
+  }, [projects, search]);
+
+  const counts = useMemo(() => {
+    const result = {} as Record<StatusKey, number>;
+    STATUS_TABS.forEach(({ key }) => {
+      result[key] = key === "all" ? searched.length : searched.filter((project) => (project.status || "active") === key).length;
+    });
+    return result;
+  }, [searched]);
+
+  const visible = useMemo(
+    () =>
+      searched
+        .filter((project) => status === "all" || (project.status || "active") === status)
+        .sort((a, b) => (sortDirection === "asc" ? a.name.localeCompare(b.name) : b.name.localeCompare(a.name))),
+    [searched, status, sortDirection],
+  );
 
   async function updateProjectStatus(projectId: string, newStatus: string) {
-    const { error } = await supabaseClient
-      .from("social_projects")
-      .update({ status: newStatus })
-      .eq("id", projectId);
-    
-    if (error) {
-      console.error("Error updating project status:", error);
-      return;
+    const previous = projects;
+    setProjects((items) => items.map((project) => (project.id === projectId ? { ...project, status: newStatus } : project)));
+    const { error: updateError } = await supabaseClient.from("social_projects").update({ status: newStatus }).eq("id", projectId);
+    if (updateError) {
+      setProjects(previous);
+      setError(updateError.message);
     }
-    
-    // Update local state
-    setProjects(prev => prev.map(p => 
-      p.id === projectId ? { ...p, status: newStatus } : p
-    ));
   }
 
   async function downloadAllReports() {
@@ -291,450 +379,227 @@ export default function SocialMediaPage() {
     }
   }
 
-  const filteredProjects = projects
-    .filter((project) => {
-      // Hide completed and archived projects by default
-      if (!statusFilter && (project.status === "completed" || project.status === "archived")) {
-        return false;
-      }
-      if (statusFilter && project.status !== statusFilter) return false;
-      if (letterFilter) {
-        const firstLetter = project.name.charAt(0).toUpperCase();
-        if (firstLetter !== letterFilter) return false;
-      }
-      if (searchQuery) {
-        const query = searchQuery.toLowerCase();
-        const matchesName = project.name.toLowerCase().includes(query);
-        const matchesCompany = project.company?.name?.toLowerCase().includes(query);
-        const matchesDescription = project.description?.toLowerCase().includes(query);
-        if (!matchesName && !matchesCompany && !matchesDescription) return false;
-      }
-      return true;
-    })
-    .sort((a, b) => {
-      const nameA = a.name.toLowerCase();
-      const nameB = b.name.toLowerCase();
-      return sortDirection === "asc" ? nameA.localeCompare(nameB) : nameB.localeCompare(nameA);
-    });
-
-  // Get available letters from projects
-  const availableLetters = [...new Set(
-    projects
-      .filter((p) => !statusFilter || p.status === statusFilter)
-      .filter((p) => statusFilter || (p.status !== "completed" && p.status !== "archived"))
-      .map((p) => p.name.charAt(0).toUpperCase())
-  )].sort();
+  const th = "whitespace-nowrap border-b border-slate-200 px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-900";
+  const td = "border-b border-slate-100 px-4 py-2.5";
 
   return (
-    <div className="min-h-screen p-4 sm:p-6 lg:p-8">
-      {/* Header */}
-      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Integrated Marketing</h1>
-          <p className="text-sm text-slate-500">Plan, execute, and track your marketing campaigns and content calendar in one place.</p>
+    <div className="space-y-4">
+      {/* Title */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-baseline gap-3">
+          <h1 className="text-2xl font-semibold text-slate-900">Social Media</h1>
+          <span className="text-lg text-slate-400">{loading ? "" : counts.active}</span>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
-            onClick={downloadAllReports}
-            title="Download All Subscription and Boost Report"
-            className="relative group inline-flex items-center justify-center rounded-xl border border-violet-200 bg-violet-50 p-2.5 text-violet-700 transition-all hover:bg-violet-100 hover:border-violet-300"
+            type="button"
+            onClick={() => void downloadAllReports()}
+            className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50"
           >
-            <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" />
-            </svg>
-            <span className="absolute -bottom-10 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-slate-900 px-2 py-1 text-xs text-white opacity-0 transition-opacity group-hover:opacity-100 pointer-events-none z-50">
-              Download Reports
-            </span>
+            Download reports
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowNewProjectModal(true)}
+            className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50"
+          >
+            Add a client
           </button>
           <Link
             href="/social-media/calendar"
-            title="Content Calendar 2026"
-            className="relative group inline-flex items-center justify-center rounded-xl border border-pink-200 bg-pink-50 p-2.5 text-pink-700 transition-all hover:bg-pink-100 hover:border-pink-300"
+            className="inline-flex items-center gap-2 rounded-full bg-brand-brown px-4 py-2 text-sm font-semibold text-white hover:opacity-90"
           >
-            <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-              <line x1="16" y1="2" x2="16" y2="6" />
-              <line x1="8" y1="2" x2="8" y2="6" />
-              <line x1="3" y1="10" x2="21" y2="10" />
+            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+              <rect x="3" y="4" width="18" height="18" rx="2" />
+              <path d="M16 2v4M8 2v4M3 10h18" />
             </svg>
-            <span className="absolute -bottom-10 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-slate-900 px-2 py-1 text-xs text-white opacity-0 transition-opacity group-hover:opacity-100 pointer-events-none z-50">
-              Content Calendar 2026
-            </span>
+            All clients calendar
           </Link>
-          <button
-            onClick={() => setShowNewProjectModal(true)}
-            title="New Social Project"
-            className="relative group inline-flex items-center justify-center rounded-xl bg-gradient-to-r from-pink-500 to-fuchsia-600 p-2.5 text-white shadow-lg shadow-pink-500/25 transition-all hover:from-pink-600 hover:to-fuchsia-700 hover:shadow-xl hover:shadow-pink-500/30"
-          >
-            <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M12 5v14M5 12h14" />
-            </svg>
-            <span className="absolute -bottom-10 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-slate-900 px-2 py-1 text-xs text-white opacity-0 transition-opacity group-hover:opacity-100 pointer-events-none z-50">
-              New Social Project
-            </span>
-          </button>
         </div>
       </div>
 
-      {/* Filters */}
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
-        <div className="relative flex-1">
-          <svg className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      {/* Pipeline across active and paused clients, for the creative team */}
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {STAGES.map((stage) => (
+          <Link
+            key={stage.key}
+            href="/social-media/calendar"
+            className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white px-4 py-3 transition-colors hover:border-brand-olive"
+          >
+            <span className="text-sm text-slate-600">{stage.label}</span>
+            <span className={`rounded-full px-2.5 py-0.5 text-sm font-semibold ring-1 ring-inset ${stage.chip}`}>{loading ? "-" : stats.totals[stage.key]}</span>
+          </Link>
+        ))}
+      </div>
+
+      {/* Status tabs */}
+      <div className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-slate-200">
+        {STATUS_TABS.map(({ key, label }) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setStatus(key)}
+            className={`-mb-px shrink-0 border-b-2 px-3 py-2 text-sm font-medium ${
+              status === key ? "border-brand-olive text-brand-olive" : "border-transparent text-slate-500 hover:text-slate-800"
+            }`}
+          >
+            {label} <span className="text-slate-400">{loading ? "" : counts[key]}</span>
+          </button>
+        ))}
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-slate-500">Open a client to go to their content calendar. Post counts for {window_.monthName} include every stage.</p>
+        <div className="relative">
+          <svg className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
             <circle cx="11" cy="11" r="8" />
             <path d="m21 21-4.35-4.35" />
           </svg>
           <input
-            type="text"
-            placeholder="Search projects or companies..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-sm text-slate-900 placeholder:text-slate-400 focus:border-pink-300 focus:outline-none focus:ring-2 focus:ring-pink-500/20"
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search clients"
+            className="h-9 w-64 rounded-lg border border-slate-300 bg-white pl-9 pr-3 text-sm text-slate-900 placeholder-slate-400 focus:border-brand-olive focus:outline-none"
           />
         </div>
-        <button
-          onClick={() => setSortDirection(sortDirection === "asc" ? "desc" : "asc")}
-          className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-all"
-        >
-          <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M3 6h18M3 12h12M3 18h6" />
-          </svg>
-          {sortDirection === "asc" ? "A → Z" : "Z → A"}
-        </button>
-        {/* View Mode Toggle */}
-        <div className="flex rounded-xl border border-slate-200 bg-white p-1">
-          <button
-            onClick={() => setViewMode("list")}
-            className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-all ${
-              viewMode === "list"
-                ? "bg-pink-500 text-white shadow"
-                : "text-slate-600 hover:bg-slate-50"
-            }`}
-          >
-            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <line x1="8" y1="6" x2="21" y2="6" />
-              <line x1="8" y1="12" x2="21" y2="12" />
-              <line x1="8" y1="18" x2="21" y2="18" />
-              <line x1="3" y1="6" x2="3.01" y2="6" />
-              <line x1="3" y1="12" x2="3.01" y2="12" />
-              <line x1="3" y1="18" x2="3.01" y2="18" />
-            </svg>
-            List
-          </button>
-          <button
-            onClick={() => setViewMode("grid")}
-            className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-all ${
-              viewMode === "grid"
-                ? "bg-pink-500 text-white shadow"
-                : "text-slate-600 hover:bg-slate-50"
-            }`}
-          >
-            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <rect x="3" y="3" width="7" height="7" />
-              <rect x="14" y="3" width="7" height="7" />
-              <rect x="14" y="14" width="7" height="7" />
-              <rect x="3" y="14" width="7" height="7" />
-            </svg>
-            Grid
-          </button>
-        </div>
-        <select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-700 focus:border-pink-300 focus:outline-none focus:ring-2 focus:ring-pink-500/20"
-        >
-          <option value="">All statuses</option>
-          <option value="active">Active</option>
-          <option value="paused">Paused</option>
-          <option value="completed">Completed</option>
-        </select>
       </div>
 
-      {/* Alphabetical Filter */}
-      <div className="mb-6 flex flex-wrap items-center gap-1">
-        <button
-          onClick={() => setLetterFilter("")}
-          className={`h-8 min-w-[2rem] rounded-lg px-2 text-xs font-medium transition-all ${
-            letterFilter === ""
-              ? "bg-gradient-to-r from-pink-500 to-fuchsia-600 text-white shadow-md"
-              : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-          }`}
-        >
-          All
-        </button>
-        {"ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").map((letter) => {
-          const isAvailable = availableLetters.includes(letter);
-          const isActive = letterFilter === letter;
-          return (
-            <button
-              key={letter}
-              onClick={() => isAvailable && setLetterFilter(isActive ? "" : letter)}
-              disabled={!isAvailable}
-              className={`h-8 w-8 rounded-lg text-xs font-medium transition-all ${
-                isActive
-                  ? "bg-gradient-to-r from-pink-500 to-fuchsia-600 text-white shadow-md"
-                  : isAvailable
-                  ? "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                  : "bg-slate-50 text-slate-300 cursor-not-allowed"
-              }`}
-            >
-              {letter}
-            </button>
-          );
-        })}
+      {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
+
+      {/* Clients */}
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+        <div className="overflow-x-auto">
+          <table className="w-full border-separate border-spacing-0 text-sm">
+            <thead>
+              <tr>
+                <th className={`${th} sticky left-0 z-10 min-w-[280px] border-r bg-white`}>
+                  <button type="button" className="uppercase tracking-wide" onClick={() => setSortDirection((direction) => (direction === "asc" ? "desc" : "asc"))}>
+                    Client {sortDirection === "asc" ? "↑" : "↓"}
+                  </button>
+                </th>
+                <th className={th}>Platforms</th>
+                <th className={th}>{window_.monthName}</th>
+                <th className={`${th} min-w-[340px]`}>In the pipeline</th>
+                <th className={th}>Next post</th>
+                <th className={th}>Status</th>
+                <th className={th}>
+                  <span className="sr-only">Open</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                Array.from({ length: 6 }).map((_, index) => (
+                  <tr key={index}>
+                    <td colSpan={7} className="border-b border-slate-100 px-4 py-3">
+                      <div className="h-4 w-1/2 animate-pulse rounded bg-slate-100" />
+                    </td>
+                  </tr>
+                ))
+              ) : visible.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="px-4 py-12 text-center text-sm text-slate-500">
+                    {projects.length === 0 && !isAdmin ? "You're not on the team for any social media client yet." : "No clients here."}
+                  </td>
+                </tr>
+              ) : (
+                visible.map((project) => {
+                  const clientStats = stats.byProject[project.id];
+                  const pipeline = STAGES.filter((stage) => (clientStats?.stages[stage.key] || 0) > 0);
+                  return (
+                    <tr key={project.id} onClick={() => router.push(`/social-media/${project.id}`)} className="group cursor-pointer hover:bg-slate-50">
+                      <td className="sticky left-0 z-10 border-b border-r border-slate-200 bg-white px-4 py-2.5 group-hover:bg-slate-50">
+                        <div className="flex items-center gap-3">
+                          <ClientLogo project={project} />
+                          <div className="min-w-0">
+                            <Link
+                              href={`/social-media/${project.id}`}
+                              onClick={(event) => event.stopPropagation()}
+                              className="block truncate font-medium text-slate-900 hover:underline"
+                            >
+                              {project.name}
+                            </Link>
+                            <span className="block truncate text-xs text-slate-500">{project.company?.name || "No company linked"}</span>
+                          </div>
+                        </div>
+                      </td>
+                      <td className={td}>
+                        <div className="flex items-center gap-1.5 text-slate-500">
+                          {project.platforms.length === 0 ? (
+                            <span className="text-slate-400">None</span>
+                          ) : (
+                            project.platforms.map((platform) => {
+                              const meta = PLATFORM_ICONS[platform.toLowerCase()];
+                              return (
+                                <span key={platform} title={platform} className="flex h-6 w-6 items-center justify-center rounded-md bg-slate-100 [&_svg]:h-3.5 [&_svg]:w-3.5">
+                                  {meta ? meta.icon : platform.slice(0, 2)}
+                                </span>
+                              );
+                            })
+                          )}
+                        </div>
+                      </td>
+                      <td className={`${td} whitespace-nowrap text-slate-700`}>
+                        {clientStats?.monthTotal ? (
+                          <>
+                            {clientStats.monthTotal} {clientStats.monthTotal === 1 ? "post" : "posts"}
+                            <span className="text-slate-400"> · {clientStats.monthLive} live</span>
+                          </>
+                        ) : (
+                          <span className="text-slate-400">No posts</span>
+                        )}
+                      </td>
+                      <td className={td}>
+                        {pipeline.length === 0 ? (
+                          <span className="text-slate-400">Nothing in progress</span>
+                        ) : (
+                          <div className="flex flex-wrap gap-1.5">
+                            {pipeline.map((stage) => (
+                              <span key={stage.key} className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${stage.chip}`}>
+                                {stage.label} {clientStats!.stages[stage.key]}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </td>
+                      <td className={`${td} whitespace-nowrap text-slate-700`}>
+                        {clientStats?.nextPost ? formatDay(clientStats.nextPost) : <span className="text-slate-400">None planned</span>}
+                      </td>
+                      <td className={td} onClick={(event) => event.stopPropagation()}>
+                        <label className={`relative inline-flex cursor-pointer rounded-full px-2.5 py-1 text-xs font-semibold capitalize ring-1 ring-inset ${STATUS_PILL[project.status || "active"] || STATUS_PILL.active}`}>
+                          {project.status || "active"}
+                          <select
+                            value={project.status || "active"}
+                            onChange={(event) => void updateProjectStatus(project.id, event.target.value)}
+                            className="absolute inset-0 cursor-pointer opacity-0"
+                            aria-label={`Status for ${project.name}`}
+                          >
+                            <option value="active">Active</option>
+                            <option value="paused">Paused</option>
+                            <option value="completed">Completed</option>
+                          </select>
+                        </label>
+                      </td>
+                      <td className={`${td} whitespace-nowrap text-right`}>
+                        <span className="text-sm font-semibold text-brand-olive group-hover:underline">Open calendar →</span>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
 
-      {/* Loading / Error states */}
-      {loading && (
-        <div className="flex items-center justify-center py-12">
-          <div className="h-8 w-8 animate-spin rounded-full border-4 border-pink-500 border-t-transparent" />
-        </div>
-      )}
-
-      {error && (
-        <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-600">
-          {error}
-        </div>
-      )}
-
-      {/* Projects List/Grid */}
-      {!loading && !error && (
-        <>
-          {/* List View */}
-          {viewMode === "list" && (
-            <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
-              {/* Table Header */}
-              <div className="grid grid-cols-[1fr_150px_180px_120px_80px] gap-4 border-b border-slate-100 bg-slate-50 px-4 py-3 text-xs font-medium text-slate-500 uppercase tracking-wide">
-                <span>Project</span>
-                <span>Company</span>
-                <span>Platforms</span>
-                <span>Status</span>
-                <span></span>
-              </div>
-              {/* Table Rows */}
-              {filteredProjects.map((project) => (
-                <Link
-                  key={project.id}
-                  href={`/social-media/${project.id}`}
-                  className="grid grid-cols-[1fr_150px_180px_120px_80px] gap-4 items-center px-4 py-3 border-b border-slate-50 hover:bg-pink-50/50 transition-colors group"
-                >
-                  {/* Project Name & Logo */}
-                  <div className="flex items-center gap-3 min-w-0">
-                    {project.company?.logo_url ? (
-                      <Image
-                        src={project.company.logo_url}
-                        alt=""
-                        width={36}
-                        height={36}
-                        className="h-9 w-9 rounded-lg object-cover flex-shrink-0"
-                      />
-                    ) : (
-                      <div 
-                        className="flex h-9 w-9 items-center justify-center rounded-lg text-white font-bold text-sm flex-shrink-0"
-                        style={{ background: project.brand_color || 'linear-gradient(135deg, #ec4899, #d946ef)' }}
-                      >
-                        {project.name.charAt(0)}
-                      </div>
-                    )}
-                    <span className="font-medium text-slate-900 truncate group-hover:text-pink-600">
-                      {project.name}
-                    </span>
-                  </div>
-                  {/* Company */}
-                  <span className="text-sm text-slate-500 truncate">
-                    {project.company?.name || '—'}
-                  </span>
-                  {/* Platforms */}
-                  <div className="flex items-center gap-1">
-                    {(project.platforms || []).slice(0, 5).map((platform) => {
-                      const platformData = PLATFORM_ICONS[platform.toLowerCase()];
-                      if (!platformData) return null;
-                      return (
-                        <span
-                          key={platform}
-                          className={`flex h-6 w-6 items-center justify-center rounded-md bg-gradient-to-br ${platformData.color} text-white`}
-                          title={platform}
-                        >
-                          <span className="scale-75">{platformData.icon}</span>
-                        </span>
-                      );
-                    })}
-                  </div>
-                  {/* Status - Clickable Dropdown */}
-                  <div onClick={(e) => e.preventDefault()}>
-                    <select
-                      value={project.status || 'active'}
-                      onChange={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        updateProjectStatus(project.id, e.target.value);
-                      }}
-                      onClick={(e) => e.stopPropagation()}
-                      className={`appearance-none cursor-pointer rounded-full bg-gradient-to-r px-3 py-1 text-xs font-medium text-white border-0 outline-none ${
-                        STATUS_COLORS[project.status || "active"] || STATUS_COLORS.active
-                      }`}
-                    >
-                      <option value="active">Active</option>
-                      <option value="paused">Paused</option>
-                      <option value="completed">Completed</option>
-                    </select>
-                  </div>
-                  {/* Arrow */}
-                  <div className="flex justify-end">
-                    <svg className="h-4 w-4 text-slate-300 group-hover:text-pink-500 transition-colors" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                      <path d="M9 18l6-6-6-6" />
-                    </svg>
-                  </div>
-                </Link>
-              ))}
-              {filteredProjects.length === 0 && (
-                <div className="flex flex-col items-center justify-center py-12 text-center">
-                  <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-pink-100 to-fuchsia-100 text-pink-500">
-                    <svg className="h-8 w-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-                      <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z" />
-                    </svg>
-                  </div>
-                  <h3 className="mb-1 text-lg font-semibold text-slate-900">No marketing projects yet</h3>
-                  <p className="mb-4 text-sm text-slate-500">Create your first integrated marketing project to get started</p>
-                  <button
-                    onClick={() => setShowNewProjectModal(true)}
-                    className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-pink-500 to-fuchsia-600 px-4 py-2 text-sm font-medium text-white shadow-lg shadow-pink-500/25"
-                  >
-                    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                      <path d="M12 5v14M5 12h14" />
-                    </svg>
-                    Create Project
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Grid View */}
-          {viewMode === "grid" && (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {filteredProjects.map((project) => (
-                <Link
-                  key={project.id}
-                  href={`/social-media/${project.id}`}
-                  className="group relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition-all hover:border-pink-200 hover:shadow-lg hover:shadow-pink-500/10"
-                >
-                  {/* Status dropdown */}
-                  <div className="absolute right-4 top-4" onClick={(e) => e.preventDefault()}>
-                    <select
-                      value={project.status || 'active'}
-                      onChange={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        updateProjectStatus(project.id, e.target.value);
-                      }}
-                      onClick={(e) => e.stopPropagation()}
-                      className={`appearance-none cursor-pointer rounded-full bg-gradient-to-r px-3 py-1 text-xs font-medium text-white border-0 outline-none ${
-                        STATUS_COLORS[project.status || "active"] || STATUS_COLORS.active
-                      }`}
-                    >
-                      <option value="active">Active</option>
-                      <option value="paused">Paused</option>
-                      <option value="completed">Completed</option>
-                    </select>
-                  </div>
-
-                  {/* Company info */}
-                  <div className="mb-4 flex items-center gap-3">
-                    {project.company?.logo_url ? (
-                      <Image
-                        src={project.company.logo_url}
-                        alt=""
-                        width={40}
-                        height={40}
-                        className="h-10 w-10 rounded-xl object-cover"
-                      />
-                    ) : (
-                      <div 
-                        className="flex h-10 w-10 items-center justify-center rounded-xl text-white font-bold text-sm"
-                        style={{ background: project.brand_color || 'linear-gradient(135deg, #ec4899, #d946ef)' }}
-                      >
-                        {project.company?.name?.charAt(0) || project.name.charAt(0)}
-                      </div>
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <h3 className="truncate text-base font-semibold text-slate-900 group-hover:text-pink-600">
-                        {project.name}
-                      </h3>
-                      <p className="truncate text-xs text-slate-500">
-                        {project.company?.name || 'No company'}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Description */}
-                  {project.description && (
-                    <p className="mb-4 line-clamp-2 text-sm text-slate-600">
-                      {project.description}
-                    </p>
-                  )}
-
-                  {/* Platforms */}
-                  <div className="flex items-center gap-1.5">
-                    {(project.platforms || []).map((platform) => {
-                      const platformData = PLATFORM_ICONS[platform.toLowerCase()];
-                      if (!platformData) return null;
-                      return (
-                        <span
-                          key={platform}
-                          className={`flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br ${platformData.color} text-white shadow-sm`}
-                          title={platform}
-                        >
-                          {platformData.icon}
-                        </span>
-                      );
-                    })}
-                    {(!project.platforms || project.platforms.length === 0) && (
-                      <span className="text-xs text-slate-400">No platforms configured</span>
-                    )}
-                  </div>
-
-                  {/* Hover arrow */}
-                  <div className="absolute bottom-4 right-4 opacity-0 transition-opacity group-hover:opacity-100">
-                    <svg className="h-5 w-5 text-pink-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                      <path d="M5 12h14M12 5l7 7-7 7" />
-                    </svg>
-                  </div>
-                </Link>
-              ))}
-
-              {filteredProjects.length === 0 && (
-                <div className="col-span-full flex flex-col items-center justify-center py-12 text-center">
-                  <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-pink-100 to-fuchsia-100 text-pink-500">
-                    <svg className="h-8 w-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-                      <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z" />
-                    </svg>
-                  </div>
-                  <h3 className="mb-1 text-lg font-semibold text-slate-900">No marketing projects yet</h3>
-                  <p className="mb-4 text-sm text-slate-500">Create your first integrated marketing project to get started</p>
-                  <button
-                    onClick={() => setShowNewProjectModal(true)}
-                    className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-pink-500 to-fuchsia-600 px-4 py-2 text-sm font-medium text-white shadow-lg shadow-pink-500/25"
-                  >
-                    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                      <path d="M12 5v14M5 12h14" />
-                    </svg>
-                    Create Project
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
-        </>
-      )}
-
-      {/* New Project Modal */}
       {showNewProjectModal && (
         <NewProjectModal
           companies={companies}
           onClose={() => setShowNewProjectModal(false)}
           onCreated={() => {
             setShowNewProjectModal(false);
-            loadProjects();
+            setReloadKey((key) => key + 1);
           }}
         />
       )}
@@ -805,7 +670,7 @@ function NewProjectModal({
     <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/50 p-4">
       <div className="w-full max-w-lg rounded-2xl bg-white shadow-2xl">
         <div className="flex items-center justify-between border-b border-slate-100 p-6">
-          <h2 className="text-lg font-semibold text-slate-900">New Marketing Project</h2>
+          <h2 className="text-lg font-semibold text-slate-900">Add a social media client</h2>
           <button
             onClick={onClose}
             className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600"
@@ -937,7 +802,7 @@ function NewProjectModal({
                   Creating...
                 </>
               ) : (
-                "Create Project"
+                "Add client"
               )}
             </button>
           </div>

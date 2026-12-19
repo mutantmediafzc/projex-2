@@ -96,7 +96,7 @@ export default function ActivityLog({ accountId }: Props) {
       </div>
 
       {/* Filters */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-2">
+      <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-hide overflow-y-hidden">
         <button
           onClick={() => setFilter("all")}
           className={`px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-all ${

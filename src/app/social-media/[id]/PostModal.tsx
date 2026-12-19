@@ -443,7 +443,7 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
 
         {/* Workflow stepper */}
         <div className="shrink-0 border-b border-slate-200 bg-brand-cream/40 px-5 py-3">
-          <ol className="flex items-start gap-1 overflow-x-auto pb-1">
+          <ol className="flex items-start gap-1 overflow-x-auto pb-1 scrollbar-hide overflow-y-hidden">
             {WORKFLOW_STEPS.map((step, index) => {
               const reason = step.key === workflowStatus ? "" : stepBlockedReason(step.key);
               const done = index < currentStepIndex;

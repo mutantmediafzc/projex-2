@@ -304,7 +304,7 @@ export default function SocialMediaPage() {
       </div>
 
       {/* Status tabs */}
-      <div className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-slate-200">
+      <div className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-slate-200 scrollbar-hide">
         {STATUS_TABS.map(({ key, label }) => (
           <button
             key={key}

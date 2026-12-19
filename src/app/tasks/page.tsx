@@ -429,7 +429,7 @@ export default function TodoPage() {
       </div>
 
       {/* View tabs */}
-      <div className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-slate-200">
+      <div className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-slate-200 scrollbar-hide">
         {VIEWS.filter(({ key }) => statusFilter === "open" || key !== "overdue").map(({ key, label }) => (
           <button
             key={key}

@@ -302,7 +302,7 @@ export default function OperatorDashboard({ accountId }: Props) {
       </div>
 
       {/* Filter Tabs */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-2">
+      <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-hide overflow-y-hidden">
         {["pending", "completed", "skipped", "all"].map((status) => (
           <button
             key={status}

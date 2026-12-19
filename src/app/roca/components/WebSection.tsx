@@ -380,7 +380,7 @@ export default function WebSection() {
       {/* Tab Navigation */}
       <div className="sticky top-0 z-40 bg-slate-900/95 backdrop-blur-lg border-b border-slate-800">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
-          <div className="flex gap-1 sm:gap-2 py-3 overflow-x-auto">
+          <div className="flex gap-1 sm:gap-2 py-3 overflow-x-auto scrollbar-hide overflow-y-hidden">
             {[
               { id: "analysis", label: "Current Analysis", icon: "📊" },
               { id: "solution", label: "Proposed Solution", icon: "🚀" },

@@ -168,7 +168,7 @@ export default function PerformanceMarketingPage() {
         <span className="text-lg text-slate-400">{loading ? "" : counts.all}</span>
       </div>
 
-      <div className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-slate-200">
+      <div className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-slate-200 scrollbar-hide">
         {VIEWS.map(({ key, label }) => (
           <button
             key={key}

@@ -167,3 +167,25 @@ export function fallBackToFullImage(img: HTMLImageElement, link: string | null |
 export function videoPlaybackSrc(link: string) {
   return isDropboxLink(link) ? toDropboxRawLink(link) : link;
 }
+
+/**
+ * A link that downloads the file instead of opening it: Dropbox with dl=1, Supabase storage with
+ * ?download, anything else as it is (the browser decides).
+ */
+export function downloadUrl(link: string) {
+  try {
+    const url = new URL(link);
+    if (/(^|\.)dropbox\.com$/.test(url.hostname)) {
+      url.searchParams.delete("raw");
+      url.searchParams.set("dl", "1");
+      return url.toString();
+    }
+    if (url.hostname.endsWith(".supabase.co") && url.pathname.includes("/storage/v1/object/public/")) {
+      url.searchParams.set("download", "");
+      return url.toString();
+    }
+    return link;
+  } catch {
+    return link;
+  }
+}

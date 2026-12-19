@@ -16,11 +16,6 @@ type Props = {
   projectName: string;
 };
 
-const DURATIONS = [
-  { days: 7, label: "7 days" },
-  { days: 30, label: "30 days" },
-  { days: 90, label: "90 days" },
-];
 
 function linkUrl(token: string) {
   return `${window.location.origin}/social-media/view/${token}`;
@@ -34,12 +29,11 @@ function formatDate(value: string) {
 export default function ClientAccess({ projectId, projectName }: Props) {
   const [links, setLinks] = useState<PublicLink[]>([]);
   const [loading, setLoading] = useState(true);
-  const [days, setDays] = useState(30);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
-  const [nowMs] = useState(() => Date.now());
+  const [nowMs, setNowMs] = useState(() => Date.now());
 
   useEffect(() => {
     let cancelled = false;
@@ -71,11 +65,9 @@ export default function ClientAccess({ projectId, projectName }: Props) {
   async function createLink() {
     setError(null);
     setCreating(true);
-    const expiresAt = new Date();
-    expiresAt.setDate(expiresAt.getDate() + days);
     const { data, error: insertError } = await supabaseClient
       .from("social_public_links")
-      .insert({ project_id: projectId, link_type: "content_review", expires_at: expiresAt.toISOString() })
+      .insert({ project_id: projectId, link_type: "content_review", expires_at: null })
       .select("id, token, link_type, expires_at, created_at")
       .single();
     setCreating(false);
@@ -88,13 +80,25 @@ export default function ClientAccess({ projectId, projectName }: Props) {
     void copy(link);
   }
 
-  async function removeLink(id: string) {
-    await supabaseClient.from("social_public_links").delete().eq("id", id);
-    setLinks((prev) => prev.filter((link) => link.id !== id));
+  /** Turns a link off straight away. The row stays so the team can see it was revoked. */
+  async function revokeLink(id: string) {
+    const now = new Date().toISOString();
+    const { error: updateError } = await supabaseClient.from("social_public_links").update({ expires_at: now }).eq("id", id);
+    if (updateError) {
+      setError("Couldn't revoke the link. Try again.");
+      return;
+    }
+    setLinks((prev) => prev.map((link) => (link.id === id ? { ...link, expires_at: now } : link)));
+    setNowMs(Date.parse(now) + 1000);
     setConfirmId(null);
   }
 
-  const isExpired = (link: PublicLink) => Boolean(link.expires_at && new Date(link.expires_at).getTime() < nowMs);
+  async function removeLink(id: string) {
+    await supabaseClient.from("social_public_links").delete().eq("id", id);
+    setLinks((prev) => prev.filter((link) => link.id !== id));
+  }
+
+  const isExpired = (link: PublicLink) => Boolean(link.expires_at && Date.parse(link.expires_at) <= nowMs);
   const active = links.filter((link) => !isExpired(link));
   const expired = links.filter(isExpired);
 
@@ -103,33 +107,18 @@ export default function ClientAccess({ projectId, projectName }: Props) {
       <div>
         <h2 className="text-xl font-semibold text-slate-900">Share calendar</h2>
         <p className="text-sm text-slate-500">
-          Create a link {projectName ? `${projectName} can` : "the client can"} open without logging in. They see this calendar&apos;s posts month by month and can approve a post or ask for changes. Nothing
+          Create a link {projectName ? `${projectName} can` : "the client can"} open without logging in. It stays open until you revoke it. They see this calendar&apos;s posts month by month and can approve a post or ask for changes. Nothing
           else in Cream is visible to them.
         </p>
       </div>
 
       <section className="rounded-2xl border border-slate-200 bg-white p-5">
         <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-900">New link</p>
-        <div className="flex flex-wrap items-end gap-3">
-          <div>
-            <p className="mb-1.5 text-xs font-medium text-slate-600">Works for</p>
-            <div className="flex overflow-hidden rounded-lg border border-slate-300">
-              {DURATIONS.map((option) => (
-                <button
-                  key={option.days}
-                  type="button"
-                  onClick={() => setDays(option.days)}
-                  aria-pressed={days === option.days}
-                  className={`h-10 px-4 text-sm font-medium ${days === option.days ? "bg-brand-olive text-white" : "bg-white text-slate-600 hover:bg-slate-50"}`}
-                >
-                  {option.label}
-                </button>
-              ))}
-            </div>
-          </div>
+        <div className="flex flex-wrap items-center gap-3">
           <button type="button" onClick={() => void createLink()} disabled={creating} className="h-10 rounded-full bg-brand-brown px-5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50">
             {creating ? "Creating..." : "Create and copy link"}
           </button>
+          <p className="text-xs text-slate-500">Links stay open until you revoke them.</p>
         </div>
         {error && <p className="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700">{error}</p>}
       </section>
@@ -149,7 +138,6 @@ export default function ClientAccess({ projectId, projectName }: Props) {
               <tr className="border-b border-slate-200 text-left text-xs font-semibold uppercase tracking-wide text-slate-900">
                 <th className="px-5 py-2.5">Link</th>
                 <th className="px-3 py-2.5">Created</th>
-                <th className="px-3 py-2.5">Works until</th>
                 <th className="px-3 py-2.5">Status</th>
                 <th className="px-5 py-2.5" />
               </tr>
@@ -163,16 +151,15 @@ export default function ClientAccess({ projectId, projectName }: Props) {
                       <span className="block truncate font-mono text-xs">/social-media/view/{link.token.slice(0, 8)}…</span>
                     </td>
                     <td className="whitespace-nowrap px-3 py-3">{formatDate(link.created_at)}</td>
-                    <td className="whitespace-nowrap px-3 py-3">{link.expires_at ? formatDate(link.expires_at) : "No end date"}</td>
                     <td className="px-3 py-3">
-                      <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${dead ? "bg-slate-100 text-slate-500" : "bg-green-100 text-green-800"}`}>{dead ? "Expired" : "Working"}</span>
+                      <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${dead ? "bg-slate-100 text-slate-500" : "bg-green-100 text-green-800"}`}>{dead ? `Revoked ${link.expires_at ? formatDate(link.expires_at) : ""}` : "Working"}</span>
                     </td>
                     <td className="whitespace-nowrap px-5 py-3 text-right">
                       {confirmId === link.id ? (
                         <span className="inline-flex items-center gap-2 text-xs">
-                          <span className="text-rose-700">Stop this link?</span>
-                          <button type="button" onClick={() => void removeLink(link.id)} className="rounded-full bg-rose-600 px-3 py-1 font-semibold text-white hover:bg-rose-700">
-                            Delete
+                          <span className="text-rose-700">The client loses access straight away.</span>
+                          <button type="button" onClick={() => void revokeLink(link.id)} className="rounded-full bg-rose-600 px-3 py-1 font-semibold text-white hover:bg-rose-700">
+                            Revoke
                           </button>
                           <button type="button" onClick={() => setConfirmId(null)} className="rounded-full border border-slate-300 px-3 py-1 font-semibold text-slate-700">
                             Keep
@@ -190,9 +177,15 @@ export default function ClientAccess({ projectId, projectName }: Props) {
                               </a>
                             </>
                           )}
-                          <button type="button" onClick={() => setConfirmId(link.id)} className="text-slate-500 hover:text-rose-600">
-                            Delete
-                          </button>
+                          {dead ? (
+                            <button type="button" onClick={() => void removeLink(link.id)} className="text-slate-500 hover:text-rose-600">
+                              Remove
+                            </button>
+                          ) : (
+                            <button type="button" onClick={() => setConfirmId(link.id)} className="text-rose-600 hover:underline">
+                              Revoke
+                            </button>
+                          )}
                         </span>
                       )}
                     </td>

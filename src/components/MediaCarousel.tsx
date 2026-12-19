@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { assetPreviewSrc, fallBackToFullImage, isVideoFile, videoPlaybackSrc } from "@/lib/dropbox";
+import { assetPreviewSrc, downloadUrl, fallBackToFullImage, isVideoFile, videoPlaybackSrc } from "@/lib/dropbox";
 
 export type MediaItem = { url: string; type: "image" | "video" };
 
@@ -18,7 +18,7 @@ export function postMedia(post: { media_urls?: MediaItem[] | null; video_url?: s
  * Shows a post's creative: one image, a playable video, or swipeable carousel slides.
  * Takes the file's own shape (up to 60% of the screen height) and has a full-screen button.
  */
-export default function MediaCarousel({ items, poster, className = "" }: { items: MediaItem[]; poster?: string | null; className?: string }) {
+export default function MediaCarousel({ items, poster, className = "", downloadable = false }: { items: MediaItem[]; poster?: string | null; className?: string; downloadable?: boolean }) {
   const trackRef = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
   const count = items.length;
@@ -36,10 +36,26 @@ export default function MediaCarousel({ items, poster, className = "" }: { items
     void (media ?? slide)?.requestFullscreen?.();
   }
 
+  function triggerDownload(url: string) {
+    const anchor = document.createElement("a");
+    anchor.href = downloadUrl(url);
+    anchor.rel = "noopener";
+    anchor.download = "";
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+  }
+
+  function downloadAll() {
+    // Spaced out so the browser treats them as separate downloads.
+    items.forEach((item, i) => setTimeout(() => triggerDownload(item.url), i * 700));
+  }
+
   if (!count) return null;
 
   return (
-    <div className={`group relative overflow-hidden rounded-xl border border-slate-200 bg-slate-100 ${className}`}>
+    <div className={className}>
+    <div className={`group relative mx-auto ${count === 1 ? "w-fit max-w-full" : "w-full"}`}>
       <div
         ref={trackRef}
         onScroll={(event) => {
@@ -49,7 +65,7 @@ export default function MediaCarousel({ items, poster, className = "" }: { items
         className="flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {items.map((item, i) => (
-          <div key={`${item.url}-${i}`} className="flex w-full shrink-0 snap-center items-center justify-center bg-slate-100">
+          <div key={`${item.url}-${i}`} className="flex w-full shrink-0 snap-center items-center justify-center">
             {item.type === "video" ? (
               <video
                 src={videoPlaybackSrc(item.url)}
@@ -57,7 +73,7 @@ export default function MediaCarousel({ items, poster, className = "" }: { items
                 controls
                 playsInline
                 preload="metadata"
-                className="block max-h-[60vh] w-full bg-black object-contain"
+                className="block h-auto max-h-[60vh] w-auto max-w-full rounded-xl bg-black"
               />
             ) : (
               <img
@@ -66,7 +82,9 @@ export default function MediaCarousel({ items, poster, className = "" }: { items
                 alt={count > 1 ? `Slide ${i + 1} of ${count}` : "Post creative"}
                 loading={i === 0 ? "eager" : "lazy"}
                 draggable={false}
-                className="block max-h-[60vh] w-full object-contain"
+                onClick={(event) => void event.currentTarget.requestFullscreen?.()}
+                title="Click to view full screen"
+                className="block h-auto max-h-[60vh] w-auto max-w-full cursor-zoom-in rounded-xl border border-slate-200"
               />
             )}
           </div>
@@ -78,7 +96,7 @@ export default function MediaCarousel({ items, poster, className = "" }: { items
         onClick={fullScreen}
         aria-label="Full screen"
         title="Full screen"
-        className="absolute right-2 top-2 rounded-lg bg-white/90 p-1.5 text-slate-900 shadow-sm hover:bg-white sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100"
+        className="absolute right-2 top-2 rounded-lg bg-white/90 p-1.5 text-slate-900 shadow-sm hover:bg-white"
       >
         <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
           <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
@@ -107,6 +125,30 @@ export default function MediaCarousel({ items, poster, className = "" }: { items
           </div>
         </>
       )}
+    </div>
+    {downloadable && (
+      <div className="mt-2 flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => triggerDownload(items[index].url)}
+          className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 hover:bg-slate-50"
+        >
+          <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M12 3v12M7 10l5 5 5-5M5 21h14" />
+          </svg>
+          {count > 1 ? `Download slide ${index + 1}` : items[0].type === "video" ? "Download video" : "Download image"}
+        </button>
+        {count > 1 && (
+          <button
+            type="button"
+            onClick={downloadAll}
+            className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 hover:bg-slate-50"
+          >
+            Download all {count}
+          </button>
+        )}
+      </div>
+    )}
     </div>
   );
 }

@@ -4,7 +4,6 @@ import { useState, useEffect } from "react";
 import { supabaseClient } from "@/lib/supabaseClient";
 import PostModal from "./PostModal";
 import { PLATFORM_ICONS } from "./socialMediaUtils";
-import BoostedDownload from "./BoostedDownload";
 import FilterPopover from "@/components/FilterPopover";
 import { assetPreviewSrc, fallBackToFullImage, isVideoFile } from "@/lib/dropbox";
 
@@ -390,7 +389,6 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <BoostedDownload projectId={projectId} projectName={projectName} />
           <button
             type="button"
             onClick={() => {

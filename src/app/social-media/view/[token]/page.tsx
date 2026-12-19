@@ -59,7 +59,7 @@ export default function SharedCalendarPage({ params }: { params: Promise<{ token
 
   useEffect(() => {
     let cancelled = false;
-    fetch(`/api/share/calendar/${encodeURIComponent(token)}?${view === "list" ? "all=1" : `month=${month}`}`)
+    fetch(`/api/share/calendar/${encodeURIComponent(token)}?month=${month}`)
       .then(async (response) => ({ ok: response.ok, body: await response.json().catch(() => ({})) }))
       .then(({ ok, body }) => {
         if (cancelled) return;
@@ -73,7 +73,7 @@ export default function SharedCalendarPage({ params }: { params: Promise<{ token
     return () => {
       cancelled = true;
     };
-  }, [token, month, view]);
+  }, [token, month]);
 
   useEffect(() => {
     // Phones get the list view; the month grid is too wide for them.
@@ -108,31 +108,6 @@ export default function SharedCalendarPage({ params }: { params: Promise<{ token
     }
     return map;
   }, [data]);
-
-  const monthGroups = useMemo(() => {
-    const groups: { key: string; label: string; posts: Post[] }[] = [];
-    for (const post of data?.posts ?? []) {
-      if (!post.scheduled_date) continue;
-      const key = post.scheduled_date.slice(0, 7);
-      let group = groups.find((item) => item.key === key);
-      if (!group) {
-        const [y, m] = key.split("-").map(Number);
-        group = { key, label: `${MONTHS[m - 1]} ${y}`, posts: [] };
-        groups.push(group);
-      }
-      group.posts.push(post);
-    }
-    return groups;
-  }, [data]);
-
-  // The list opens on the current month (or the next month that has posts).
-  useEffect(() => {
-    if (view !== "list" || loading || !monthGroups.length) return;
-    const now = new Date();
-    const current = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-    const target = monthGroups.find((group) => group.key >= current) ?? monthGroups[monthGroups.length - 1];
-    document.getElementById(`month-${target.key}`)?.scrollIntoView({ block: "start" });
-  }, [view, loading, monthGroups]);
 
   const openPost = data?.posts.find((post) => post.id === openId) ?? null;
   const brand = data?.project.brandColor || "#66683F";
@@ -174,8 +149,6 @@ export default function SharedCalendarPage({ params }: { params: Promise<{ token
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {view === "calendar" && (
-              <>
             <button type="button" onClick={() => shift(-1)} aria-label="Previous month" className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-600 hover:bg-slate-50">
               ←
             </button>
@@ -185,18 +158,13 @@ export default function SharedCalendarPage({ params }: { params: Promise<{ token
             <button type="button" onClick={() => shift(1)} aria-label="Next month" className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-600 hover:bg-slate-50">
               →
             </button>
-              </>
-            )}
             <div className="ml-1 flex overflow-hidden rounded-lg border border-slate-300">
               {(["calendar", "list"] as const).map((mode) => (
                 <button
                   key={mode}
                   type="button"
                   onClick={() => {
-                    if (mode !== view) {
-                      setLoading(true);
-                      setView(mode);
-                    }
+                    if (mode !== view) setView(mode);
                   }}
                   className={`px-3 py-1.5 text-sm font-medium capitalize ${view === mode ? "bg-brand-olive text-white" : "bg-white text-slate-600 hover:bg-slate-50"}`}
                 >
@@ -210,7 +178,7 @@ export default function SharedCalendarPage({ params }: { params: Promise<{ token
 
       <main className="mx-auto max-w-6xl space-y-4 px-4 py-6 sm:px-6">
         <p className="text-sm text-slate-600">
-          {loading ? "Loading" : `${data?.posts.length ?? 0} ${(data?.posts.length ?? 0) === 1 ? "post" : "posts"}${view === "calendar" ? " this month" : " in total"}.`}
+          {loading ? "Loading" : `${data?.posts.length ?? 0} ${(data?.posts.length ?? 0) === 1 ? "post" : "posts"} in ${MONTHS[monthIndex - 1]} ${year}.`}
           {!loading && waiting > 0 && <strong className="text-amber-800"> {waiting} ready for your review.</strong>} Open a post to see it in full and approve it or ask for changes.
         </p>
 
@@ -248,26 +216,25 @@ export default function SharedCalendarPage({ params }: { params: Promise<{ token
             </div>
           </div>
         ) : (
-          <div className="space-y-6">
-            {monthGroups.map((group) => (
-              <section key={group.key} id={`month-${group.key}`} className="scroll-mt-4">
-                <h2 className="mb-2 text-sm font-semibold text-slate-900">
-                  {group.label} <span className="font-normal text-slate-500">· {group.posts.length} {group.posts.length === 1 ? "post" : "posts"}</span>
-                </h2>
-                <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
-                  {group.posts.map((post) => (
-                    <PostCard key={post.id} post={post} feedback={latestFeedback.get(post.id)} onOpen={() => setOpenId(post.id)} />
-                  ))}
-                </div>
-              </section>
-            ))}
-            {!loading && monthGroups.length === 0 && <p className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">Nothing planned yet.</p>}
+          <div>
+            {(data?.posts.length ?? 0) > 0 && (
+              <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
+                {(data?.posts ?? []).map((post) => (
+                  <PostCard key={post.id} post={post} feedback={latestFeedback.get(post.id)} onOpen={() => setOpenId(post.id)} />
+                ))}
+              </div>
+            )}
+            {!loading && (data?.posts.length ?? 0) === 0 && (
+              <p className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+                Nothing planned for {MONTHS[monthIndex - 1]} {year}. Use the arrows to see other months.
+              </p>
+            )}
           </div>
         )}
 
-        <footer className="flex items-center justify-between pt-4 text-xs text-slate-500">
-          <span>{data?.expiresAt ? `This link works until ${new Date(data.expiresAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}.` : ""}</span>
-          <Image src="/logos/cream-logo.png" alt="Cream" width={1200} height={255} className="h-4 w-auto opacity-60" />
+        <footer className="flex flex-col items-center justify-between gap-3 border-t border-slate-200 pt-5 text-xs text-slate-500 sm:flex-row">
+          <Image src="/logos/cream-logo.png" alt="Cream" width={1200} height={255} className="h-5 w-auto" />
+          <p>© Cream 2027. All Rights Reserved. Created by Mutant Media</p>
         </footer>
       </main>
 
@@ -394,7 +361,7 @@ function PostPanel({ token, post, history, onClose, onSaved }: { token: string; 
 
         <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5">
           {postMedia(post).length ? (
-            <MediaCarousel items={postMedia(post)} poster={post.image_asset_url} />
+            <MediaCarousel items={postMedia(post)} poster={post.image_asset_url} downloadable />
           ) : (
             <p className="rounded-xl border border-slate-200 bg-slate-100 py-16 text-center text-sm text-slate-500">The creative is still being made.</p>
           )}

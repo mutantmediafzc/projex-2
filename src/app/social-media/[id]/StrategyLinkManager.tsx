@@ -38,6 +38,7 @@ export default function StrategyLinkManager({ projectId, projectName }: Props) {
   const [showModal, setShowModal] = useState(false);
   const [editingLink, setEditingLink] = useState<StrategyLink | null>(null);
   const [copiedToken, setCopiedToken] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState<{ id: string; action: "revoke" | "delete" } | null>(null);
 
   useEffect(() => {
     loadLinks();
@@ -61,21 +62,19 @@ export default function StrategyLinkManager({ projectId, projectName }: Props) {
     setTimeout(() => setCopiedToken(null), 2000);
   }
 
+  /** Publishing opens the link with no end date; revoking turns it off straight away. */
   async function togglePublish(link: StrategyLink) {
-    const expiresAt = link.is_published ? null : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
     await supabaseClient
       .from("social_strategy_links")
-      .update({
-        is_published: !link.is_published,
-        public_link_expires_at: expiresAt,
-      })
+      .update({ is_published: !link.is_published, public_link_expires_at: null })
       .eq("id", link.id);
+    setConfirm(null);
     await loadLinks();
   }
 
   async function deleteLink(id: string) {
-    if (!confirm("Are you sure you want to delete this strategy link?")) return;
     await supabaseClient.from("social_strategy_links").delete().eq("id", id);
+    setConfirm(null);
     await loadLinks();
   }
 
@@ -84,7 +83,7 @@ export default function StrategyLinkManager({ projectId, projectName }: Props) {
       <div className="flex items-center justify-between mb-4">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-slate-900">Strategy documents</p>
-          <p className="text-xs text-slate-500">Shareable strategy pages for the client.</p>
+          <p className="text-xs text-slate-500">Shareable strategy pages for the client. A published link stays open until you revoke it.</p>
         </div>
         <button
           onClick={() => { setEditingLink(null); setShowModal(true); }}
@@ -104,59 +103,67 @@ export default function StrategyLinkManager({ projectId, projectName }: Props) {
       ) : links.length === 0 ? (
         <p className="py-4 text-center text-sm text-slate-500">No strategy documents yet.</p>
       ) : (
-        <div className="space-y-3">
-          {links.map((link) => (
-            <div key={link.id} className="rounded-xl border border-slate-200 p-4">
-              <div className="flex items-start justify-between">
-                <div>
-                  <h4 className="text-sm font-semibold text-slate-900">{link.title}</h4>
+        <div className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+          {links.map((link) => {
+            const live = link.is_published && Boolean(link.public_link_token);
+            const asking = confirm?.id === link.id ? confirm.action : null;
+            return (
+              <div key={link.id} className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium text-slate-900">{link.title}</p>
                   <p className="text-xs text-slate-500">{link.quarter}</p>
                 </div>
-                <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                  link.is_published ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-600"
-                }`}>
+                <span className={`w-fit rounded-full px-2 py-0.5 text-xs font-semibold ${link.is_published ? "bg-green-100 text-green-800" : "bg-slate-100 text-slate-600"}`}>
                   {link.is_published ? "Published" : "Draft"}
                 </span>
+                <div className="flex flex-wrap items-center gap-3 text-xs font-semibold sm:ml-4 sm:justify-end">
+                  {asking ? (
+                    <>
+                      <span className="font-normal text-rose-700">{asking === "revoke" ? "The client loses access straight away." : "Delete this strategy for good?"}</span>
+                      <button
+                        type="button"
+                        onClick={() => void (asking === "revoke" ? togglePublish(link) : deleteLink(link.id))}
+                        className="rounded-full bg-rose-600 px-3 py-1 text-white hover:bg-rose-700"
+                      >
+                        {asking === "revoke" ? "Revoke" : "Delete"}
+                      </button>
+                      <button type="button" onClick={() => setConfirm(null)} className="rounded-full border border-slate-300 px-3 py-1 text-slate-700">
+                        Keep
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      {live && (
+                        <>
+                          <button type="button" onClick={() => copyLink(link.public_link_token!)} className="text-brand-olive hover:underline">
+                            {copiedToken === link.public_link_token ? "Copied" : "Copy"}
+                          </button>
+                          <a href={`/strategy/${link.public_link_token}`} target="_blank" rel="noopener noreferrer" className="text-brand-olive hover:underline">
+                            Open
+                          </a>
+                        </>
+                      )}
+                      <button type="button" onClick={() => { setEditingLink(link); setShowModal(true); }} className="text-brand-olive hover:underline">
+                        Edit
+                      </button>
+                      {link.is_published ? (
+                        <button type="button" onClick={() => setConfirm({ id: link.id, action: "revoke" })} className="text-rose-600 hover:underline">
+                          Revoke
+                        </button>
+                      ) : (
+                        <button type="button" onClick={() => void togglePublish(link)} className="text-brand-olive hover:underline">
+                          Publish
+                        </button>
+                      )}
+                      <button type="button" onClick={() => setConfirm({ id: link.id, action: "delete" })} className="text-slate-500 hover:text-rose-600">
+                        Delete
+                      </button>
+                    </>
+                  )}
+                </div>
               </div>
-
-              <div className="mt-3 flex items-center gap-2">
-                {link.is_published && link.public_link_token && (
-                  <button
-                    onClick={() => copyLink(link.public_link_token!)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
-                  >
-                    {copiedToken === link.public_link_token ? (
-                      <><svg className="h-3.5 w-3.5 text-emerald-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="20 6 9 17 4 12" /></svg>Copied!</>
-                    ) : (
-                      <><svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="9" y="9" width="13" height="13" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></svg>Copy Link</>
-                    )}
-                  </button>
-                )}
-                <button
-                  onClick={() => togglePublish(link)}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium ${
-                    link.is_published
-                      ? "border border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100"
-                      : "border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-                  }`}
-                >
-                  {link.is_published ? "Unpublish" : "Publish"}
-                </button>
-                <button
-                  onClick={() => { setEditingLink(link); setShowModal(true); }}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
-                >
-                  Edit
-                </button>
-                <button
-                  onClick={() => deleteLink(link.id)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50"
-                >
-                  Delete
-                </button>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 

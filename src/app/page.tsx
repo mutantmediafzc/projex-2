@@ -6,7 +6,7 @@ import { supabaseClient } from "@/lib/supabaseClient";
 import { useMessagesUnread } from "@/components/MessagesUnreadContext";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
 import DubaiInfoPill from "@/components/DubaiInfoPill";
-import TaskDetailModal from "@/components/TaskDetailModal";
+import TaskPanel from "@/components/TaskPanel";
 
 type ProjectType = "website" | "mobile_app" | "crm" | "marketing" | "other" | string;
 type TaskStatus = "not_started" | "in_progress" | "completed";
@@ -1069,7 +1069,7 @@ export default function Home() {
       })()}
 
       {selectedTaskId && (
-        <TaskDetailModal
+        <TaskPanel
           taskId={selectedTaskId}
           onClose={() => setSelectedTaskId(null)}
           onStatusChange={handleTaskStatusChange}

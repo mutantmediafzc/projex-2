@@ -76,7 +76,11 @@ export async function GET(request: NextRequest) {
   const [tasksResult, usersResult] = await Promise.all([
     query,
     admin
-      ? supabaseAdmin.from("users").select("id, full_name, email").order("full_name", { ascending: true })
+      ? supabaseAdmin
+          .from("users")
+          .select("id, full_name, email")
+          .or("is_active.is.null,is_active.eq.true")
+          .order("full_name", { ascending: true })
       : supabaseAdmin.from("users").select("id, full_name, email").eq("id", user.id),
   ]);
 
@@ -101,6 +105,8 @@ export async function GET(request: NextRequest) {
       assigned_user_id: row.assigned_user_id,
       assigned_user_name: row.assigned_user_name,
       created_by_name: row.created_by_name,
+      project_id: row.project_id,
+      lead_submission_id: row.lead_submission_id,
       project: project ? { id: project.id, name: project.name } : null,
       deal: deal ? { id: deal.id, name: dealName(deal) } : null,
     };

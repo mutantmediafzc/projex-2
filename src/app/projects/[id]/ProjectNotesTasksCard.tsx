@@ -6,7 +6,7 @@ import { useProjectActivityFeed, ActivitySource } from "./ProjectActivityFeed";
 import ProjectDocumentsTab from "./ProjectDocumentsTab";
 import FilePreviewModal from "@/components/FilePreviewModal";
 import MentionTextarea, { extractMentionedUserIds, NoteBodyWithMentions } from "@/components/MentionTextarea";
-import TaskDetailModal from "@/components/TaskDetailModal";
+import TaskPanel from "@/components/TaskPanel";
 import { useMessagesUnread } from "@/components/MessagesUnreadContext";
 
 type Note = {
@@ -2529,7 +2529,7 @@ export default function ProjectNotesTasksCard({
 
       {/* TaskDetailModal with full edit/history features and proper z-index */}
       {selectedTaskIdForModal && (
-        <TaskDetailModal
+        <TaskPanel
           taskId={selectedTaskIdForModal}
           onClose={() => setSelectedTaskIdForModal(null)}
           onStatusChange={handleTaskDetailStatusChange}

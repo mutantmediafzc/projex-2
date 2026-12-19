@@ -206,7 +206,6 @@ export default function SocialProjectPage({ params }: { params: Promise<{ id: st
   const [teamIds, setTeamIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("calendar");
-  const [showIdeasModal, setShowIdeasModal] = useState(false);
   const [isEditingName, setIsEditingName] = useState(false);
   const [editedName, setEditedName] = useState("");
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -214,24 +213,23 @@ export default function SocialProjectPage({ params }: { params: Promise<{ id: st
   const [isEditingPlatforms, setIsEditingPlatforms] = useState(false);
   const [editedPlatforms, setEditedPlatforms] = useState<string[]>([]);
   const [showPlatforms, setShowPlatforms] = useState(false);
-  const platformsTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const settingsRef = useRef<HTMLDivElement>(null);
 
-  function handlePlatformsMouseEnter() {
-    if (platformsTimeoutRef.current) clearTimeout(platformsTimeoutRef.current);
-    setShowPlatforms(true);
-  }
-
-  function handlePlatformsMouseLeave() {
-    platformsTimeoutRef.current = setTimeout(() => setShowPlatforms(false), 1500);
-  }
-
-  function togglePlatformsMenu() {
-    setShowPlatforms(!showPlatforms);
-    if (!showPlatforms) {
-      if (platformsTimeoutRef.current) clearTimeout(platformsTimeoutRef.current);
-      platformsTimeoutRef.current = setTimeout(() => setShowPlatforms(false), 4000);
+  useEffect(() => {
+    if (!showPlatforms) return;
+    function onPointer(event: MouseEvent) {
+      if (!settingsRef.current?.contains(event.target as Node)) setShowPlatforms(false);
     }
-  }
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setShowPlatforms(false);
+    }
+    document.addEventListener("mousedown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [showPlatforms]);
 
   useEffect(() => {
     loadProject();
@@ -443,148 +441,126 @@ export default function SocialProjectPage({ params }: { params: Promise<{ id: st
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div ref={settingsRef} className="relative">
             <button
-              onClick={() => setShowIdeasModal(true)}
-              className="inline-flex items-center gap-2 rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50"
+              type="button"
+              onClick={() => {
+                if (!showPlatforms) {
+                  setEditedPlatforms(project.platforms || []);
+                  setIsEditingPlatforms(false);
+                }
+                setShowPlatforms(!showPlatforms);
+              }}
+              aria-expanded={showPlatforms}
+              className={`inline-flex h-9 items-center gap-2 rounded-full border px-4 text-sm font-semibold transition-colors ${
+                showPlatforms ? "border-brand-olive bg-brand-olive-tint text-brand-brown" : "border-slate-300 bg-white text-slate-900 hover:bg-slate-50"
+              }`}
             >
-              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83" />
+              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <circle cx="12" cy="12" r="3" />
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
               </svg>
-              Generate Ideas
+              Settings
             </button>
-            {/* Settings Menu - Collapsible */}
-            <div 
-              className="relative"
-              onMouseEnter={handlePlatformsMouseEnter}
-              onMouseLeave={handlePlatformsMouseLeave}
-            >
-              <button
-                onClick={togglePlatformsMenu}
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-300 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors"
-                title="Settings"
-              >
-                <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <circle cx="12" cy="12" r="3" />
-                  <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
-                </svg>
-              </button>
-              
-              {/* Dropdown Menu */}
-              {showPlatforms && (
-                <div className="absolute right-0 top-full mt-2 z-50 rounded-xl border border-slate-200 bg-white p-3 shadow-xl min-w-[270px]">
-                  {/* Status Section */}
-                  <div className="mb-3 pb-3 border-b border-slate-100">
-                    <p className="text-[10px] font-semibold text-slate-500 uppercase tracking-wide mb-2">Status</p>
-                    <div className="grid grid-cols-3 gap-2">
-                      <button
-                        onClick={() => updateProjectStatus('active')}
-                        className={`px-2 py-1.5 rounded-lg text-xs font-medium transition-all ${
-                          project.status === 'active'
-                            ? 'bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow-sm' 
-                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                        }`}
-                      >
-                        Active
-                      </button>
-                      <button
-                        onClick={() => updateProjectStatus('paused')}
-                        className={`px-2 py-1.5 rounded-lg text-xs font-medium transition-all ${
-                          project.status === 'paused' 
-                            ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-sm' 
-                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                        }`}
-                      >
-                        Paused
-                      </button>
-                      <button
-                        onClick={() => updateProjectStatus('completed')}
-                        className={`px-2 py-1.5 rounded-lg text-xs font-medium transition-all ${
-                          project.status === 'completed'
-                            ? 'bg-gradient-to-r from-green-500 to-emerald-500 text-white shadow-sm'
-                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                        }`}
-                      >
-                        Completed
-                      </button>
+
+            {showPlatforms && (
+              <div className="absolute right-0 top-11 z-50 w-80 rounded-2xl border border-slate-200 bg-white shadow-xl">
+                <div className="border-b border-slate-200 px-4 py-3">
+                  <p className="text-sm font-semibold text-slate-900">Client settings</p>
+                  <p className="text-xs text-slate-500">Status saves as soon as you pick it.</p>
+                </div>
+
+                <div className="space-y-5 px-4 py-4">
+                  <div>
+                    <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-900">Status</p>
+                    <div className="grid grid-cols-3 overflow-hidden rounded-lg border border-slate-300">
+                      {(["active", "paused", "completed"] as const).map((value) => (
+                        <button
+                          key={value}
+                          type="button"
+                          onClick={() => void updateProjectStatus(value)}
+                          aria-pressed={project.status === value}
+                          className={`h-9 text-sm font-medium capitalize ${
+                            project.status === value ? "bg-brand-olive text-white" : "bg-white text-slate-600 hover:bg-slate-50"
+                          }`}
+                        >
+                          {value}
+                        </button>
+                      ))}
                     </div>
+                    <p className="mt-1.5 text-[11px] text-slate-500">Paused and completed clients move off the Active list.</p>
                   </div>
 
-                  {/* Platforms Section */}
-                  <div className="mb-3 pb-3 border-b border-slate-100">
-                    <p className="text-[10px] font-semibold text-slate-500 uppercase tracking-wide mb-2">Active Platforms</p>
-                    {isEditingPlatforms ? (
-                      <div className="space-y-2">
-                        <div className="flex flex-wrap gap-1.5">
-                          {Object.entries(PLATFORM_ICONS).map(([platform, pData]) => (
-                            <button
-                              key={platform}
-                              type="button"
-                              onClick={() => toggleEditPlatform(platform)}
-                              className={`flex h-6 w-6 items-center justify-center rounded-lg transition-all ${
-                                editedPlatforms.includes(platform)
-                                  ? `${pData.bg} text-white shadow-sm`
-                                  : "bg-slate-100 text-slate-400 hover:bg-slate-200"
-                              }`}
-                              title={platform}
-                            >
+                  <div>
+                    <div className="mb-2 flex items-center justify-between">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-900">Platforms</p>
+                      <span className="text-[11px] text-slate-500">{editedPlatforms.length} selected</span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {Object.entries(PLATFORM_ICONS).map(([platform, pData]) => {
+                        const on = editedPlatforms.includes(platform);
+                        return (
+                          <button
+                            key={platform}
+                            type="button"
+                            onClick={() => {
+                              toggleEditPlatform(platform);
+                              setIsEditingPlatforms(true);
+                            }}
+                            aria-pressed={on}
+                            className={`flex h-9 items-center gap-2 rounded-lg border px-2.5 text-sm font-medium transition-colors ${
+                              on ? "border-brand-olive bg-brand-olive-tint text-brand-brown" : "border-slate-200 bg-white text-slate-500 hover:border-slate-300"
+                            }`}
+                          >
+                            <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-white ${on ? pData.bg : "bg-slate-300"}`}>
                               <span className="scale-75">{pData.icon}</span>
-                            </button>
-                          ))}
-                        </div>
-                        <div className="flex gap-1 pt-1">
-                          <button onClick={saveProjectPlatforms} className="flex-1 py-1 rounded-lg bg-green-100 text-green-600 hover:bg-green-200 text-xs font-medium">Save</button>
-                          <button onClick={() => { setIsEditingPlatforms(false); setEditedPlatforms(project.platforms); }} className="flex-1 py-1 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 text-xs font-medium">Cancel</button>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="space-y-2">
-                        <div className="flex flex-wrap gap-1.5">
-                          {(project.platforms || []).map((platform) => {
-                            const pData = PLATFORM_ICONS[platform.toLowerCase()];
-                            if (!pData) return null;
-                            return (
-                              <span
-                                key={platform}
-                                className={`flex h-6 w-6 items-center justify-center rounded-lg ${pData.bg} text-white shadow-sm`}
-                                title={platform}
-                              >
-                                <span className="scale-75">{pData.icon}</span>
-                              </span>
-                            );
-                          })}
-                          {(!project.platforms || project.platforms.length === 0) && (
-                            <span className="text-xs text-slate-400">No platforms</span>
-                          )}
-                        </div>
-                        <button 
-                          onClick={() => setIsEditingPlatforms(true)} 
-                          className="w-full py-1 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 text-xs font-medium flex items-center justify-center gap-1"
+                            </span>
+                            <span className="flex-1 truncate text-left">
+                              {{ x: "X", linkedin: "LinkedIn", tiktok: "TikTok", youtube: "YouTube", whatsapp: "WhatsApp" }[platform] ?? platform.charAt(0).toUpperCase() + platform.slice(1)}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {isEditingPlatforms && (
+                      <div className="mt-2 flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditedPlatforms(project.platforms || []);
+                            setIsEditingPlatforms(false);
+                          }}
+                          className="flex-1 rounded-full border border-slate-300 bg-white py-1.5 text-xs font-semibold text-slate-900 hover:bg-slate-50"
                         >
-                          <svg className="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-                          Edit
+                          Undo
+                        </button>
+                        <button type="button" onClick={() => void saveProjectPlatforms()} className="flex-1 rounded-full bg-brand-brown py-1.5 text-xs font-semibold text-white hover:opacity-90">
+                          Save platforms
                         </button>
                       </div>
                     )}
                   </div>
-
-                  {/* Delete Section - Admin Only */}
-                  {isAdmin && (
-                    <div>
-                      <button
-                        onClick={() => { setShowPlatforms(false); setShowDeleteConfirm(true); }}
-                        className="w-full py-1.5 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 text-xs font-medium flex items-center justify-center gap-1.5 transition-colors"
-                      >
-                        <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                          <path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2" />
-                        </svg>
-                        Delete Calendar
-                      </button>
-                    </div>
-                  )}
                 </div>
-              )}
-            </div>
+
+                {isAdmin && (
+                  <div className="border-t border-slate-200 px-4 py-3">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowPlatforms(false);
+                        setShowDeleteConfirm(true);
+                      }}
+                      className="inline-flex items-center gap-1.5 text-sm font-medium text-rose-600 hover:text-rose-700"
+                    >
+                      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+                        <path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2" />
+                      </svg>
+                      Delete this client&apos;s calendar
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
 
@@ -637,17 +613,6 @@ export default function SocialProjectPage({ params }: { params: Promise<{ id: st
         )}
       </div>
 
-      {/* Generate Ideas Modal */}
-      {showIdeasModal && (
-        <GenerateIdeasModal
-          projectId={project.id}
-          projectName={project.name}
-          platforms={project.platforms}
-          companyName={project.company?.name || ""}
-          onClose={() => setShowIdeasModal(false)}
-        />
-      )}
-
       {/* Delete Confirmation Modal */}
       {showDeleteConfirm && (
         <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/50 p-4">
@@ -657,7 +622,7 @@ export default function SocialProjectPage({ params }: { params: Promise<{ id: st
                 <path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2" />
               </svg>
             </div>
-            <h3 className="text-lg font-bold text-slate-900">Delete Calendar?</h3>
+            <h3 className="text-lg font-semibold text-slate-900">Delete this calendar?</h3>
             <p className="mt-2 text-sm text-slate-600">
               This will permanently delete <strong>{project.name}</strong> and all its posts. This action cannot be undone.
             </p>
@@ -665,14 +630,14 @@ export default function SocialProjectPage({ params }: { params: Promise<{ id: st
               <button
                 onClick={() => setShowDeleteConfirm(false)}
                 disabled={deleting}
-                className="flex-1 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+                className="flex-1 rounded-full border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50 disabled:opacity-50"
               >
                 Cancel
               </button>
               <button
                 onClick={handleDeleteCalendar}
                 disabled={deleting}
-                className="flex-1 rounded-xl bg-red-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50 flex items-center justify-center gap-2"
+                className="flex flex-1 items-center justify-center gap-2 rounded-full bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
               >
                 {deleting ? (
                   <>
@@ -680,306 +645,13 @@ export default function SocialProjectPage({ params }: { params: Promise<{ id: st
                     Deleting...
                   </>
                 ) : (
-                  "Delete Calendar"
+                  "Delete calendar"
                 )}
               </button>
             </div>
           </div>
         </div>
       )}
-    </div>
-  );
-}
-
-function GenerateIdeasModal({
-  projectId,
-  projectName,
-  platforms,
-  companyName,
-  onClose,
-}: {
-  projectId: string;
-  projectName: string;
-  platforms: string[];
-  companyName: string;
-  onClose: () => void;
-}) {
-  const [context, setContext] = useState("");
-  const [tone, setTone] = useState("professional");
-  const [postCount, setPostCount] = useState(5);
-  const [targetPlatforms, setTargetPlatforms] = useState<string[]>(platforms);
-  const [generating, setGenerating] = useState(false);
-  const [ideas, setIdeas] = useState<{ platform: string; caption: string; hashtags: string[]; hook: string }[]>([]);
-  const [savedIdeas, setSavedIdeas] = useState<Set<number>>(new Set());
-  const [error, setError] = useState<string | null>(null);
-
-  const togglePlatform = (p: string) => {
-    setTargetPlatforms((prev) =>
-      prev.includes(p) ? prev.filter((x) => x !== p) : [...prev, p]
-    );
-  };
-
-  async function generateIdeas() {
-    if (!context.trim()) {
-      setError("Please provide some context about what you want to post about.");
-      return;
-    }
-    if (targetPlatforms.length === 0) {
-      setError("Please select at least one platform.");
-      return;
-    }
-
-    setGenerating(true);
-    setError(null);
-    setIdeas([]);
-
-    try {
-      const response = await fetch("/api/social-media/generate-ideas", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          projectId,
-          context,
-          tone,
-          postCount,
-          platforms: targetPlatforms,
-          companyName,
-        }),
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to generate ideas");
-      }
-
-      const data = await response.json();
-      setIdeas(data.ideas || []);
-    } catch (err) {
-      setError("Failed to generate ideas. Please try again.");
-    } finally {
-      setGenerating(false);
-    }
-  }
-
-  async function saveIdea(idea: typeof ideas[0], index: number) {
-    const { error } = await supabaseClient.from("social_post_ideas").insert({
-      project_id: projectId,
-      platform: idea.platform,
-      caption: idea.caption,
-      hashtags: idea.hashtags,
-      hook: idea.hook,
-      context: context,
-      tone: tone,
-    });
-
-    if (!error) {
-      setSavedIdeas((prev) => new Set([...prev, index]));
-    }
-  }
-
-  async function createPostFromIdea(idea: typeof ideas[0]) {
-    const { data, error } = await supabaseClient.from("social_posts").insert({
-      project_id: projectId,
-      platforms: [idea.platform],
-      caption: `${idea.caption}\n\n${idea.hashtags.map(h => `#${h}`).join(" ")}`,
-      status: "draft",
-      hashtags: idea.hashtags,
-    }).select().single();
-
-    if (!error && data) {
-      alert("Post created as draft! Check the Content Calendar.");
-    }
-  }
-
-  return (
-    <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/50 p-4">
-      <div className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-purple-600 text-white">
-              <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83" />
-              </svg>
-            </div>
-            <div>
-              <h2 className="text-lg font-semibold text-slate-900">Generate Post Ideas</h2>
-              <p className="text-sm text-slate-500">AI-powered content suggestions for {projectName}</p>
-            </div>
-          </div>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-600">
-            <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M18 6L6 18M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-
-        {/* Content */}
-        <div className="flex-1 overflow-y-auto p-6">
-          {ideas.length === 0 ? (
-            <div className="space-y-5">
-              {/* Context Input */}
-              <div>
-                <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                  What do you want to post about? <span className="text-red-500">*</span>
-                </label>
-                <textarea
-                  value={context}
-                  onChange={(e) => setContext(e.target.value)}
-                  rows={4}
-                  placeholder="e.g., We're launching a new product next week, it's a sustainable water bottle made from recycled materials. Target audience is eco-conscious millennials..."
-                  className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-violet-300 focus:outline-none focus:ring-2 focus:ring-violet-500/20 resize-none"
-                />
-              </div>
-
-              {/* Tone */}
-              <div>
-                <label className="mb-1.5 block text-sm font-medium text-slate-700">Tone</label>
-                <div className="flex flex-wrap gap-2">
-                  {["professional", "casual", "humorous", "inspirational", "educational", "promotional"].map((t) => (
-                    <button
-                      key={t}
-                      type="button"
-                      onClick={() => setTone(t)}
-                      className={`rounded-lg border px-3 py-2 text-sm font-medium capitalize transition-all ${
-                        tone === t
-                          ? "border-violet-300 bg-violet-50 text-violet-700"
-                          : "border-slate-200 text-slate-600 hover:border-slate-300"
-                      }`}
-                    >
-                      {t}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Platforms */}
-              <div>
-                <label className="mb-1.5 block text-sm font-medium text-slate-700">Platforms</label>
-                <div className="flex flex-wrap gap-2">
-                  {platforms.map((p) => (
-                    <button
-                      key={p}
-                      type="button"
-                      onClick={() => togglePlatform(p)}
-                      className={`rounded-lg border px-3 py-2 text-sm font-medium capitalize transition-all ${
-                        targetPlatforms.includes(p)
-                          ? "border-violet-300 bg-violet-50 text-violet-700"
-                          : "border-slate-200 text-slate-600 hover:border-slate-300"
-                      }`}
-                    >
-                      {p}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Number of ideas */}
-              <div>
-                <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                  Number of ideas: {postCount}
-                </label>
-                <input
-                  type="range"
-                  min={1}
-                  max={10}
-                  value={postCount}
-                  onChange={(e) => setPostCount(Number(e.target.value))}
-                  className="w-full accent-violet-500"
-                />
-              </div>
-
-              {error && (
-                <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-600">
-                  {error}
-                </div>
-              )}
-            </div>
-          ) : (
-            /* Generated Ideas */
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <h3 className="font-semibold text-slate-900">Generated Ideas ({ideas.length})</h3>
-                <button
-                  onClick={() => setIdeas([])}
-                  className="text-sm text-violet-600 hover:text-violet-700"
-                >
-                  Generate More
-                </button>
-              </div>
-              {ideas.map((idea, idx) => (
-                <div
-                  key={idx}
-                  className="rounded-xl border border-slate-200 bg-white p-4 transition-all hover:border-violet-200 hover:shadow-md"
-                >
-                  <div className="mb-2 flex items-center justify-between">
-                    <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600 capitalize">
-                      {idea.platform}
-                    </span>
-                    <div className="flex gap-2">
-                      {savedIdeas.has(idx) ? (
-                        <span className="text-xs text-emerald-600">Saved!</span>
-                      ) : (
-                        <button
-                          onClick={() => saveIdea(idea, idx)}
-                          className="text-xs text-slate-500 hover:text-violet-600"
-                        >
-                          Save Idea
-                        </button>
-                      )}
-                      <button
-                        onClick={() => createPostFromIdea(idea)}
-                        className="text-xs font-medium text-violet-600 hover:text-violet-700"
-                      >
-                        Create Post
-                      </button>
-                    </div>
-                  </div>
-                  {idea.hook && (
-                    <p className="mb-2 text-sm font-medium text-violet-700">Hook: {idea.hook}</p>
-                  )}
-                  <p className="mb-2 text-sm text-slate-700 whitespace-pre-wrap">{idea.caption}</p>
-                  <div className="flex flex-wrap gap-1">
-                    {idea.hashtags.map((h, i) => (
-                      <span key={i} className="text-xs text-blue-600">#{h}</span>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Footer */}
-        <div className="flex items-center justify-end gap-3 border-t border-slate-100 px-6 py-4">
-          <button
-            onClick={onClose}
-            className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50"
-          >
-            Close
-          </button>
-          {ideas.length === 0 && (
-            <button
-              onClick={generateIdeas}
-              disabled={generating}
-              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-violet-500 to-purple-600 px-5 py-2.5 text-sm font-medium text-white shadow-lg shadow-violet-500/25 hover:shadow-xl disabled:opacity-50"
-            >
-              {generating ? (
-                <>
-                  <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                  Generating...
-                </>
-              ) : (
-                <>
-                  <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83" />
-                  </svg>
-                  Generate Ideas
-                </>
-              )}
-            </button>
-          )}
-        </div>
-      </div>
     </div>
   );
 }

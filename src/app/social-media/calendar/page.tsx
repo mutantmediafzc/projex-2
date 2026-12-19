@@ -6,7 +6,7 @@ import { supabaseClient } from "@/lib/supabaseClient";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
 import PostModal from "../[id]/PostModal";
 import FilterPopover from "@/components/FilterPopover";
-import { assetPreviewSrc, fallBackToFullImage } from "@/lib/dropbox";
+import { assetPreviewSrc, fallBackToFullImage, isVideoFile } from "@/lib/dropbox";
 
 type WorkflowStatus = "production" | "creatives_approval" | "creative_approval" | "captions" | "final_approval" | "for_publishing" | "published";
 
@@ -895,7 +895,12 @@ export default function ContentCalendar2026() {
                             >
                               {/* Image Preview or Placeholder */}
                               <div className="h-10 w-full overflow-hidden bg-slate-100 relative">
-                                {post.image_asset_url ? (
+                                {isVideoFile(post.video_url) && (
+                                  <span className="absolute right-1 top-1 z-[1] flex h-4 w-4 items-center justify-center rounded-full bg-black/70 text-white" title="Video">
+                                    <svg className="ml-px h-2 w-2" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M6 4l15 8-15 8z" /></svg>
+                                  </span>
+                                )}
+                                                                {post.image_asset_url ? (
                                   <img
                                     src={assetPreviewSrc(post.image_asset_url, 256)}
                                     loading="lazy"
@@ -918,7 +923,7 @@ export default function ContentCalendar2026() {
                                       <circle cx="8.5" cy="8.5" r="1.5" />
                                       <path d="M21 15l-5-5L5 21" />
                                     </svg>
-                                    <span className="text-[8px] font-medium">No image</span>
+                                    <span className="text-[8px] font-medium">{isVideoFile(post.video_url) ? "Video" : "No image"}</span>
                                   </div>
                                 </div>
                                 {/* Broken image placeholder (shown on error) */}

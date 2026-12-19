@@ -159,3 +159,11 @@ export function fallBackToFullImage(img: HTMLImageElement, link: string | null |
   img.src = link;
   return true;
 }
+
+/**
+ * Address a <video> can stream from. Dropbox shared links play with raw=1 (tested on real Cream
+ * videos: the dl.dropboxusercontent.com form failed for some files, raw=1 played all of them).
+ */
+export function videoPlaybackSrc(link: string) {
+  return isDropboxLink(link) ? toDropboxRawLink(link) : link;
+}

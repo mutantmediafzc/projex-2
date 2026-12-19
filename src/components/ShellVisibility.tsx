@@ -43,7 +43,7 @@ export function ShellFrame({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="min-h-[80vh] w-full overflow-x-hidden overflow-y-auto">
+    <div className="min-h-screen w-full overflow-x-hidden overflow-y-auto">
       {children}
     </div>
   );

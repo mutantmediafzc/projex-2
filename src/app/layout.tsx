@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Instrument_Serif, DM_Mono } from "next/font/google";
-import Link from "next/link";
 import Image from "next/image";
 import "./globals.css";
 import RequireAuth from "@/components/RequireAuth";
@@ -86,12 +85,12 @@ export default function RootLayout({
       <body
         className={`${inter.variable} ${instrumentSerif.variable} ${dmMono.variable} antialiased`}
       >
-        <div className="min-h-screen bg-brand-cream py-2 sm:py-4 md:py-6 safe-area-padding">
+        <div className="min-h-screen bg-brand-cream safe-area-padding">
           <MessagesUnreadProvider>
           <TasksNotificationsProvider>
           <MobileSidebarProvider>
           <ShellFrame>
-          <div className="flex min-h-[80vh] flex-1 overflow-hidden">
+          <div className="flex min-h-screen flex-1 overflow-hidden">
             <input
               id="sidebar-toggle"
               type="checkbox"
@@ -99,14 +98,25 @@ export default function RootLayout({
             />
             <ShellSidebar>
               <aside className="hidden w-52 bg-white px-2.5 py-3 transition-all duration-200 ease-out sm:flex sm:flex-col peer-checked:sm:w-14 peer-checked:sm:px-1.5 app-shell-sidebar relative overflow-hidden shrink-0">
-              <div className="cream-sidebar-logo relative mb-3 flex justify-center px-2">
+              <div className="cream-sidebar-top relative mb-3 flex items-center justify-between gap-2 px-1.5">
                 <Image
                   src="/logos/cream-logo.png"
                   alt="Cream logo"
                   width={120}
                   height={28}
-                  className="h-6 w-auto"
+                  className="cream-sidebar-logo h-6 w-auto"
                 />
+                <label
+                  htmlFor="sidebar-toggle"
+                  title="Collapse or expand the menu"
+                  className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-brand-olive-tint/70 text-brand-brown transition-colors hover:bg-brand-olive-tint"
+                >
+                  <span className="sr-only">Toggle sidebar</span>
+                  <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                    <rect x="3" y="4" width="18" height="16" rx="2.5" />
+                    <path d="M9 4v16" />
+                  </svg>
+                </label>
               </div>
               <SidebarNav />
             </aside>
@@ -119,40 +129,6 @@ export default function RootLayout({
                       <div className="flex items-center gap-2 sm:gap-4 shrink-0">
                         {/* Mobile menu button */}
                         <MobileMenuButton />
-                        {/* Desktop sidebar toggle */}
-                        <label
-                          htmlFor="sidebar-toggle"
-                          className="hidden sm:inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-slate-200/80 bg-white/80 text-slate-500 shadow-sm hover:bg-slate-50 transition-all"
-                        >
-                          <span className="sr-only">Toggle sidebar</span>
-                          <svg
-                            className="h-4 w-4"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="1.8"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                          >
-                            <path d="M4 6h16M4 12h10M4 18h16" />
-                          </svg>
-                        </label>
-                        <div className="flex items-center gap-3">
-                          <Link
-                            href="/"
-                            aria-label="Go to dashboard"
-                            className="inline-flex items-center"
-                          >
-                            <Image
-                              src="/brand/logos/mutant-wordmark-brown.png"
-                              alt="Mutant"
-                              width={1998}
-                              height={398}
-                              priority
-                              className="h-5 sm:h-6 w-auto"
-                            />
-                          </Link>
-                        </div>
                       </div>
                       <div className="hidden flex-1 justify-center md:flex">
                         <div className="w-full max-w-xl">

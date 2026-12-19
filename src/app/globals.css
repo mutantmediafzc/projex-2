@@ -905,6 +905,12 @@ textarea::placeholder {
     display: none;
   }
 
+  #sidebar-toggle:checked ~ .app-shell-sidebar .cream-sidebar-top {
+    justify-content: center;
+    padding-left: 0;
+    padding-right: 0;
+  }
+
   #sidebar-toggle:checked ~ .app-shell-sidebar .cream-nav-link {
     justify-content: center;
     padding-left: 0;

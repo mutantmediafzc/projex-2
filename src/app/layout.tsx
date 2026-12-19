@@ -11,7 +11,6 @@ import { MessagesUnreadProvider } from "@/components/MessagesUnreadContext";
 import { TasksNotificationsProvider } from "@/components/TasksNotificationsContext";
 import SupportChat from "@/components/SupportChat";
 import { MobileSidebarProvider, MobileMenuButton } from "@/components/MobileSidebarContext";
-import StatusPromptModal from "@/components/StatusPromptModal";
 import SidebarNav from "@/components/SidebarNav";
 
 // Brand fonts: Instrument Serif for headlines, Inter for body, DM Mono for
@@ -151,7 +150,6 @@ export default function RootLayout({
           </ShellFrame>
           </MobileSidebarProvider>
           <SupportChat />
-          <StatusPromptModal />
           </TasksNotificationsProvider>
           </MessagesUnreadProvider>
         </div>

@@ -15,11 +15,11 @@ export default function HeaderNotificationsButton() {
     <button
       type="button"
       onClick={() => router.push("/notifications")}
-      className="group relative inline-flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl bg-brand-olive-tint text-brand-olive shadow-sm transition-all hover:bg-brand-olive hover:text-brand-cream hover:shadow-lg active:scale-95"
+      className="group relative inline-flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl border border-brand-hairline bg-white text-slate-600 transition-colors hover:border-slate-300 hover:text-slate-900"
     >
       <span className="sr-only">Task notifications</span>
       <svg
-        className="h-4 w-4 sm:h-5 sm:w-5 transition-transform group-hover:scale-110"
+        className="h-4 w-4 sm:h-5 sm:w-5"
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"
@@ -31,7 +31,7 @@ export default function HeaderNotificationsButton() {
         <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
       </svg>
       {hasOpen ? (
-        <span className="absolute -top-0.5 -right-0.5 sm:-top-1 sm:-right-1 inline-flex min-h-[16px] min-w-[16px] sm:min-h-[18px] sm:min-w-[18px] items-center justify-center rounded-full bg-gradient-to-r from-rose-500 to-pink-500 px-1 text-[9px] sm:text-[10px] font-bold text-white shadow-lg shadow-rose-500/30 ring-2 ring-white">
+        <span className="absolute -top-0.5 -right-0.5 sm:-top-1 sm:-right-1 inline-flex min-h-[16px] min-w-[16px] sm:min-h-[18px] sm:min-w-[18px] items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] sm:text-[10px] font-bold text-white ring-2 ring-white">
           {displayCount}
         </span>
       ) : null}

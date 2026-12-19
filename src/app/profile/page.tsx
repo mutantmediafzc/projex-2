@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import DashboardOverview from "./DashboardOverview";
 import LeaveManagement from "./LeaveManagement";
 import ProfileSecurity from "./ProfileSecurity";
@@ -9,8 +10,24 @@ import { useUserRole } from "./hooks/useUserRole";
 
 type TabId = "dashboard" | "leave" | "profile" | "admin";
 
+const TAB_IDS: TabId[] = ["dashboard", "leave", "profile", "admin"];
+
 export default function ProfilePage() {
-  const [activeTab, setActiveTab] = useState<TabId>("dashboard");
+  return (
+    <Suspense>
+      <ProfilePageContent />
+    </Suspense>
+  );
+}
+
+function ProfilePageContent() {
+  // The open tab lives in the URL (?tab=profile) so the header menu can link straight to Settings.
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const requested = searchParams.get("tab") as TabId | null;
+  const activeTab: TabId = requested && TAB_IDS.includes(requested) ? requested : "dashboard";
+  const setActiveTab = (tab: TabId) => router.replace(tab === "dashboard" ? pathname : `${pathname}?tab=${tab}`, { scroll: false });
   const { hasHrAccess } = useUserRole();
 
   const isAdmin = hasHrAccess;

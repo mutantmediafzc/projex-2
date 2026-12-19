@@ -9,7 +9,7 @@ export async function GET(request: NextRequest) {
 
   const { data, error } = await supabaseAdmin
     .from("users")
-    .select("id, username, full_name, designation, email, mobile, linkedin_url, avatar_url")
+    .select("id, username, full_name, job_title, email, mobile, linkedin_url, avatar_url")
     .or("is_active.is.null,is_active.eq.true")
     .order("full_name");
   if (error) return NextResponse.json({ error: "Could not load the directory." }, { status: 500 });

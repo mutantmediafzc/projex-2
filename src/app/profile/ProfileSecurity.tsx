@@ -14,7 +14,7 @@ type ThemeMode = "light" | "dark" | "system";
 
 type DirectoryDetails = {
   username: string | null;
-  designation: string | null;
+  job_title: string | null;
   mobile: string | null;
   linkedin_url: string | null;
 };
@@ -112,9 +112,14 @@ export default function ProfileSecurity() {
       const json = res?.ok ? await res.json().catch(() => null) : null;
       if (!isMounted || !json?.profile) return;
       setDetails(json.profile);
-      setJobTitle(json.profile.designation ?? "");
+      setJobTitle(json.profile.job_title ?? "");
       setMobile(json.profile.mobile ?? "");
       setLinkedin(json.profile.linkedin_url ?? "");
+      // Arriving from the "Complete your profile" pop-up opens the form straight away.
+      if (new URLSearchParams(window.location.search).get("edit") === "1") {
+        setEditingName(true);
+        setTimeout(() => document.getElementById("account-information")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+      }
     }
     load();
     return () => { isMounted = false; };
@@ -321,7 +326,7 @@ export default function ProfileSecurity() {
       </div>
 
       {/* Account Info */}
-      <div className="rounded-2xl border border-slate-200/80 bg-white/80 p-6 shadow-lg backdrop-blur">
+      <div id="account-information" className="scroll-mt-4 rounded-2xl border border-slate-200/80 bg-white/80 p-6 shadow-lg backdrop-blur">
         <div className="flex items-center justify-between">
           <div>
             <h3 className="text-sm font-semibold text-slate-900">Account Information</h3>
@@ -411,7 +416,7 @@ export default function ProfileSecurity() {
                       const res = await fetch("/api/profile", {
                         method: "PATCH",
                         headers: await authHeaders(),
-                        body: JSON.stringify({ full_name: newFullName, designation: jobTitle, mobile, linkedin_url: linkedin }),
+                        body: JSON.stringify({ full_name: newFullName, job_title: jobTitle, mobile, linkedin_url: linkedin }),
                       });
                       const json = await res.json().catch(() => null);
                       if (!res.ok || !json?.profile) { setNameError(json?.error || "Could not save your details."); return; }
@@ -440,7 +445,7 @@ export default function ProfileSecurity() {
             <>
               <DetailRow label="Username">{details?.username ? `@${details.username}` : <span className="text-slate-400">Not set</span>}</DetailRow>
               <DetailRow label="Full Name">{profile.fullName}</DetailRow>
-              <DetailRow label="Job title">{details?.designation || <span className="text-slate-400">Not added</span>}</DetailRow>
+              <DetailRow label="Job title">{details?.job_title || <span className="text-slate-400">Not added</span>}</DetailRow>
               <DetailRow label="Email">{profile.email}</DetailRow>
               <DetailRow label="Mobile number">{details?.mobile || <span className="text-slate-400">Not added</span>}</DetailRow>
               <DetailRow label="LinkedIn">

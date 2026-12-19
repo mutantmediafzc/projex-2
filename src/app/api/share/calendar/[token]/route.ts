@@ -18,15 +18,19 @@ export async function GET(request: NextRequest, context: { params: Promise<{ tok
   const from = new Date(Date.UTC(year, month, 1)).toISOString();
   const to = new Date(Date.UTC(year, month + 1, 1)).toISOString();
 
+  // ?all=1 returns every dated post (the list view); otherwise one month (the calendar view).
+  const all = request.nextUrl.searchParams.get("all") === "1";
+  let postsQuery = supabaseAdmin
+    .from("social_posts")
+    .select("id, scheduled_date, scheduled_time, subject, caption, content_type, platforms, image_asset_url, video_url, media_urls, workflow_status, first_comment")
+    .eq("project_id", link.project_id)
+    .not("scheduled_date", "is", null)
+    .order("scheduled_date", { ascending: true })
+    .limit(1000);
+  if (!all) postsQuery = postsQuery.gte("scheduled_date", from).lt("scheduled_date", to);
   const [{ data: project }, { data: posts }] = await Promise.all([
     supabaseAdmin.from("social_projects").select("name, brand_color, company:companies(name, logo_url)").eq("id", link.project_id).maybeSingle(),
-    supabaseAdmin
-      .from("social_posts")
-      .select("id, scheduled_date, scheduled_time, subject, caption, content_type, platforms, image_asset_url, video_url, workflow_status, first_comment")
-      .eq("project_id", link.project_id)
-      .gte("scheduled_date", from)
-      .lt("scheduled_date", to)
-      .order("scheduled_date", { ascending: true }),
+    postsQuery,
   ]);
 
   const ids = (posts ?? []).map((post) => post.id);
@@ -43,6 +47,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ tok
       ...post,
       // Only playable video files are shared; folder or page links are internal.
       video_url: post.video_url && VIDEO.test(post.video_url) ? post.video_url : null,
+      media_urls: Array.isArray(post.media_urls) ? post.media_urls.filter((item: { url?: unknown }) => typeof item?.url === "string") : [],
     })),
     feedback: feedback ?? [],
   });

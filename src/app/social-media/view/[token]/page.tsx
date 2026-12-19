@@ -2,7 +2,8 @@
 
 import { use, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
-import { assetPreviewSrc, fallBackToFullImage, videoPlaybackSrc } from "@/lib/dropbox";
+import { assetPreviewSrc, fallBackToFullImage } from "@/lib/dropbox";
+import MediaCarousel, { postMedia, type MediaItem } from "@/components/MediaCarousel";
 
 type Post = {
   id: string;
@@ -14,6 +15,7 @@ type Post = {
   platforms: string[] | null;
   image_asset_url: string | null;
   video_url: string | null;
+  media_urls: MediaItem[] | null;
   workflow_status: string | null;
   first_comment: string | null;
 };
@@ -57,7 +59,7 @@ export default function SharedCalendarPage({ params }: { params: Promise<{ token
 
   useEffect(() => {
     let cancelled = false;
-    fetch(`/api/share/calendar/${encodeURIComponent(token)}?month=${month}`)
+    fetch(`/api/share/calendar/${encodeURIComponent(token)}?${view === "list" ? "all=1" : `month=${month}`}`)
       .then(async (response) => ({ ok: response.ok, body: await response.json().catch(() => ({})) }))
       .then(({ ok, body }) => {
         if (cancelled) return;
@@ -71,12 +73,15 @@ export default function SharedCalendarPage({ params }: { params: Promise<{ token
     return () => {
       cancelled = true;
     };
-  }, [token, month]);
+  }, [token, month, view]);
 
   useEffect(() => {
     // Phones get the list view; the month grid is too wide for them.
     const timer = setTimeout(() => {
-      if (window.matchMedia("(max-width: 767px)").matches) setView("list");
+      if (window.matchMedia("(max-width: 767px)").matches) {
+        setLoading(true);
+        setView("list");
+      }
     }, 0);
     return () => clearTimeout(timer);
   }, []);
@@ -103,6 +108,31 @@ export default function SharedCalendarPage({ params }: { params: Promise<{ token
     }
     return map;
   }, [data]);
+
+  const monthGroups = useMemo(() => {
+    const groups: { key: string; label: string; posts: Post[] }[] = [];
+    for (const post of data?.posts ?? []) {
+      if (!post.scheduled_date) continue;
+      const key = post.scheduled_date.slice(0, 7);
+      let group = groups.find((item) => item.key === key);
+      if (!group) {
+        const [y, m] = key.split("-").map(Number);
+        group = { key, label: `${MONTHS[m - 1]} ${y}`, posts: [] };
+        groups.push(group);
+      }
+      group.posts.push(post);
+    }
+    return groups;
+  }, [data]);
+
+  // The list opens on the current month (or the next month that has posts).
+  useEffect(() => {
+    if (view !== "list" || loading || !monthGroups.length) return;
+    const now = new Date();
+    const current = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+    const target = monthGroups.find((group) => group.key >= current) ?? monthGroups[monthGroups.length - 1];
+    document.getElementById(`month-${target.key}`)?.scrollIntoView({ block: "start" });
+  }, [view, loading, monthGroups]);
 
   const openPost = data?.posts.find((post) => post.id === openId) ?? null;
   const brand = data?.project.brandColor || "#66683F";
@@ -144,6 +174,8 @@ export default function SharedCalendarPage({ params }: { params: Promise<{ token
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            {view === "calendar" && (
+              <>
             <button type="button" onClick={() => shift(-1)} aria-label="Previous month" className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-600 hover:bg-slate-50">
               ←
             </button>
@@ -153,12 +185,19 @@ export default function SharedCalendarPage({ params }: { params: Promise<{ token
             <button type="button" onClick={() => shift(1)} aria-label="Next month" className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-600 hover:bg-slate-50">
               →
             </button>
+              </>
+            )}
             <div className="ml-1 flex overflow-hidden rounded-lg border border-slate-300">
               {(["calendar", "list"] as const).map((mode) => (
                 <button
                   key={mode}
                   type="button"
-                  onClick={() => setView(mode)}
+                  onClick={() => {
+                    if (mode !== view) {
+                      setLoading(true);
+                      setView(mode);
+                    }
+                  }}
                   className={`px-3 py-1.5 text-sm font-medium capitalize ${view === mode ? "bg-brand-olive text-white" : "bg-white text-slate-600 hover:bg-slate-50"}`}
                 >
                   {mode}
@@ -171,7 +210,7 @@ export default function SharedCalendarPage({ params }: { params: Promise<{ token
 
       <main className="mx-auto max-w-6xl space-y-4 px-4 py-6 sm:px-6">
         <p className="text-sm text-slate-600">
-          {loading ? "Loading" : `${data?.posts.length ?? 0} ${(data?.posts.length ?? 0) === 1 ? "post" : "posts"} this month.`}
+          {loading ? "Loading" : `${data?.posts.length ?? 0} ${(data?.posts.length ?? 0) === 1 ? "post" : "posts"}${view === "calendar" ? " this month" : " in total"}.`}
           {!loading && waiting > 0 && <strong className="text-amber-800"> {waiting} ready for your review.</strong>} Open a post to see it in full and approve it or ask for changes.
         </p>
 
@@ -209,11 +248,20 @@ export default function SharedCalendarPage({ params }: { params: Promise<{ token
             </div>
           </div>
         ) : (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {(data?.posts ?? []).map((post) => (
-              <PostCard key={post.id} post={post} feedback={latestFeedback.get(post.id)} onOpen={() => setOpenId(post.id)} />
+          <div className="space-y-6">
+            {monthGroups.map((group) => (
+              <section key={group.key} id={`month-${group.key}`} className="scroll-mt-4">
+                <h2 className="mb-2 text-sm font-semibold text-slate-900">
+                  {group.label} <span className="font-normal text-slate-500">· {group.posts.length} {group.posts.length === 1 ? "post" : "posts"}</span>
+                </h2>
+                <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
+                  {group.posts.map((post) => (
+                    <PostCard key={post.id} post={post} feedback={latestFeedback.get(post.id)} onOpen={() => setOpenId(post.id)} />
+                  ))}
+                </div>
+              </section>
             ))}
-            {!loading && (data?.posts.length ?? 0) === 0 && <p className="col-span-full rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">Nothing planned for this month yet.</p>}
+            {!loading && monthGroups.length === 0 && <p className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">Nothing planned yet.</p>}
           </div>
         )}
 
@@ -238,16 +286,21 @@ export default function SharedCalendarPage({ params }: { params: Promise<{ token
 
 function PostCard({ post, feedback, onOpen, compact = false }: { post: Post; feedback?: Feedback; onOpen: () => void; compact?: boolean }) {
   const status = clientStatus(post.workflow_status);
-  const thumb = post.image_asset_url ? assetPreviewSrc(post.image_asset_url, compact ? 256 : 640) : null;
+  const media = postMedia(post);
+  const cover = post.image_asset_url || media.find((item) => item.type === "image")?.url || null;
+  const thumb = cover ? assetPreviewSrc(cover, compact ? 256 : 640) : null;
   return (
     <button type="button" onClick={onOpen} className="block w-full overflow-hidden rounded-lg border border-slate-200 bg-white text-left transition-shadow hover:shadow-md">
-      <div className={`relative flex items-center justify-center overflow-hidden bg-slate-100 ${compact ? "h-12" : "h-44"}`}>
+      <div className={`relative flex items-center justify-center overflow-hidden bg-slate-100 ${compact ? "h-12" : "aspect-[4/5]"}`}>
         {thumb ? (
-          <img src={thumb} alt="" loading="lazy" onError={(e) => fallBackToFullImage(e.currentTarget, post.image_asset_url)} className="h-full w-full object-cover" />
+          <img src={thumb} alt="" loading="lazy" onError={(e) => fallBackToFullImage(e.currentTarget, cover)} className="h-full w-full object-cover" />
         ) : (
-          <span className="text-[10px] font-medium text-slate-400">{post.video_url ? "Video" : "Creative in progress"}</span>
+          <span className="text-[10px] font-medium text-slate-400">{media.some((item) => item.type === "video") ? "Video" : "Creative in progress"}</span>
         )}
-        {post.video_url && (
+        {media.length > 1 && (
+          <span className="absolute left-1 top-1 rounded-full bg-black/70 px-1.5 text-[9px] font-semibold leading-4 text-white">1/{media.length}</span>
+        )}
+        {media.some((item) => item.type === "video") && (
           <span className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/70 text-white">
             <svg className="ml-px h-2.5 w-2.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
               <path d="M6 4l15 8-15 8z" />
@@ -340,15 +393,11 @@ function PostPanel({ token, post, history, onClose, onSaved }: { token: string; 
         </div>
 
         <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5">
-          <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
-            {post.video_url ? (
-              <video src={videoPlaybackSrc(post.video_url)} poster={post.image_asset_url ? assetPreviewSrc(post.image_asset_url, 640) : undefined} controls playsInline preload="metadata" className="block max-h-[60vh] w-full bg-black object-contain" />
-            ) : post.image_asset_url ? (
-              <img src={assetPreviewSrc(post.image_asset_url, 640)} onError={(e) => fallBackToFullImage(e.currentTarget, post.image_asset_url)} alt="" className="block max-h-[60vh] w-full object-contain" />
-            ) : (
-              <p className="py-16 text-center text-sm text-slate-500">The creative is still being made.</p>
-            )}
-          </div>
+          {postMedia(post).length ? (
+            <MediaCarousel items={postMedia(post)} poster={post.image_asset_url} />
+          ) : (
+            <p className="rounded-xl border border-slate-200 bg-slate-100 py-16 text-center text-sm text-slate-500">The creative is still being made.</p>
+          )}
 
           <div className="flex flex-wrap items-center gap-2">
             <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${status.tone}`}>{status.label}</span>

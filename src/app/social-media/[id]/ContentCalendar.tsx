@@ -730,7 +730,7 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
         </div>
       ) : viewMode === "grid" ? (
         /* Grid View */
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4">
+        <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
           {filteredPosts.length === 0 ? (
             <div className="col-span-full text-center py-12 text-sm text-slate-500">
               No posts found matching your filters

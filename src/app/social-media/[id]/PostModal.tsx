@@ -6,14 +6,9 @@ import Link from "next/link";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { PLATFORM_ICONS, EMOJI_LIST } from "./socialMediaUtils";
 import DropboxChooseButton from "@/components/DropboxChooseButton";
-import { IMAGE_EXTENSIONS, VIDEO_EXTENSIONS, assetPreviewSrc, chooseFromDropbox, videoPlaybackSrc, fallBackToFullImage, isDropboxConfigured, isDropboxLink, isVideoFile, toDropboxRawLink } from "@/lib/dropbox";
+import MediaCarousel, { postMedia, type MediaItem } from "@/components/MediaCarousel";
+import { IMAGE_EXTENSIONS, VIDEO_EXTENSIONS, chooseFromDropbox, isDropboxConfigured, isDropboxLink, isVideoFile, toDropboxRawLink } from "@/lib/dropbox";
 
-// Helper to properly encode image URLs with spaces in path
-function getImageUrl(url: string | null): string {
-  if (!url) return "";
-  if (url.startsWith("http") || url.startsWith("data:")) return url;
-  return url.split("/").map((segment, i) => i === 0 ? segment : encodeURIComponent(decodeURIComponent(segment))).join("/");
-}
 
 // Validate image URL exists (returns true if valid, false if 404)
 async function validateImageUrl(url: string): Promise<boolean> {
@@ -121,6 +116,7 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
   const [contentType, setContentType] = useState(post?.content_type || "");
   const [imageAssetUrl, setImageAssetUrl] = useState(post?.image_asset_url || "");
   const [videoUrl, setVideoUrl] = useState(post?.video_url || "");
+  const [mediaUrls, setMediaUrls] = useState<MediaItem[]>(Array.isArray(post?.media_urls) ? post.media_urls : []);
   const [firstComment, setFirstComment] = useState(post?.first_comment || "");
   const [platformBudgets, setPlatformBudgets] = useState<Record<string, number>>(post?.platform_budgets || {});
   
@@ -165,6 +161,7 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
       setContentType(post.content_type || "");
       setImageAssetUrl(post.image_asset_url || "");
       setVideoUrl(post.video_url || "");
+      setMediaUrls(Array.isArray(post.media_urls) ? post.media_urls : []);
       setFirstComment(post.first_comment || "");
       setPlatformBudgets(post.platform_budgets || {});
       setShootStatus(post.shoot_status || "pending");
@@ -202,24 +199,41 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
 
   const videoIsFile = isVideoFile(videoUrl);
   const [pickError, setPickError] = useState<string | null>(null);
-  const [showFullImage, setShowFullImage] = useState(false);
-  const videoRef = useRef<HTMLVideoElement>(null);
 
-  async function pickCreative() {
+  const isCarousel = contentType.toLowerCase().includes("carousel");
+  const slides = postMedia({ media_urls: mediaUrls, video_url: videoIsFile ? videoUrl : null, image_asset_url: imageAssetUrl });
+
+  /** Picks the creative from Dropbox. Carousel posts take several files, kept in file-name order. */
+  async function pickCreative(mode: "replace" | "add" = "replace") {
     setPickError(null);
     try {
-      const [file] = await chooseFromDropbox({ extensions: [...IMAGE_EXTENSIONS, ...VIDEO_EXTENSIONS] });
-      if (!file) return;
-      const link = toDropboxRawLink(file.link);
-      // A video becomes the creative; an image already on the post stays as its cover.
-      if (isVideoFile(file.name)) {
-        setVideoUrl(link);
-      } else {
-        setImageAssetUrl(link);
+      const files = await chooseFromDropbox({ extensions: [...IMAGE_EXTENSIONS, ...VIDEO_EXTENSIONS], multiselect: isCarousel });
+      if (!files.length) return;
+      if (isCarousel) {
+        const picked = [...files]
+          .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
+          .map((file) => ({ url: toDropboxRawLink(file.link), type: isVideoFile(file.name) ? ("video" as const) : ("image" as const) }));
+        const next = mode === "add" ? [...mediaUrls, ...picked] : picked;
+        setMediaUrls(next);
+        const cover = next.find((item) => item.type === "image");
+        if (cover && (mode === "replace" || !imageAssetUrl)) setImageAssetUrl(cover.url);
+        return;
       }
+      const [file] = files;
+      const link = toDropboxRawLink(file.link);
+      setMediaUrls([]);
+      // A video becomes the creative; an image already on the post stays as its cover.
+      if (isVideoFile(file.name)) setVideoUrl(link);
+      else setImageAssetUrl(link);
     } catch (error) {
       setPickError(error instanceof Error ? error.message : "Could not open Dropbox.");
     }
+  }
+
+  function removeCreative() {
+    setMediaUrls([]);
+    setImageAssetUrl("");
+    if (videoIsFile) setVideoUrl("");
   }
 
   const updatePlatformBudget = (platform: string, budget: number) => {
@@ -254,6 +268,7 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
     
     const postData = {
       project_id: projectId,
+      media_urls: mediaUrls,
       platforms,
       subject: subject || null,
       caption,
@@ -363,7 +378,7 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
       return "Complete the shoot and add the raw assets link first";
     }
     const afterCreatives = ["creative_approval", "captions", "final_approval", "for_publishing", "published"];
-    if (workflowStatus === "creatives_approval" && afterCreatives.includes(stepKey) && !imageAssetUrl && !videoIsFile) return "Choose the creative from Dropbox first";
+    if (workflowStatus === "creatives_approval" && afterCreatives.includes(stepKey) && !imageAssetUrl && !videoIsFile && !mediaUrls.length) return "Choose the creative from Dropbox first";
     const afterCaptions = ["final_approval", "for_publishing", "published"];
     if (workflowStatus === "captions" && afterCaptions.includes(stepKey) && !caption.trim()) return "Add the caption first";
     if (workflowStatus === "for_publishing" && stepKey === "published" && postType === "boosted" && totalBudget === 0) return "Set the boost budget first";
@@ -483,56 +498,20 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
           {/* Left: the creative, picked from Dropbox */}
           <aside className="shrink-0 border-b border-slate-200 bg-slate-50 p-4 sm:w-80 sm:overflow-y-auto sm:border-b-0 sm:border-r">
             <p className={`${sectionTitle} mb-2`}>Creative</p>
-            {imageAssetUrl || videoIsFile ? (
-              <div className={`group relative mx-auto flex w-40 items-center justify-center overflow-hidden rounded-xl border border-slate-200 sm:w-full ${videoIsFile ? "bg-black" : "bg-slate-100"}`}>
-                {videoIsFile ? (
-                  <video
-                    ref={videoRef}
-                    key={videoUrl}
-                    src={videoPlaybackSrc(videoUrl)}
-                    poster={imageAssetUrl ? assetPreviewSrc(getImageUrl(imageAssetUrl), 640) : undefined}
-                    controls
-                    playsInline
-                    preload="metadata"
-                    className="block max-h-[60vh] w-full bg-black object-contain"
-                  />
-                ) : (
-                  <img
-                    src={assetPreviewSrc(getImageUrl(imageAssetUrl), 640)}
-                    onError={(e) => fallBackToFullImage(e.currentTarget, imageAssetUrl)}
-                    alt="Post creative"
-                    loading="lazy"
-                    onClick={() => setShowFullImage(true)}
-                    className="block h-auto max-h-[60vh] w-full cursor-zoom-in object-contain"
-                  />
-                )}
-                <div className="absolute inset-x-0 top-0 flex gap-2 bg-gradient-to-b from-black/50 to-transparent p-2 opacity-100 sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100">
-                  <button type="button" onClick={() => void pickCreative()} className="flex-1 rounded-lg bg-white/95 px-2 py-1.5 text-xs font-semibold text-slate-900 hover:bg-white">
+            {slides.length ? (
+              <div className="space-y-2">
+                <MediaCarousel items={slides} poster={videoIsFile && !mediaUrls.length ? imageAssetUrl : null} />
+                <div className="flex flex-wrap gap-2 text-xs font-semibold">
+                  <button type="button" onClick={() => void pickCreative("replace")} className="rounded-full border border-slate-300 bg-white px-3 py-1.5 text-slate-900 hover:bg-slate-50">
                     Replace
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (videoIsFile) void videoRef.current?.requestFullscreen?.();
-                      else setShowFullImage(true);
-                    }}
-                    aria-label="Full screen"
-                    title="Full screen"
-                    className="rounded-lg bg-white/95 px-2 py-1.5 text-slate-900 hover:bg-white"
-                  >
-                    <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
-                      <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
-                    </svg>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (videoIsFile) setVideoUrl("");
-                      else setImageAssetUrl("");
-                    }}
-                    className="rounded-lg bg-white/95 px-2 py-1.5 text-xs font-semibold text-rose-600 hover:bg-white"
-                  >
-                    {videoIsFile ? "Remove video" : "Remove"}
+                  {isCarousel && (
+                    <button type="button" onClick={() => void pickCreative("add")} className="rounded-full border border-slate-300 bg-white px-3 py-1.5 text-slate-900 hover:bg-slate-50">
+                      Add slides
+                    </button>
+                  )}
+                  <button type="button" onClick={removeCreative} className="rounded-full px-2 py-1.5 text-rose-600 hover:bg-rose-50">
+                    Remove
                   </button>
                 </div>
               </div>
@@ -549,7 +528,7 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
                 {isDropboxConfigured() ? (
                   <>
                     <span className="text-sm font-medium">Choose from Dropbox</span>
-                    <span className="text-[11px] text-slate-400">Image or video, 4:5 works best</span>
+                    <span className="text-[11px] text-slate-400">{isCarousel ? "Pick all the slides at once, numbered files keep their order" : "Image or video, 4:5 works best"}</span>
                   </>
                 ) : (
                   <span className="text-xs">Dropbox isn&apos;t connected to Cream yet</span>
@@ -918,14 +897,6 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
         </div>
       </div>
 
-      {showFullImage && imageAssetUrl && (
-        <div className="fixed inset-0 z-[100000] flex items-center justify-center bg-black/90 p-4" onClick={() => setShowFullImage(false)}>
-          <img src={getImageUrl(imageAssetUrl)} alt="Post creative, full size" className="max-h-full max-w-full object-contain" />
-          <button type="button" onClick={() => setShowFullImage(false)} aria-label="Close" className="absolute right-4 top-4 rounded-full bg-white/90 px-3 py-1 text-xl leading-none text-slate-900">
-            ×
-          </button>
-        </div>
-      )}
     </div>,
     document.body,
   );

@@ -34,7 +34,8 @@ type TodoTask = {
 type TodoUser = { id: string; name: string };
 type ProjectOption = { id: string; name: string };
 
-type ViewKey = "all" | "today" | "week" | "month" | "overdue" | "anytime" | "completed";
+type ViewKey = "all" | "today" | "week" | "month" | "overdue" | "anytime";
+type StatusFilter = "open" | "done";
 type SortKey = "name" | "status" | "due" | "priority";
 
 const DAY_MS = 86_400_000;
@@ -46,7 +47,6 @@ const VIEWS: { key: ViewKey; label: string }[] = [
   { key: "month", label: "Next 30 days" },
   { key: "overdue", label: "Overdue" },
   { key: "anytime", label: "Anytime" },
-  { key: "completed", label: "Completed" },
 ];
 
 const STATUS_OPTIONS: { value: TaskStatus; label: string }[] = [
@@ -134,8 +134,6 @@ function deadlineLabel(task: TodoTask, today: number): { text: string; tone: str
 }
 
 function matchesView(task: TodoTask, view: ViewKey, today: number) {
-  if (view === "completed") return task.status === "completed";
-  if (task.status === "completed") return false;
   const days = daysUntil(task, today);
   switch (view) {
     case "all":
@@ -147,7 +145,7 @@ function matchesView(task: TodoTask, view: ViewKey, today: number) {
     case "month":
       return days != null && days >= 0 && days <= 29;
     case "overdue":
-      return days != null && days < 0;
+      return task.status !== "completed" && days != null && days < 0;
     case "anytime":
       return days == null;
   }
@@ -220,6 +218,7 @@ export default function TodoPage() {
 
   const [view, setView] = useState<ViewKey>("all");
   const [assignee, setAssignee] = useState("me");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("open");
   const [kindFilter, setKindFilter] = useState<"all" | TaskKind>("all");
   const [priorityFilter, setPriorityFilter] = useState<"all" | TaskPriority>("all");
   const [linkFilter, setLinkFilter] = useState("");
@@ -292,6 +291,7 @@ export default function TodoPage() {
   const baseFiltered = useMemo(() => {
     const term = search.trim().toLowerCase();
     return tasks.filter((task) => {
+      if ((task.status === "completed") !== (statusFilter === "done")) return false;
       if (kindFilter !== "all" && kindOf(task) !== kindFilter) return false;
       if (priorityFilter !== "all" && task.priority !== priorityFilter) return false;
       if (linkFilter) {
@@ -307,7 +307,7 @@ export default function TodoPage() {
       }
       return true;
     });
-  }, [tasks, kindFilter, priorityFilter, linkFilter, search]);
+  }, [tasks, statusFilter, kindFilter, priorityFilter, linkFilter, search]);
 
   const counts = useMemo(() => {
     const result = {} as Record<ViewKey, number>;
@@ -430,7 +430,7 @@ export default function TodoPage() {
 
       {/* View tabs */}
       <div className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-slate-200">
-        {VIEWS.map(({ key, label }) => (
+        {VIEWS.filter(({ key }) => statusFilter === "open" || key !== "overdue").map(({ key, label }) => (
           <button
             key={key}
             type="button"
@@ -467,6 +467,20 @@ export default function TodoPage() {
                 ))}
             </select>
           )}
+          <select
+            value={statusFilter}
+            onChange={(event) => {
+              setStatusFilter(event.target.value as StatusFilter);
+              if (event.target.value === "done" && view === "overdue") setView("all");
+              // Open tasks read soonest first; done tasks read most recent first.
+              setSort({ key: "due", direction: event.target.value === "done" ? "desc" : "asc" });
+            }}
+            className="h-9 rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-900"
+            aria-label="Open or done"
+          >
+            <option value="open">Open tasks</option>
+            <option value="done">Done tasks</option>
+          </select>
           <select
             value={kindFilter}
             onChange={(event) => setKindFilter(event.target.value as "all" | TaskKind)}
@@ -583,7 +597,7 @@ export default function TodoPage() {
               ) : visible.length === 0 ? (
                 <tr>
                   <td colSpan={showAssignee ? 8 : 7} className="px-4 py-12 text-center text-sm text-slate-500">
-                    {view === "completed" ? "No completed tasks yet." : "Nothing to do here."}
+                    {statusFilter === "done" ? "No done tasks here." : "Nothing to do here."}
                   </td>
                 </tr>
               ) : (

@@ -6,7 +6,7 @@ import { supabaseClient } from "@/lib/supabaseClient";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
 import PostModal from "../[id]/PostModal";
 import FilterPopover from "@/components/FilterPopover";
-import { assetPreviewSrc } from "@/lib/dropbox";
+import { assetPreviewSrc, fallBackToFullImage } from "@/lib/dropbox";
 
 type WorkflowStatus = "production" | "creatives_approval" | "creative_approval" | "captions" | "final_approval" | "for_publishing" | "published";
 
@@ -661,7 +661,7 @@ export default function ContentCalendar2026() {
                             </td>
                             <td className="px-4 py-3 w-16">
                               {post.image_asset_url ? (
-                                <img src={assetPreviewSrc(post.image_asset_url, 256)} alt="" loading="lazy" className="w-10 h-10 rounded-lg object-cover border border-slate-200" />
+                                <img src={assetPreviewSrc(post.image_asset_url, 256)} onError={(e) => fallBackToFullImage(e.currentTarget, post.image_asset_url)} loading="lazy" alt="" className="w-10 h-10 rounded-lg object-cover border border-slate-200" />
                               ) : (
                                 <div className="w-10 h-10 rounded-lg bg-slate-100 flex items-center justify-center">
                                   <svg className="w-4 h-4 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -754,7 +754,7 @@ export default function ContentCalendar2026() {
                         {/* Image - 4:5 aspect ratio */}
                         <div className="aspect-[4/5] bg-slate-100 relative overflow-hidden">
                           {post.image_asset_url ? (
-                            <img src={assetPreviewSrc(post.image_asset_url, 640)} alt="" loading="lazy" className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
+                            <img src={assetPreviewSrc(post.image_asset_url, 640)} onError={(e) => fallBackToFullImage(e.currentTarget, post.image_asset_url)} loading="lazy" alt="" className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
                           ) : (
                             <div className="w-full h-full flex items-center justify-center">
                               <svg className="w-12 h-12 text-slate-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
@@ -903,6 +903,7 @@ export default function ContentCalendar2026() {
                                     className="w-full h-full object-cover"
                                     draggable={false}
                                     onError={(e) => {
+                                      if (fallBackToFullImage(e.currentTarget, post.image_asset_url)) return;
                                       const target = e.target as HTMLImageElement;
                                       target.style.display = 'none';
                                       target.nextElementSibling?.classList.remove('hidden');

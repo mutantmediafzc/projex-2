@@ -6,7 +6,7 @@ import Link from "next/link";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { PLATFORM_ICONS, EMOJI_LIST } from "./socialMediaUtils";
 import DropboxChooseButton from "@/components/DropboxChooseButton";
-import { IMAGE_EXTENSIONS, VIDEO_EXTENSIONS, assetPreviewSrc, chooseFromDropbox, isDropboxConfigured, isDropboxLink, isVideoFile, toDropboxRawLink } from "@/lib/dropbox";
+import { IMAGE_EXTENSIONS, VIDEO_EXTENSIONS, assetPreviewSrc, chooseFromDropbox, fallBackToFullImage, isDropboxConfigured, isDropboxLink, isVideoFile, toDropboxRawLink } from "@/lib/dropbox";
 
 // Helper to properly encode image URLs with spaces in path
 function getImageUrl(url: string | null): string {
@@ -484,7 +484,7 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
             {imageAssetUrl || videoIsFile ? (
               <div className="group relative mx-auto aspect-[4/5] w-40 overflow-hidden rounded-xl border border-slate-200 bg-white sm:w-full">
                 {imageAssetUrl ? (
-                  <img src={assetPreviewSrc(getImageUrl(imageAssetUrl), 640)} alt="Post creative" loading="lazy" className="h-full w-full object-contain" />
+                  <img src={assetPreviewSrc(getImageUrl(imageAssetUrl), 640)} onError={(e) => fallBackToFullImage(e.currentTarget, imageAssetUrl)} alt="Post creative" loading="lazy" className="h-full w-full object-contain" />
                 ) : (
                   <video src={videoUrl} muted playsInline controls preload="metadata" className="h-full w-full bg-black object-contain" />
                 )}

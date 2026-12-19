@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabaseClient } from "@/lib/supabaseClient";
 import FilterPopover from "@/components/FilterPopover";
+import OverdueBadge, { OVERDUE_CARD, isOverdue } from "@/components/OverdueBadge";
 import ArticleModal, { type ArticleClient } from "@/components/seo/ArticleModal";
 import { assetPreviewSrc, fallBackToFullImage } from "@/lib/dropbox";
 import {
@@ -310,6 +311,7 @@ export default function ArticleCalendar({ client }: { client: ArticleClient }) {
                         <div className="space-y-1">
                           {(open ? items : items.slice(0, 3)).map((article) => {
                             const meta = statusMeta(article.status);
+                            const overdue = isOverdue(article.scheduled_date, article.status === "live");
                             return (
                               <button
                                 key={article.id}
@@ -322,7 +324,7 @@ export default function ArticleCalendar({ client }: { client: ArticleClient }) {
                                 }}
                                 onClick={() => setEditing(article)}
                                 title={`${article.title || "Untitled"} · ${articleKind(article, false)} · ${meta.label}`}
-                                className={`block w-full overflow-hidden rounded-lg border border-slate-200 bg-white text-left transition-all hover:shadow-md ${dragged?.id === article.id ? "opacity-50" : ""}`}
+                                className={`block w-full overflow-hidden rounded-lg border text-left transition-all hover:shadow-md ${overdue ? OVERDUE_CARD : "border-slate-200 bg-white"} ${dragged?.id === article.id ? "opacity-50" : ""}`}
                                 style={{ borderLeftWidth: 3, borderLeftColor: client.brand_color || "#66683F" }}
                               >
                                 <ArticleThumb url={article.image_url} className="h-12 w-full" />
@@ -332,6 +334,7 @@ export default function ArticleCalendar({ client }: { client: ArticleClient }) {
                                       {article.scheduled_time ? `${article.scheduled_time.slice(0, 5)} · ` : ""}
                                       {articleKind(article)}
                                     </span>
+                                    {overdue && <OverdueBadge />}
                                     <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${meta.dot}`} title={meta.label} />
                                   </div>
                                   <p className="line-clamp-2 text-[10px] font-medium leading-snug text-slate-900">{article.title || "Untitled"}</p>
@@ -410,11 +413,17 @@ export default function ArticleCalendar({ client }: { client: ArticleClient }) {
 function ArticleRow({ article, writer, onOpen }: { article: Article; writer?: string; onOpen: () => void }) {
   const faqCount = (article.faqs ?? []).length;
   const hasArabic = Boolean(article.title_ar || article.content_ar);
+  const overdue = isOverdue(article.scheduled_date, article.status === "live");
   return (
-    <button type="button" onClick={onOpen} className="flex w-full overflow-hidden rounded-2xl border border-slate-200 bg-white text-left transition-shadow hover:shadow-lg">
+    <button
+      type="button"
+      onClick={onOpen}
+      className={`flex w-full overflow-hidden rounded-2xl border text-left transition-shadow hover:shadow-lg ${overdue ? OVERDUE_CARD : "border-slate-200 bg-white"}`}
+    >
       <ArticleThumb url={article.image_url} className="h-24 w-36 shrink-0" />
       <div className="min-w-0 flex-1 p-4">
         <div className="mb-1.5 flex flex-wrap items-center gap-2">
+          {overdue && <OverdueBadge size="md" />}
           <StatusChip status={article.status} />
           <span className="text-xs font-medium text-slate-500">{articleKind(article, false)}</span>
         </div>

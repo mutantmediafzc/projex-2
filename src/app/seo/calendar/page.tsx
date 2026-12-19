@@ -5,6 +5,7 @@ import Link from "next/link";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
 import FilterPopover from "@/components/FilterPopover";
+import OverdueBadge, { OVERDUE_CARD, isOverdue } from "@/components/OverdueBadge";
 import ArticleModal, { type ArticleClient } from "@/components/seo/ArticleModal";
 import { ArticleThumb, StatusChip } from "@/app/seo/[id]/ArticleCalendar";
 import {
@@ -311,18 +312,20 @@ export default function SeoAllClientsCalendar() {
                           {(open ? items : items.slice(0, 3)).map((article) => {
                             const client = clientById.get(article.project_id);
                             const meta = statusMeta(article.status);
+                            const overdue = isOverdue(article.scheduled_date, article.status === "live");
                             return (
                               <button
                                 key={article.id}
                                 type="button"
                                 onClick={() => setEditing(article)}
                                 title={`${client?.name} · ${article.title || "Untitled"} · ${meta.label}`}
-                                className="block w-full overflow-hidden rounded-lg border border-slate-200 bg-white text-left transition-all hover:shadow-md"
+                                className={`block w-full overflow-hidden rounded-lg border text-left transition-all hover:shadow-md ${overdue ? OVERDUE_CARD : "border-slate-200 bg-white"}`}
                                 style={{ borderLeftWidth: 3, borderLeftColor: client?.brand_color || "#66683F" }}
                               >
                                 <div className="px-1.5 py-1">
                                   <div className="mb-0.5 flex items-center gap-1">
                                     <span className="flex-1 truncate text-[9px] font-semibold text-slate-700">{client?.name}</span>
+                                    {overdue && <OverdueBadge />}
                                     <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${meta.dot}`} title={meta.label} />
                                   </div>
                                   <p className="line-clamp-2 text-[10px] font-medium leading-snug text-slate-900">{article.title || "Untitled"}</p>
@@ -364,17 +367,19 @@ export default function SeoAllClientsCalendar() {
         <div className="space-y-3">
           {filtered.map((article) => {
             const client = clientById.get(article.project_id);
+            const overdue = isOverdue(article.scheduled_date, article.status === "live");
             return (
               <button
                 key={article.id}
                 type="button"
                 onClick={() => setEditing(article)}
-                className="flex w-full overflow-hidden rounded-2xl border border-slate-200 bg-white text-left transition-shadow hover:shadow-lg"
+                className={`flex w-full overflow-hidden rounded-2xl border text-left transition-shadow hover:shadow-lg ${overdue ? OVERDUE_CARD : "border-slate-200 bg-white"}`}
                 style={{ borderLeftWidth: 4, borderLeftColor: client?.brand_color || "#66683F" }}
               >
                 <ArticleThumb url={article.image_url} className="h-24 w-36 shrink-0" />
                 <div className="min-w-0 flex-1 p-4">
                   <div className="mb-1.5 flex flex-wrap items-center gap-2">
+                    {overdue && <OverdueBadge size="md" />}
                     <span className="text-xs font-semibold text-slate-900">{client?.name}</span>
                     <StatusChip status={article.status} />
                     <span className="text-xs text-slate-500">{articleKind(article, false)}</span>

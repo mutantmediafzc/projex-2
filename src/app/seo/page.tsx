@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
@@ -26,11 +26,6 @@ type SocialProject = {
   _articleCount?: number;
 };
 
-type Company = {
-  id: string;
-  name: string;
-  logo_url: string | null;
-};
 
 type StatusKey = "active" | "paused" | "completed" | "all";
 
@@ -69,6 +64,11 @@ function formatDay(value: string) {
   return new Date(`${value.slice(0, 10)}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 }
 
+/** The client name from Companies (not the legal name); falls back to the list's own name. */
+function clientName(project: SocialProject) {
+  return project.company?.name || project.name;
+}
+
 function ClientLogo({ project }: { project: SocialProject }) {
   const logo = project.logo_url || project.company?.logo_url;
   if (logo) {
@@ -78,7 +78,7 @@ function ClientLogo({ project }: { project: SocialProject }) {
       </span>
     );
   }
-  const initials = project.name
+  const initials = clientName(project)
     .split(/\s+/)
     .filter(Boolean)
     .slice(0, 2)
@@ -100,15 +100,12 @@ export default function SeoClientsPage() {
   const isAdmin = role === "admin" || role === "hr";
 
   const [projects, setProjects] = useState<SocialProject[]>([]);
-  const [companies, setCompanies] = useState<Company[]>([]);
   const [posts, setPosts] = useState<PostRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<StatusKey>("active");
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
-  const [showNewProjectModal, setShowNewProjectModal] = useState(false);
-  const [reloadKey, setReloadKey] = useState(0);
 
   const window_ = useMemo(() => timeWindow(), []);
 
@@ -116,7 +113,7 @@ export default function SeoClientsPage() {
     if (roleLoading) return;
     let active = true;
     async function load() {
-      const [projectsRes, companiesRes, postsRes] = await Promise.all([
+      const [projectsRes, postsRes] = await Promise.all([
         supabaseClient
           .from("social_projects")
           .select(
@@ -128,7 +125,6 @@ export default function SeoClientsPage() {
           )
           .eq("service", "seo")
           .order("name", { ascending: true }),
-        supabaseClient.from("companies").select("id, name, logo_url").order("name"),
         supabaseClient.from("website_blogs").select("project_id, scheduled_date, status"),
       ]);
       if (!active) return;
@@ -161,7 +157,6 @@ export default function SeoClientsPage() {
           })) as SocialProject[],
         );
       }
-      setCompanies((companiesRes.data ?? []) as Company[]);
       setPosts((postsRes.data ?? []) as PostRow[]);
       setLoading(false);
     }
@@ -169,7 +164,7 @@ export default function SeoClientsPage() {
     return () => {
       active = false;
     };
-  }, [roleLoading, userId, isAdmin, reloadKey]);
+  }, [roleLoading, userId, isAdmin]);
 
   const stats = useMemo(() => {
     const byProject: Record<string, ClientStats> = {};
@@ -206,7 +201,7 @@ export default function SeoClientsPage() {
     () =>
       searched
         .filter((project) => status === "all" || (project.status || "active") === status)
-        .sort((a, b) => (sortDirection === "asc" ? a.name.localeCompare(b.name) : b.name.localeCompare(a.name))),
+        .sort((a, b) => (sortDirection === "asc" ? clientName(a).localeCompare(clientName(b)) : clientName(b).localeCompare(clientName(a)))),
     [searched, status, sortDirection],
   );
 
@@ -232,13 +227,6 @@ export default function SeoClientsPage() {
           <span className="text-lg text-slate-400">{loading ? "" : counts.active}</span>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setShowNewProjectModal(true)}
-            className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50"
-          >
-            Add a client
-          </button>
           <Link
             href="/seo/calendar"
             className="inline-flex items-center gap-2 rounded-full bg-brand-brown px-4 py-2 text-sm font-semibold text-white hover:opacity-90"
@@ -337,9 +325,8 @@ export default function SeoClientsPage() {
                               onClick={(event) => event.stopPropagation()}
                               className="block truncate font-medium text-slate-900 hover:underline"
                             >
-                              {project.name}
+                              {clientName(project)}
                             </Link>
-                            <span className="block truncate text-xs text-slate-500">{project.company?.name || "No company linked"}</span>
                           </div>
                         </div>
                       </td>
@@ -396,178 +383,6 @@ export default function SeoClientsPage() {
         </div>
       </div>
 
-      {showNewProjectModal && (
-        <NewProjectModal
-          companies={companies}
-          onClose={() => setShowNewProjectModal(false)}
-          onCreated={() => {
-            setShowNewProjectModal(false);
-            setReloadKey((key) => key + 1);
-          }}
-        />
-      )}
-    </div>
-  );
-}
-
-function NewProjectModal({
-  companies,
-  onClose,
-  onCreated,
-}: {
-  companies: Company[];
-  onClose: () => void;
-  onCreated: () => void;
-}) {
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
-  const [companyId, setCompanyId] = useState("");
-  const [brandColor, setBrandColor] = useState("#66683F");
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault();
-    if (!name.trim() || !companyId) {
-      setError("Choose a company and give the client a name");
-      return;
-    }
-
-    setSaving(true);
-    setError(null);
-
-    try {
-      const { error: insertError } = await supabaseClient
-        .from("social_projects")
-        .insert({
-          name: name.trim(),
-          description: description.trim() || null,
-          company_id: companyId,
-          brand_color: brandColor,
-          platforms: [],
-          service: "seo",
-          status: "active",
-        });
-
-      if (insertError) {
-        setError(insertError.message);
-      } else {
-        onCreated();
-      }
-    } catch {
-      setError("Failed to create project");
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  const field = "h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none";
-  const label = "mb-1.5 block text-xs font-medium text-slate-600";
-  const company = companies.find((item) => item.id === companyId);
-  const swatches = ["#66683F", "#3B2A20", "#B8893C", "#C0583A", "#2563EB", "#0F766E", "#DB2777", "#111827"];
-
-  return (
-    <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/40 p-4" onClick={(event) => event.target === event.currentTarget && onClose()}>
-      <form onSubmit={handleSubmit} className="flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
-        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-slate-200 px-6 py-4">
-          <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-sm font-bold text-white" style={{ backgroundColor: brandColor }}>
-              {(company?.name || name || "+").trim().charAt(0).toUpperCase()}
-            </span>
-            <div>
-              <h2 className="text-lg font-semibold text-slate-900">Add an SEO &amp; GEO client</h2>
-              <p className="text-xs text-slate-500">They will appear in the Active list with their own articles calendar.</p>
-            </div>
-          </div>
-          <button type="button" onClick={onClose} aria-label="Close" className="rounded-lg p-2 text-xl leading-none text-slate-500 hover:bg-slate-100">
-            ×
-          </button>
-        </div>
-
-        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5">
-          {error && <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</div>}
-
-          <section className="space-y-3">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-900">Client</p>
-            <div>
-              <label className={label}>
-                Company <span className="text-rose-500">*</span>
-              </label>
-              <select
-                value={companyId}
-                onChange={(e) => {
-                  const id = e.target.value;
-                  setCompanyId(id);
-                  const picked = companies.find((item) => item.id === id);
-                  if (picked && !name.trim()) setName(picked.name);
-                }}
-                className={field}
-                required
-              >
-                <option value="">Choose a company</option>
-                {companies.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className={label}>
-                Name on the list <span className="text-rose-500">*</span>
-              </label>
-              <input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="Usually the brand name" className={field} required />
-            </div>
-            <div>
-              <label className={label}>Notes</label>
-              <textarea
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="Scope, articles per month, anything the team should know"
-                rows={3}
-                className="w-full resize-none rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none"
-              />
-            </div>
-          </section>
-
-          <section className="space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-900">Calendar colour</p>
-            <div className="flex flex-wrap items-center gap-2">
-              {swatches.map((colour) => (
-                <button
-                  key={colour}
-                  type="button"
-                  onClick={() => setBrandColor(colour)}
-                  aria-label={`Use ${colour}`}
-                  className={`h-8 w-8 rounded-full border-2 ${brandColor.toLowerCase() === colour.toLowerCase() ? "border-slate-900 ring-2 ring-white ring-inset" : "border-transparent"}`}
-                  style={{ backgroundColor: colour }}
-                />
-              ))}
-              <label className="flex h-8 items-center gap-2 rounded-full border border-slate-300 pl-1 pr-3 text-xs text-slate-600">
-                <input type="color" value={brandColor} onChange={(e) => setBrandColor(e.target.value)} className="h-6 w-6 cursor-pointer rounded-full border-0 bg-transparent p-0" />
-                <input
-                  type="text"
-                  value={brandColor}
-                  onChange={(e) => setBrandColor(e.target.value)}
-                  aria-label="Hex colour"
-                  className="w-16 bg-transparent font-mono uppercase text-slate-900 focus:outline-none"
-                />
-              </label>
-            </div>
-            <p className="text-xs text-slate-500">Used to tell this client apart on the All clients calendar.</p>
-          </section>
-
-        </div>
-
-        <div className="flex shrink-0 items-center justify-end gap-2 border-t border-slate-200 px-6 py-3">
-          <button type="button" onClick={onClose} className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50">
-            Cancel
-          </button>
-          <button type="submit" disabled={saving} className="rounded-full bg-brand-brown px-5 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50">
-            {saving ? "Adding..." : "Add client"}
-          </button>
-        </div>
-      </form>
     </div>
   );
 }

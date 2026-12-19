@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { PROJECT_STATUSES, normaliseProjectStatus } from "@/lib/projectStatus";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { supabaseClient } from "@/lib/supabaseClient";
@@ -55,17 +56,7 @@ function formatDate(value: string | null): string {
   return date.toLocaleDateString();
 }
 
-const STATUS_OPTIONS = [
-  "New Lead",
-  "Processed",
-  "Discovery",
-  "Proposal",
-  "Quotation",
-  "Invoice",
-  "Project Ongoing",
-  "Project Delivered",
-  "Project Lost",
-];
+const STATUS_OPTIONS = PROJECT_STATUSES;
 
 export default function ProjectDetailsCard({
   project,
@@ -89,7 +80,7 @@ export default function ProjectDetailsCard({
   // Form state
   const [name, setName] = useState(project.name);
   const [description, setDescription] = useState(project.description || "");
-  const [status, setStatus] = useState(project.status || "");
+  const [status, setStatus] = useState<string>(normaliseProjectStatus(project.status) ?? "");
   const [pipeline, setPipeline] = useState(project.pipeline || "");
   const [projectType, setProjectType] = useState(project.project_type || "");
   const [value, setValue] = useState(project.value?.toString() || "");
@@ -168,12 +159,7 @@ export default function ProjectDetailsCard({
 
   const isArchived = project.is_archived ?? false;
 
-  const statusDisplay = (() => {
-    if (project.status === "Processed" && project.processed_outcome) {
-      return `Processed (${project.processed_outcome})`;
-    }
-    return project.status;
-  })();
+  const statusDisplay = normaliseProjectStatus(project.status) ?? project.status;
 
   async function handleSave() {
     if (!name.trim()) {
@@ -207,8 +193,8 @@ export default function ProjectDetailsCard({
 
       // Auto-sync: Update linked social calendar status based on project status
       if (project.social_calendar_id) {
-        const lostStatuses = ["Project Lost"];
-        const activeStatuses = ["Project Ongoing", "Project Delivered", "Invoice", "Quotation", "Proposal", "Discovery", "Processed", "New Lead"];
+        const lostStatuses = ["Cancelled"];
+        const activeStatuses = ["New", "Ongoing", "Completed"];
         
         if (lostStatuses.includes(status)) {
           // Project is lost → mark social calendar as completed
@@ -269,7 +255,7 @@ export default function ProjectDetailsCard({
   function handleCancel() {
     setName(project.name);
     setDescription(project.description || "");
-    setStatus(project.status || "");
+    setStatus(normaliseProjectStatus(project.status) ?? "");
     setPipeline(project.pipeline || "");
     setProjectType(project.project_type || "");
     setValue(project.value?.toString() || "");

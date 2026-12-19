@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { supabaseClient } from "@/lib/supabaseClient";
 import MergeProjectsModal from "@/components/MergeProjectsModal";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
+import { PROJECT_STATUSES, DEFAULT_PROJECT_STATUS, normaliseProjectStatus, projectStatusPill } from "@/lib/projectStatus";
 
 type Project = {
   id: string;
@@ -62,18 +63,15 @@ const INDUSTRY_COLORS: Record<string, string> = {
   "Real Estate": "from-lime-500 to-green-500",
 };
 
-type ViewKey = "all" | "ongoing" | "delivered" | "pipeline" | "archived";
+type ViewKey = "all" | "new" | "ongoing" | "completed" | "cancelled" | "archived";
 type SortKey = "name" | "type" | "status" | "tasks" | "due" | "created";
-
-const ONGOING_STATUSES = ["Project Ongoing", "Project Started"];
-const PIPELINE_STATUSES = ["New Lead", "Processed", "Discovery", "Proposal", "Quotation", "Invoice"];
-const STATUS_ORDER = [...PIPELINE_STATUSES, "Project Started", "Project Ongoing", "Project Delivered", "Project Lost"];
 
 const VIEWS: { key: ViewKey; label: string }[] = [
   { key: "all", label: "All projects" },
+  { key: "new", label: "New" },
   { key: "ongoing", label: "Ongoing" },
-  { key: "pipeline", label: "Leads & proposals" },
-  { key: "delivered", label: "Delivered" },
+  { key: "completed", label: "Completed" },
+  { key: "cancelled", label: "Cancelled" },
   { key: "archived", label: "Archived" },
 ];
 
@@ -100,26 +98,11 @@ function typeLabel(value: string | null) {
   return PROJECT_TYPE_OPTIONS.find((option) => option.value === value)?.label ?? value.replace(/_/g, " ");
 }
 
-function statusPill(status: string | null) {
-  if (!status) return "bg-slate-100 text-slate-500 ring-slate-200";
-  if (ONGOING_STATUSES.includes(status)) return "bg-amber-50 text-amber-800 ring-amber-200";
-  if (status === "Project Delivered") return "bg-green-50 text-green-700 ring-green-200";
-  if (status === "Project Lost") return "bg-rose-50 text-rose-700 ring-rose-200";
-  return "bg-blue-50 text-blue-700 ring-blue-200";
-}
-
-function statusLabel(status: string | null) {
-  if (!status) return "No status";
-  return status.replace(/^Project /, "");
-}
-
 function matchesView(project: Project, view: ViewKey) {
   if (view === "archived") return project.is_archived;
   if (project.is_archived) return false;
-  if (view === "ongoing") return ONGOING_STATUSES.includes(project.status ?? "");
-  if (view === "pipeline") return PIPELINE_STATUSES.includes(project.status ?? "");
-  if (view === "delivered") return project.status === "Project Delivered";
-  return true;
+  if (view === "all") return true;
+  return normaliseProjectStatus(project.status)?.toLowerCase() === view;
 }
 
 function dayKey(value: string | null): number | null {
@@ -239,16 +222,11 @@ export default function ProjectsPage() {
     return PROJECT_TYPE_OPTIONS.filter((option) => present.has(option.value));
   }, [projects]);
 
-  const statusOptions = useMemo(() => {
-    const present = new Set(projects.map((project) => project.status).filter(Boolean) as string[]);
-    return [...STATUS_ORDER.filter((status) => present.has(status)), ...[...present].filter((status) => !STATUS_ORDER.includes(status)).sort()];
-  }, [projects]);
-
   const baseFiltered = useMemo(() => {
     const term = search.trim().toLowerCase();
     return projects.filter((project) => {
       if (typeFilter === "__none" ? project.project_type : typeFilter && project.project_type !== typeFilter) return false;
-      if (statusFilter && project.status !== statusFilter) return false;
+      if (statusFilter && normaliseProjectStatus(project.status) !== statusFilter) return false;
       if (term) {
         const haystack = [project.name, project.company?.name, project.description].filter(Boolean).join(" ").toLowerCase();
         if (!haystack.includes(term)) return false;
@@ -269,8 +247,9 @@ export default function ProjectsPage() {
     const rows = baseFiltered.filter((project) => matchesView(project, view));
     const factor = sort.direction === "asc" ? 1 : -1;
     const statusRank = (status: string | null) => {
-      const index = STATUS_ORDER.indexOf(status ?? "");
-      return index === -1 ? STATUS_ORDER.length : index;
+      const normalised = normaliseProjectStatus(status);
+      const index = normalised ? PROJECT_STATUSES.indexOf(normalised) : -1;
+      return index === -1 ? PROJECT_STATUSES.length : index;
     };
     return [...rows].sort((a, b) => {
       let result = 0;
@@ -382,7 +361,7 @@ export default function ProjectsPage() {
             aria-label="Status"
           >
             <option value="">All statuses</option>
-            {statusOptions.map((status) => (
+            {PROJECT_STATUSES.map((status) => (
               <option key={status} value={status}>
                 {status}
               </option>
@@ -515,8 +494,8 @@ export default function ProjectsPage() {
                   const tasks = taskCounts[project.id];
                   const type = typeLabel(project.project_type);
                   const due = dayKey(project.due_date);
-                  const dueLate =
-                    due != null && due < today && !["Project Delivered", "Project Lost"].includes(project.status ?? "") && !project.is_archived;
+                  const status = normaliseProjectStatus(project.status);
+                  const dueLate = due != null && due < today && (status === "New" || status === "Ongoing") && !project.is_archived;
                   const isSelected = selected.has(project.id);
                   return (
                     <tr
@@ -564,8 +543,8 @@ export default function ProjectsPage() {
                         )}
                       </td>
                       <td className="border-b border-slate-100 px-4 py-2.5">
-                        <span className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${statusPill(project.status)}`}>
-                          {statusLabel(project.status)}
+                        <span className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${projectStatusPill(project.status)}`}>
+                          {status ?? "No status"}
                         </span>
                       </td>
                       <td className="whitespace-nowrap border-b border-slate-100 px-4 py-2.5 text-slate-700">
@@ -739,7 +718,7 @@ function NewProjectModal({
           company_id: selectedCompany.id,
           name,
           description: description || null,
-          status: status || "New Lead",
+          status: status || DEFAULT_PROJECT_STATUS,
           pipeline: pipeline || null,
           project_type: projectType,
           value,
@@ -1012,19 +991,14 @@ function NewProjectModal({
                   <select
                     id="status"
                     name="status"
-                    defaultValue="New Lead"
+                    defaultValue={DEFAULT_PROJECT_STATUS}
                     className="block w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-black shadow-sm transition-all focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
                   >
-                    <option value="New Lead">New Lead</option>
-                    <option value="Processed">Processed</option>
-                    <option value="Discovery">Discovery</option>
-                    <option value="Proposal">Proposal</option>
-                    <option value="Quotation">Quotation</option>
-                    <option value="Invoice">Invoice</option>
-                    <option value="Project Started">Project Started</option>
-                    <option value="Project Ongoing">Project Ongoing</option>
-                    <option value="Project Delivered">Project Delivered</option>
-                    <option value="Project Lost">Project Lost</option>
+                    {PROJECT_STATUSES.map((option) => (
+                      <option key={option} value={option}>
+                        {option}
+                      </option>
+                    ))}
                   </select>
                 </div>
 

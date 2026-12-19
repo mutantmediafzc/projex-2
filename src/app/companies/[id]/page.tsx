@@ -1,5 +1,6 @@
 "use client";
 
+import { PROJECT_STATUSES, normaliseProjectStatus } from "@/lib/projectStatus";
 import { FormEvent, useEffect, useMemo, useState, useRef, useCallback } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -447,7 +448,7 @@ export default function CompanyDetailPage() {
 
   // Calculate stats
   const totalProjectsValue = projects.reduce((sum, p) => sum + (p.value || 0), 0);
-  const activeProjects = projects.filter(p => !["Project Lost"].includes(p.status || "")).length;
+  const activeProjects = projects.filter(p => normaliseProjectStatus(p.status) !== "Cancelled").length;
 
   return (
     <div className="space-y-6">
@@ -1632,16 +1633,10 @@ function ContactsDisplay({ contacts, onEdit }: { contacts: Contact[]; onEdit: (c
 
 // Status colors for project badges
 const STATUS_COLORS: Record<string, string> = {
-  "New Lead": "from-sky-500 to-cyan-500",
-  "Processed": "from-slate-500 to-gray-500",
-  "Discovery": "from-indigo-500 to-blue-500",
-  "Proposal": "from-violet-500 to-purple-500",
-  "Quotation": "from-amber-500 to-orange-500",
-  "Invoice": "from-emerald-500 to-teal-500",
-  "Project Started": "from-lime-500 to-green-500",
-  "Project Ongoing": "from-cyan-500 to-blue-500",
-  "Project Delivered": "from-emerald-500 to-green-500",
-  "Project Lost": "from-red-500 to-rose-500",
+  New: "from-blue-500 to-blue-400",
+  Ongoing: "from-amber-500 to-orange-400",
+  Completed: "from-green-600 to-green-500",
+  Cancelled: "from-red-500 to-rose-500",
 };
 
 // Beautiful Projects Display Component
@@ -1679,7 +1674,7 @@ function ProjectsDisplay({ projects, contactsById, company }: { projects: Projec
         const primaryContact = project.primary_contact_id
           ? contactsById.get(project.primary_contact_id) || null
           : null;
-        const statusColor = STATUS_COLORS[project.status || ""] || "from-slate-500 to-gray-500";
+        const statusColor = STATUS_COLORS[normaliseProjectStatus(project.status) ?? ""] || "from-slate-500 to-gray-500";
         
         return (
           <Link
@@ -1694,7 +1689,7 @@ function ProjectsDisplay({ projects, contactsById, company }: { projects: Projec
               {/* Status badge */}
               {project.status && (
                 <span className={`inline-flex rounded-full bg-gradient-to-r px-2.5 py-1 text-[10px] font-semibold text-white shadow-sm ${statusColor}`}>
-                  {project.status}
+                  {normaliseProjectStatus(project.status) ?? project.status}
                 </span>
               )}
               
@@ -2200,7 +2195,7 @@ function AddProjectModal({
 }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [statusValue, setStatusValue] = useState("");
+  const [statusValue, setStatusValue] = useState<string>("New");
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -2212,7 +2207,6 @@ function AddProjectModal({
     const status = (formData.get("status") as string | null)?.trim();
     const pipeline = (formData.get("pipeline") as string | null)?.trim();
     const projectType = (formData.get("project_type") as string | null)?.trim();
-    const processedOutcome = (formData.get("processed_outcome") as string | null)?.trim();
     const valueRaw = (formData.get("value") as string | null)?.trim();
     const startDate = (formData.get("start_date") as string | null)?.trim();
     const dueDate = (formData.get("due_date") as string | null)?.trim();
@@ -2248,7 +2242,7 @@ function AddProjectModal({
           name,
           description: description || null,
           status: status || null,
-          processed_outcome: status === "Processed" ? processedOutcome || null : null,
+          processed_outcome: null,
           pipeline: pipeline || null,
           project_type: projectType,
           value,
@@ -2392,35 +2386,14 @@ function AddProjectModal({
                 className="block w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-black shadow-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
               >
                 <option value="">Select status</option>
-                <option value="New Lead">New Lead</option>
-                <option value="Processed">Processed</option>
-                <option value="Discovery">Discovery</option>
-                <option value="Proposal">Proposal</option>
-                <option value="Quotation">Quotation</option>
-                <option value="Invoice">Invoice</option>
-                <option value="Project Started">Project Started</option>
-                <option value="Project Ongoing">Project Ongoing</option>
-                <option value="Project Delivered">Project Delivered</option>
-                <option value="Project Lost">Project Lost</option>
+                {PROJECT_STATUSES.map((option) => (
+                  <option key={option} value={option}>
+                    {option}
+                  </option>
+                ))}
               </select>
             </div>
             
-            {statusValue === "Processed" && (
-              <div className="space-y-1.5">
-                <label htmlFor="processed_outcome" className="block text-[11px] font-semibold text-slate-700 uppercase tracking-wide">
-                  Processed Outcome
-                </label>
-                <select
-                  id="processed_outcome"
-                  name="processed_outcome"
-                  className="block w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-black shadow-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-                >
-                  <option value="">Select outcome</option>
-                  <option value="Valid">Valid</option>
-                  <option value="Invalid">Invalid</option>
-                </select>
-              </div>
-            )}
             
             <div className="space-y-1.5">
               <label htmlFor="value" className="block text-[11px] font-semibold text-slate-700 uppercase tracking-wide">

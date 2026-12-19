@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { normaliseProjectStatus } from "@/lib/projectStatus";
 import { supabaseClient } from "@/lib/supabaseClient";
 import CollapseSidebarOnMount from "@/components/CollapseSidebarOnMount";
 import ProjectModeToggle from "./ProjectModeToggle";
@@ -191,12 +192,7 @@ export default async function ProjectPage({
 
   // Admin tabs are now handled by AdminTabsClient component
 
-  const statusDisplay = (() => {
-    if (project.status === "Processed" && project.processed_outcome) {
-      return `Processed (${project.processed_outcome})`;
-    }
-    return project.status;
-  })();
+  const statusDisplay = normaliseProjectStatus(project.status) ?? project.status;
 
   return (
     <div className="space-y-6">

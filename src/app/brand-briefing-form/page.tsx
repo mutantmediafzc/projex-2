@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { supabaseClient } from "@/lib/supabaseClient";
 
 type Submission = {
@@ -44,60 +45,52 @@ function renderValue(value: unknown) {
   return String(value);
 }
 
-function Section({
-  title,
-  data,
-}: {
-  title: string;
-  data: Record<string, unknown>;
-}) {
-  const entries = Object.entries(data || {});
-  if (entries.length === 0) return null;
+function FieldList({ entries }: { entries: { key: string; label: string; value: unknown }[] }) {
+  const shown = entries.filter((entry) => renderValue(entry.value) !== "—");
+  if (shown.length === 0) return <p className="text-sm text-slate-400">No answers.</p>;
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-4">
-      <h3 className="mb-3 text-sm font-semibold text-slate-900">{title}</h3>
-      <dl className="space-y-2.5">
-        {entries.map(([key, value]) => (
-          <div key={key}>
-            <dt className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-              {labelize(key)}
-            </dt>
-            <dd className="mt-0.5 whitespace-pre-wrap text-sm text-slate-700">
-              {renderValue(value)}
-            </dd>
-          </div>
-        ))}
-      </dl>
-    </section>
+    <dl className="space-y-3">
+      {shown.map((entry) => (
+        <div key={entry.key}>
+          <dt className="text-xs text-slate-500">{entry.label}</dt>
+          <dd className="mt-0.5 whitespace-pre-wrap break-words text-sm text-slate-900">{renderValue(entry.value)}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
-function QuestionAnswerSection({
-  title,
-  entries,
-}: {
-  title: string;
-  entries: QuestionAnswer[];
-}) {
-  if (entries.length === 0) return null;
+function fromRecord(data: Record<string, unknown> | null | undefined) {
+  return Object.entries(data || {}).map(([key, value]) => ({ key, label: labelize(key), value }));
+}
 
+function formatDate(value: string, withTime = false) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return withTime
+    ? date.toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })
+    : date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+}
+
+function initials(text: string) {
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-4">
-      <h3 className="mb-3 text-sm font-semibold text-slate-900">{title}</h3>
-      <dl className="space-y-2.5">
-        {entries.map((entry) => (
-          <div key={entry.id}>
-            <dt className="text-xs font-semibold text-slate-500">
-              {entry.question}
-            </dt>
-            <dd className="mt-0.5 whitespace-pre-wrap text-sm text-slate-700">
-              {renderValue(entry.answer)}
-            </dd>
-          </div>
-        ))}
-      </dl>
-    </section>
+    text
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((word) => word[0]?.toUpperCase())
+      .join("") || "?"
   );
+}
+
+const BRIEFING_FORM_URL = "https://www.mutant.ae/forms/brand-briefing-form";
+
+type ViewKey = "all" | "month";
+const MONTH_MS = 30 * 86_400_000;
+
+/** Timestamp 30 days ago (module helper keeps render pure). */
+function thirtyDaysAgo() {
+  return Date.now() - MONTH_MS;
 }
 
 export default function BrandBriefingFormPage() {
@@ -105,7 +98,10 @@ export default function BrandBriefingFormPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
+  const [view, setView] = useState<ViewKey>("all");
   const [selected, setSelected] = useState<Submission | null>(null);
+  const [showFormDetails, setShowFormDetails] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   const authFetch = useCallback(async (url: string) => {
     const { data } = await supabaseClient.auth.getSession();
@@ -115,215 +111,294 @@ export default function BrandBriefingFormPage() {
     });
   }, []);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError("");
-    try {
-      const response = await authFetch("/api/brand-briefing-form-fetch");
-      const payload = await response.json();
-      if (!response.ok) {
-        throw new Error(payload.error || "Unable to load submissions");
-      }
-      setSubmissions(payload.submissions || []);
-    } catch (reason) {
-      setError(
-        reason instanceof Error ? reason.message : "Unable to load submissions",
-      );
-    } finally {
-      setLoading(false);
-    }
+  useEffect(() => {
+    let active = true;
+    authFetch("/api/brand-briefing-form-fetch")
+      .then(async (response) => {
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error || "Unable to load submissions");
+        if (active) setSubmissions(payload.submissions || []);
+      })
+      .catch((reason) => {
+        if (active) setError(reason instanceof Error ? reason.message : "Unable to load submissions");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [authFetch]);
 
   useEffect(() => {
-    load();
-  }, [load]);
+    if (!selected) return;
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setSelected(null);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selected]);
 
-  const filtered = useMemo(() => {
+  const since = useMemo(() => thirtyDaysAgo(), []);
+
+  const searched = useMemo(() => {
     const query = search.trim().toLowerCase();
     if (!query) return submissions;
     return submissions.filter((submission) =>
-      [submission.company, submission.full_name, submission.email]
-        .filter(Boolean)
-        .some((field) => field!.toLowerCase().includes(query)),
+      [submission.company, submission.full_name, submission.email].filter(Boolean).some((field) => field!.toLowerCase().includes(query)),
     );
   }, [submissions, search]);
+
+  const counts = useMemo(
+    () => ({ all: searched.length, month: searched.filter((submission) => new Date(submission.created_at).getTime() >= since).length }),
+    [searched, since],
+  );
+
+  const visible = useMemo(
+    () => (view === "month" ? searched.filter((submission) => new Date(submission.created_at).getTime() >= since) : searched),
+    [searched, view, since],
+  );
 
   const selectedQuestionSections = useMemo(() => {
     const sections = new Map<string, { title: string; entries: QuestionAnswer[] }>();
     for (const entry of selected?.question_answers || []) {
       const current = sections.get(entry.sectionKey);
-      if (current) {
-        current.entries.push(entry);
-      } else {
-        sections.set(entry.sectionKey, {
-          title: entry.sectionTitle,
-          entries: [entry],
-        });
-      }
+      if (current) current.entries.push(entry);
+      else sections.set(entry.sectionKey, { title: entry.sectionTitle, entries: [entry] });
     }
     return Array.from(sections.values());
   }, [selected]);
 
-  return (
-    <main className="min-h-full bg-slate-50 px-5 py-6 sm:px-8">
-      <div className="mb-6 space-y-4">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-violet-600">
-              Brand Briefing Form
-            </p>
-            <h1 className="mt-1 text-2xl font-bold text-slate-900">
-              Submissions
-            </h1>
-            <p className="mt-1 text-sm text-slate-500">
-              Submissions received from the brand briefing form.
-            </p>
-          </div>
-          <div className="flex items-center gap-3">
-            <div className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm text-slate-600 shadow-sm">
-              <strong className="text-slate-900">{filtered.length}</strong>
-              {filtered.length !== submissions.length
-                ? ` of ${submissions.length}`
-                : ""}{" "}
-              submissions
-            </div>
-          </div>
-        </div>
+  const legacySections = selected
+    ? [
+        ["Brand brief", selected.brand_brief],
+        ["Objectives", selected.objectives],
+        ["Challenges", selected.challenges],
+        ["Current marketing activities", selected.current_marketing_activities],
+        ["Goals", selected.goals],
+        ["Service requirements", selected.service_requirements],
+      ].filter(([, data]) => Object.keys((data as Record<string, unknown>) || {}).length > 0) as [string, Record<string, unknown>][]
+    : [];
 
-        <input
-          type="text"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder="Search by company, name, or email..."
-          className="w-full max-w-md rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm shadow-sm focus:border-violet-400 focus:outline-none"
-        />
+  const phoneDigits = selected?.mobile_with_country_code?.replace(/\D/g, "") ?? "";
+  const th = "whitespace-nowrap border-b border-slate-200 px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-900";
+  const td = "border-b border-slate-100 px-4 py-2.5 text-slate-700";
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-baseline gap-3">
+          <h1 className="text-2xl font-semibold text-slate-900">Branding</h1>
+          <span className="text-lg text-slate-400">{loading ? "" : submissions.length}</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              void navigator.clipboard?.writeText(BRIEFING_FORM_URL).then(() => {
+                setCopied(true);
+                window.setTimeout(() => setCopied(false), 2000);
+              });
+            }}
+            className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50"
+          >
+            {copied ? "Link copied" : "Copy link"}
+          </button>
+          <a
+            href={BRIEFING_FORM_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-full bg-brand-brown px-4 py-2 text-sm font-semibold text-white hover:opacity-90"
+          >
+            Open the form
+            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+              <path d="M15 3h6v6" />
+              <path d="M10 14 21 3" />
+              <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+            </svg>
+          </a>
+        </div>
       </div>
 
-      {error && (
-        <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
-          {error}
-        </div>
-      )}
+      <div className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-slate-200">
+        {([
+          ["all", "All briefs"],
+          ["month", "Last 30 days"],
+        ] as const).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setView(key)}
+            className={`-mb-px shrink-0 border-b-2 px-3 py-2 text-sm font-medium ${
+              view === key ? "border-brand-olive text-brand-olive" : "border-transparent text-slate-500 hover:text-slate-800"
+            }`}
+          >
+            {label} <span className="text-slate-400">{loading ? "" : counts[key]}</span>
+          </button>
+        ))}
+      </div>
 
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <table className="w-full text-left text-sm">
-          <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
-            <tr>
-              <th className="px-4 py-3">Company</th>
-              <th className="px-4 py-3">Contact</th>
-              <th className="px-4 py-3">Email</th>
-              <th className="px-4 py-3">Mobile</th>
-              <th className="px-4 py-3">Submitted</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {loading && (
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-slate-500">Briefs submitted through the brand briefing form.</p>
+        <div className="relative">
+          <svg className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.35-4.35" />
+          </svg>
+          <input
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search briefs"
+            className="h-9 w-72 rounded-lg border border-slate-300 bg-white pl-9 pr-3 text-sm text-slate-900 placeholder-slate-400 focus:border-brand-olive focus:outline-none"
+          />
+        </div>
+      </div>
+
+      {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
+
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+        <div className="overflow-x-auto">
+          <table className="w-full border-separate border-spacing-0 text-sm">
+            <thead>
               <tr>
-                <td colSpan={5} className="px-4 py-6 text-center text-slate-400">
-                  Loading...
-                </td>
+                <th className={`${th} sticky left-0 z-10 min-w-[280px] border-r bg-white`}>Company</th>
+                <th className={th}>Email</th>
+                <th className={th}>Mobile</th>
+                <th className={th}>Submitted</th>
               </tr>
-            )}
-            {!loading && filtered.length === 0 && (
-              <tr>
-                <td colSpan={5} className="px-4 py-6 text-center text-slate-400">
-                  No submissions yet.
-                </td>
-              </tr>
-            )}
-            {!loading &&
-              filtered.map((submission) => (
-                <tr
-                  key={submission.id}
-                  onClick={() => setSelected(submission)}
-                  className="cursor-pointer hover:bg-slate-50"
-                >
-                  <td className="px-4 py-3 font-medium text-slate-900">
-                    {submission.company || "—"}
-                  </td>
-                  <td className="px-4 py-3 text-slate-700">
-                    {submission.full_name || "—"}
-                  </td>
-                  <td className="px-4 py-3 text-slate-700">
-                    {submission.email || "—"}
-                  </td>
-                  <td className="px-4 py-3 text-slate-700">
-                    {submission.mobile_with_country_code || "—"}
-                  </td>
-                  <td className="px-4 py-3 text-slate-500">
-                    {new Date(submission.created_at).toLocaleString()}
+            </thead>
+            <tbody>
+              {loading ? (
+                Array.from({ length: 5 }).map((_, index) => (
+                  <tr key={index}>
+                    <td colSpan={4} className="border-b border-slate-100 px-4 py-3">
+                      <div className="h-4 w-1/2 animate-pulse rounded bg-slate-100" />
+                    </td>
+                  </tr>
+                ))
+              ) : visible.length === 0 ? (
+                <tr>
+                  <td colSpan={4} className="px-4 py-12 text-center text-sm text-slate-500">
+                    No briefs here.
                   </td>
                 </tr>
-              ))}
-          </tbody>
-        </table>
+              ) : (
+                visible.map((submission) => (
+                  <tr
+                    key={submission.id}
+                    onClick={() => {
+                      setSelected(submission);
+                      setShowFormDetails(false);
+                    }}
+                    className="group cursor-pointer hover:bg-slate-50"
+                  >
+                    <td className="sticky left-0 z-10 border-b border-r border-slate-200 bg-white px-4 py-2.5 group-hover:bg-slate-50">
+                      <div className="flex items-center gap-3">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-olive-tint text-xs font-bold text-brand-brown">
+                          {initials(submission.company || submission.full_name || "?")}
+                        </span>
+                        <div className="min-w-0">
+                          <span className="block truncate font-medium text-slate-900">{submission.company || "No company given"}</span>
+                          <span className="block truncate text-xs text-slate-500">{submission.full_name || "No name"}</span>
+                        </div>
+                      </div>
+                    </td>
+                    <td className={`${td} max-w-[260px] truncate`}>{submission.email || <span className="text-slate-400">None</span>}</td>
+                    <td className={`${td} whitespace-nowrap`}>{submission.mobile_with_country_code || <span className="text-slate-400">None</span>}</td>
+                    <td className={`${td} whitespace-nowrap text-slate-500`}>{formatDate(submission.created_at)}</td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
 
-      {selected && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4"
-          onClick={() => setSelected(null)}
-        >
-          <div
-            className="max-h-[85vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="mb-4 flex items-start justify-between">
-              <div>
-                <h2 className="text-lg font-bold text-slate-900">
-                  {selected.company || selected.full_name || "Submission"}
-                </h2>
-                <p className="text-sm text-slate-500">
-                  Submitted {new Date(selected.created_at).toLocaleString()}
-                </p>
+      {selected &&
+        createPortal(
+          <div className="fixed inset-0 z-[99999] flex justify-end bg-black/30" onClick={(event) => event.target === event.currentTarget && setSelected(null)}>
+            <div className="flex h-full w-full max-w-xl flex-col bg-white shadow-2xl" role="dialog" aria-label="Brand brief">
+              <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-6 py-4">
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-olive-tint text-sm font-bold text-brand-brown">
+                    {initials(selected.company || selected.full_name || "?")}
+                  </span>
+                  <div className="min-w-0">
+                    <h2 className="truncate text-lg font-semibold text-slate-900">{selected.company || selected.full_name || "Brand brief"}</h2>
+                    <p className="text-xs text-slate-500">Submitted {formatDate(selected.created_at, true)}</p>
+                  </div>
+                </div>
+                <button type="button" onClick={() => setSelected(null)} className="rounded-lg p-2 text-xl leading-none text-slate-500 hover:bg-slate-100" aria-label="Close">
+                  ×
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setSelected(null)}
-                className="rounded-lg px-2 py-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
-              >
-                ✕
-              </button>
-            </div>
 
-            <div className="space-y-4">
-              <Section
-                title="Contact"
-                data={{
-                  fullName: selected.full_name,
-                  email: selected.email,
-                  mobile: selected.mobile_with_country_code,
-                }}
-              />
-              {selectedQuestionSections.length > 0 ? (
-                selectedQuestionSections.map((section) => (
-                  <QuestionAnswerSection
-                    key={section.title}
-                    title={section.title}
-                    entries={section.entries}
-                  />
-                ))
-              ) : (
-                <>
-                  <Section title="Brand Brief" data={selected.brand_brief} />
-                  <Section title="Objectives" data={selected.objectives} />
-                  <Section title="Challenges" data={selected.challenges} />
-                  <Section
-                    title="Current Marketing Activities"
-                    data={selected.current_marketing_activities}
-                  />
-                  <Section title="Goals" data={selected.goals} />
-                  <Section
-                    title="Service Requirements"
-                    data={selected.service_requirements}
-                  />
-                </>
-              )}
-              <Section title="Metadata" data={selected.metadata} />
+              <div className="flex-1 space-y-6 overflow-y-auto px-6 py-5">
+                <section className="rounded-xl border border-slate-200 p-4">
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-900">Contact</h3>
+                  <p className="mt-2 font-medium text-slate-900">{selected.full_name || "No name given"}</p>
+                  {selected.email && (
+                    <a href={`mailto:${selected.email}`} className="block truncate text-sm text-slate-600 hover:text-brand-olive hover:underline">
+                      {selected.email}
+                    </a>
+                  )}
+                  {selected.mobile_with_country_code && <p className="text-sm text-slate-600">{selected.mobile_with_country_code}</p>}
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {selected.email && (
+                      <a href={`mailto:${selected.email}`} className="rounded-full border border-slate-300 px-3 py-1 text-xs font-semibold text-slate-800 hover:bg-slate-50">
+                        Email
+                      </a>
+                    )}
+                    {phoneDigits && (
+                      <>
+                        <a href={`tel:+${phoneDigits}`} className="rounded-full border border-slate-300 px-3 py-1 text-xs font-semibold text-slate-800 hover:bg-slate-50">
+                          Call
+                        </a>
+                        <a
+                          href={`https://wa.me/${phoneDigits}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="rounded-full border border-slate-300 px-3 py-1 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+                        >
+                          WhatsApp
+                        </a>
+                      </>
+                    )}
+                  </div>
+                </section>
+
+                {selectedQuestionSections.length > 0
+                  ? selectedQuestionSections.map((section) => (
+                      <section key={section.title}>
+                        <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-900">{section.title}</h3>
+                        <FieldList entries={section.entries.map((entry) => ({ key: entry.id, label: entry.question, value: entry.answer }))} />
+                      </section>
+                    ))
+                  : legacySections.map(([title, data]) => (
+                      <section key={title}>
+                        <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-900">{title}</h3>
+                        <FieldList entries={fromRecord(data)} />
+                      </section>
+                    ))}
+
+                {Object.keys(selected.metadata || {}).length > 0 && (
+                  <section className="border-t border-slate-200 pt-4">
+                    <button type="button" onClick={() => setShowFormDetails((open) => !open)} className="text-sm font-semibold text-brand-olive hover:underline">
+                      {showFormDetails ? "Hide form details" : "Show form details"}
+                    </button>
+                    {showFormDetails && (
+                      <div className="mt-3">
+                        <FieldList entries={fromRecord(selected.metadata)} />
+                      </div>
+                    )}
+                  </section>
+                )}
+              </div>
             </div>
-          </div>
-        </div>
-      )}
-    </main>
+          </div>,
+          document.body,
+        )}
+    </div>
   );
 }

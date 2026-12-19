@@ -553,7 +553,7 @@ export default function SocialProjectPage({ params }: { params: Promise<{ id: st
         </div>
 
         {/* Tabs */}
-        <div className="mt-5 flex gap-1 overflow-x-auto border-b border-slate-200">
+        <div className="mt-5 flex gap-1 overflow-x-auto border-b border-slate-200 scrollbar-hide overflow-y-hidden">
           {TABS.map((tab) => {
             const isActive = activeTab === tab.id;
             return (

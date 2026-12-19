@@ -768,7 +768,7 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
         </div>
 
         {/* Owner tabs */}
-        <div className="flex gap-1 overflow-x-auto border-b border-slate-200">
+        <div className="flex gap-1 overflow-x-auto border-b border-slate-200 scrollbar-hide overflow-y-hidden">
           {[{ id: "all", label: "All deals", count: pipelineFilter === "all" ? leads.length : leads.filter((lead) => pipelineLabel(lead) === pipelineFilter).length }, ...ownerTabs].map((tab) => (
             <button
               key={tab.id}

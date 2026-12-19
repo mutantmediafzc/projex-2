@@ -220,7 +220,7 @@ export default function BrandBriefingFormPage() {
         </div>
       </div>
 
-      <div className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-slate-200">
+      <div className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-slate-200 scrollbar-hide">
         {([
           ["all", "All briefs"],
           ["month", "Last 30 days"],

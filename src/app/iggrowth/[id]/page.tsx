@@ -247,7 +247,7 @@ export default function IGAccountPage({ params }: { params: Promise<{ id: string
           </div>
 
           {/* Tabs */}
-          <div className="flex items-center gap-1 -mb-px overflow-x-auto">
+          <div className="flex items-center gap-1 -mb-px overflow-x-auto scrollbar-hide overflow-y-hidden">
             {TABS.map((tab) => (
               <button
                 key={tab.key}

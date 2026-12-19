@@ -460,7 +460,7 @@ export default function ProjectWorkspace({ project: initialProject, company, con
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-slate-200">
+      <div className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-slate-200 scrollbar-hide">
         {VIEWS.map(({ key, label }) => (
           <button
             key={key}

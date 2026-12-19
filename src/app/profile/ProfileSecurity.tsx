@@ -12,6 +12,27 @@ interface ProfileState {
 
 type ThemeMode = "light" | "dark" | "system";
 
+type DirectoryDetails = {
+  username: string | null;
+  designation: string | null;
+  mobile: string | null;
+  linkedin_url: string | null;
+};
+
+async function authHeaders(): Promise<Record<string, string>> {
+  const { data } = await supabaseClient.auth.getSession();
+  return { Authorization: `Bearer ${data.session?.access_token ?? ""}`, "Content-Type": "application/json" };
+}
+
+function DetailRow({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-4 rounded-lg bg-slate-50 p-3">
+      <span className="shrink-0 text-xs font-medium text-slate-500">{label}</span>
+      <span className="min-w-0 truncate text-right text-sm font-medium text-slate-900">{children}</span>
+    </div>
+  );
+}
+
 export default function ProfileSecurity() {
   const [profile, setProfile] = useState<ProfileState | null>(null);
   const [avatarUploading, setAvatarUploading] = useState(false);
@@ -38,6 +59,10 @@ export default function ProfileSecurity() {
   const [nameSaving, setNameSaving] = useState(false);
   const [nameError, setNameError] = useState<string | null>(null);
   const [nameSuccess, setNameSuccess] = useState<string | null>(null);
+  const [details, setDetails] = useState<DirectoryDetails | null>(null);
+  const [jobTitle, setJobTitle] = useState("");
+  const [mobile, setMobile] = useState("");
+  const [linkedin, setLinkedin] = useState("");
 
   // Load theme preference on mount
   useEffect(() => {
@@ -83,6 +108,13 @@ export default function ProfileSecurity() {
       setFirstName(fn);
       setLastName(ln);
       setProfile({ fullName, email: user.email ?? "", avatarUrl: (meta["avatar_url"] as string) || null });
+      const res = await fetch("/api/profile", { headers: await authHeaders() }).catch(() => null);
+      const json = res?.ok ? await res.json().catch(() => null) : null;
+      if (!isMounted || !json?.profile) return;
+      setDetails(json.profile);
+      setJobTitle(json.profile.designation ?? "");
+      setMobile(json.profile.mobile ?? "");
+      setLinkedin(json.profile.linkedin_url ?? "");
     }
     load();
     return () => { isMounted = false; };
@@ -293,7 +325,7 @@ export default function ProfileSecurity() {
         <div className="flex items-center justify-between">
           <div>
             <h3 className="text-sm font-semibold text-slate-900">Account Information</h3>
-            <p className="mt-1 text-xs text-slate-500">Update your name as it appears across the platform.</p>
+            <p className="mt-1 text-xs text-slate-500">How you appear across Cream and in the team Directory.</p>
           </div>
           {!editingName && (
             <button
@@ -330,6 +362,39 @@ export default function ProfileSecurity() {
                   />
                 </div>
               </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="block text-xs font-medium text-slate-700">Job title</label>
+                  <input
+                    type="text"
+                    value={jobTitle}
+                    onChange={(e) => setJobTitle(e.target.value)}
+                    className="mt-1 block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-black shadow-sm focus:border-violet-500 focus:ring-1 focus:ring-violet-500"
+                    placeholder="e.g. Account Manager"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700">Mobile number</label>
+                  <input
+                    type="tel"
+                    value={mobile}
+                    onChange={(e) => setMobile(e.target.value)}
+                    className="mt-1 block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-black shadow-sm focus:border-violet-500 focus:ring-1 focus:ring-violet-500"
+                    placeholder="+971 50 123 4567"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700">LinkedIn profile</label>
+                <input
+                  type="url"
+                  value={linkedin}
+                  onChange={(e) => setLinkedin(e.target.value)}
+                  className="mt-1 block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-black shadow-sm focus:border-violet-500 focus:ring-1 focus:ring-violet-500"
+                  placeholder="linkedin.com/in/your-name"
+                />
+              </div>
+              <p className="text-xs text-slate-500">Your username is made from your first and last name and updates when you change your name.</p>
               {nameError && <p className="text-xs text-red-600">{nameError}</p>}
               {nameSuccess && <p className="text-xs text-emerald-600">{nameSuccess}</p>}
               <div className="flex gap-2">
@@ -343,8 +408,17 @@ export default function ProfileSecurity() {
                       });
                       if (error) { setNameError(error.message); return; }
                       const newFullName = [firstName.trim(), lastName.trim()].filter(Boolean).join(" ");
+                      const res = await fetch("/api/profile", {
+                        method: "PATCH",
+                        headers: await authHeaders(),
+                        body: JSON.stringify({ full_name: newFullName, designation: jobTitle, mobile, linkedin_url: linkedin }),
+                      });
+                      const json = await res.json().catch(() => null);
+                      if (!res.ok || !json?.profile) { setNameError(json?.error || "Could not save your details."); return; }
+                      setDetails(json.profile);
+                      setLinkedin(json.profile.linkedin_url ?? "");
                       setProfile(p => p ? { ...p, fullName: newFullName } : p);
-                      setNameSuccess("Name updated successfully!");
+                      setNameSuccess("Your details are saved.");
                       setEditingName(false);
                     } catch { setNameError("Failed to update name."); }
                     finally { setNameSaving(false); }
@@ -352,7 +426,7 @@ export default function ProfileSecurity() {
                   disabled={nameSaving}
                   className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-violet-500 to-purple-500 px-4 py-2 text-sm font-medium text-white shadow-lg hover:from-violet-600 hover:to-purple-600 disabled:opacity-50"
                 >
-                  {nameSaving ? "Saving…" : "Save Name"}
+                  {nameSaving ? "Saving…" : "Save details"}
                 </button>
                 <button
                   onClick={() => { setEditingName(false); setNameError(null); setNameSuccess(null); }}
@@ -364,14 +438,16 @@ export default function ProfileSecurity() {
             </>
           ) : (
             <>
-              <div className="flex items-center justify-between rounded-lg bg-slate-50 p-3">
-                <span className="text-xs font-medium text-slate-500">Full Name</span>
-                <span className="text-sm font-medium text-slate-900">{profile.fullName}</span>
-              </div>
-              <div className="flex items-center justify-between rounded-lg bg-slate-50 p-3">
-                <span className="text-xs font-medium text-slate-500">Email</span>
-                <span className="text-sm font-medium text-slate-900">{profile.email}</span>
-              </div>
+              <DetailRow label="Username">{details?.username ? `@${details.username}` : <span className="text-slate-400">Not set</span>}</DetailRow>
+              <DetailRow label="Full Name">{profile.fullName}</DetailRow>
+              <DetailRow label="Job title">{details?.designation || <span className="text-slate-400">Not added</span>}</DetailRow>
+              <DetailRow label="Email">{profile.email}</DetailRow>
+              <DetailRow label="Mobile number">{details?.mobile || <span className="text-slate-400">Not added</span>}</DetailRow>
+              <DetailRow label="LinkedIn">
+                {details?.linkedin_url ? (
+                  <a href={details.linkedin_url} target="_blank" rel="noreferrer" className="text-brand-olive hover:underline">{details.linkedin_url.replace(/^https?:\/\/(www\.)?/, "")}</a>
+                ) : <span className="text-slate-400">Not added</span>}
+              </DetailRow>
               {nameSuccess && <p className="text-xs text-emerald-600">{nameSuccess}</p>}
             </>
           )}

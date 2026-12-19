@@ -163,8 +163,8 @@ export default function HeaderSearch() {
     <div ref={containerRef} className="relative w-full z-[100]">
       <form onSubmit={handleSubmit} className="relative w-full group">
         <div className="pointer-events-none absolute inset-0 rounded-full bg-brand-gold/30 opacity-0 blur-sm transition duration-300 group-hover:opacity-100" />
-        <div className="relative flex items-center gap-2 rounded-full border border-slate-200/80 bg-white/90 px-3 py-1.5 text-[11px] text-slate-600 shadow-[0_10px_30px_rgba(15,23,42,0.12)] backdrop-blur">
-          <div className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-gold text-[10px] text-white shadow-sm">
+        <div className="relative flex h-9 sm:h-10 items-center gap-2 rounded-full border border-slate-200/80 bg-white/90 pl-2 pr-1.5 text-[12px] text-slate-600 shadow-[0_10px_30px_rgba(15,23,42,0.12)] backdrop-blur">
+          <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-gold text-[10px] text-white shadow-sm">
             {loading ? (
               <div className="h-3 w-3 animate-spin rounded-full border-2 border-white/30 border-t-white" />
             ) : (
@@ -179,12 +179,12 @@ export default function HeaderSearch() {
             value={value}
             onChange={(e) => setValue(e.target.value)}
             onFocus={() => results.length > 0 && setShowDropdown(true)}
-            placeholder="Search companies, contacts, projects..."
-            className="w-full border-0 bg-transparent text-[11px] text-slate-800 placeholder:text-slate-400 focus:outline-none"
+            placeholder="Search people, companies, projects and invoices..."
+            className="w-full border-0 bg-transparent text-[13px] text-slate-800 placeholder:text-slate-400 focus:outline-none"
           />
           <button
             type="submit"
-            className="hidden sm:inline-flex items-center rounded-full bg-brand-brown px-3 py-1 text-[10px] font-semibold text-white shadow-sm hover:opacity-90"
+            className="hidden sm:inline-flex h-7 items-center rounded-full bg-brand-brown px-3.5 text-[11px] font-semibold text-white shadow-sm hover:opacity-90"
           >
             Search
           </button>

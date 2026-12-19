@@ -107,7 +107,7 @@ export default function UserStatusDropdown({ onStatusChange }: Props) {
     <div ref={dropdownRef} className="relative">
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-medium transition-all hover:shadow-sm ${currentConfig.bg} ${currentConfig.color}`}
+        className={`inline-flex h-9 sm:h-10 items-center gap-1.5 rounded-xl px-3 text-[12px] font-medium transition-all hover:shadow-sm ${currentConfig.bg} ${currentConfig.color}`}
       >
         <span>{currentConfig.icon}</span>
         <span className="hidden sm:inline">{currentConfig.label}</span>

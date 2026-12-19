@@ -7,7 +7,7 @@ type Person = {
   id: string;
   username: string | null;
   full_name: string | null;
-  designation: string | null;
+  job_title: string | null;
   email: string | null;
   mobile: string | null;
   linkedin_url: string | null;
@@ -97,7 +97,7 @@ export default function DirectoryPage() {
     const q = search.trim().toLowerCase();
     if (!q) return people;
     return people.filter((p) =>
-      [p.full_name, p.username, p.designation, p.email, p.mobile].some((v) => v?.toLowerCase().includes(q)),
+      [p.full_name, p.username, p.job_title, p.email, p.mobile].some((v) => v?.toLowerCase().includes(q)),
     );
   }, [people, search]);
 
@@ -152,7 +152,7 @@ export default function DirectoryPage() {
                         </div>
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-slate-700">{p.designation || <Missing />}</td>
+                    <td className="px-4 py-3 text-slate-700">{p.job_title || <Missing />}</td>
                     <td className="px-4 py-3">
                       {p.email ? (
                         <span className="flex items-center gap-3">
@@ -178,7 +178,7 @@ export default function DirectoryPage() {
                   <div className="min-w-0">
                     <p className="truncate font-medium text-slate-900">{p.full_name || "Unnamed"}</p>
                     <p className="truncate text-xs text-slate-500">
-                      {[p.username ? `@${p.username}` : null, p.designation].filter(Boolean).join(" · ")}
+                      {[p.username ? `@${p.username}` : null, p.job_title].filter(Boolean).join(" · ")}
                     </p>
                   </div>
                 </div>

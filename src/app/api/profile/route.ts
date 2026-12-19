@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { requestUser } from "@/lib/requestUser";
 
-const FIELDS = "username, full_name, designation, email, mobile, linkedin_url";
+const FIELDS = "username, full_name, job_title, email, mobile, linkedin_url";
 
 /** The signed-in user's own directory details. */
 export async function GET(request: NextRequest) {
@@ -29,8 +29,8 @@ export async function PATCH(request: NextRequest) {
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
   const update: Record<string, string | null> = {};
 
-  const designation = clean(body.designation, 120);
-  if (designation !== undefined) update.designation = designation;
+  const jobTitle = clean(body.job_title, 120);
+  if (jobTitle !== undefined) update.job_title = jobTitle;
 
   const mobile = clean(body.mobile, 40);
   if (mobile !== undefined) {

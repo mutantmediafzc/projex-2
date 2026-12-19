@@ -6,15 +6,12 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { supabaseClient } from "@/lib/supabaseClient";
 import ContentCalendar from "./ContentCalendar";
-import ArticlePlanner from "./ArticlePlanner";
 import AnalyticsKPIs from "./AnalyticsKPIs";
 import ClientAccess from "./ClientAccess";
 import QuarterlyReports from "./QuarterlyReports";
-import SubscriptionsPanel from "./SubscriptionsPanel";
 import StrategyLinkManager from "./StrategyLinkManager";
 import TeamAssignments from "./TeamAssignments";
 import BlogsArticles from "./BlogsArticles";
-import SubscriptionsTab from "./SubscriptionsTab";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
 
 type SocialProject = {
@@ -42,9 +39,8 @@ const TABS = [
   { id: "calendar", label: "Social Media & Ads", icon: CalendarIcon },
   { id: "articles", label: "Blogs & Articles", icon: ArticleIcon },
   { id: "analytics", label: "Strategies & KPIs", icon: ChartIcon },
-  { id: "subscriptions", label: "Subscriptions", icon: SubscriptionIcon },
   { id: "quarterly", label: "Reports", icon: ReportIcon },
-  { id: "client", label: "Share Access", icon: LinkIcon },
+  { id: "client", label: "Share Calendar", icon: LinkIcon },
 ];
 
 function CalendarIcon() {
@@ -111,14 +107,6 @@ function TeamIcon() {
   );
 }
 
-function SubscriptionIcon() {
-  return (
-    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="2" y="5" width="20" height="14" rx="2" />
-      <line x1="2" y1="10" x2="22" y2="10" />
-    </svg>
-  );
-}
 
 const PLATFORM_ICONS: Record<string, { icon: React.ReactNode; color: string; bg: string }> = {
   instagram: {
@@ -601,9 +589,6 @@ export default function SocialProjectPage({ params }: { params: Promise<{ id: st
             <AnalyticsKPIs projectId={project.id} platforms={project.platforms} />
             <StrategyLinkManager projectId={project.id} projectName={project.name} />
           </div>
-        )}
-        {activeTab === "subscriptions" && (
-          <SubscriptionsTab projectId={project.id} projectName={project.name} />
         )}
         {activeTab === "client" && (
           <ClientAccess projectId={project.id} projectName={project.name} />

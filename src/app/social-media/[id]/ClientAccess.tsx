@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 import { supabaseClient } from "@/lib/supabaseClient";
 
 type PublicLink = {
@@ -16,209 +16,193 @@ type Props = {
   projectName: string;
 };
 
+const DURATIONS = [
+  { days: 7, label: "7 days" },
+  { days: 30, label: "30 days" },
+  { days: 90, label: "90 days" },
+];
+
+function linkUrl(token: string) {
+  return `${window.location.origin}/social-media/view/${token}`;
+}
+
+function formatDate(value: string) {
+  return new Date(value).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+}
+
+/** Share Calendar: links that let a client see this calendar without logging in to Cream. */
 export default function ClientAccess({ projectId, projectName }: Props) {
   const [links, setLinks] = useState<PublicLink[]>([]);
   const [loading, setLoading] = useState(true);
-  const [generating, setGenerating] = useState(false);
+  const [days, setDays] = useState(30);
+  const [creating, setCreating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [nowMs] = useState(() => Date.now());
 
   useEffect(() => {
-    loadLinks();
+    let cancelled = false;
+    supabaseClient
+      .from("social_public_links")
+      .select("id, token, link_type, expires_at, created_at")
+      .eq("project_id", projectId)
+      .order("created_at", { ascending: false })
+      .then(({ data }) => {
+        if (cancelled) return;
+        setLinks((data as PublicLink[]) ?? []);
+        setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [projectId]);
 
-  async function loadLinks() {
-    setLoading(true);
-    const { data } = await supabaseClient
-      .from("social_public_links")
-      .select("*")
-      .eq("project_id", projectId)
-      .order("created_at", { ascending: false });
-    if (data) setLinks(data as PublicLink[]);
-    setLoading(false);
-  }
-
-  async function generateLink(type: "content_review" | "report", expiryDays: number) {
-    setGenerating(true);
-    const expiresAt = new Date();
-    expiresAt.setDate(expiresAt.getDate() + expiryDays);
-
-    const { data, error } = await supabaseClient
-      .from("social_public_links")
-      .insert({
-        project_id: projectId,
-        link_type: type,
-        expires_at: expiresAt.toISOString(),
-      })
-      .select()
-      .single();
-
-    if (!error && data) {
-      setLinks((prev) => [data as PublicLink, ...prev]);
+  async function copy(link: PublicLink) {
+    try {
+      await navigator.clipboard.writeText(linkUrl(link.token));
+      setCopiedId(link.id);
+      setTimeout(() => setCopiedId((current) => (current === link.id ? null : current)), 2000);
+    } catch {
+      setError("Couldn't copy. Open the link and copy it from the address bar.");
     }
-    setGenerating(false);
   }
 
-  async function deleteLink(id: string) {
-    if (!confirm("Delete this link? Clients with this link will no longer have access.")) return;
+  async function createLink() {
+    setError(null);
+    setCreating(true);
+    const expiresAt = new Date();
+    expiresAt.setDate(expiresAt.getDate() + days);
+    const { data, error: insertError } = await supabaseClient
+      .from("social_public_links")
+      .insert({ project_id: projectId, link_type: "content_review", expires_at: expiresAt.toISOString() })
+      .select("id, token, link_type, expires_at, created_at")
+      .single();
+    setCreating(false);
+    if (insertError || !data) {
+      setError("Couldn't create the link. Try again.");
+      return;
+    }
+    const link = data as PublicLink;
+    setLinks((prev) => [link, ...prev]);
+    void copy(link);
+  }
+
+  async function removeLink(id: string) {
     await supabaseClient.from("social_public_links").delete().eq("id", id);
-    setLinks((prev) => prev.filter((l) => l.id !== id));
+    setLinks((prev) => prev.filter((link) => link.id !== id));
+    setConfirmId(null);
   }
 
-  const copyLink = (link: PublicLink) => {
-    const url = `${window.location.origin}/social-media/view/${link.token}`;
-    navigator.clipboard.writeText(url);
-    setCopiedId(link.id);
-    setTimeout(() => setCopiedId(null), 2000);
-  };
-
-  const isExpired = (expiresAt: string | null) => {
-    if (!expiresAt) return false;
-    return new Date(expiresAt) < new Date();
-  };
+  const isExpired = (link: PublicLink) => Boolean(link.expires_at && new Date(link.expires_at).getTime() < nowMs);
+  const active = links.filter((link) => !isExpired(link));
+  const expired = links.filter(isExpired);
 
   return (
-    <div>
-      <div className="mb-6">
-        <h2 className="text-lg font-semibold text-slate-900">Client Access</h2>
-        <p className="text-sm text-slate-500">Generate secure magic links for client content review</p>
+    <div className="space-y-4">
+      <div>
+        <h2 className="text-xl font-semibold text-slate-900">Share calendar</h2>
+        <p className="text-sm text-slate-500">
+          Create a link {projectName ? `${projectName} can` : "the client can"} open without logging in. They see this calendar&apos;s posts month by month and can approve a post or ask for changes. Nothing
+          else in Cream is visible to them.
+        </p>
       </div>
 
-      {/* Generate Link Section */}
-      <div className="mb-8 rounded-2xl border border-slate-200 bg-white p-6">
-        <h3 className="mb-4 text-sm font-semibold text-slate-900">Generate New Link</h3>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="rounded-xl border border-slate-200 p-4">
-            <div className="mb-3 flex items-center gap-2">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-pink-100 to-fuchsia-100 text-pink-600">
-                <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <rect x="3" y="4" width="18" height="18" rx="2" />
-                  <path d="M16 2v4M8 2v4M3 10h18" />
-                </svg>
-              </div>
-              <div>
-                <h4 className="font-medium text-slate-900">Content Review</h4>
-                <p className="text-xs text-slate-500">View and approve scheduled content</p>
-              </div>
-            </div>
-            <div className="flex gap-2">
-              <button onClick={() => generateLink("content_review", 7)} disabled={generating}
-                className="flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50">7 days</button>
-              <button onClick={() => generateLink("content_review", 14)} disabled={generating}
-                className="flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50">14 days</button>
-              <button onClick={() => generateLink("content_review", 30)} disabled={generating}
-                className="flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50">30 days</button>
+      <section className="rounded-2xl border border-slate-200 bg-white p-5">
+        <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-900">New link</p>
+        <div className="flex flex-wrap items-end gap-3">
+          <div>
+            <p className="mb-1.5 text-xs font-medium text-slate-600">Works for</p>
+            <div className="flex overflow-hidden rounded-lg border border-slate-300">
+              {DURATIONS.map((option) => (
+                <button
+                  key={option.days}
+                  type="button"
+                  onClick={() => setDays(option.days)}
+                  aria-pressed={days === option.days}
+                  className={`h-10 px-4 text-sm font-medium ${days === option.days ? "bg-brand-olive text-white" : "bg-white text-slate-600 hover:bg-slate-50"}`}
+                >
+                  {option.label}
+                </button>
+              ))}
             </div>
           </div>
-
-          <div className="rounded-xl border border-slate-200 p-4">
-            <div className="mb-3 flex items-center gap-2">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-blue-100 to-indigo-100 text-blue-600">
-                <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M3 3v18h18" />
-                  <path d="M18 17V9" />
-                  <path d="M13 17V5" />
-                  <path d="M8 17v-3" />
-                </svg>
-              </div>
-              <div>
-                <h4 className="font-medium text-slate-900">Monthly Report</h4>
-                <p className="text-xs text-slate-500">View analytics and KPIs</p>
-              </div>
-            </div>
-            <div className="flex gap-2">
-              <button onClick={() => generateLink("report", 7)} disabled={generating}
-                className="flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50">7 days</button>
-              <button onClick={() => generateLink("report", 14)} disabled={generating}
-                className="flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50">14 days</button>
-              <button onClick={() => generateLink("report", 30)} disabled={generating}
-                className="flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50">30 days</button>
-            </div>
-          </div>
+          <button type="button" onClick={() => void createLink()} disabled={creating} className="h-10 rounded-full bg-brand-brown px-5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50">
+            {creating ? "Creating..." : "Create and copy link"}
+          </button>
         </div>
-      </div>
+        {error && <p className="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700">{error}</p>}
+      </section>
 
-      {/* Active Links */}
-      <div className="rounded-2xl border border-slate-200 bg-white">
-        <div className="border-b border-slate-100 px-6 py-4">
-          <h3 className="text-sm font-semibold text-slate-900">Active Links</h3>
+      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3">
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-900">Links</p>
+          <span className="text-xs text-slate-500">{active.length} working</span>
         </div>
-
         {loading ? (
-          <div className="flex items-center justify-center py-12">
-            <div className="h-8 w-8 animate-spin rounded-full border-4 border-pink-500 border-t-transparent" />
-          </div>
+          <p className="px-5 py-6 text-sm text-slate-500">Loading</p>
         ) : links.length === 0 ? (
-          <div className="p-8 text-center">
-            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-slate-100 text-slate-400">
-              <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
-                <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
-              </svg>
-            </div>
-            <p className="text-sm text-slate-500">No active links. Generate one above to share with clients.</p>
-          </div>
+          <p className="px-5 py-8 text-center text-sm text-slate-500">No links yet. Create one above and send it to the client.</p>
         ) : (
-          <div className="divide-y divide-slate-100">
-            {links.map((link) => {
-              const expired = isExpired(link.expires_at);
-              return (
-                <div key={link.id} className={`flex items-center gap-4 px-6 py-4 ${expired ? "opacity-50" : ""}`}>
-                  <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${link.link_type === "content_review" ? "bg-pink-100 text-pink-600" : "bg-blue-100 text-blue-600"}`}>
-                    {link.link_type === "content_review" ? (
-                      <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg>
-                    ) : (
-                      <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
-                    )}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-medium text-slate-900 capitalize">{link.link_type.replace("_", " ")}</span>
-                      {expired && <span className="rounded bg-red-100 px-1.5 py-0.5 text-xs font-medium text-red-600">Expired</span>}
-                    </div>
-                    <div className="flex items-center gap-3 text-xs text-slate-500">
-                      <span>Created {new Date(link.created_at).toLocaleDateString()}</span>
-                      {link.expires_at && <span>Expires {new Date(link.expires_at).toLocaleDateString()}</span>}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button onClick={() => copyLink(link)} disabled={expired}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50">
-                      {copiedId === link.id ? (
-                        <><svg className="h-3.5 w-3.5 text-emerald-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="20 6 9 17 4 12"/></svg>Copied!</>
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-slate-200 text-left text-xs font-semibold uppercase tracking-wide text-slate-900">
+                <th className="px-5 py-2.5">Link</th>
+                <th className="px-3 py-2.5">Created</th>
+                <th className="px-3 py-2.5">Works until</th>
+                <th className="px-3 py-2.5">Status</th>
+                <th className="px-5 py-2.5" />
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {[...active, ...expired].map((link) => {
+                const dead = isExpired(link);
+                return (
+                  <tr key={link.id} className={dead ? "text-slate-400" : "text-slate-900"}>
+                    <td className="max-w-[260px] px-5 py-3">
+                      <span className="block truncate font-mono text-xs">/social-media/view/{link.token.slice(0, 8)}…</span>
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-3">{formatDate(link.created_at)}</td>
+                    <td className="whitespace-nowrap px-3 py-3">{link.expires_at ? formatDate(link.expires_at) : "No end date"}</td>
+                    <td className="px-3 py-3">
+                      <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${dead ? "bg-slate-100 text-slate-500" : "bg-green-100 text-green-800"}`}>{dead ? "Expired" : "Working"}</span>
+                    </td>
+                    <td className="whitespace-nowrap px-5 py-3 text-right">
+                      {confirmId === link.id ? (
+                        <span className="inline-flex items-center gap-2 text-xs">
+                          <span className="text-rose-700">Stop this link?</span>
+                          <button type="button" onClick={() => void removeLink(link.id)} className="rounded-full bg-rose-600 px-3 py-1 font-semibold text-white hover:bg-rose-700">
+                            Delete
+                          </button>
+                          <button type="button" onClick={() => setConfirmId(null)} className="rounded-full border border-slate-300 px-3 py-1 font-semibold text-slate-700">
+                            Keep
+                          </button>
+                        </span>
                       ) : (
-                        <><svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>Copy Link</>
+                        <span className="inline-flex items-center gap-3 text-xs font-semibold">
+                          {!dead && (
+                            <>
+                              <button type="button" onClick={() => void copy(link)} className="text-brand-olive hover:underline">
+                                {copiedId === link.id ? "Copied" : "Copy"}
+                              </button>
+                              <a href={`/social-media/view/${link.token}`} target="_blank" rel="noopener noreferrer" className="text-brand-olive hover:underline">
+                                Open
+                              </a>
+                            </>
+                          )}
+                          <button type="button" onClick={() => setConfirmId(link.id)} className="text-slate-500 hover:text-rose-600">
+                            Delete
+                          </button>
+                        </span>
                       )}
-                    </button>
-                    <button onClick={() => deleteLink(link.id)}
-                      className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600">
-                      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         )}
-      </div>
-
-      {/* Info Box */}
-      <div className="mt-6 rounded-xl border border-amber-200 bg-amber-50 p-4">
-        <div className="flex gap-3">
-          <svg className="h-5 w-5 flex-shrink-0 text-amber-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <circle cx="12" cy="12" r="10" />
-            <path d="M12 16v-4M12 8h.01" />
-          </svg>
-          <div className="text-sm">
-            <p className="font-medium text-amber-800">How Magic Links Work</p>
-            <ul className="mt-1 space-y-1 text-amber-700">
-              <li>• Links provide read-only access without requiring login</li>
-              <li>• Clients can approve/reject content and leave comments</li>
-              <li>• Links automatically expire after the selected duration</li>
-              <li>• You can revoke access anytime by deleting the link</li>
-            </ul>
-          </div>
-        </div>
-      </div>
+      </section>
     </div>
   );
 }

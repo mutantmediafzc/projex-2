@@ -187,11 +187,12 @@ export default function AnalyticsKPIs({ projectId, platforms = [] }: { projectId
     <div>
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-lg font-semibold text-slate-900">Strategies & KPIs</h2>
+          <h2 className="text-xl font-semibold text-slate-900">Strategies & KPIs</h2>
+          <p className="text-sm text-slate-500">Monthly figures for this client, and the strategy documents you share with them.</p>
         </div>
         <div className="flex items-center gap-3">
           <button onClick={() => { setEditingKpi(null); setShowKpiModal(true); }}
-            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-pink-500 to-fuchsia-600 px-4 py-2 text-sm font-medium text-white shadow-lg shadow-pink-500/25 hover:shadow-xl">
+            className="inline-flex items-center gap-2 rounded-full bg-brand-brown px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50">
             <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 5v14M5 12h14" /></svg>
             Add KPI
           </button>
@@ -199,15 +200,12 @@ export default function AnalyticsKPIs({ projectId, platforms = [] }: { projectId
       </div>
 
       {loading ? (
-        <div className="flex items-center justify-center py-12"><div className="h-8 w-8 animate-spin rounded-full border-4 border-pink-500 border-t-transparent" /></div>
+        <div className="flex items-center justify-center py-12"><div className="h-8 w-8 animate-spin rounded-full border-4 border-brand-olive border-t-transparent" /></div>
       ) : (
         kpis.length === 0 ? (
-          <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center">
-            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-pink-100 to-fuchsia-100 text-pink-500">
-              <svg className="h-8 w-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
-            </div>
-            <h3 className="mb-1 text-lg font-semibold text-slate-900">No KPIs added yet</h3>
-            <p className="text-sm text-slate-500">Add KPI data linked to your strategies</p>
+          <div className="rounded-2xl border border-slate-200 bg-white px-5 py-8 text-center">
+            <p className="text-sm font-medium text-slate-900">No KPIs yet</p>
+            <p className="mt-1 text-sm text-slate-500">Use Add KPI to record a month&apos;s figures.</p>
           </div>
         ) : (
           <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
@@ -246,8 +244,8 @@ export default function AnalyticsKPIs({ projectId, platforms = [] }: { projectId
                       )}
                     </div>
                     <div className="col-span-2 text-center">
-                      <span className="inline-flex items-center gap-1 text-sm font-semibold text-pink-600">
-                        <span className="text-pink-400">📱</span> {totalSM}
+                      <span className="inline-flex items-center gap-1 text-sm font-semibold text-brand-olive">
+                        <span className="text-brand-olive">📱</span> {totalSM}
                       </span>
                     </div>
                     <div className="col-span-2 text-center">
@@ -302,32 +300,32 @@ export default function AnalyticsKPIs({ projectId, platforms = [] }: { projectId
                     <div className="px-4 pb-4 pt-2 bg-slate-50/50 border-t border-slate-100">
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                         {/* Social Media */}
-                        <div className="rounded-xl border border-pink-100 bg-white p-4">
-                          <h4 className="text-xs font-bold uppercase tracking-wider text-pink-600 mb-3">Social Media</h4>
+                        <div className="rounded-xl border border-slate-200 bg-white p-4">
+                          <h4 className="text-xs font-bold uppercase tracking-wider text-brand-olive mb-3">Social Media</h4>
                           <div className="grid grid-cols-2 gap-2 mb-3">
-                            <div className="rounded-lg bg-pink-50 p-2 text-center">
-                              <p className="text-[10px] text-pink-500">Reels</p>
-                              <p className="text-lg font-bold text-pink-700">{kpi.sm_reels}</p>
+                            <div className="rounded-lg bg-brand-cream p-2 text-center">
+                              <p className="text-[10px] text-brand-olive">Reels</p>
+                              <p className="text-lg font-bold text-brand-brown">{kpi.sm_reels}</p>
                             </div>
-                            <div className="rounded-lg bg-pink-50 p-2 text-center">
-                              <p className="text-[10px] text-pink-500">Long-Form</p>
-                              <p className="text-lg font-bold text-pink-700">{kpi.sm_long_form_video}</p>
+                            <div className="rounded-lg bg-brand-cream p-2 text-center">
+                              <p className="text-[10px] text-brand-olive">Long-Form</p>
+                              <p className="text-lg font-bold text-brand-brown">{kpi.sm_long_form_video}</p>
                             </div>
-                            <div className="rounded-lg bg-pink-50 p-2 text-center">
-                              <p className="text-[10px] text-pink-500">Static</p>
-                              <p className="text-lg font-bold text-pink-700">{kpi.sm_static_carousels}</p>
+                            <div className="rounded-lg bg-brand-cream p-2 text-center">
+                              <p className="text-[10px] text-brand-olive">Static</p>
+                              <p className="text-lg font-bold text-brand-brown">{kpi.sm_static_carousels}</p>
                             </div>
-                            <div className="rounded-lg bg-pink-50 p-2 text-center">
-                              <p className="text-[10px] text-pink-500">Stories</p>
-                              <p className="text-lg font-bold text-pink-700">{kpi.sm_stories}</p>
+                            <div className="rounded-lg bg-brand-cream p-2 text-center">
+                              <p className="text-[10px] text-brand-olive">Stories</p>
+                              <p className="text-lg font-bold text-brand-brown">{kpi.sm_stories}</p>
                             </div>
                           </div>
                           <div className="space-y-1 text-xs">
-                            <div className="flex justify-between"><span className="text-slate-500">Impressions:</span><span className="font-medium">{kpi.sm_impressions_kpi || "—"} <span className="text-pink-500">(Goal: {kpi.sm_impressions_goal?.toLocaleString()})</span></span></div>
-                            <div className="flex justify-between"><span className="text-slate-500">Reach:</span><span className="font-medium">{kpi.sm_reach_kpi || "—"} <span className="text-pink-500">(Goal: {kpi.sm_reach_goal?.toLocaleString()})</span></span></div>
-                            <div className="flex justify-between"><span className="text-slate-500">Engagement:</span><span className="font-medium">{kpi.sm_engagement_kpi || "—"} <span className="text-pink-500">(Goal: {kpi.sm_engagement_goal?.toLocaleString()})</span></span></div>
-                            <div className="flex justify-between"><span className="text-slate-500">Followers:</span><span className="font-medium">{kpi.sm_followers_kpi || "—"} <span className="text-pink-500">(Goal: {kpi.sm_followers_goal?.toLocaleString()})</span></span></div>
-                            <div className="flex justify-between"><span className="text-slate-500">Clicks:</span><span className="font-medium">{kpi.sm_clicks_kpi || "—"} <span className="text-pink-500">(Goal: {kpi.sm_clicks_goal?.toLocaleString()})</span></span></div>
+                            <div className="flex justify-between"><span className="text-slate-500">Impressions:</span><span className="font-medium">{kpi.sm_impressions_kpi || "—"} <span className="text-brand-olive">(Goal: {kpi.sm_impressions_goal?.toLocaleString()})</span></span></div>
+                            <div className="flex justify-between"><span className="text-slate-500">Reach:</span><span className="font-medium">{kpi.sm_reach_kpi || "—"} <span className="text-brand-olive">(Goal: {kpi.sm_reach_goal?.toLocaleString()})</span></span></div>
+                            <div className="flex justify-between"><span className="text-slate-500">Engagement:</span><span className="font-medium">{kpi.sm_engagement_kpi || "—"} <span className="text-brand-olive">(Goal: {kpi.sm_engagement_goal?.toLocaleString()})</span></span></div>
+                            <div className="flex justify-between"><span className="text-slate-500">Followers:</span><span className="font-medium">{kpi.sm_followers_kpi || "—"} <span className="text-brand-olive">(Goal: {kpi.sm_followers_goal?.toLocaleString()})</span></span></div>
+                            <div className="flex justify-between"><span className="text-slate-500">Clicks:</span><span className="font-medium">{kpi.sm_clicks_kpi || "—"} <span className="text-brand-olive">(Goal: {kpi.sm_clicks_goal?.toLocaleString()})</span></span></div>
                           </div>
                         </div>
                         
@@ -442,12 +440,12 @@ function ReportModal({ report, projectId, selectedMonth, onClose, onSaved }: { r
               <div>
                 <label className="mb-1.5 block text-sm font-medium text-slate-700">{label} (Actual)</label>
                 <input type="number" value={kpiData[key as keyof typeof kpiData]?.actual || ""} onChange={(e) => updateKpi(key, "actual", parseFloat(e.target.value) || 0)}
-                  className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm focus:border-pink-300 focus:outline-none focus:ring-2 focus:ring-pink-500/20" />
+                  className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm focus:border-brand-olive focus:outline-none focus:outline-none" />
               </div>
               <div>
                 <label className="mb-1.5 block text-sm font-medium text-slate-700">{label} (Goal)</label>
                 <input type="number" value={kpiData[key as keyof typeof kpiData]?.goal || ""} onChange={(e) => updateKpi(key, "goal", parseFloat(e.target.value) || 0)}
-                  className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm focus:border-pink-300 focus:outline-none focus:ring-2 focus:ring-pink-500/20" />
+                  className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm focus:border-brand-olive focus:outline-none focus:outline-none" />
               </div>
             </div>
           ))}
@@ -455,14 +453,14 @@ function ReportModal({ report, projectId, selectedMonth, onClose, onSaved }: { r
           <div>
             <label className="mb-1.5 block text-sm font-medium text-slate-700">Notes</label>
             <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={4}
-              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm focus:border-pink-300 focus:outline-none focus:ring-2 focus:ring-pink-500/20 resize-none"
+              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm focus:border-brand-olive focus:outline-none focus:outline-none resize-none"
               placeholder="Monthly performance notes..." />
           </div>
 
           <div className="flex items-center justify-end gap-3 border-t border-slate-100 pt-6">
-            <button type="button" onClick={onClose} className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50">Cancel</button>
+            <button type="button" onClick={onClose} className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50">Cancel</button>
             <button type="button" onClick={handleSubmit} disabled={saving}
-              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-pink-500 to-fuchsia-600 px-5 py-2.5 text-sm font-medium text-white shadow-lg shadow-pink-500/25 hover:shadow-xl disabled:opacity-50">
+              className="inline-flex items-center gap-2 rounded-full bg-brand-brown px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50">
               {saving ? "Saving..." : "Save Report"}
             </button>
           </div>
@@ -509,7 +507,7 @@ function SearchableStrategyDropdown({
     <div ref={dropdownRef} className="relative">
       <div
         className={`flex items-center gap-2 w-full rounded-xl border bg-white px-4 py-2.5 text-sm cursor-pointer transition-all ${
-          isOpen ? "border-pink-400 ring-2 ring-pink-500/20" : "border-slate-200 hover:border-slate-300"
+          isOpen ? "border-brand-olive " : "border-slate-200 hover:border-slate-300"
         }`}
         onClick={() => {
           setIsOpen(true);
@@ -789,42 +787,42 @@ function KpiModal({ kpi, projectId, strategies, platforms, onClose, onSaved }: {
               <label className="mb-1.5 block text-sm font-medium text-slate-700">Report Period *</label>
               <input type="text" value={reportPeriod} onChange={(e) => setReportPeriod(e.target.value)}
                 placeholder="e.g., 2026-Q2 or 2026-03"
-                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-black focus:border-pink-300 focus:outline-none focus:ring-2 focus:ring-pink-500/20" />
+                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-black focus:border-brand-olive focus:outline-none focus:outline-none" />
             </div>
           </div>
 
           {/* Social Media Section */}
-          <div className="rounded-xl border border-pink-200 bg-pink-50/50 p-4">
-            <h3 className="text-sm font-bold text-pink-700 mb-4">📱 Social Media</h3>
+          <div className="rounded-xl border border-slate-200 bg-brand-cream/50 p-4">
+            <h3 className="text-sm font-bold text-brand-brown mb-4">📱 Social Media</h3>
             
-            <p className="text-xs font-semibold text-pink-600 mb-2">A. Content</p>
+            <p className="text-xs font-semibold text-brand-olive mb-2">A. Content</p>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
               <div>
                 <label className="mb-1 block text-xs text-slate-600">Reels</label>
                 <input type="number" value={smReels} onChange={(e) => setSmReels(parseInt(e.target.value) || 0)}
-                  className="w-full rounded-lg border border-pink-200 bg-white px-3 py-2 text-sm text-black focus:border-pink-400 focus:outline-none" />
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-black focus:border-brand-olive focus:outline-none" />
               </div>
               <div>
                 <label className="mb-1 block text-xs text-slate-600">Long-Form Video</label>
                 <input type="number" value={smLongFormVideo} onChange={(e) => setSmLongFormVideo(parseInt(e.target.value) || 0)}
-                  className="w-full rounded-lg border border-pink-200 bg-white px-3 py-2 text-sm text-black focus:border-pink-400 focus:outline-none" />
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-black focus:border-brand-olive focus:outline-none" />
               </div>
               <div>
                 <label className="mb-1 block text-xs text-slate-600">Static/Carousels</label>
                 <input type="number" value={smStaticCarousels} onChange={(e) => setSmStaticCarousels(parseInt(e.target.value) || 0)}
-                  className="w-full rounded-lg border border-pink-200 bg-white px-3 py-2 text-sm text-black focus:border-pink-400 focus:outline-none" />
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-black focus:border-brand-olive focus:outline-none" />
               </div>
               <div>
                 <label className="mb-1 block text-xs text-slate-600">Stories</label>
                 <input type="number" value={smStories} onChange={(e) => setSmStories(parseInt(e.target.value) || 0)}
-                  className="w-full rounded-lg border border-pink-200 bg-white px-3 py-2 text-sm text-black focus:border-pink-400 focus:outline-none" />
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-black focus:border-brand-olive focus:outline-none" />
               </div>
             </div>
 
-            <p className="text-xs font-semibold text-pink-600 mb-2">B. KPI</p>
+            <p className="text-xs font-semibold text-brand-olive mb-2">B. KPI</p>
             
             {/* Impressions KPI with platform goals */}
-            <div className="mb-6 border-b border-pink-100 pb-4">
+            <div className="mb-6 border-b border-slate-200 pb-4">
               <label className="mb-1.5 block text-xs font-medium text-slate-700">Impressions KPI</label>
               <RichTextEditor
                 value={smImpressionsKpi}
@@ -843,7 +841,7 @@ function KpiModal({ kpi, projectId, strategies, platforms, onClose, onSaved }: {
                         value={impressionsGoals[platform as keyof PlatformGoals] || ""}
                         onChange={(e) => setImpressionsGoals(prev => ({ ...prev, [platform]: parseFloat(e.target.value) || 0 }))}
                         placeholder={`Enter ${PLATFORM_LABELS[platform] || platform} goal...`}
-                        className="w-full rounded-lg border border-pink-200 bg-white px-3 py-2 text-sm text-black focus:border-pink-400 focus:outline-none"
+                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-black focus:border-brand-olive focus:outline-none"
                       />
                     </div>
                   ))}
@@ -852,7 +850,7 @@ function KpiModal({ kpi, projectId, strategies, platforms, onClose, onSaved }: {
             </div>
 
             {/* Reach KPI with platform goals */}
-            <div className="mb-6 border-b border-pink-100 pb-4">
+            <div className="mb-6 border-b border-slate-200 pb-4">
               <label className="mb-1.5 block text-xs font-medium text-slate-700">Reach KPI</label>
               <RichTextEditor
                 value={smReachKpi}
@@ -871,7 +869,7 @@ function KpiModal({ kpi, projectId, strategies, platforms, onClose, onSaved }: {
                         value={reachGoals[platform as keyof PlatformGoals] || ""}
                         onChange={(e) => setReachGoals(prev => ({ ...prev, [platform]: parseFloat(e.target.value) || 0 }))}
                         placeholder={`Enter ${PLATFORM_LABELS[platform] || platform} goal...`}
-                        className="w-full rounded-lg border border-pink-200 bg-white px-3 py-2 text-sm text-black focus:border-pink-400 focus:outline-none"
+                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-black focus:border-brand-olive focus:outline-none"
                       />
                     </div>
                   ))}
@@ -880,7 +878,7 @@ function KpiModal({ kpi, projectId, strategies, platforms, onClose, onSaved }: {
             </div>
 
             {/* Engagement KPI with platform goals */}
-            <div className="mb-6 border-b border-pink-100 pb-4">
+            <div className="mb-6 border-b border-slate-200 pb-4">
               <label className="mb-1.5 block text-xs font-medium text-slate-700">Engagement KPI</label>
               <RichTextEditor
                 value={smEngagementKpi}
@@ -899,7 +897,7 @@ function KpiModal({ kpi, projectId, strategies, platforms, onClose, onSaved }: {
                         value={engagementGoals[platform as keyof PlatformGoals] || ""}
                         onChange={(e) => setEngagementGoals(prev => ({ ...prev, [platform]: parseFloat(e.target.value) || 0 }))}
                         placeholder={`Enter ${PLATFORM_LABELS[platform] || platform} goal...`}
-                        className="w-full rounded-lg border border-pink-200 bg-white px-3 py-2 text-sm text-black focus:border-pink-400 focus:outline-none"
+                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-black focus:border-brand-olive focus:outline-none"
                       />
                     </div>
                   ))}
@@ -908,7 +906,7 @@ function KpiModal({ kpi, projectId, strategies, platforms, onClose, onSaved }: {
             </div>
 
             {/* Followers KPI with platform goals */}
-            <div className="mb-6 border-b border-pink-100 pb-4">
+            <div className="mb-6 border-b border-slate-200 pb-4">
               <label className="mb-1.5 block text-xs font-medium text-slate-700">Followers KPI</label>
               <RichTextEditor
                 value={smFollowersKpi}
@@ -927,7 +925,7 @@ function KpiModal({ kpi, projectId, strategies, platforms, onClose, onSaved }: {
                         value={followersGoals[platform as keyof PlatformGoals] || ""}
                         onChange={(e) => setFollowersGoals(prev => ({ ...prev, [platform]: parseFloat(e.target.value) || 0 }))}
                         placeholder={`Enter ${PLATFORM_LABELS[platform] || platform} goal...`}
-                        className="w-full rounded-lg border border-pink-200 bg-white px-3 py-2 text-sm text-black focus:border-pink-400 focus:outline-none"
+                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-black focus:border-brand-olive focus:outline-none"
                       />
                     </div>
                   ))}
@@ -955,7 +953,7 @@ function KpiModal({ kpi, projectId, strategies, platforms, onClose, onSaved }: {
                         value={clicksGoals[platform as keyof PlatformGoals] || ""}
                         onChange={(e) => setClicksGoals(prev => ({ ...prev, [platform]: parseFloat(e.target.value) || 0 }))}
                         placeholder={`Enter ${PLATFORM_LABELS[platform] || platform} goal...`}
-                        className="w-full rounded-lg border border-pink-200 bg-white px-3 py-2 text-sm text-black focus:border-pink-400 focus:outline-none"
+                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-black focus:border-brand-olive focus:outline-none"
                       />
                     </div>
                   ))}
@@ -1035,15 +1033,15 @@ function KpiModal({ kpi, projectId, strategies, platforms, onClose, onSaved }: {
           <div>
             <label className="mb-1.5 block text-sm font-medium text-slate-700">Notes</label>
             <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3}
-              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-black focus:border-pink-300 focus:outline-none focus:ring-2 focus:ring-pink-500/20 resize-none"
+              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-black focus:border-brand-olive focus:outline-none focus:outline-none resize-none"
               placeholder="Additional notes..." />
           </div>
 
           {/* Actions */}
           <div className="flex items-center justify-end gap-3 border-t border-slate-100 pt-6">
-            <button type="button" onClick={onClose} className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50">Cancel</button>
+            <button type="button" onClick={onClose} className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50">Cancel</button>
             <button type="button" onClick={handleSubmit} disabled={saving || !reportPeriod.trim()}
-              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-pink-500 to-fuchsia-600 px-5 py-2.5 text-sm font-medium text-white shadow-lg shadow-pink-500/25 hover:shadow-xl disabled:opacity-50">
+              className="inline-flex items-center gap-2 rounded-full bg-brand-brown px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50">
               {saving ? "Saving..." : "Save KPI"}
             </button>
           </div>

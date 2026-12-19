@@ -69,7 +69,7 @@ const QUARTERS = [
 ];
 
 const PLATFORM_ICONS: Record<string, { icon: string; color: string; bg: string }> = {
-  instagram: { icon: "📸", color: "text-pink-600", bg: "bg-pink-100" },
+  instagram: { icon: "📸", color: "text-brand-olive", bg: "bg-brand-olive-tint" },
   facebook: { icon: "📘", color: "text-blue-600", bg: "bg-blue-100" },
   linkedin: { icon: "💼", color: "text-blue-700", bg: "bg-blue-100" },
   tiktok: { icon: "🎵", color: "text-gray-900", bg: "bg-gray-100" },
@@ -136,7 +136,7 @@ function ReportStrategyCards({
       key: "theme",
       title: "Theme",
       content: theme,
-      accent: "bg-violet-100 text-violet-600",
+      accent: "bg-brand-olive-tint text-brand-olive",
       icon: (
         <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
           <path d="M12 3l1.8 5.5h5.8l-4.7 3.4 1.8 5.6L12 14.1l-4.7 3.4 1.8-5.6-4.7-3.4h5.8L12 3z" />
@@ -150,7 +150,7 @@ function ReportStrategyCards({
   return (
     <section>
       <div className="mb-4 flex items-center gap-2">
-        <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-purple-500 to-fuchsia-500 text-white">
+        <span className="inline-flex items-center gap-2 rounded-full bg-brand-brown px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50">
           <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <path d="M8 6h13" />
             <path d="M8 12h13" />
@@ -185,7 +185,7 @@ function ReportNotesSection({ notes }: { notes: string | null }) {
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
       <h3 className="mb-3 flex items-center gap-2 text-base font-bold text-slate-900">
-        <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-pink-100 text-pink-600">
+        <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-brand-olive-tint text-brand-olive">
           <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
             <path d="M14 2v6h6" />
@@ -374,14 +374,14 @@ export default function QuarterlyReports({ projectId, projectName, platforms }: 
     <div>
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-lg font-semibold text-slate-900">Quarterly Reports</h2>
-          <p className="text-sm text-slate-500">Generate and manage quarterly performance reports</p>
+          <h2 className="text-xl font-semibold text-slate-900">Quarterly reports</h2>
+          <p className="text-sm text-slate-500">One performance report per quarter for this client.</p>
         </div>
         <div className="flex items-center gap-3">
           <select
             value={selectedYear}
             onChange={(e) => setSelectedYear(parseInt(e.target.value))}
-            className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm text-black focus:border-pink-300 focus:outline-none"
+            className="h-9 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-brand-olive focus:outline-none"
           >
             {[2024, 2025, 2026, 2027].map((year) => (
               <option key={year} value={year}>{year}</option>
@@ -390,7 +390,7 @@ export default function QuarterlyReports({ projectId, projectName, platforms }: 
           <select
             value={selectedQuarter}
             onChange={(e) => setSelectedQuarter(e.target.value)}
-            className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm text-black focus:border-pink-300 focus:outline-none"
+            className="h-9 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-brand-olive focus:outline-none"
           >
             {QUARTERS.map((q) => (
               <option key={q.value} value={q.value}>{q.label}</option>
@@ -398,32 +398,24 @@ export default function QuarterlyReports({ projectId, projectName, platforms }: 
           </select>
           <button
             onClick={() => { setEditingReport(currentReport || null); setShowModal(true); }}
-            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-pink-500 to-fuchsia-600 px-4 py-2 text-sm font-medium text-white shadow-lg shadow-pink-500/25 hover:shadow-xl"
+            className="inline-flex items-center gap-2 rounded-full bg-brand-brown px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
           >
             <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M12 5v14M5 12h14" />
             </svg>
-            {currentReport ? "Edit Report" : "Create Report"}
+            {currentReport ? "Edit report" : "Create report"}
           </button>
         </div>
       </div>
 
       {loading ? (
         <div className="flex items-center justify-center py-12">
-          <div className="h-8 w-8 animate-spin rounded-full border-4 border-pink-500 border-t-transparent" />
+          <div className="h-8 w-8 animate-spin rounded-full border-4 border-brand-olive border-t-transparent" />
         </div>
       ) : !currentReport ? (
-        <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center">
-          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-pink-100 to-fuchsia-100 text-pink-500">
-            <svg className="h-8 w-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-              <path d="M3 3v18h18" />
-              <path d="M18 17V9" />
-              <path d="M13 17V5" />
-              <path d="M8 17v-3" />
-            </svg>
-          </div>
-          <h3 className="mb-1 text-lg font-semibold text-slate-900">No report for {currentQuarterKey}</h3>
-          <p className="text-sm text-slate-500">Create a quarterly report to track performance</p>
+        <div className="rounded-2xl border border-slate-200 bg-white px-5 py-8 text-center">
+          <p className="text-sm font-medium text-slate-900">No report for {currentQuarterKey} yet</p>
+          <p className="mt-1 text-sm text-slate-500">Pick the year and quarter, then use Create report.</p>
         </div>
       ) : (
         <div className="space-y-6">
@@ -680,7 +672,7 @@ function QuarterlyReportModal({
               value={objectives}
               onChange={(e) => setObjectives(e.target.value)}
               rows={3}
-              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-black focus:border-pink-300 focus:outline-none resize-none"
+              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-black focus:border-brand-olive focus:outline-none resize-none"
               placeholder="Describe the objectives for this quarter..."
             />
           </div>
@@ -692,7 +684,7 @@ function QuarterlyReportModal({
                 value={coreGoals}
                 onChange={(e) => setCoreGoals(e.target.value)}
                 rows={3}
-                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-black focus:border-pink-300 focus:outline-none resize-none"
+                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-black focus:border-brand-olive focus:outline-none resize-none"
                 placeholder="List core goals..."
               />
             </div>
@@ -702,7 +694,7 @@ function QuarterlyReportModal({
                 value={theme}
                 onChange={(e) => setTheme(e.target.value)}
                 rows={3}
-                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-black focus:border-pink-300 focus:outline-none resize-none"
+                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-black focus:border-brand-olive focus:outline-none resize-none"
                 placeholder="Quarter theme..."
               />
             </div>
@@ -821,7 +813,7 @@ function QuarterlyReportModal({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               rows={3}
-              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-black focus:border-pink-300 focus:outline-none resize-none"
+              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-black focus:border-brand-olive focus:outline-none resize-none"
               placeholder="Additional notes..."
             />
           </div>
@@ -831,7 +823,7 @@ function QuarterlyReportModal({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50"
+              className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50"
             >
               Cancel
             </button>
@@ -839,7 +831,7 @@ function QuarterlyReportModal({
               type="button"
               onClick={handleSubmit}
               disabled={saving}
-              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-pink-500 to-fuchsia-600 px-5 py-2.5 text-sm font-medium text-white shadow-lg shadow-pink-500/25 hover:shadow-xl disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-full bg-brand-brown px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
             >
               {saving ? "Saving..." : "Save Report"}
             </button>

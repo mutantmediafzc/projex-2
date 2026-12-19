@@ -271,109 +271,6 @@ export default function SocialMediaPage() {
     }
   }
 
-  async function downloadAllReports() {
-    try {
-      // Fetch all subscriptions
-      const { data: subscriptions } = await supabaseClient
-        .from("project_subscriptions")
-        .select(`
-          id, name, amount, start_month, start_year, end_month, end_year,
-          project:social_projects(id, name)
-        `)
-        .order("start_year", { ascending: false })
-        .order("start_month", { ascending: false });
-
-      // Fetch all boosted posts only (never organic)
-      const { data: boostedPosts } = await supabaseClient
-        .from("social_posts")
-        .select(`
-          id, subject, caption, platforms, post_type, platform_budgets, scheduled_date,
-          project:social_projects(id, name)
-        `)
-        .eq("post_type", "boosted")
-        .order("scheduled_date", { ascending: true });
-
-      const months = ["", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-
-      // Create subscriptions CSV
-      const subHeaders = ["Project", "Subscription Name", "Amount", "Start Month", "Start Year", "End Month", "End Year"];
-      const subRows = (subscriptions || []).map((sub: any) => [
-        sub.project?.name || "Unknown",
-        sub.name,
-        sub.amount?.toFixed(2) || "0.00",
-        months[sub.start_month] || sub.start_month,
-        sub.start_year,
-        months[sub.end_month] || sub.end_month,
-        sub.end_year,
-      ]);
-      const subCsvContent = [
-        subHeaders.join(","),
-        ...subRows.map((row: any) => row.map((cell: any) => `"${cell}"`).join(",")),
-      ].join("\n");
-
-      // Create boost report CSV — columns: Account, Subject, Date, Platform, Amount (AED)
-      // One row per platform per post (e.g. boosted on IG + TikTok = 2 rows)
-      const boostHeaders = ["Account", "Subject", "Date", "Platform", "Amount (AED)"];
-      const boostRows: string[] = [];
-
-      for (const post of (boostedPosts || []) as any[]) {
-        const budgets = post.platform_budgets || {};
-        const accountName = (post.project?.name || "Unknown").replace(/"/g, '""');
-        const subject = (post.subject || post.caption?.slice(0, 50) || "Untitled").replace(/"/g, '""');
-        const dateStr = post.scheduled_date
-          ? new Date(post.scheduled_date).toLocaleDateString("en-GB")
-          : "";
-        const platforms: string[] = post.platforms || [];
-
-        if (platforms.length === 0) {
-          boostRows.push([`"${accountName}"`, `"${subject}"`, `"${dateStr}"`, "", "0.00"].join(","));
-        } else {
-          for (const platform of platforms) {
-            const amount = Number(budgets[platform] || 0);
-            boostRows.push([
-              `"${accountName}"`,
-              `"${subject}"`,
-              `"${dateStr}"`,
-              `"${platform.charAt(0).toUpperCase() + platform.slice(1)}"`,
-              amount.toFixed(2),
-            ].join(","));
-          }
-        }
-      }
-
-      const grandTotal = (boostedPosts || []).reduce((sum: number, post: any) => {
-        return sum + Object.values(post.platform_budgets || {}).reduce((s: number, v: any) => s + (Number(v) || 0), 0);
-      }, 0);
-      boostRows.push("");
-      boostRows.push([`"TOTAL"`, `"${(boostedPosts || []).length} boosted posts"`, "", "", grandTotal.toFixed(2)].join(","));
-
-      const boostCsvContent = [boostHeaders.join(","), ...boostRows].join("\n");
-
-      // Download both CSVs
-      const date = new Date().toISOString().split("T")[0];
-      
-      // Subscriptions CSV
-      const subBlob = new Blob([subCsvContent], { type: "text/csv;charset=utf-8;" });
-      const subLink = document.createElement("a");
-      subLink.href = URL.createObjectURL(subBlob);
-      subLink.download = `all_subscriptions_${date}.csv`;
-      subLink.click();
-
-      // Boost CSV
-      setTimeout(() => {
-        const boostBlob = new Blob([boostCsvContent], { type: "text/csv;charset=utf-8;" });
-        const boostLink = document.createElement("a");
-        boostLink.href = URL.createObjectURL(boostBlob);
-        boostLink.download = `all_boost_spent_${date}.csv`;
-        boostLink.click();
-      }, 500);
-
-    } catch (err) {
-      console.error("Error downloading reports:", err);
-      alert("Failed to download reports. Please try again.");
-    }
-  }
-
   const th = "whitespace-nowrap border-b border-slate-200 px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-900";
   const td = "border-b border-slate-100 px-4 py-2.5";
 
@@ -386,13 +283,6 @@ export default function SocialMediaPage() {
           <span className="text-lg text-slate-400">{loading ? "" : counts.active}</span>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => void downloadAllReports()}
-            className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50"
-          >
-            Download reports
-          </button>
           <button
             type="button"
             onClick={() => setShowNewProjectModal(true)}
@@ -583,7 +473,7 @@ function NewProjectModal({
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [companyId, setCompanyId] = useState("");
-  const [brandColor, setBrandColor] = useState("#ec4899");
+  const [brandColor, setBrandColor] = useState("#66683F");
   const [platforms, setPlatforms] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -599,7 +489,7 @@ function NewProjectModal({
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     if (!name.trim() || !companyId) {
-      setError("Project name and company are required");
+      setError("Choose a company and give the client a name");
       return;
     }
 
@@ -630,148 +520,142 @@ function NewProjectModal({
     }
   }
 
+  const field = "h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none";
+  const label = "mb-1.5 block text-xs font-medium text-slate-600";
+  const company = companies.find((item) => item.id === companyId);
+  const swatches = ["#66683F", "#3B2A20", "#B8893C", "#C0583A", "#2563EB", "#0F766E", "#DB2777", "#111827"];
+
   return (
-    <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/50 p-4">
-      <div className="w-full max-w-lg rounded-2xl bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-100 p-6">
-          <h2 className="text-lg font-semibold text-slate-900">Add a social media client</h2>
-          <button
-            onClick={onClose}
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600"
-          >
-            <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M18 6L6 18M6 6l12 12" />
-            </svg>
+    <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/40 p-4" onClick={(event) => event.target === event.currentTarget && onClose()}>
+      <form onSubmit={handleSubmit} className="flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-slate-200 px-6 py-4">
+          <div className="flex items-center gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-sm font-bold text-white" style={{ backgroundColor: brandColor }}>
+              {(company?.name || name || "+").trim().charAt(0).toUpperCase()}
+            </span>
+            <div>
+              <h2 className="text-lg font-semibold text-slate-900">Add a social media client</h2>
+              <p className="text-xs text-slate-500">They will appear in the Active list with their own content calendar.</p>
+            </div>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Close" className="rounded-lg p-2 text-xl leading-none text-slate-500 hover:bg-slate-100">
+            ×
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6">
-          {error && (
-            <div className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-600">
-              {error}
+        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5">
+          {error && <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</div>}
+
+          <section className="space-y-3">
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-900">Client</p>
+            <div>
+              <label className={label}>
+                Company <span className="text-rose-500">*</span>
+              </label>
+              <select
+                value={companyId}
+                onChange={(e) => {
+                  const id = e.target.value;
+                  setCompanyId(id);
+                  const picked = companies.find((item) => item.id === id);
+                  if (picked && !name.trim()) setName(picked.name);
+                }}
+                className={field}
+                required
+              >
+                <option value="">Choose a company</option>
+                {companies.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name}
+                  </option>
+                ))}
+              </select>
             </div>
-          )}
-
-          {/* Company selector */}
-          <div className="mb-4">
-            <label className="mb-1.5 block text-sm font-medium text-slate-700">
-              Company <span className="text-red-500">*</span>
-            </label>
-            <select
-              value={companyId}
-              onChange={(e) => setCompanyId(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-900 focus:border-pink-300 focus:outline-none focus:ring-2 focus:ring-pink-500/20"
-              required
-            >
-              <option value="">Select a company</option>
-              {companies.map((company) => (
-                <option key={company.id} value={company.id}>
-                  {company.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Project name */}
-          <div className="mb-4">
-            <label className="mb-1.5 block text-sm font-medium text-slate-700">
-              Project Name <span className="text-red-500">*</span>
-            </label>
-            <input
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="e.g., Q1 2025 Social Campaign"
-              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-pink-300 focus:outline-none focus:ring-2 focus:ring-pink-500/20"
-              required
-            />
-          </div>
-
-          {/* Description */}
-          <div className="mb-4">
-            <label className="mb-1.5 block text-sm font-medium text-slate-700">
-              Description
-            </label>
-            <textarea
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Brief description of the project..."
-              rows={3}
-              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-pink-300 focus:outline-none focus:ring-2 focus:ring-pink-500/20 resize-none"
-            />
-          </div>
-
-          {/* Brand Color */}
-          <div className="mb-4">
-            <label className="mb-1.5 block text-sm font-medium text-slate-700">
-              Brand Color
-            </label>
-            <div className="flex items-center gap-3">
-              <input
-                type="color"
-                value={brandColor}
-                onChange={(e) => setBrandColor(e.target.value)}
-                className="h-10 w-16 cursor-pointer rounded-lg border border-slate-200"
-              />
-              <input
-                type="text"
-                value={brandColor}
-                onChange={(e) => setBrandColor(e.target.value)}
-                className="flex-1 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-900 uppercase focus:border-pink-300 focus:outline-none focus:ring-2 focus:ring-pink-500/20"
+            <div>
+              <label className={label}>
+                Name on the list <span className="text-rose-500">*</span>
+              </label>
+              <input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="Usually the brand name" className={field} required />
+            </div>
+            <div>
+              <label className={label}>Notes</label>
+              <textarea
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Scope, posting frequency, anything the team should know"
+                rows={3}
+                className="w-full resize-none rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none"
               />
             </div>
-          </div>
+          </section>
 
-          {/* Platforms */}
-          <div className="mb-6">
-            <label className="mb-2 block text-sm font-medium text-slate-700">
-              Platforms
-            </label>
-            <div className="flex flex-wrap gap-2">
-              {Object.entries(PLATFORM_ICONS).map(([platform, data]) => (
+          <section className="space-y-2">
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-900">Calendar colour</p>
+            <div className="flex flex-wrap items-center gap-2">
+              {swatches.map((colour) => (
                 <button
-                  key={platform}
+                  key={colour}
                   type="button"
-                  onClick={() => togglePlatform(platform)}
-                  className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-medium transition-all ${
-                    platforms.includes(platform)
-                      ? `border-transparent bg-gradient-to-r ${data.color} text-white shadow-lg`
-                      : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
-                  }`}
-                >
-                  {data.icon}
-                  <span className="capitalize">{platform}</span>
-                </button>
+                  onClick={() => setBrandColor(colour)}
+                  aria-label={`Use ${colour}`}
+                  className={`h-8 w-8 rounded-full border-2 ${brandColor.toLowerCase() === colour.toLowerCase() ? "border-slate-900 ring-2 ring-white ring-inset" : "border-transparent"}`}
+                  style={{ backgroundColor: colour }}
+                />
               ))}
+              <label className="flex h-8 items-center gap-2 rounded-full border border-slate-300 pl-1 pr-3 text-xs text-slate-600">
+                <input type="color" value={brandColor} onChange={(e) => setBrandColor(e.target.value)} className="h-6 w-6 cursor-pointer rounded-full border-0 bg-transparent p-0" />
+                <input
+                  type="text"
+                  value={brandColor}
+                  onChange={(e) => setBrandColor(e.target.value)}
+                  aria-label="Hex colour"
+                  className="w-16 bg-transparent font-mono uppercase text-slate-900 focus:outline-none"
+                />
+              </label>
             </div>
-          </div>
+            <p className="text-xs text-slate-500">Used to tell this client apart on the All clients calendar.</p>
+          </section>
 
-          {/* Actions */}
-          <div className="flex items-center justify-end gap-3">
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-pink-500 to-fuchsia-600 px-5 py-2.5 text-sm font-medium text-white shadow-lg shadow-pink-500/25 transition-all hover:from-pink-600 hover:to-fuchsia-700 disabled:opacity-50"
-            >
-              {saving ? (
-                <>
-                  <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                  Creating...
-                </>
-              ) : (
-                "Add client"
-              )}
-            </button>
-          </div>
-        </form>
-      </div>
+          <section className="space-y-2">
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-900">
+              Platforms <span className="font-normal normal-case tracking-normal text-slate-500">{platforms.length ? `${platforms.length} selected` : "Pick the ones we post on"}</span>
+            </p>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {Object.entries(PLATFORM_ICONS).map(([platform, data]) => {
+                const on = platforms.includes(platform);
+                return (
+                  <button
+                    key={platform}
+                    type="button"
+                    onClick={() => togglePlatform(platform)}
+                    aria-pressed={on}
+                    className={`flex h-10 items-center gap-2 rounded-lg border px-3 text-sm font-medium transition-colors ${
+                      on ? "border-brand-olive bg-brand-olive-tint text-brand-brown" : "border-slate-300 bg-white text-slate-600 hover:border-slate-400"
+                    }`}
+                  >
+                    {data.icon}
+                    <span className="flex-1 text-left capitalize">{platform === "x" ? "X" : platform === "linkedin" ? "LinkedIn" : platform === "tiktok" ? "TikTok" : platform === "youtube" ? "YouTube" : platform}</span>
+                    {on && (
+                      <svg className="h-4 w-4 text-brand-olive" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden>
+                        <path d="m5 12 5 5L20 7" />
+                      </svg>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        </div>
+
+        <div className="flex shrink-0 items-center justify-end gap-2 border-t border-slate-200 px-6 py-3">
+          <button type="button" onClick={onClose} className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50">
+            Cancel
+          </button>
+          <button type="submit" disabled={saving} className="rounded-full bg-brand-brown px-5 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50">
+            {saving ? "Adding..." : "Add client"}
+          </button>
+        </div>
+      </form>
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { supabaseClient } from "@/lib/supabaseClient";
 import PostModal from "./PostModal";
 import { PLATFORM_ICONS } from "./socialMediaUtils";
 import BoostedDownload from "./BoostedDownload";
+import FilterPopover from "@/components/FilterPopover";
 
 // Helper to properly encode image URLs with spaces in path
 function getImageUrl(url: string | null): string {
@@ -52,6 +53,7 @@ type Props = {
   projectName?: string;
   platforms: string[];
   brandColor: string | null;
+  company?: { id: string; name: string | null; logo_url: string | null } | null;
 };
 
 const WORKFLOW_COLORS: Record<WorkflowStatus, { bg: string; text: string; border: string; dot: string }> = {
@@ -96,18 +98,22 @@ const CONTENT_TYPES = [
   "Ad Creatives (Check dimensions on notes)",
 ];
 
-const CONTENT_TYPE_ICONS: Record<string, string> = {
-  "Reel (9:16)": "🎬",
-  "Static Post (4:5)": "🖼️",
-  "Static Post (4:5) + Story (9:16)": "📱",
-  "Story (9:16)": "📲",
-  "Carousel Post (4:5)": "🎠",
-  "Long-Form Video (16:9)": "🎞️",
-  "WhatsApp (1:1)": "💬",
-  "Ad Creatives (Check dimensions on notes)": "📢",
-};
+function currentPeriod() {
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+  const day = start.getDay();
+  const end = new Date(start);
+  end.setDate(start.getDate() + (day === 0 ? 14 : 14 - day));
+  end.setHours(23, 59, 59, 999);
+  return { start, end };
+}
 
-export default function ContentCalendar({ projectId, projectName, platforms, brandColor }: Props) {
+function isSameDay(date: Date) {
+  const today = new Date();
+  return date.getFullYear() === today.getFullYear() && date.getMonth() === today.getMonth() && date.getDate() === today.getDate();
+}
+
+export default function ContentCalendar({ projectId, projectName, platforms, brandColor, company }: Props) {
   const [posts, setPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState(true);
   const [viewMode, setViewMode] = useState<"calendar" | "list" | "grid">("calendar");
@@ -118,7 +124,8 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
   const [dragOverDay, setDragOverDay] = useState<number | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [statusFilter, setStatusFilter] = useState<WorkflowStatus | "all">("all");
-  const [contentTypeFilter, setContentTypeFilter] = useState<string | "all">("all");
+  const [selectedContentTypes, setSelectedContentTypes] = useState<string[]>([]);
+  const [expandedDays, setExpandedDays] = useState<Set<number>>(new Set());
   const [selectedPosts, setSelectedPosts] = useState<Set<string>>(new Set());
   const [selectionMode, setSelectionMode] = useState(false);
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; post: Post } | null>(null);
@@ -229,38 +236,28 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
   const calendarDays: (number | null)[] = [];
   for (let i = 0; i < firstDay; i++) calendarDays.push(null);
   for (let i = 1; i <= daysInMonth; i++) calendarDays.push(i);
+  while (calendarDays.length % 7 !== 0) calendarDays.push(null);
 
-  // Posts filtered by status only (for content type counts)
-  const statusFilteredPosts = statusFilter === "all" 
-    ? posts 
-    : posts.filter(p => p.workflow_status === statusFilter);
+  // Same two-week period as the All clients calendar: today up to the Sunday two weeks out.
+  const period = currentPeriod();
+  const periodPosts = posts.filter((post) => {
+    if (!post.scheduled_date) return false;
+    const date = new Date(post.scheduled_date);
+    return date >= period.start && date <= period.end;
+  });
+  const formatPeriodDate = (date: Date) => date.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
-  // Filter posts by both status and content type
-  const filteredPosts = statusFilteredPosts.filter(p => {
-    if (contentTypeFilter !== "all" && p.content_type !== contentTypeFilter) return false;
+  const filteredPosts = posts.filter((post) => {
+    if (statusFilter !== "all" && post.workflow_status !== statusFilter) return false;
+    if (selectedContentTypes.length > 0 && !selectedContentTypes.includes(post.content_type || "")) return false;
     return true;
   });
-
-  // Status counts (always based on all posts)
-  const statusCounts: Record<WorkflowStatus | "all", number> = {
-    all: posts.length,
-    production: posts.filter(p => p.workflow_status === "production").length,
-    creatives_approval: posts.filter(p => p.workflow_status === "creatives_approval").length,
-    creative_approval: posts.filter(p => p.workflow_status === "creative_approval").length,
-    captions: posts.filter(p => p.workflow_status === "captions").length,
-    final_approval: posts.filter(p => p.workflow_status === "final_approval").length,
-    for_publishing: posts.filter(p => p.workflow_status === "for_publishing").length,
-    published: posts.filter(p => p.workflow_status === "published").length,
-  };
-
-  // Content type counts - based on status filtered posts (hierarchical)
-  const contentTypeCounts = CONTENT_TYPES.reduce((acc, type) => {
-    acc[type] = statusFilteredPosts.filter(p => p.content_type === type).length;
-    return acc;
-  }, {} as Record<string, number>);
-
-  // Total count for "All" format button - based on status filtered posts
-  const allFormatsCount = statusFilteredPosts.length;
+  const formatOptions = CONTENT_TYPES.map((type) => ({
+    value: type,
+    label: type,
+    count: periodPosts.filter((post) => post.content_type === type && (statusFilter === "all" || post.workflow_status === statusFilter)).length,
+  }));
+  const hasFilters = statusFilter !== "all" || selectedContentTypes.length > 0;
 
   const getPostsForDay = (day: number) =>
     filteredPosts
@@ -281,272 +278,338 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
     return WORKFLOW_COLORS[status || "captions"];
   };
 
+  const viewButton = (mode: "calendar" | "list" | "grid", label: string) => (
+    <button
+      type="button"
+      onClick={() => setViewMode(mode)}
+      className={`px-3 py-1.5 text-sm font-medium ${viewMode === mode ? "bg-brand-olive text-white" : "bg-white text-slate-600 hover:bg-slate-50"}`}
+    >
+      {label}
+    </button>
+  );
+
   return (
-    <div>
+    <div className="space-y-4">
       {/* Toolbar */}
-      <div className="mb-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-2">
-          <button onClick={() => setCurrentDate(new Date(year, month - 1, 1))} className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50">
-            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M15 18l-6-6 6-6" /></svg>
-          </button>
-          <h2 className="min-w-[180px] text-center text-lg font-semibold text-slate-900">{monthNames[month]} {year}</h2>
-          <button onClick={() => setCurrentDate(new Date(year, month + 1, 1))} className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50">
-            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M9 18l6-6-6-6" /></svg>
-          </button>
-          <button onClick={() => setCurrentDate(new Date())} className="ml-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-50">Today</button>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h2 className="text-xl font-semibold text-slate-900">Content calendar</h2>
+          <p className="text-sm text-slate-500">
+            Period {formatPeriodDate(period.start)} to {formatPeriodDate(period.end)}:{" "}
+            <strong className="text-slate-800">
+              {periodPosts.length} {periodPosts.length === 1 ? "post" : "posts"}
+            </strong>
+            . Drag a post to another day to reschedule it.
+          </p>
         </div>
-        <div className="flex items-center gap-3">
-          <BoostedDownload projectId={projectId} projectName={projectName} />
-          <div className="flex rounded-lg border border-slate-200 bg-white overflow-hidden">
-            <button onClick={() => setViewMode("calendar")} title="Calendar View" className={`relative group px-3 py-1.5 text-sm font-medium transition-all ${viewMode === "calendar" ? "bg-pink-500 text-white" : "text-slate-600 hover:bg-slate-50"}`}>
-              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg>
-              <span className="absolute -bottom-8 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-slate-900 px-2 py-1 text-[10px] text-white opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50">Calendar</span>
-            </button>
-            <button onClick={() => setViewMode("list")} title="List View" className={`relative group px-3 py-1.5 text-sm font-medium transition-all ${viewMode === "list" ? "bg-pink-500 text-white" : "text-slate-600 hover:bg-slate-50"}`}>
-              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="8" y1="6" x2="21" y2="6" /><line x1="8" y1="12" x2="21" y2="12" /><line x1="8" y1="18" x2="21" y2="18" /><line x1="3" y1="6" x2="3.01" y2="6" /><line x1="3" y1="12" x2="3.01" y2="12" /><line x1="3" y1="18" x2="3.01" y2="18" /></svg>
-              <span className="absolute -bottom-8 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-slate-900 px-2 py-1 text-[10px] text-white opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50">List</span>
-            </button>
-            <button onClick={() => setViewMode("grid")} title="Grid View" className={`relative group px-3 py-1.5 text-sm font-medium transition-all ${viewMode === "grid" ? "bg-pink-500 text-white" : "text-slate-600 hover:bg-slate-50"}`}>
-              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></svg>
-              <span className="absolute -bottom-8 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-slate-900 px-2 py-1 text-[10px] text-white opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50">Grid</span>
-            </button>
-          </div>
+        <div className="flex flex-wrap items-center gap-2">
           <button
-            onClick={() => { setSelectionMode(!selectionMode); if (selectionMode) clearSelection(); }}
-            className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-medium transition-all ${
-              selectionMode ? "border-pink-300 bg-pink-50 text-pink-700" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+            type="button"
+            onClick={() => {
+              setCurrentDate(new Date(year, month - 1, 1));
+              setExpandedDays(new Set());
+            }}
+            aria-label="Previous month"
+            className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
+          >
+            ←
+          </button>
+          <span className="min-w-[150px] text-center text-base font-semibold text-slate-900">
+            {monthNames[month]} {year}
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setCurrentDate(new Date(year, month + 1, 1));
+              setExpandedDays(new Set());
+            }}
+            aria-label="Next month"
+            className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
+          >
+            →
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setCurrentDate(new Date());
+              setExpandedDays(new Set());
+            }}
+            className="h-9 rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          >
+            Today
+          </button>
+          <div className="ml-1 flex overflow-hidden rounded-lg border border-slate-300">
+            {viewButton("calendar", "Calendar")}
+            {viewButton("list", "List")}
+            {viewButton("grid", "Grid")}
+          </div>
+        </div>
+      </div>
+
+      {/* One card per status for the current period; clicking a card filters the calendar */}
+      <div className="flex flex-wrap gap-2">
+        {WORKFLOW_ORDER.map((status) => {
+          const colors = WORKFLOW_COLORS[status];
+          const count = periodPosts.filter((post) => post.workflow_status === status).length;
+          const active = statusFilter === status;
+          return (
+            <button
+              key={status}
+              type="button"
+              onClick={() => setStatusFilter(active ? "all" : status)}
+              className={`inline-flex items-center gap-3 rounded-2xl border bg-white px-3.5 py-2.5 text-left transition-colors ${
+                active ? `${colors.border} ring-1 ring-inset ${colors.border.replace("border-", "ring-")}` : "border-slate-200 hover:border-slate-300"
+              }`}
+            >
+              <span className="flex items-center gap-2 whitespace-nowrap text-sm text-slate-700">
+                <span className={`h-2 w-2 shrink-0 rounded-full ${colors.dot}`} />
+                {WORKFLOW_LABELS[status]}
+              </span>
+              <span className={`rounded-full px-2 py-0.5 text-sm font-semibold ${colors.bg} ${colors.text}`}>{count}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Filters and actions */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <FilterPopover label="All formats" noun="format" options={formatOptions} selected={selectedContentTypes} onChange={setSelectedContentTypes} />
+          {hasFilters && (
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedContentTypes([]);
+                setStatusFilter("all");
+              }}
+              className="text-sm font-semibold text-brand-olive hover:underline"
+            >
+              Clear filters
+            </button>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <BoostedDownload projectId={projectId} projectName={projectName} />
+          <button
+            type="button"
+            onClick={() => {
+              setSelectionMode(!selectionMode);
+              if (selectionMode) clearSelection();
+            }}
+            className={`h-9 rounded-full border px-4 text-sm font-semibold ${
+              selectionMode ? "border-brand-olive bg-brand-olive-tint text-brand-brown" : "border-slate-300 bg-white text-slate-900 hover:bg-slate-50"
             }`}
           >
-            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <rect x="3" y="3" width="18" height="18" rx="2" />
-              {selectionMode && <path d="M9 12l2 2 4-4" />}
-            </svg>
-            {selectionMode ? "Cancel" : "Select"}
+            {selectionMode ? "Cancel selection" : "Select posts"}
           </button>
-          <button onClick={() => { setEditingPost(null); setShowPostModal(true); }} className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-pink-500 to-fuchsia-600 px-4 py-2 text-sm font-medium text-white shadow-lg shadow-pink-500/25 hover:shadow-xl">
-            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 5v14M5 12h14" /></svg>
-            New Post
+          <button
+            type="button"
+            onClick={() => {
+              setEditingPost(null);
+              setShowPostModal(true);
+            }}
+            className="inline-flex h-9 items-center gap-1.5 rounded-full bg-brand-brown px-4 text-sm font-semibold text-white hover:opacity-90"
+          >
+            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+            New post
           </button>
         </div>
       </div>
 
-      {/* Selection Actions Bar */}
-      {selectionMode && selectedPosts.size > 0 && (
-        <div className="mb-4 flex items-center gap-3 rounded-xl bg-gradient-to-r from-pink-500 to-fuchsia-600 p-3 text-white shadow-lg">
-          <span className="text-sm font-medium">{selectedPosts.size} selected</span>
-          <div className="h-4 w-px bg-white/30" />
-          <button onClick={selectAllVisible} className="text-sm hover:underline">Select All ({filteredPosts.length})</button>
-          <div className="flex-1" />
-          <button onClick={() => setShowBulkEditModal(true)} className="inline-flex items-center gap-1.5 rounded-lg bg-white/20 px-3 py-1.5 text-sm font-medium hover:bg-white/30">
-            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" /><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" /></svg>
-            Edit
+      {/* Selection actions */}
+      {selectionMode && (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-brand-olive bg-brand-olive-tint px-4 py-2.5 text-sm text-brand-brown">
+          <span className="font-semibold">{selectedPosts.size} selected</span>
+          <button type="button" onClick={selectAllVisible} className="font-semibold text-brand-olive hover:underline">
+            Select all ({filteredPosts.length})
           </button>
-          <button onClick={duplicateSelectedPosts} className="inline-flex items-center gap-1.5 rounded-lg bg-white/20 px-3 py-1.5 text-sm font-medium hover:bg-white/30">
-            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="9" y="9" width="13" height="13" rx="2" /><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" /></svg>
-            Duplicate
-          </button>
-          <button onClick={deleteSelectedPosts} className="inline-flex items-center gap-1.5 rounded-lg bg-red-500/80 px-3 py-1.5 text-sm font-medium hover:bg-red-500">
-            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2" /></svg>
-            Delete
-          </button>
-          <button onClick={clearSelection} className="rounded-lg p-1.5 hover:bg-white/20">
-            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 6L6 18M6 6l12 12" /></svg>
-          </button>
+          <span className="flex-1 text-xs text-slate-500">{selectedPosts.size === 0 ? "Click posts to select them." : ""}</span>
+          {selectedPosts.size > 0 && (
+            <>
+              <button type="button" onClick={() => setShowBulkEditModal(true)} className="rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 hover:bg-slate-50">
+                Edit
+              </button>
+              <button type="button" onClick={duplicateSelectedPosts} className="rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 hover:bg-slate-50">
+                Duplicate
+              </button>
+              <button type="button" onClick={deleteSelectedPosts} className="rounded-full bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700">
+                Delete
+              </button>
+            </>
+          )}
         </div>
       )}
 
-      {/* Filters Section */}
-      <div className="mb-4 space-y-3">
-        {/* Workflow Status Filter - Primary filter */}
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-medium text-slate-500 mr-1">Status:</span>
-          <button
-            onClick={() => setStatusFilter("all")}
-            className={`px-3 py-1.5 rounded-full text-xs font-medium transition-all ${
-              statusFilter === "all" ? "bg-slate-800 text-white" : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
-            }`}
-          >
-            All ({statusCounts.all})
-          </button>
-          {WORKFLOW_ORDER.map((status) => {
-            const count = statusCounts[status];
-            const colors = WORKFLOW_COLORS[status];
-            return (
-              <button
-                key={status}
-                onClick={() => setStatusFilter(status)}
-                className={`px-3 py-1.5 rounded-full text-xs font-medium transition-all flex items-center gap-1.5 ${
-                  statusFilter === status 
-                    ? `${colors.bg} ${colors.text} ring-2 ring-offset-1 ring-current` 
-                    : `bg-white text-slate-600 hover:bg-slate-100 border border-slate-200`
-                }`}
-              >
-                <span className={`w-2 h-2 rounded-full ${colors.dot}`} />
-                {WORKFLOW_LABELS[status]} ({count})
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Content Type Filter - Secondary filter (counts based on selected status) */}
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-medium text-slate-500 mr-1">Format:</span>
-          <button
-            onClick={() => setContentTypeFilter("all")}
-            className={`px-3 py-1.5 rounded-full text-xs font-medium transition-all ${
-              contentTypeFilter === "all" ? "bg-cyan-500 text-white" : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
-            }`}
-          >
-            All
-          </button>
-          {CONTENT_TYPES.map((type) => {
-            const count = contentTypeCounts[type] || 0;
-            return (
-              <button
-                key={type}
-                onClick={() => setContentTypeFilter(type)}
-                title={type}
-                className={`px-2.5 py-1.5 rounded-full text-xs font-medium transition-all flex items-center gap-1 ${
-                  contentTypeFilter === type 
-                    ? "bg-slate-700 text-white" 
-                    : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
-                }`}
-              >
-                <span>{CONTENT_TYPE_ICONS[type]}</span>
-                <span className="text-[11px]">({count})</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
       {loading ? (
-        <div className="flex items-center justify-center py-12"><div className="h-8 w-8 animate-spin rounded-full border-4 border-pink-500 border-t-transparent" /></div>
+        <div className="flex items-center justify-center py-12">
+          <div className="h-8 w-8 animate-spin rounded-full border-4 border-brand-olive border-t-transparent" />
+        </div>
       ) : viewMode === "calendar" ? (
-        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-          <div className="grid grid-cols-7 border-b border-slate-100 bg-slate-50">
-            {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
-              <div key={day} className="px-2 py-3 text-center text-xs font-medium text-slate-500">{day}</div>
-            ))}
-          </div>
-          <div className="grid grid-cols-7">
-            {calendarDays.map((day, idx) => {
-              const dayPosts = day ? getPostsForDay(day) : [];
-              const isToday = day && new Date().getFullYear() === year && new Date().getMonth() === month && new Date().getDate() === day;
-              return (
-                <div key={idx} className={`min-h-[120px] border-b border-r border-slate-100 p-2 transition-all ${
-                        day ? "hover:bg-slate-50" : "bg-slate-50/50"
-                      } ${dragOverDay === day ? "bg-pink-50 ring-2 ring-inset ring-pink-400 scale-[1.02]" : ""} ${
-                        isDragging ? "cursor-copy" : ""
-                      }`}
-                      onDragOver={(e) => { e.preventDefault(); if (day) setDragOverDay(day); }}
-                      onDragLeave={() => setDragOverDay(null)}
-                      onDrop={() => {
-                        if (day && draggedPost) {
-                          updatePostDate(draggedPost.id, new Date(year, month, day, 10, 0, 0));
-                          setDraggedPost(null);
-                        }
-                        setDragOverDay(null);
-                        setIsDragging(false);
-                      }}>
-                  {day && (
-                    <>
-                      <div className={`mb-1 text-sm ${isToday ? "flex h-6 w-6 items-center justify-center rounded-full bg-pink-500 font-semibold text-white" : "font-medium text-slate-700"}`}>{day}</div>
-                      <div className="space-y-1">
-                        {dayPosts.slice(0, 3).map((post) => {
-                          const style = getWorkflowStyle(post.workflow_status);
-                          const isSelected = selectedPosts.has(post.id);
-                          return (
-                            <div key={post.id} draggable={!selectionMode}
-                              onDragStart={() => { if (!selectionMode) { setDraggedPost(post); setIsDragging(true); } }}
-                              onDragEnd={() => { setDraggedPost(null); setDragOverDay(null); setIsDragging(false); }}
-                              onClick={(e) => {
-                                if (selectionMode) {
-                                  e.stopPropagation();
-                                  togglePostSelection(post.id);
-                                } else {
-                                  setEditingPost(post);
-                                  setShowPostModal(true);
-                                }
-                              }}
-                              onContextMenu={(e) => {
-                                e.preventDefault();
-                                setContextMenu({ x: e.clientX, y: e.clientY, post });
-                              }}
-                              className={`relative cursor-grab active:cursor-grabbing rounded-lg overflow-hidden border ${style.border} ${style.bg} transition-all hover:scale-105 hover:shadow-md ${
-                                draggedPost?.id === post.id ? "opacity-50 ring-2 ring-pink-400" : ""
-                              } ${isSelected ? "ring-2 ring-pink-500 ring-offset-1" : ""} ${selectionMode ? "cursor-pointer" : ""}`}>
-                              {/* Selection checkbox */}
-                              {selectionMode && (
-                                <div className={`absolute top-1 left-1 z-10 h-4 w-4 rounded border-2 flex items-center justify-center transition-all ${
-                                  isSelected ? "bg-pink-500 border-pink-500" : "bg-white/80 border-slate-300"
-                                }`}>
-                                  {isSelected && (
-                                    <svg className="h-3 w-3 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><path d="M20 6L9 17l-5-5" /></svg>
-                                  )}
-                                </div>
-                              )}
-                              {/* Image Preview or Placeholder */}
-                              <div className="h-12 w-full overflow-hidden bg-slate-100 relative">
-                                {post.image_asset_url ? (
-                                  <img 
-                                    src={getImageUrl(post.image_asset_url)} 
-                                    alt="" 
-                                    className="w-full h-full object-cover"
-                                    onError={(e) => {
-                                      const target = e.target as HTMLImageElement;
-                                      target.style.display = 'none';
-                                      target.nextElementSibling?.classList.remove('hidden');
-                                    }}
-                                  />
-                                ) : null}
-                                {/* No image placeholder */}
-                                <div className={`absolute inset-0 flex items-center justify-center bg-gradient-to-br from-slate-100 to-slate-200 ${post.image_asset_url ? 'hidden' : ''}`}>
-                                  <div className="flex flex-col items-center gap-0.5 text-slate-400">
-                                    <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                      <rect x="3" y="3" width="18" height="18" rx="2" />
-                                      <circle cx="8.5" cy="8.5" r="1.5" />
-                                      <path d="M21 15l-5-5L5 21" />
-                                    </svg>
-                                    <span className="text-[8px] font-medium">No image</span>
-                                  </div>
-                                </div>
-                                {/* Broken image placeholder */}
-                                {post.image_asset_url && (
-                                  <div className="hidden absolute inset-0 flex items-center justify-center bg-gradient-to-br from-red-50 to-orange-50">
-                                    <div className="flex flex-col items-center gap-0.5 text-orange-400">
-                                      <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                        <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
-                                        <line x1="12" y1="9" x2="12" y2="13" />
-                                        <line x1="12" y1="17" x2="12.01" y2="17" />
-                                      </svg>
-                                      <span className="text-[8px] font-medium">Missing</span>
-                                    </div>
-                                  </div>
-                                )}
-                              </div>
-                              <div className="px-2 py-1">
-                                <div className="flex items-center gap-1 mb-0.5">
-                                  {(post.platforms || []).slice(0, 2).map((p) => <span key={p} className="opacity-70 text-[10px]">{PLATFORM_ICONS[p.toLowerCase()]}</span>)}
-                                  {post.content_type && (
-                                    <span className="text-[9px] ml-auto" title={post.content_type}>
-                                      {CONTENT_TYPE_ICONS[post.content_type] || "📝"}
-                                    </span>
-                                  )}
-                                  <span className={`w-1.5 h-1.5 rounded-full ${style.dot}`} title={WORKFLOW_LABELS[post.workflow_status || "captions"]} />
-                                </div>
-                                <div className={`line-clamp-1 text-[10px] ${style.text}`}>{post.subject || post.caption?.slice(0, 50) || "No subject"}</div>
-                              </div>
-                            </div>
-                          );
-                        })}
-                        {dayPosts.length > 3 && <div className="text-xs text-slate-500">+{dayPosts.length - 3} more</div>}
-                      </div>
-                    </>
-                  )}
+        <div className="overflow-x-auto">
+          <div className="min-w-[800px] overflow-hidden rounded-2xl border border-slate-200 bg-white">
+            <div className="grid grid-cols-7 border-b border-slate-200 bg-white">
+              {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
+                <div key={day} className="px-2 py-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-900">
+                  {day}
                 </div>
-              );
-            })}
+              ))}
+            </div>
+            <div className="grid grid-cols-7">
+              {calendarDays.map((day, idx) => {
+                const dayPosts = day ? getPostsForDay(day) : [];
+                const isToday = day !== null && isSameDay(new Date(year, month, day));
+                const expanded = day !== null && expandedDays.has(day);
+                return (
+                  <div
+                    key={idx}
+                    className={`min-h-[140px] border-b border-r border-slate-100 p-2 transition-all ${day ? "bg-white" : "bg-slate-50/50"} ${
+                      day && dragOverDay === day ? "bg-brand-cream ring-2 ring-inset ring-brand-olive" : ""
+                    } ${isDragging ? "cursor-copy" : ""}`}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      if (day) setDragOverDay(day);
+                    }}
+                    onDragLeave={() => setDragOverDay(null)}
+                    onDrop={() => {
+                      if (day && draggedPost) {
+                        updatePostDate(draggedPost.id, new Date(year, month, day, 10, 0, 0));
+                        setDraggedPost(null);
+                      }
+                      setDragOverDay(null);
+                      setIsDragging(false);
+                    }}
+                  >
+                    {day && (
+                      <>
+                        <div className="mb-1.5 flex items-center justify-between">
+                          <span
+                            className={`text-sm font-medium ${
+                              isToday ? "flex h-7 w-7 items-center justify-center rounded-full bg-brand-olive text-white" : "text-slate-700"
+                            }`}
+                          >
+                            {day}
+                          </span>
+                          {dayPosts.length > 0 && (
+                            <span className="text-[10px] font-medium text-slate-400">
+                              {dayPosts.length} post{dayPosts.length > 1 ? "s" : ""}
+                            </span>
+                          )}
+                        </div>
+                        <div className="space-y-1">
+                          {(expanded ? dayPosts : dayPosts.slice(0, 4)).map((post) => {
+                            const style = getWorkflowStyle(post.workflow_status);
+                            const isSelected = selectedPosts.has(post.id);
+                            return (
+                              <div
+                                key={post.id}
+                                draggable={!selectionMode}
+                                onDragStart={() => {
+                                  if (!selectionMode) {
+                                    setDraggedPost(post);
+                                    setIsDragging(true);
+                                  }
+                                }}
+                                onDragEnd={() => {
+                                  setDraggedPost(null);
+                                  setDragOverDay(null);
+                                  setIsDragging(false);
+                                }}
+                                onClick={(e) => {
+                                  if (selectionMode) {
+                                    e.stopPropagation();
+                                    togglePostSelection(post.id);
+                                  } else {
+                                    setEditingPost(post);
+                                    setShowPostModal(true);
+                                  }
+                                }}
+                                onContextMenu={(e) => {
+                                  e.preventDefault();
+                                  setContextMenu({ x: e.clientX, y: e.clientY, post });
+                                }}
+                                title={`${post.subject || "No subject"}${post.content_type ? ` · ${post.content_type}` : ""} · ${WORKFLOW_LABELS[post.workflow_status || "captions"]}`}
+                                className={`group relative cursor-pointer overflow-hidden rounded-lg border transition-all hover:shadow-md active:cursor-grabbing ${style.border} ${style.bg} ${
+                                  draggedPost?.id === post.id ? "opacity-50" : ""
+                                } ${isSelected ? "ring-2 ring-brand-olive ring-offset-1" : ""}`}
+                                style={{ borderLeftWidth: "3px", borderLeftColor: brandColor || "#66683F" }}
+                              >
+                                {selectionMode && (
+                                  <span
+                                    className={`absolute left-1 top-1 z-10 flex h-4 w-4 items-center justify-center rounded border-2 ${
+                                      isSelected ? "border-brand-olive bg-brand-olive" : "border-slate-300 bg-white/90"
+                                    }`}
+                                  >
+                                    {isSelected && (
+                                      <svg className="h-3 w-3 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden>
+                                        <path d="M20 6L9 17l-5-5" />
+                                      </svg>
+                                    )}
+                                  </span>
+                                )}
+                                <div className="relative h-10 w-full overflow-hidden bg-slate-100">
+                                  {post.image_asset_url ? (
+                                    <img
+                                      src={getImageUrl(post.image_asset_url)}
+                                      alt=""
+                                      draggable={false}
+                                      className="h-full w-full object-cover"
+                                      onError={(e) => {
+                                        const target = e.target as HTMLImageElement;
+                                        target.style.display = "none";
+                                        target.nextElementSibling?.classList.remove("hidden");
+                                      }}
+                                    />
+                                  ) : null}
+                                  <div className={`absolute inset-0 flex items-center justify-center bg-gradient-to-br from-slate-100 to-slate-200 ${post.image_asset_url ? "hidden" : ""}`}>
+                                    <span className="flex items-center gap-1 text-[8px] font-medium text-slate-400">
+                                      <svg className="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+                                        <rect x="3" y="3" width="18" height="18" rx="2" />
+                                        <circle cx="8.5" cy="8.5" r="1.5" />
+                                        <path d="M21 15l-5-5L5 21" />
+                                      </svg>
+                                      {post.image_asset_url ? "Missing" : "No image"}
+                                    </span>
+                                  </div>
+                                </div>
+                                <div className="px-1.5 py-1">
+                                  <div className="mb-0.5 flex items-center gap-1">
+                                    <span className="flex-1 truncate text-[9px] font-medium text-slate-600">
+                                      {post.scheduled_time ? post.scheduled_time.slice(0, 5) : ""}
+                                      {post.scheduled_time && post.content_type ? " · " : ""}
+                                      {post.content_type ? post.content_type.replace(/ \([^)]*\)/g, "") : ""}
+                                    </span>
+                                    <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${style.dot}`} title={WORKFLOW_LABELS[post.workflow_status || "captions"]} />
+                                  </div>
+                                  <div className="line-clamp-1 text-[10px] font-medium text-slate-900">{post.subject || post.caption?.slice(0, 30) || "No subject"}</div>
+                                </div>
+                              </div>
+                            );
+                          })}
+                          {dayPosts.length > 4 && day !== null && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setExpandedDays((current) => {
+                                  const next = new Set(current);
+                                  if (next.has(day)) next.delete(day);
+                                  else next.add(day);
+                                  return next;
+                                })
+                              }
+                              className="pl-1 text-[11px] font-semibold text-brand-olive hover:underline"
+                            >
+                              {expanded ? "Show less" : `+${dayPosts.length - 4} more`}
+                            </button>
+                          )}
+                        </div>
+                      </>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </div>
       ) : viewMode === "list" ? (
@@ -578,13 +641,13 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
                   setContextMenu({ x: e.clientX, y: e.clientY, post });
                 }}
                 className={`cursor-pointer rounded-2xl border ${style.border} bg-white overflow-hidden transition-all hover:shadow-lg ${
-                  isSelected ? "ring-2 ring-pink-500 ring-offset-2" : ""
+                  isSelected ? "ring-2 ring-brand-olive ring-offset-2" : ""
                 }`}>
                 <div className="flex relative">
                   {/* Selection checkbox for list view */}
                   {selectionMode && (
                     <div className={`absolute top-3 left-3 z-10 h-5 w-5 rounded border-2 flex items-center justify-center transition-all ${
-                      isSelected ? "bg-pink-500 border-pink-500" : "bg-white border-slate-300"
+                      isSelected ? "bg-brand-olive border-brand-olive" : "bg-white border-slate-300"
                     }`}>
                       {isSelected && (
                         <svg className="h-3 w-3 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><path d="M20 6L9 17l-5-5" /></svg>
@@ -639,7 +702,7 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
                       </span>
                       {post.post_type === "boosted" && (
                         <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-700">
-                          💰 Boosted
+                          Boosted
                         </span>
                       )}
                     </div>
@@ -689,14 +752,14 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
                       }
                     }}
                     className={`bg-white rounded-xl border border-slate-200 overflow-hidden hover:shadow-lg transition-shadow cursor-pointer group ${
-                      isSelected ? "ring-2 ring-pink-500" : ""
+                      isSelected ? "ring-2 ring-brand-olive" : ""
                     }`}
                   >
                     {/* Image - 4:5 aspect ratio */}
                     <div className="aspect-[4/5] bg-slate-100 relative overflow-hidden">
                       {selectionMode && (
                         <div className={`absolute top-2 left-2 z-10 h-5 w-5 rounded border-2 flex items-center justify-center transition-all ${
-                          isSelected ? "bg-pink-500 border-pink-500" : "bg-white/80 border-slate-300"
+                          isSelected ? "bg-brand-olive border-brand-olive" : "bg-white/80 border-slate-300"
                         }`}>
                           {isSelected && (
                             <svg className="h-3 w-3 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><path d="M20 6L9 17l-5-5" /></svg>
@@ -715,7 +778,7 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
                         </div>
                       )}
                       {post.post_type === "boosted" && (
-                        <span className="absolute top-2 right-2 px-2 py-0.5 text-[10px] font-semibold bg-purple-600 text-white rounded-full shadow">Boosted</span>
+                        <span className="absolute top-2 right-2 px-2 py-0.5 text-[10px] font-semibold bg-amber-500 text-white rounded-full shadow">Boosted</span>
                       )}
                     </div>
                     
@@ -723,7 +786,7 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
                     <div className="p-3 space-y-2">
                       {/* Date */}
                       <p className="text-xs font-semibold text-slate-900">
-                        {post.scheduled_date ? new Date(post.scheduled_date).toLocaleDateString("en-US", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : "No date"}
+                        {post.scheduled_date ? new Date(post.scheduled_date).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : "No date"}
                         {post.scheduled_time && <span className="font-normal text-slate-500 ml-1">{post.scheduled_time}</span>}
                       </p>
                       
@@ -755,7 +818,7 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
                           target="_blank" 
                           rel="noopener noreferrer"
                           onClick={(e) => e.stopPropagation()}
-                          className="text-xs text-purple-600 hover:underline"
+                          className="text-xs font-semibold text-brand-olive hover:underline"
                         >
                           View Asset
                         </a>
@@ -776,7 +839,7 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
       )}
 
       {showPostModal && (
-        <PostModal post={editingPost} projectId={projectId} availablePlatforms={platforms} onClose={() => { setShowPostModal(false); setEditingPost(null); }} onSaved={() => { setShowPostModal(false); setEditingPost(null); loadPosts(); }} />
+        <PostModal post={editingPost} projectId={projectId} projectInfo={{ id: projectId, name: projectName || "", brand_color: brandColor, company: company ? { ...company, name: company.name || "" } : null }} availablePlatforms={platforms} onClose={() => { setShowPostModal(false); setEditingPost(null); }} onSaved={() => { setShowPostModal(false); setEditingPost(null); loadPosts(); }} />
       )}
 
       {/* Context Menu */}
@@ -866,7 +929,7 @@ function BulkEditModal({
     <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/50 p-4">
       <div className="w-full max-w-md rounded-2xl bg-white shadow-2xl">
         <div className="flex items-center justify-between border-b border-slate-100 p-5">
-          <h2 className="text-lg font-semibold text-slate-900">Edit {selectedCount} Posts</h2>
+          <h2 className="text-lg font-semibold text-slate-900">Edit {selectedCount} posts</h2>
           <button onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600">
             <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 6L6 18M6 6l12 12" /></svg>
           </button>
@@ -880,7 +943,7 @@ function BulkEditModal({
               type="date"
               value={scheduledDate}
               onChange={(e) => setScheduledDate(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-black focus:border-pink-300 focus:outline-none focus:ring-2 focus:ring-pink-500/20"
+              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-black focus:border-brand-olive focus:outline-none"
             />
           </div>
 
@@ -889,7 +952,7 @@ function BulkEditModal({
             <select
               value={workflowStatus}
               onChange={(e) => setWorkflowStatus(e.target.value as WorkflowStatus | "")}
-              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-black focus:border-pink-300 focus:outline-none focus:ring-2 focus:ring-pink-500/20"
+              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-black focus:border-brand-olive focus:outline-none"
             >
               <option value="">Keep current status</option>
               <option value="production">Production</option>
@@ -903,15 +966,15 @@ function BulkEditModal({
           </div>
         </div>
         <div className="flex items-center justify-end gap-3 border-t border-slate-100 p-5">
-          <button onClick={onClose} className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50">
+          <button onClick={onClose} className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50">
             Cancel
           </button>
           <button
             onClick={handleSave}
             disabled={!scheduledDate && !workflowStatus}
-            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-pink-500 to-fuchsia-600 px-5 py-2.5 text-sm font-medium text-white shadow-lg shadow-pink-500/25 hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed"
+            className="rounded-full bg-brand-brown px-5 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            Update Posts
+            Update posts
           </button>
         </div>
       </div>

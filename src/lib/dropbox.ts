@@ -1,0 +1,114 @@
+"use client";
+
+/**
+ * Dropbox Chooser (https://www.dropbox.com/developers/chooser): lets people pick
+ * a file or folder from their own Dropbox instead of uploading it to Cream.
+ *
+ * Needs NEXT_PUBLIC_DROPBOX_APP_KEY (a public app key, safe in the browser) and
+ * creamcrm.io added to the Dropbox app's "Chooser / Saver / Embedder domains".
+ */
+
+export type DropboxFile = {
+  name: string;
+  /** Shared link ("preview" link type): permanent, unlike "direct" links which expire after 4 hours. */
+  link: string;
+  bytes: number;
+  icon: string;
+  thumbnailLink?: string;
+  isDir: boolean;
+};
+
+type ChooseOptions = {
+  extensions?: string[];
+  folderselect?: boolean;
+  multiselect?: boolean;
+};
+
+type DropboxGlobal = {
+  choose: (options: {
+    success: (files: DropboxFile[]) => void;
+    cancel?: () => void;
+    linkType: "preview" | "direct";
+    multiselect: boolean;
+    extensions?: string[];
+    folderselect?: boolean;
+  }) => void;
+};
+
+declare global {
+  interface Window {
+    Dropbox?: DropboxGlobal;
+  }
+}
+
+const SCRIPT_ID = "dropboxjs";
+let loading: Promise<DropboxGlobal> | null = null;
+
+export const DROPBOX_APP_KEY = process.env.NEXT_PUBLIC_DROPBOX_APP_KEY ?? "";
+
+export function isDropboxConfigured() {
+  return Boolean(DROPBOX_APP_KEY);
+}
+
+function loadDropins(): Promise<DropboxGlobal> {
+  if (window.Dropbox) return Promise.resolve(window.Dropbox);
+  if (loading) return loading;
+  loading = new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.id = SCRIPT_ID;
+    script.src = "https://www.dropbox.com/static/api/2/dropins.js";
+    script.setAttribute("data-app-key", DROPBOX_APP_KEY);
+    script.async = true;
+    script.onload = () => (window.Dropbox ? resolve(window.Dropbox) : reject(new Error("Dropbox did not load.")));
+    script.onerror = () => {
+      loading = null;
+      reject(new Error("Could not load Dropbox. Check your connection."));
+    };
+    document.head.appendChild(script);
+  });
+  return loading;
+}
+
+/** Opens the Dropbox picker. Resolves with the chosen files, or [] if cancelled. */
+export async function chooseFromDropbox(options: ChooseOptions = {}): Promise<DropboxFile[]> {
+  if (!isDropboxConfigured()) throw new Error("Dropbox is not set up yet. Add NEXT_PUBLIC_DROPBOX_APP_KEY to Cream.");
+  const dropbox = await loadDropins();
+  return new Promise((resolve) => {
+    dropbox.choose({
+      success: resolve,
+      cancel: () => resolve([]),
+      linkType: "preview",
+      multiselect: options.multiselect ?? false,
+      extensions: options.extensions,
+      folderselect: options.folderselect ?? false,
+    });
+  });
+}
+
+/**
+ * Turns a Dropbox shared link into one that serves the file itself, so it can be
+ * shown in an <img> or <video>. Keeps the rlkey Dropbox needs for newer links.
+ */
+export function toDropboxRawLink(link: string) {
+  try {
+    const url = new URL(link);
+    if (!/(^|\.)dropbox\.com$/.test(url.hostname)) return link;
+    url.searchParams.delete("dl");
+    url.searchParams.set("raw", "1");
+    return url.toString();
+  } catch {
+    return link;
+  }
+}
+
+export function isDropboxLink(link: string | null | undefined) {
+  if (!link) return false;
+  try {
+    return /(^|\.)dropbox(usercontent)?\.com$/.test(new URL(link).hostname);
+  } catch {
+    return false;
+  }
+}
+
+export const IMAGE_EXTENSIONS = [".jpg", ".jpeg", ".png", ".webp", ".gif", ".heic"];
+export const VIDEO_EXTENSIONS = [".mp4", ".mov", ".m4v", ".webm"];

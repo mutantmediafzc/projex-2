@@ -4,6 +4,8 @@ import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { PLATFORM_ICONS, EMOJI_LIST } from "./socialMediaUtils";
+import DropboxChooseButton from "@/components/DropboxChooseButton";
+import { IMAGE_EXTENSIONS, VIDEO_EXTENSIONS, isDropboxLink, toDropboxRawLink } from "@/lib/dropbox";
 
 // Helper to properly encode image URLs with spaces in path
 function getImageUrl(url: string | null): string {
@@ -15,6 +17,8 @@ function getImageUrl(url: string | null): string {
 // Validate image URL exists (returns true if valid, false if 404)
 async function validateImageUrl(url: string): Promise<boolean> {
   if (!url) return true;
+  // Dropbox blocks cross-site HEAD requests, so a check here would wrongly clear the image.
+  if (isDropboxLink(url)) return true;
   try {
     const response = await fetch(url, { method: 'HEAD' });
     return response.ok;
@@ -422,6 +426,12 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
             </button>
           )}
           <input ref={imageInputRef} type="file" accept="image/*" className="hidden" onChange={handleImageUpload} />
+          <DropboxChooseButton
+            className="mt-2 w-full"
+            label={imageAssetUrl ? "Replace from Dropbox" : "Choose image from Dropbox"}
+            extensions={IMAGE_EXTENSIONS}
+            onChoose={(file) => setImageAssetUrl(toDropboxRawLink(file.link))}
+          />
           
           {/* Asset URL Preview */}
           {videoUrl && (
@@ -544,6 +554,9 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
                   </button>
                 )}
                 <span className="text-xs text-slate-500">{imageAssetUrl ? "Tap X to remove" : "Tap to upload"}</span>
+                {!imageAssetUrl && (
+                  <DropboxChooseButton compact label="Choose image from Dropbox" extensions={IMAGE_EXTENSIONS} onChoose={(file) => setImageAssetUrl(toDropboxRawLink(file.link))} />
+                )}
               </div>
             </div>
             
@@ -667,8 +680,14 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
                 <label className="mb-1.5 block text-xs font-medium text-slate-600">📦 Asset URL</label>
                 <div className="flex gap-2">
                   <input type="url" value={videoUrl} onChange={(e) => setVideoUrl(e.target.value)}
-                    placeholder="https://..."
+                    placeholder="https://... or choose from Dropbox"
                     className="flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-black placeholder:text-slate-400 focus:border-purple-300 focus:outline-none" />
+                  <DropboxChooseButton
+                    compact
+                    label="Choose asset from Dropbox"
+                    extensions={[...VIDEO_EXTENSIONS, ...IMAGE_EXTENSIONS, ".pdf"]}
+                    onChoose={(file) => setVideoUrl(toDropboxRawLink(file.link))}
+                  />
                   {videoUrl && (
                     <button onClick={() => setShowVideoPreview(true)} className="px-3 py-2 bg-purple-100 text-purple-700 rounded-lg text-sm font-medium hover:bg-purple-200">
                       Preview
@@ -792,9 +811,12 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
 
               <div>
                 <label className="mb-1.5 block text-xs font-medium text-slate-600">� Raw Assets Link</label>
-                <input type="url" value={rawAssetsLink} onChange={(e) => setRawAssetsLink(e.target.value)}
-                  placeholder="Link to raw assets folder..."
-                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-black placeholder:text-slate-400 focus:border-purple-300 focus:outline-none" />
+                <div className="flex gap-2">
+                  <input type="url" value={rawAssetsLink} onChange={(e) => setRawAssetsLink(e.target.value)}
+                    placeholder="Link to raw assets folder, or choose it from Dropbox"
+                    className="flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-black placeholder:text-slate-400 focus:border-purple-300 focus:outline-none" />
+                  <DropboxChooseButton compact folderselect label="Choose the raw assets folder from Dropbox" onChoose={(file) => setRawAssetsLink(file.link)} />
+                </div>
               </div>
 
               <div>

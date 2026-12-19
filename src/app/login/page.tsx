@@ -9,8 +9,8 @@ export default function LoginPage() {
           <Image
             src="/logos/cream-logo.png"
             alt="Cream logo"
-            width={96}
-            height={32}
+            width={1200}
+            height={255}
             className="h-8 w-auto"
           />
           <Image

@@ -64,7 +64,7 @@ const ROLE_CONFIG = [
   },
   { 
     key: "social_media_specialist_ids" as const, 
-    label: "Integrated Marketing", 
+    label: "Social Media Specialist", 
     icon: "📱",
     description: "Handles captions & publishing"
   },

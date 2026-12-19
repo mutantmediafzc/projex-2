@@ -92,6 +92,14 @@ const WORKFLOW_LABELS: Record<WorkflowStatus, string> = {
   published: "Live",
 };
 
+/** Pipeline stages as the teams group them; the cards at the top filter the calendar by stage. */
+const PIPELINE_STAGES: { key: string; label: string; statuses: WorkflowStatus[]; chip: string; ring: string }[] = [
+  { key: "production", label: "Production", statuses: ["production"], chip: "bg-orange-50 text-orange-700 ring-orange-200", ring: "border-orange-300" },
+  { key: "creative", label: "Creative", statuses: ["creatives_approval", "creative_approval"], chip: "bg-blue-50 text-blue-700 ring-blue-200", ring: "border-blue-300" },
+  { key: "approval", label: "Copy & approval", statuses: ["captions", "final_approval"], chip: "bg-fuchsia-50 text-fuchsia-700 ring-fuchsia-200", ring: "border-fuchsia-300" },
+  { key: "scheduled", label: "Scheduled", statuses: ["for_publishing"], chip: "bg-green-50 text-green-700 ring-green-200", ring: "border-green-300" },
+];
+
 // Order of workflow statuses for display
 const WORKFLOW_ORDER: WorkflowStatus[] = [
   "production",
@@ -125,6 +133,7 @@ export default function ContentCalendar2026() {
   const [selectedBrands, setSelectedBrands] = useState<string[]>([]);
   const [selectedContentTypes, setSelectedContentTypes] = useState<string[]>([]);
   const [statusFilter, setStatusFilter] = useState<WorkflowStatus | "all">("all");
+  const [stageFilter, setStageFilter] = useState<string | null>(null);
   const [shootFilter, setShootFilter] = useState<"all" | "pending" | "scheduled" | "completed">("all");
   
   // Drag and drop
@@ -324,6 +333,10 @@ export default function ContentCalendar2026() {
     if (statusFilter !== "all" && post.workflow_status !== statusFilter) {
       return false;
     }
+    // Pipeline stage card filter
+    if (stageFilter && !PIPELINE_STAGES.find((stage) => stage.key === stageFilter)?.statuses.includes(post.workflow_status)) {
+      return false;
+    }
     // Shoot filter
     if (shootFilter !== "all" && post.shoot_status !== shootFilter) {
       return false;
@@ -478,7 +491,7 @@ export default function ContentCalendar2026() {
               <div>
                 <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
                   <span className="bg-gradient-to-r from-pink-500 to-fuchsia-600 bg-clip-text text-transparent">
-                    Content Calendar 2026
+                    All clients calendar
                   </span>
                   <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-pink-100 text-pink-700">
                     {periodPostCount} posts
@@ -591,6 +604,30 @@ export default function ContentCalendar2026() {
           </div>
         </div>
 
+        {/* Pipeline across the clients you can see (all dates, not yet live) */}
+        <div className="grid gap-3 border-b border-slate-100 px-4 py-3 sm:grid-cols-2 sm:px-6 lg:px-8 xl:grid-cols-4">
+          {PIPELINE_STAGES.map((stage) => {
+            const count = posts.filter((post) => stage.statuses.includes(post.workflow_status)).length;
+            const active = stageFilter === stage.key;
+            return (
+              <button
+                key={stage.key}
+                type="button"
+                onClick={() => {
+                  setStageFilter(active ? null : stage.key);
+                  setStatusFilter("all");
+                }}
+                className={`flex items-center justify-between rounded-2xl border bg-white px-4 py-3 text-left transition-colors ${
+                  active ? stage.ring : "border-slate-200 hover:border-slate-300"
+                }`}
+              >
+                <span className="text-sm text-slate-600">{stage.label}</span>
+                <span className={`rounded-full px-2.5 py-0.5 text-sm font-semibold ring-1 ring-inset ${stage.chip}`}>{count}</span>
+              </button>
+            );
+          })}
+        </div>
+
         {/* Top Filter Bar - Workflow Status & Content Types */}
         <div className="px-4 sm:px-6 lg:px-8 py-3 border-b border-slate-100 bg-slate-50/50">
           <div className="flex flex-wrap items-center gap-4">
@@ -599,7 +636,10 @@ export default function ContentCalendar2026() {
               <span className="text-xs font-medium text-slate-500">Status:</span>
               <div className="flex flex-wrap gap-1">
                 <button
-                  onClick={() => setStatusFilter("all")}
+                  onClick={() => {
+                    setStatusFilter("all");
+                    setStageFilter(null);
+                  }}
                   className={`px-2.5 py-1 rounded-full text-xs font-medium transition-colors ${
                     statusFilter === "all"
                       ? "bg-slate-800 text-white"
@@ -614,7 +654,10 @@ export default function ContentCalendar2026() {
                   return (
                     <button
                       key={status}
-                      onClick={() => setStatusFilter(status)}
+                      onClick={() => {
+                        setStatusFilter(status);
+                        setStageFilter(null);
+                      }}
                       className={`px-2.5 py-1 rounded-full text-xs font-medium transition-colors flex items-center gap-1.5 ${
                         statusFilter === status
                           ? `${colors.bg} ${colors.text}`

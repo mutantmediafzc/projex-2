@@ -159,3 +159,8 @@ export function fallBackToFullImage(img: HTMLImageElement, link: string | null |
   img.src = link;
   return true;
 }
+
+/** Address a <video> can stream from: Dropbox files are read straight from dl.dropboxusercontent.com. */
+export function videoPlaybackSrc(link: string) {
+  return isDropboxLink(link) ? toDropboxDirectLink(link) : link;
+}

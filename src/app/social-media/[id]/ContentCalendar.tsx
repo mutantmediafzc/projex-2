@@ -6,7 +6,7 @@ import PostModal from "./PostModal";
 import { PLATFORM_ICONS } from "./socialMediaUtils";
 import BoostedDownload from "./BoostedDownload";
 import FilterPopover from "@/components/FilterPopover";
-import { assetPreviewSrc, fallBackToFullImage } from "@/lib/dropbox";
+import { assetPreviewSrc, fallBackToFullImage, isVideoFile } from "@/lib/dropbox";
 
 // Helper to properly encode image URLs with spaces in path
 function getImageUrl(url: string | null): string {
@@ -550,7 +550,12 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
                                   </span>
                                 )}
                                 <div className="relative h-10 w-full overflow-hidden bg-slate-100">
-                                  {post.image_asset_url ? (
+                                {isVideoFile(post.video_url) && (
+                                  <span className="absolute right-1 top-1 z-[1] flex h-4 w-4 items-center justify-center rounded-full bg-black/70 text-white" title="Video">
+                                    <svg className="ml-px h-2 w-2" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M6 4l15 8-15 8z" /></svg>
+                                  </span>
+                                )}
+                                                                  {post.image_asset_url ? (
                                     <img
                                       src={assetPreviewSrc(getImageUrl(post.image_asset_url), 256)}
                                       loading="lazy"
@@ -572,7 +577,7 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
                                         <circle cx="8.5" cy="8.5" r="1.5" />
                                         <path d="M21 15l-5-5L5 21" />
                                       </svg>
-                                      {post.image_asset_url ? "Missing" : "No image"}
+                                      {post.image_asset_url ? "Missing" : isVideoFile(post.video_url) ? "Video" : "No image"}
                                     </span>
                                   </div>
                                 </div>

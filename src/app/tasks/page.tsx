@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { supabaseClient } from "@/lib/supabaseClient";
-import TaskDetailModal from "@/components/TaskDetailModal";
+import TaskPanel from "@/components/TaskPanel";
+import FollowUpTaskForm from "@/components/FollowUpTaskForm";
 
 type TaskStatus = "not_started" | "in_progress" | "completed";
 type TaskPriority = "low" | "medium" | "high";
@@ -24,6 +25,8 @@ type TodoTask = {
   assigned_user_id: string | null;
   assigned_user_name: string | null;
   created_by_name: string | null;
+  project_id: string | null;
+  lead_submission_id: string | null;
   project: { id: string; name: string } | null;
   deal: { id: string; name: string } | null;
 };
@@ -223,6 +226,7 @@ export default function TodoPage() {
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<{ key: SortKey; direction: "asc" | "desc" }>({ key: "due", direction: "asc" });
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+  const [followUpFor, setFollowUpFor] = useState<TodoTask | null>(null);
 
   const [draft, setDraft] = useState<typeof EMPTY_DRAFT | null>(null);
   const [saving, setSaving] = useState(false);
@@ -353,7 +357,9 @@ export default function TodoPage() {
     if (updateError) {
       setTasks((items) => items.map((item) => (item.id === task.id ? previous : item)));
       setError(updateError.message);
+      return;
     }
+    if (status === "completed" && task.status !== "completed") setFollowUpFor({ ...task, status });
   }
 
   async function createTask() {
@@ -788,12 +794,37 @@ export default function TodoPage() {
         )}
 
       {selectedTaskId && (
-        <TaskDetailModal
+        <TaskPanel
           taskId={selectedTaskId}
-          onClose={() => setSelectedTaskId(null)}
+          dealName={tasks.find((item) => item.id === selectedTaskId)?.deal?.name ?? null}
+          onClose={() => {
+            setSelectedTaskId(null);
+            void loadTasks(assignee);
+          }}
           onStatusChange={(taskId, status) =>
             setTasks((items) => items.map((item) => (item.id === taskId ? { ...item, status: status as TaskStatus } : item)))
           }
+        />
+      )}
+
+      {followUpFor && (
+        <FollowUpTaskForm
+          variant="modal"
+          task={{
+            id: followUpFor.id,
+            name: followUpFor.name,
+            priority: followUpFor.priority,
+            type: followUpFor.type,
+            source: followUpFor.source,
+            project_id: followUpFor.project_id,
+            lead_submission_id: followUpFor.lead_submission_id,
+            assigned_user_id: followUpFor.assigned_user_id,
+          }}
+          onSkip={() => setFollowUpFor(null)}
+          onCreated={() => {
+            setFollowUpFor(null);
+            void loadTasks(assignee);
+          }}
         />
       )}
     </div>

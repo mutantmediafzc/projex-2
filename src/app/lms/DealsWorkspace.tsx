@@ -11,6 +11,7 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import LMSTaskEditModal from "@/components/LMSTaskEditModal";
+import FollowUpTaskForm from "@/components/FollowUpTaskForm";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { PIPELINE_STAGES, type PipelineStageKey } from "@/lib/brandTheme";
 
@@ -244,6 +245,7 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
   const [contacts, setContacts] = useState<CRMContact[]>([]);
   const [companies, setCompanies] = useState<CRMCompany[]>([]);
   const [selected, setSelected] = useState<Lead | null>(null);
+  const [followUpFor, setFollowUpFor] = useState<LeadTask | null>(null);
   const [taskDetailId, setTaskDetailId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -558,7 +560,9 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
           : lead,
       );
       setError(completeError.message || "Unable to complete task.");
+      return;
     }
+    setFollowUpFor(task);
   }
   async function updateDealDetails(
     lead: Lead,
@@ -1381,6 +1385,26 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
           users={users}
           onClose={() => setTaskDetailId(null)}
           onSave={loadLeads}
+        />
+      )}
+      {followUpFor && (
+        <FollowUpTaskForm
+          variant="modal"
+          task={{
+            id: followUpFor.id,
+            name: followUpFor.name,
+            priority: followUpFor.priority,
+            type: followUpFor.type,
+            source: "operations",
+            project_id: null,
+            lead_submission_id: followUpFor.lead_submission_id,
+            assigned_user_id: followUpFor.assigned_user_id,
+          }}
+          onSkip={() => setFollowUpFor(null)}
+          onCreated={() => {
+            setFollowUpFor(null);
+            void loadLeads();
+          }}
         />
       )}
       {dealId && (

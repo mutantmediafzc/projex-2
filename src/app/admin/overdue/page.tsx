@@ -4,7 +4,7 @@ import { useEffect, useState, useMemo } from "react";
 import Link from "next/link";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
-import TaskDetailModal from "@/components/TaskDetailModal";
+import TaskPanel from "@/components/TaskPanel";
 
 interface OverdueTask {
   id: string;
@@ -496,12 +496,12 @@ export default function OverdueTasksPage() {
       </div>
 
       {selectedTaskId && (
-        <TaskDetailModal
+        <TaskPanel
           taskId={selectedTaskId}
           onClose={() => setSelectedTaskId(null)}
-          onStatusChange={() => {
-            setTasks(prev => prev.filter(t => t.id !== selectedTaskId));
-            setSelectedTaskId(null);
+          onStatusChange={(taskId, status) => {
+            // Keep the panel open so the follow-up prompt can show; drop finished tasks from the overdue list.
+            if (status === "completed") setTasks(prev => prev.filter(t => t.id !== taskId));
           }}
         />
       )}

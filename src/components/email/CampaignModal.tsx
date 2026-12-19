@@ -1,0 +1,420 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import Link from "next/link";
+import { supabaseClient } from "@/lib/supabaseClient";
+import RichTextEditor from "@/components/RichTextEditor";
+import { IMAGE_EXTENSIONS, assetPreviewSrc, chooseFromDropbox, fallBackToFullImage, isDropboxConfigured, toDropboxRawLink } from "@/lib/dropbox";
+import { ARTICLE_STATUSES, type ArticleStatus, htmlIsEmpty } from "@/lib/seoArticles";
+import { CAMPAIGN_FIELDS, CHANNELS, type Campaign, type Channel, channelLabel } from "@/lib/emailCampaigns";
+
+export type CampaignClient = { id: string; name: string; brand_color: string | null; logo_url: string | null };
+
+type Feedback = { id: string; action: string; client_name: string | null; comment: string | null; created_at: string };
+
+type Props = {
+  client: CampaignClient;
+  campaign: Campaign | null;
+  defaultDate?: string | null;
+  onClose: () => void;
+  onSaved: (campaign: Campaign) => void;
+  onDeleted: (id: string) => void;
+};
+
+const sectionTitle = "text-xs font-semibold uppercase tracking-wide text-slate-900";
+const field = "h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none";
+const label = "mb-1.5 block text-xs font-medium text-slate-600";
+
+/** Create or edit one Email or WhatsApp campaign, in English and Arabic, with the five-stage workflow. */
+export default function CampaignModal({ client, campaign, defaultDate, onClose, onSaved, onDeleted }: Props) {
+  const [tab, setTab] = useState<"publishing" | "en" | "ar">("publishing");
+  const [status, setStatus] = useState<ArticleStatus>(campaign?.status ?? "draft");
+  const [date, setDate] = useState(campaign?.scheduled_date?.slice(0, 10) ?? defaultDate ?? "");
+  const [time, setTime] = useState(campaign?.scheduled_time?.slice(0, 5) ?? "");
+  const [channel, setChannel] = useState<Channel>(campaign?.campaign_type ?? "email");
+  const [imageUrl, setImageUrl] = useState(campaign?.image_url ?? "");
+  const [title, setTitle] = useState(campaign?.title ?? "");
+  const [titleAr, setTitleAr] = useState(campaign?.title_ar ?? "");
+  const [content, setContent] = useState(campaign?.content ?? "");
+  const [contentAr, setContentAr] = useState(campaign?.content_ar ?? "");
+  const [feedback, setFeedback] = useState<Feedback[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [pickError, setPickError] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const imageRef = useRef<HTMLImageElement>(null);
+
+  useEffect(() => {
+    if (!campaign) return;
+    let cancelled = false;
+    supabaseClient
+      .from("social_content_feedback")
+      .select("id, action, client_name, comment, created_at")
+      .eq("campaign_id", campaign.id)
+      .order("created_at", { ascending: false })
+      .then(({ data }) => {
+        if (!cancelled) setFeedback((data ?? []) as Feedback[]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [campaign]);
+
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") onClose();
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  /** Why a stage can't be picked yet ("" when it can). */
+  function blockedReason(key: ArticleStatus) {
+    const order = ARTICLE_STATUSES.findIndex((item) => item.key === key);
+    if (order >= 1 && (!title.trim() || htmlIsEmpty(content))) return "Write the English title and message first";
+    if (order >= 3 && !date) return "Set the send date first";
+    return "";
+  }
+
+  const currentIndex = ARTICLE_STATUSES.findIndex((item) => item.key === status);
+  const nextStep = ARTICLE_STATUSES[currentIndex + 1];
+  const nextBlocked = nextStep ? blockedReason(nextStep.key) : "";
+
+  async function pickCover() {
+    setPickError(null);
+    try {
+      const [file] = await chooseFromDropbox({ extensions: IMAGE_EXTENSIONS });
+      if (file) setImageUrl(toDropboxRawLink(file.link));
+    } catch (pickFailure) {
+      setPickError(pickFailure instanceof Error ? pickFailure.message : "Could not open Dropbox.");
+    }
+  }
+
+  async function save() {
+    if (!title.trim()) {
+      setTab("en");
+      setError("Give it an English title.");
+      return;
+    }
+    // Older campaigns may predate these fields, so only check a stage the user is moving to.
+    const reason = status !== campaign?.status ? blockedReason(status) : "";
+    if (reason) {
+      setError(`${reason} or pick an earlier stage.`);
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    const payload = {
+      project_id: client.id,
+      status,
+      campaign_type: channel,
+      scheduled_date: date || null,
+      scheduled_time: time || null,
+      image_url: imageUrl || null,
+      title: title.trim(),
+      title_ar: titleAr.trim() || null,
+      content: htmlIsEmpty(content) ? null : content,
+      content_ar: htmlIsEmpty(contentAr) ? null : contentAr,
+      updated_at: new Date().toISOString(),
+    };
+    const result = campaign
+      ? await supabaseClient.from("email_campaigns").update(payload).eq("id", campaign.id).select(CAMPAIGN_FIELDS).single()
+      : await supabaseClient.from("email_campaigns").insert(payload).select(CAMPAIGN_FIELDS).single();
+    setSaving(false);
+    if (result.error || !result.data) {
+      setError(result.error?.message || "Could not save. Try again.");
+      return;
+    }
+    onSaved(result.data as unknown as Campaign);
+  }
+
+  async function remove() {
+    if (!campaign) return;
+    setSaving(true);
+    const { error: deleteError } = await supabaseClient.from("email_campaigns").delete().eq("id", campaign.id);
+    setSaving(false);
+    if (deleteError) {
+      setError(deleteError.message);
+      return;
+    }
+    onDeleted(campaign.id);
+  }
+
+  const brand = client.brand_color || "#66683F";
+  const ar = tab === "ar";
+  const hasArabic = Boolean(titleAr.trim() || !htmlIsEmpty(contentAr));
+  const isEmail = channel === "email";
+
+  return createPortal(
+    <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/40 p-2 sm:p-6" onClick={(event) => event.target === event.currentTarget && onClose()}>
+      <div className="flex h-full max-h-[920px] w-full max-w-6xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+        {/* Header */}
+        <div className="flex shrink-0 items-center justify-between gap-4 border-b border-slate-200 px-5 py-3.5">
+          <div className="flex min-w-0 items-center gap-3">
+            {client.logo_url ? (
+              <img src={client.logo_url} alt="" className="h-10 w-10 shrink-0 rounded-xl border border-slate-200 object-contain p-0.5" />
+            ) : (
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-sm font-bold text-white" style={{ backgroundColor: brand }}>
+                {client.name.charAt(0)}
+              </span>
+            )}
+            <div className="min-w-0">
+              <h2 className="truncate text-lg font-semibold text-slate-900">{title.trim() || (campaign ? "Untitled" : "New campaign")}</h2>
+              <p className="truncate text-xs text-slate-500">
+                <Link href={`/email-whatsapp/${client.id}`} className="font-medium text-brand-olive hover:underline">
+                  {client.name}
+                </Link>
+                {date
+                  ? ` · ${new Date(`${date}T00:00:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" })}${time ? `, ${time}` : ""}`
+                  : ""}
+                {` · ${channelLabel(channel)}`}
+              </p>
+            </div>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Close" className="rounded-lg p-2 text-xl leading-none text-slate-500 hover:bg-slate-100">
+            ×
+          </button>
+        </div>
+
+        {/* Workflow stepper */}
+        <div className="shrink-0 border-b border-slate-200 bg-brand-cream/40 px-5 py-3">
+          <ol className="flex items-start gap-1 overflow-x-auto overflow-y-hidden pb-1 scrollbar-hide">
+            {ARTICLE_STATUSES.map((step, index) => {
+              const reason = step.key === status ? "" : blockedReason(step.key);
+              const done = index < currentIndex;
+              const current = index === currentIndex;
+              return (
+                <li key={step.key} className="flex min-w-[104px] flex-1 flex-col items-center">
+                  <div className="flex w-full items-center">
+                    <span className={`h-0.5 flex-1 ${index === 0 ? "bg-transparent" : done || current ? "bg-brand-olive" : "bg-slate-200"}`} />
+                    <button
+                      type="button"
+                      onClick={() => !reason && setStatus(step.key)}
+                      disabled={Boolean(reason)}
+                      title={reason || `Move to ${step.label}`}
+                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 text-xs font-bold transition-colors ${
+                        current
+                          ? "border-brand-olive bg-brand-olive text-white"
+                          : done
+                            ? "border-brand-olive bg-white text-brand-olive hover:bg-brand-olive-tint"
+                            : reason
+                              ? "cursor-not-allowed border-slate-200 bg-white text-slate-300"
+                              : "border-slate-300 bg-white text-slate-500 hover:border-brand-olive hover:text-brand-olive"
+                      }`}
+                    >
+                      {done ? (
+                        <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden>
+                          <path d="m5 12 5 5L20 7" />
+                        </svg>
+                      ) : (
+                        index + 1
+                      )}
+                    </button>
+                    <span className={`h-0.5 flex-1 ${index === ARTICLE_STATUSES.length - 1 ? "bg-transparent" : done ? "bg-brand-olive" : "bg-slate-200"}`} />
+                  </div>
+                  <span className={`mt-1.5 text-center text-[11px] leading-tight ${current ? "font-semibold text-slate-900" : reason ? "text-slate-300" : "text-slate-600"}`}>{step.label}</span>
+                </li>
+              );
+            })}
+          </ol>
+          {nextStep && nextBlocked && (
+            <p className="mt-1 text-center text-xs font-medium text-amber-700">
+              To move to {nextStep.label}: {nextBlocked.charAt(0).toLowerCase() + nextBlocked.slice(1)}.
+            </p>
+          )}
+        </div>
+
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto sm:flex-row sm:overflow-hidden">
+          {/* Left: creative and client feedback */}
+          <aside className="shrink-0 space-y-5 border-b border-slate-200 bg-slate-50 p-4 sm:w-80 sm:overflow-y-auto sm:border-b-0 sm:border-r">
+            <div>
+              <p className={`${sectionTitle} mb-2`}>Creative</p>
+              {imageUrl ? (
+                <>
+                  <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
+                    <img
+                      ref={imageRef}
+                      src={assetPreviewSrc(imageUrl, 640)}
+                      alt=""
+                      onClick={() => void imageRef.current?.requestFullscreen?.()}
+                      onError={(event) => fallBackToFullImage(event.currentTarget, imageUrl)}
+                      className="h-full w-full cursor-zoom-in object-cover"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => void imageRef.current?.requestFullscreen?.()}
+                      aria-label="View full screen"
+                      title="Full screen"
+                      className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-lg bg-white/90 text-slate-700 shadow hover:bg-white"
+                    >
+                      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+                        <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+                      </svg>
+                    </button>
+                  </div>
+                  <div className="mt-2 flex gap-2 text-sm font-semibold">
+                    <button type="button" onClick={() => void pickCover()} className="rounded-full border border-slate-300 bg-white px-3 py-1.5 text-slate-900 hover:bg-slate-50">
+                      Replace
+                    </button>
+                    <button type="button" onClick={() => setImageUrl("")} className="px-2 text-rose-600 hover:text-rose-700">
+                      Remove
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => void pickCover()}
+                  disabled={!isDropboxConfigured()}
+                  className="flex aspect-video w-full flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-300 bg-white text-sm text-slate-500 hover:border-brand-olive hover:text-brand-olive disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+                    <rect x="3" y="3" width="18" height="18" rx="2" />
+                    <circle cx="8.5" cy="8.5" r="1.5" />
+                    <path d="M21 15l-5-5L5 21" />
+                  </svg>
+                  {isDropboxConfigured() ? "Choose from Dropbox" : "Dropbox isn't connected"}
+                </button>
+              )}
+              {pickError && <p className="mt-2 text-xs text-rose-600">{pickError}</p>}
+            </div>
+
+            {feedback.length > 0 && (
+              <div>
+                <p className={`${sectionTitle} mb-2`}>Client feedback</p>
+                <ul className="space-y-2">
+                  {feedback.map((item) => (
+                    <li key={item.id} className="rounded-lg border border-slate-200 bg-white p-2.5 text-xs">
+                      <p className={`font-semibold ${item.action === "approved" ? "text-green-700" : "text-amber-800"}`}>
+                        {item.action === "approved" ? "Approved" : "Asked for changes"}
+                        <span className="font-normal text-slate-500">
+                          {" "}
+                          · {item.client_name || "Client"} · {new Date(item.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
+                        </span>
+                      </p>
+                      {item.comment && <p className="mt-1 whitespace-pre-wrap text-slate-700">{item.comment}</p>}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </aside>
+
+          {/* Right: publishing details, then content per language */}
+          <div className="flex min-w-0 flex-1 flex-col">
+            <div className="flex shrink-0 gap-1 border-b border-slate-200 px-5">
+              {(
+                [
+                  { key: "publishing", label: "Publishing", note: "" },
+                  { key: "en", label: "English", note: "" },
+                  { key: "ar", label: "Arabic", note: hasArabic ? "" : "Empty" },
+                ] as const
+              ).map((item) => (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => setTab(item.key)}
+                  className={`-mb-px flex items-center gap-2 border-b-2 px-3 py-3 text-sm font-medium ${
+                    tab === item.key ? "border-brand-olive text-brand-olive" : "border-transparent text-slate-500 hover:text-slate-800"
+                  }`}
+                >
+                  {item.label}
+                  {item.note && <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500">{item.note}</span>}
+                </button>
+              ))}
+            </div>
+
+            {tab === "publishing" ? (
+              <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className={label}>Send date</label>
+                    <input type="date" value={date} onChange={(event) => setDate(event.target.value)} className={field} />
+                  </div>
+                  <div>
+                    <label className={label}>Send time</label>
+                    <input type="time" value={time} onChange={(event) => setTime(event.target.value)} className={field} />
+                  </div>
+                </div>
+                <div className="sm:max-w-md">
+                  <p className={label}>Channel</p>
+                  <div className="grid grid-cols-2 overflow-hidden rounded-lg border border-slate-300">
+                    {CHANNELS.map((item) => (
+                      <button
+                        key={item.key}
+                        type="button"
+                        onClick={() => setChannel(item.key)}
+                        aria-pressed={channel === item.key}
+                        className={`h-10 text-sm font-medium ${channel === item.key ? "bg-brand-olive text-white" : "bg-white text-slate-600 hover:bg-slate-50"}`}
+                      >
+                        {item.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div key={tab} dir={ar ? "rtl" : "ltr"} className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">
+                <div>
+                  <label className={label}>
+                    {ar ? (isEmail ? "عنوان الرسالة" : "العنوان") : isEmail ? "Subject line" : "Title"} {!ar && <span className="text-rose-500">*</span>}
+                  </label>
+                  <input
+                    value={ar ? titleAr : title}
+                    onChange={(event) => (ar ? setTitleAr(event.target.value) : setTitle(event.target.value))}
+                    placeholder={ar ? "" : isEmail ? "What the client's customers see in their inbox" : "A short name for this WhatsApp message"}
+                    className={field}
+                  />
+                </div>
+                <div>
+                  <p className={label}>{ar ? "الرسالة" : "Message"}</p>
+                  <RichTextEditor
+                    value={ar ? contentAr : content}
+                    onChange={ar ? setContentAr : setContent}
+                    toolbar="article"
+                    dir={ar ? "rtl" : "ltr"}
+                    minHeight="280px"
+                    placeholder={ar ? "اكتب الرسالة هنا" : isEmail ? "Write the email here" : "Write the WhatsApp message here"}
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Footer */}
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-5 py-3">
+              <div className="text-sm">
+                {campaign &&
+                  (confirmDelete ? (
+                    <span className="flex items-center gap-3">
+                      <span className="text-slate-700">Delete this for good?</span>
+                      <button type="button" onClick={() => void remove()} disabled={saving} className="font-semibold text-rose-600 hover:underline">
+                        Delete
+                      </button>
+                      <button type="button" onClick={() => setConfirmDelete(false)} className="font-semibold text-slate-600 hover:underline">
+                        Keep
+                      </button>
+                    </span>
+                  ) : (
+                    <button type="button" onClick={() => setConfirmDelete(true)} className="font-medium text-slate-500 hover:text-rose-600">
+                      Delete campaign
+                    </button>
+                  ))}
+              </div>
+              <div className="flex items-center gap-2">
+                {error && <span className="text-sm text-rose-600">{error}</span>}
+                <button type="button" onClick={onClose} className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50">
+                  Cancel
+                </button>
+                <button type="button" onClick={() => void save()} disabled={saving} className="rounded-full bg-brand-brown px-5 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50">
+                  {saving ? "Saving..." : campaign ? "Save changes" : "Add campaign"}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}

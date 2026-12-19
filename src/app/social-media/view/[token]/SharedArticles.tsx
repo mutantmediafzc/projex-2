@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { assetPreviewSrc, downloadUrl, fallBackToFullImage } from "@/lib/dropbox";
 import { articleKind, dayKey, monthCells, monthLabel, type Faq } from "@/lib/seoArticles";
+import { channelLabel } from "@/lib/emailCampaigns";
 
 export type SharedArticle = {
   id: string;
@@ -15,7 +16,7 @@ export type SharedArticle = {
   faqs: Faq[] | null;
   faqs_ar: Faq[] | null;
   image_url: string | null;
-  content_type: "on_page" | "press_release";
+  content_type: "on_page" | "press_release" | "email" | "whatsapp";
   platforms: ("website" | "linkedin" | "press_distribution" | "google_business_profile")[];
   status: string;
 };
@@ -23,6 +24,13 @@ export type SharedArticle = {
 export type ArticleFeedback = { id: string; blog_id: string; action: "approved" | "changes_requested"; client_name: string; comment: string | null; created_at: string };
 
 export type SharedArticlesData = { articles: SharedArticle[]; feedback: ArticleFeedback[] };
+
+/** "On-page · Website" for articles, "Email" or "WhatsApp" for campaigns. */
+function kindLabel(article: SharedArticle) {
+  const type = article.content_type;
+  if (type === "email" || type === "whatsapp") return channelLabel(type);
+  return articleKind({ content_type: type, platforms: article.platforms }, false);
+}
 
 /** What the client sees instead of the team's internal stages. */
 function clientStatus(status: string) {
@@ -57,7 +65,9 @@ export default function SharedArticles({
   loading,
   data,
   onFeedback,
+  noun = "article",
 }: {
+  noun?: "article" | "campaign";
   token: string;
   month: string;
   view: "calendar" | "list";
@@ -91,8 +101,8 @@ export default function SharedArticles({
   return (
     <>
       <p className="text-sm text-slate-600">
-        {loading ? "Loading" : `${articles.length} ${articles.length === 1 ? "article" : "articles"} in ${monthLabel(month)}.`}
-        {!loading && waiting > 0 && <strong className="text-amber-800"> {waiting} ready for your review.</strong>} Open an article to read it in full and approve it or ask for changes.
+        {loading ? "Loading" : `${articles.length} ${articles.length === 1 ? noun : `${noun}s`} in ${monthLabel(month)}.`}
+        {!loading && waiting > 0 && <strong className="text-amber-800"> {waiting} ready for your review.</strong>} Open {noun === "article" ? "an article" : "a campaign"} to read it in full and approve it or ask for changes.
       </p>
 
       {view === "calendar" ? (
@@ -148,6 +158,7 @@ export default function SharedArticles({
           history={(data?.feedback ?? []).filter((item) => item.blog_id === open.id)}
           onClose={() => setOpenId(null)}
           onSaved={onFeedback}
+          noun={noun}
         />
       )}
     </>
@@ -169,7 +180,7 @@ function ArticleCard({ article, feedback, onOpen, compact = false }: { article: 
       <div className={compact ? "px-1.5 py-1" : "space-y-1 p-3"}>
         {!compact && article.scheduled_date && (
           <p className="text-xs text-slate-500">
-            {new Date(`${article.scheduled_date.slice(0, 10)}T00:00:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })} · {articleKind(article, false)}
+            {new Date(`${article.scheduled_date.slice(0, 10)}T00:00:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })} · {kindLabel(article)}
           </p>
         )}
         <div className="flex items-start gap-1.5">
@@ -186,7 +197,21 @@ function ArticleCard({ article, feedback, onOpen, compact = false }: { article: 
   );
 }
 
-function ArticlePanel({ token, article, history, onClose, onSaved }: { token: string; article: SharedArticle; history: ArticleFeedback[]; onClose: () => void; onSaved: (item: ArticleFeedback) => void }) {
+function ArticlePanel({
+  token,
+  article,
+  history,
+  onClose,
+  onSaved,
+  noun,
+}: {
+  token: string;
+  article: SharedArticle;
+  history: ArticleFeedback[];
+  onClose: () => void;
+  onSaved: (item: ArticleFeedback) => void;
+  noun: "article" | "campaign";
+}) {
   const hasArabic = Boolean(article.title_ar || article.content_ar || article.faqs_ar?.length);
   const [lang, setLang] = useState<"en" | "ar">("en");
   const [name, setName] = useState(() => {
@@ -226,7 +251,7 @@ function ArticlePanel({ token, article, history, onClose, onSaved }: { token: st
     const response = await fetch(`/api/share/calendar/${encodeURIComponent(token)}/feedback`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ blogId: article.id, action, name, comment }),
+      body: JSON.stringify({ [noun === "campaign" ? "campaignId" : "blogId"]: article.id, action, name, comment }),
     });
     const body = await response.json().catch(() => ({}));
     setBusy(false);
@@ -236,7 +261,7 @@ function ArticlePanel({ token, article, history, onClose, onSaved }: { token: st
     }
     onSaved(body.feedback as ArticleFeedback);
     setComment("");
-    setSaved(action === "approved" ? "Approved. Thank you." : "Sent. The team will update this article.");
+    setSaved(action === "approved" ? "Approved. Thank you." : `Sent. The team will update this ${noun}.`);
   }
 
   return (
@@ -247,7 +272,7 @@ function ArticlePanel({ token, article, history, onClose, onSaved }: { token: st
             <h2 className="truncate text-lg font-semibold text-slate-900">{article.title || "Untitled"}</h2>
             <p className="text-xs text-slate-500">
               {article.scheduled_date && new Date(`${article.scheduled_date.slice(0, 10)}T00:00:00`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}
-              {article.scheduled_time ? `, ${article.scheduled_time.slice(0, 5)}` : ""} · {articleKind(article, false)}
+              {article.scheduled_time ? `, ${article.scheduled_time.slice(0, 5)}` : ""} · {kindLabel(article)}
             </p>
           </div>
           <button type="button" onClick={onClose} aria-label="Close" className="rounded-lg p-2 text-xl leading-none text-slate-500 hover:bg-slate-100">

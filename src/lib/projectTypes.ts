@@ -1,8 +1,9 @@
 /** Project types (stored in projects.project_type). */
-export const PROJECT_TYPES: { value: string; label: string; dot: string; hasCalendar?: boolean; hasSeoClient?: boolean }[] = [
+export const PROJECT_TYPES: { value: string; label: string; dot: string; hasCalendar?: boolean; hasSeoClient?: boolean; hasEmailClient?: boolean }[] = [
   { value: "social_media_seo", label: "Social Media Marketing", dot: "bg-pink-500", hasCalendar: true },
   { value: "performance_marketing", label: "Performance Marketing", dot: "bg-orange-500" },
   { value: "seo_aeo", label: "SEO & GEO", dot: "bg-green-600", hasSeoClient: true },
+  { value: "email_whatsapp", label: "Email & WhatsApp Marketing", dot: "bg-emerald-500", hasEmailClient: true },
   { value: "app_design", label: "App Design & Development", dot: "bg-fuchsia-500" },
   { value: "brand_development", label: "Brand Development", dot: "bg-amber-500" },
   { value: "content_creation", label: "Content Creation", dot: "bg-rose-400" },

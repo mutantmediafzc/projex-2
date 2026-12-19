@@ -25,7 +25,7 @@ export default function SupportChat() {
 
   // Hide chat on specific routes (proposal pages, etc.)
   // Internal support chat: never shown on login or on pages clients open without an account.
-  const hiddenRoutes = ["/roca", "/login", "/social-media/view", "/seo/view", "/strategy", "/reports", "/public", "/project-completion", "/elitestory", "/forms"];
+  const hiddenRoutes = ["/roca", "/login", "/social-media/view", "/seo/view", "/email-whatsapp/view", "/strategy", "/reports", "/public", "/project-completion", "/elitestory", "/forms"];
   const shouldHide = hiddenRoutes.some(route => pathname === route || pathname.startsWith(route + "/"));
 
   useEffect(() => {

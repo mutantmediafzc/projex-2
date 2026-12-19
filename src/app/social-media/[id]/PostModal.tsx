@@ -557,16 +557,8 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
               </button>
             )}
             {pickError && <p className="mt-2 text-xs text-rose-600">{pickError}</p>}
-            {(imageAssetUrl || videoIsFile) && (
+            {videoIsFile && (
               <div className="mt-2 space-y-1 text-xs">
-                <a
-                  href={(videoIsFile ? videoUrl : imageAssetUrl).replace("raw=1", "dl=0")}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-block font-semibold text-brand-olive hover:underline"
-                >
-                  {videoIsFile ? "Open video in Dropbox" : "Open full size"}
-                </a>
                 {videoIsFile && (
                   <p className="text-slate-500">
                     {imageAssetUrl ? (

@@ -10,7 +10,6 @@ import EmailKpis from "./EmailKpis";
 import EmailReports from "./EmailReports";
 import ClientAccess from "@/app/social-media/[id]/ClientAccess";
 import StrategyLinkManager from "@/app/social-media/[id]/StrategyLinkManager";
-import TeamAssignments, { type RoleGroup } from "@/app/social-media/[id]/TeamAssignments";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
 
 type SocialProject = {
@@ -30,7 +29,6 @@ type SocialProject = {
 };
 
 const TABS = [
-  { id: "team", label: "Team", icon: TeamIcon },
   { id: "articles", label: "Campaigns", icon: CalendarIcon },
   { id: "analytics", label: "Strategies & KPIs", icon: ChartIcon },
   { id: "quarterly", label: "Reports", icon: ReportIcon },
@@ -78,29 +76,8 @@ function ReportIcon() {
   );
 }
 
-function TeamIcon() {
-  return (
-    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-      <circle cx="9" cy="7" r="4" />
-      <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
-      <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-    </svg>
-  );
-}
-
 
 /** The roles that matter on an Email & WhatsApp account. */
-const EMAIL_TEAM: RoleGroup[] = [
-  { title: "Client and project", keys: ["project_manager_ids", "account_manager_ids", "content_approver_ids"] },
-  { title: "Email & WhatsApp", keys: ["email_whatsapp_specialist_ids", "content_creator_ids", "creative_ids"] },
-];
-const EMAIL_ROLE_TEXT = {
-  email_whatsapp_specialist_ids: { label: "Email & WhatsApp Marketing", description: "Builds, schedules and sends the campaigns" },
-  content_creator_ids: { label: "Content Writing", description: "Writes the email and WhatsApp copy" },
-  creative_ids: { label: "Creative", description: "Designs the campaign visuals" },
-};
-
 export default function EmailClientPage({ params }: { params: Promise<{ id: string }> }) {
   const resolvedParams = use(params);
   const router = useRouter();
@@ -375,7 +352,6 @@ export default function EmailClientPage({ params }: { params: Promise<{ id: stri
 
       {/* Tab Content */}
       <div className="px-4 py-5 sm:px-6 lg:px-8">
-        {activeTab === "team" && <TeamAssignments projectId={project.id} groups={EMAIL_TEAM} roleText={EMAIL_ROLE_TEXT} />}
         {activeTab === "articles" && (
           <CampaignCalendar client={{ id: project.id, name: clientName, brand_color: project.brand_color, logo_url: project.company?.logo_url || project.logo_url }} />
         )}

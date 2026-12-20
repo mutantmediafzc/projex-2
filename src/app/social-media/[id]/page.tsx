@@ -10,7 +10,6 @@ import AnalyticsKPIs from "./AnalyticsKPIs";
 import ClientAccess from "./ClientAccess";
 import QuarterlyReports from "./QuarterlyReports";
 import StrategyLinkManager from "./StrategyLinkManager";
-import TeamAssignments from "./TeamAssignments";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
 
 type SocialProject = {
@@ -34,8 +33,7 @@ type SocialProject = {
 };
 
 const TABS = [
-  { id: "team", label: "Team", icon: TeamIcon },
-  { id: "calendar", label: "Social Media & Ads", icon: CalendarIcon },
+  { id: "calendar", label: "Content Calendar", icon: CalendarIcon },
   { id: "analytics", label: "Strategies & KPIs", icon: ChartIcon },
   { id: "quarterly", label: "Reports", icon: ReportIcon },
   { id: "client", label: "Share Calendar", icon: LinkIcon },
@@ -78,17 +76,6 @@ function ReportIcon() {
       <line x1="16" y1="13" x2="8" y2="13" />
       <line x1="16" y1="17" x2="8" y2="17" />
       <polyline points="10 9 9 9 8 9" />
-    </svg>
-  );
-}
-
-function TeamIcon() {
-  return (
-    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-      <circle cx="9" cy="7" r="4" />
-      <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
-      <path d="M16 3.13a4 4 0 0 1 0 7.75" />
     </svg>
   );
 }
@@ -517,9 +504,6 @@ export default function SocialProjectPage({ params }: { params: Promise<{ id: st
 
       {/* Tab Content */}
       <div className="px-4 py-5 sm:px-6 lg:px-8">
-        {activeTab === "team" && (
-          <TeamAssignments projectId={project.id} />
-        )}
         {activeTab === "calendar" && (
           <ContentCalendar projectId={project.id} projectName={clientName} platforms={project.platforms} brandColor={project.brand_color} company={project.company} />
         )}

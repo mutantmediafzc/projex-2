@@ -79,7 +79,27 @@ export type CreativeBrief = {
   deliverables?: string | null;
   specs?: string | null;
   cta?: string | null;
+  /** Specs: formats and how many of each. */
+  spec_items?: { format: string; quantity: number }[] | null;
+  /** Peg / Inspiration: reference links. */
+  inspiration_links?: string[] | null;
 };
+
+/** Formats to choose under Specs: the Social Media post formats plus Brand Book. */
+export const SPEC_FORMATS = [
+  "Reel (9:16)",
+  "Static Post (4:5)",
+  "Static Post (4:5) + Story (9:16)",
+  "Story (9:16)",
+  "Carousel Post (4:5)",
+  "Long-Form Video (16:9)",
+  "WhatsApp (1:1)",
+  "Brand Book",
+];
+
+export function specsText(items: { format: string; quantity: number }[] | null | undefined) {
+  return (items ?? []).map((item) => `${item.quantity} x ${item.format}`).join(", ");
+}
 
 /** A social post, ad creative or branding request, shaped the same for calendars and lists. */
 export type CreativeItem = {
@@ -211,7 +231,7 @@ export const GUIDELINE_STRICTNESS: { value: "strict" | "some" | "free"; label: s
 ];
 
 /** Brief sections and fields, in the order of the Creative Request Brief sheet. */
-export type BriefField = { key: keyof CreativeBrief; label: string; hint: string; kind?: "text" | "link" };
+export type BriefField = { key: keyof CreativeBrief; label: string; hint: string; kind?: "text" | "links" | "specs" };
 
 export const BRIEF_SECTIONS: { title: string; fields: BriefField[] }[] = [
   {
@@ -233,7 +253,7 @@ export const BRIEF_SECTIONS: { title: string; fields: BriefField[] }[] = [
     title: "Creative",
     fields: [
       { key: "mood", label: "Mood / Aesthetic", hint: "How should it feel visually?" },
-      { key: "inspiration", label: "Peg / Inspiration", hint: "Paste reference links, if any.", kind: "link" },
+      { key: "inspiration", label: "Peg / Inspiration", hint: "Reference links, if any. Use + to add another.", kind: "links" },
       { key: "what_we_like", label: "What we like about it", hint: "What specifically should Creative take from the reference?" },
     ],
   },
@@ -248,7 +268,7 @@ export const BRIEF_SECTIONS: { title: string; fields: BriefField[] }[] = [
     title: "Output",
     fields: [
       { key: "deliverables", label: "Deliverables", hint: "What needs to be delivered?" },
-      { key: "specs", label: "Specs / Platform", hint: "Size, format, number of pages/assets, platform or placement." },
+      { key: "specs", label: "Specs / Platform", hint: "Choose the formats and how many of each.", kind: "specs" },
       { key: "cta", label: "CTA", hint: "What action should the audience take, if applicable?" },
     ],
   },
@@ -264,6 +284,17 @@ export function briefAsNotes(brief: CreativeBrief, ownerName: string | null) {
   if (brief.guideline_strictness) lines.push(`How strict: ${GUIDELINE_STRICTNESS.find((option) => option.value === brief.guideline_strictness)?.label}`);
   BRIEF_SECTIONS.forEach((section) =>
     section.fields.forEach((field) => {
+      if (field.kind === "links") {
+        const links = brief.inspiration_links?.filter(Boolean) ?? [];
+        if (links.length) lines.push(`${field.label}: ${links.join(" , ")}`);
+        else if (brief.inspiration?.trim()) lines.push(`${field.label}: ${brief.inspiration.trim()}`);
+        return;
+      }
+      if (field.kind === "specs") {
+        const text = specsText(brief.spec_items) || brief.specs?.trim();
+        if (text) lines.push(`${field.label}: ${text}`);
+        return;
+      }
       const value = brief[field.key];
       if (typeof value === "string" && value.trim()) lines.push(`${field.label}: ${value.trim()}`);
     }),

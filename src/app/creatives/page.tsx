@@ -69,7 +69,7 @@ function CreativesList() {
         loadCreativeItems(),
         supabaseClient.from("creative_clients").select("company_id, status"),
       ]);
-      const clientStatus = new Map(((statusRes.data ?? []) as { company_id: string; status: CreativeClientStatus }[]).map((row) => [row.company_id, row.status]));
+      const clientStatus = new Map(((statusRes.data ?? []) as { company_id: string; status: CreativeClientStatus | "removed" }[]).map((row) => [row.company_id, row.status]));
       if (!alive) return;
       if (projectsRes.error) setError(projectsRes.error.message);
       const map = new Map<string, Client>();
@@ -78,7 +78,9 @@ function CreativesList() {
         if (!types.some((value) => CREATIVE_PROJECT_TYPES.includes(value))) return;
         const company = (Array.isArray(row.company) ? row.company[0] : row.company) as { id: string; name: string; logo_url: string | null } | null;
         if (!company) return;
-        const entry = map.get(company.id) ?? { ...company, types: new Set<CreativeType>(), projects: 0, status: clientStatus.get(company.id) ?? "active" };
+        // Clients whose Creatives calendar was deleted stay off the list.
+        if (clientStatus.get(company.id) === "removed") return;
+        const entry = map.get(company.id) ?? { ...company, types: new Set<CreativeType>(), projects: 0, status: (clientStatus.get(company.id) as CreativeClientStatus | undefined) ?? "active" };
         creativeTypesForProject(types).forEach((type) => entry.types.add(type));
         entry.projects += 1;
         map.set(company.id, entry);

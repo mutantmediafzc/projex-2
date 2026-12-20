@@ -60,3 +60,7 @@ begin
     execute format('create policy "Staff can delete %1$s" on public.%1$I for delete to authenticated using (true)', t);
   end loop;
 end $$;
+
+-- "Delete this client's calendar" on Creatives takes the client off the list (status removed).
+alter table public.creative_clients drop constraint if exists creative_clients_status_check;
+alter table public.creative_clients add constraint creative_clients_status_check check (status in ('active', 'paused', 'completed', 'removed'));

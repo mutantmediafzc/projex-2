@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { supabaseClient } from "@/lib/supabaseClient";
 import SearchSelect from "@/components/SearchSelect";
+import DropboxChooseButton from "@/components/DropboxChooseButton";
 import { projectTypeList } from "@/lib/projectTypes";
 import {
   BRIEF_SECTIONS,
@@ -12,7 +13,9 @@ import {
   GUIDELINE_STRICTNESS,
   REQUEST_STATUSES,
   REQUEST_TABLE,
+  SPEC_FORMATS,
   briefAsNotes,
+  specsText,
   creativeStatusMeta,
   creativeTypesForProject,
   type CreativeBrief,
@@ -37,10 +40,8 @@ type Props = {
   onSaved: () => void;
 };
 
-/** Same formats as the Social Media post form. */
-const SOCIAL_FORMATS = ["Reel (9:16)", "Static Post (4:5)", "Static Post (4:5) + Story (9:16)", "Story (9:16)", "Carousel Post (4:5)", "Long-Form Video (16:9)", "WhatsApp (1:1)"];
-
-const BRIEF_TEXT_KEYS = BRIEF_SECTIONS.flatMap((section) => section.fields.map((field) => field.key));
+/** Brief fields typed as plain text (links and specs have their own inputs). */
+const BRIEF_TEXT_KEYS = BRIEF_SECTIONS.flatMap((section) => section.fields.filter((field) => !field.kind || field.kind === "text").map((field) => field.key));
 
 function clean(value: string | null | undefined) {
   const trimmed = (value ?? "").trim();
@@ -66,7 +67,12 @@ export default function CreativeRequestDrawer({ request, companyId = null, proje
   const [type, setType] = useState<CreativeType | "">(editing ? (editing.kind === "ad" ? "performance_marketing" : "branding") : "");
   const [status, setStatus] = useState<RequestStatus>((editing?.status as RequestStatus | undefined) ?? "production");
   const [title, setTitle] = useState(editing?.title ?? "");
-  const [format, setFormat] = useState("");
+  const [specItems, setSpecItems] = useState<{ format: string; quantity: number }[]>(() => initialBrief.spec_items ?? []);
+  const [links, setLinks] = useState<string[]>(() => {
+    const saved = initialBrief.inspiration_links?.filter(Boolean) ?? [];
+    if (saved.length) return saved;
+    return initialBrief.inspiration ? [initialBrief.inspiration] : [""];
+  });
   const [draftDue, setDraftDue] = useState((raw.draft_due as string | null) ?? "");
   const [finalDue, setFinalDue] = useState((raw.final_due as string | null) ?? date ?? "");
   const [owner, setOwner] = useState<string>(editing?.ownerId ?? "");
@@ -163,10 +169,17 @@ export default function CreativeRequestDrawer({ request, companyId = null, proje
     BRIEF_TEXT_KEYS.forEach((key) => {
       (payload as Record<string, unknown>)[key] = clean(brief[key]);
     });
+    const cleanLinks = links.map((link) => link.trim()).filter(Boolean);
+    payload.inspiration_links = cleanLinks;
+    payload.inspiration = cleanLinks.length ? cleanLinks.join("\n") : null;
+    payload.spec_items = specItems;
+    payload.specs = specsText(specItems) || null;
     return payload;
   }
 
   async function notifyNew(kind: "social" | "ad" | "branding", id: string) {
+    // A client taken off Creatives comes back when a new request is added for it.
+    void supabaseClient.from("creative_clients").update({ status: "active", updated_at: new Date().toISOString() }).eq("company_id", company).eq("status", "removed");
     const { data: session } = await supabaseClient.auth.getSession();
     void fetch("/api/creatives/notify", {
       method: "POST",
@@ -213,7 +226,8 @@ export default function CreativeRequestDrawer({ request, companyId = null, proje
           subject: title.trim(),
           workflow_status: "production",
           scheduled_date: finalDue,
-          content_type: format || null,
+          // The post's format: the first social format chosen under Specs.
+          content_type: specItems.find((item) => item.format !== "Brand Book")?.format ?? null,
           creative_notes: briefAsNotes(fullBrief, ownerName),
           creative_brief: fullBrief,
           created_by_user_id: meId,
@@ -349,19 +363,7 @@ export default function CreativeRequestDrawer({ request, companyId = null, proje
             <input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="e.g. Open day flyer, speaker ads, loop video" className={field} />
           </label>
 
-          {isSocial ? (
-            <label className="block">
-              <span className={label}>Format</span>
-              <select value={format} onChange={(event) => setFormat(event.target.value)} className={field}>
-                <option value="">Not set</option>
-                {SOCIAL_FORMATS.map((option) => (
-                  <option key={option} value={option}>
-                    {option}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : (
+          {!isSocial && (
             <label className="block">
               <span className={label}>Status</span>
               <select value={status} onChange={(event) => setStatus(event.target.value as RequestStatus)} className={field}>
@@ -415,9 +417,13 @@ export default function CreativeRequestDrawer({ request, companyId = null, proje
             </div>
             <label className="block">
               <span className={label}>Brand guidelines / Assets</span>
-              <span className={hint}>Paste link to guidelines, logos, fonts, brand folder, brochure or existing assets.</span>
+              <span className={hint}>Choose the guidelines, logos, fonts, brand folder, brochure or existing assets from Dropbox, or paste a link.</span>
               <input value={guidelinesLink} onChange={(event) => setGuidelinesLink(event.target.value)} placeholder="https://" className={field} />
             </label>
+            <div className="-mt-2 grid grid-cols-2 gap-2">
+              <DropboxChooseButton label="Choose a file from Dropbox" onChoose={(file) => setGuidelinesLink(file.link)} />
+              <DropboxChooseButton label="Choose a folder from Dropbox" folderselect onChoose={(file) => setGuidelinesLink(file.link)} />
+            </div>
             <div>
               <span className={label}>How strict are they?</span>
               <span className={hint}>How closely should Creative follow the existing brand system?</span>
@@ -434,18 +440,97 @@ export default function CreativeRequestDrawer({ request, companyId = null, proje
           {BRIEF_SECTIONS.map((section) => (
             <section key={section.title} className="space-y-4 border-t border-slate-200 pt-5">
               <h3 className="text-xs font-semibold uppercase tracking-wide text-brand-olive">{section.title}</h3>
-              {section.fields.map((briefField) => (
-                <label key={briefField.key} className="block">
-                  <span className={label}>{briefField.label}</span>
-                  <span className={hint}>{briefField.hint}</span>
-                  <textarea
-                    value={brief[briefField.key] ?? ""}
-                    onChange={(event) => setBrief((current) => ({ ...current, [briefField.key]: event.target.value }))}
-                    rows={briefField.kind === "link" ? 2 : 3}
-                    className={area}
-                  />
-                </label>
-              ))}
+              {section.fields.map((briefField) =>
+                briefField.kind === "links" ? (
+                  <div key={briefField.key}>
+                    <span className={label}>{briefField.label}</span>
+                    <span className={hint}>{briefField.hint}</span>
+                    <div className="space-y-2">
+                      {links.map((link, index) => (
+                        <div key={index} className="flex gap-2">
+                          <input
+                            type="url"
+                            value={link}
+                            onChange={(event) => setLinks((current) => current.map((value, position) => (position === index ? event.target.value : value)))}
+                            placeholder="https://"
+                            aria-label={`Reference link ${index + 1}`}
+                            className={field}
+                          />
+                          {links.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => setLinks((current) => current.filter((_, position) => position !== index))}
+                              aria-label={`Remove reference link ${index + 1}`}
+                              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-slate-300 text-slate-500 hover:bg-slate-50 hover:text-rose-600"
+                            >
+                              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+                                <path d="M18 6 6 18M6 6l12 12" />
+                              </svg>
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                    <button type="button" onClick={() => setLinks((current) => [...current, ""])} className="mt-2 text-sm font-semibold text-brand-olive hover:underline">
+                      + Add another link
+                    </button>
+                  </div>
+                ) : briefField.kind === "specs" ? (
+                  <div key={briefField.key}>
+                    <span className={label}>{briefField.label}</span>
+                    <span className={hint}>{briefField.hint}</span>
+                    <div className="divide-y divide-slate-100 rounded-lg border border-slate-300">
+                      {SPEC_FORMATS.map((formatName) => {
+                        const item = specItems.find((entry) => entry.format === formatName);
+                        return (
+                          <div key={formatName} className={`flex items-center gap-3 px-3 py-2 ${item ? "bg-brand-olive-tint/60" : ""}`}>
+                            <label className="flex flex-1 cursor-pointer items-center gap-3 text-sm text-slate-800">
+                              <input
+                                type="checkbox"
+                                checked={Boolean(item)}
+                                onChange={() =>
+                                  setSpecItems((current) =>
+                                    item ? current.filter((entry) => entry.format !== formatName) : [...current, { format: formatName, quantity: 1 }],
+                                  )
+                                }
+                                className="h-4 w-4 rounded border-slate-300 accent-brand-olive"
+                              />
+                              {formatName}
+                            </label>
+                            {item && (
+                              <div className="flex items-center gap-1.5">
+                                <span className="text-xs text-slate-500">Qty</span>
+                                <input
+                                  type="number"
+                                  min={1}
+                                  value={item.quantity}
+                                  onChange={(event) => {
+                                    const quantity = Math.max(1, Number.parseInt(event.target.value, 10) || 1);
+                                    setSpecItems((current) => current.map((entry) => (entry.format === formatName ? { ...entry, quantity } : entry)));
+                                  }}
+                                  aria-label={`How many ${formatName}`}
+                                  className="h-8 w-16 rounded-md border border-slate-300 px-2 text-sm text-slate-900 focus:border-brand-olive focus:outline-none"
+                                />
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ) : (
+                  <label key={briefField.key} className="block">
+                    <span className={label}>{briefField.label}</span>
+                    <span className={hint}>{briefField.hint}</span>
+                    <textarea
+                      value={brief[briefField.key] ?? ""}
+                      onChange={(event) => setBrief((current) => ({ ...current, [briefField.key]: event.target.value }))}
+                      rows={3}
+                      className={area}
+                    />
+                  </label>
+                ),
+              )}
             </section>
           ))}
 

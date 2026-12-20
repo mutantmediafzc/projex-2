@@ -35,7 +35,8 @@ export default function CreativesClientPage({ params }: { params: Promise<{ comp
     ]).then(([companyRes, statusRes]) => {
       if (!alive) return;
       setCompany((companyRes.data as Company | null) ?? null);
-      setStatus(((statusRes.data?.status as CreativeClientStatus | undefined) ?? "active"));
+      const saved = statusRes.data?.status as string | undefined;
+      setStatus(saved === "paused" || saved === "completed" ? saved : "active");
     });
     return () => {
       alive = false;
@@ -77,8 +78,14 @@ export default function CreativesClientPage({ params }: { params: Promise<{ comp
       supabaseClient.from("ad_creatives").delete().eq("company_id", companyId),
       supabaseClient.from("branding_requests").delete().eq("company_id", companyId),
     ]);
-    const deleteError = adsRes.error ?? brandingRes.error;
-    if (!deleteError) await supabaseClient.from("creative_clients").delete().eq("company_id", companyId);
+    let deleteError = adsRes.error ?? brandingRes.error;
+    // Takes the client off the Creatives list. Adding a new request for them brings them back.
+    if (!deleteError) {
+      const { error: hideError } = await supabaseClient
+        .from("creative_clients")
+        .upsert({ company_id: companyId, status: "removed", updated_at: new Date().toISOString() }, { onConflict: "company_id" });
+      deleteError = hideError;
+    }
     setDeleting(false);
     if (deleteError) {
       setError(deleteError.message);
@@ -192,8 +199,8 @@ export default function CreativesClientPage({ params }: { params: Promise<{ comp
             </div>
             <h3 className="text-lg font-semibold text-slate-900">Delete this calendar?</h3>
             <p className="mt-2 text-sm text-slate-600">
-              This will permanently delete all of <strong>{clientName}</strong>&apos;s Performance Marketing and Branding requests. Social media posts stay in the
-              client&apos;s Social Media calendar. This action cannot be undone.
+              This takes <strong>{clientName}</strong> off the Creatives list and permanently deletes its Performance Marketing and Branding requests. Social media
+              posts stay in the client&apos;s Social Media calendar. Adding a new request for this client brings it back.
             </p>
             <div className="mt-6 flex gap-3">
               <button

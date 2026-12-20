@@ -687,6 +687,16 @@ export default function ProjectWorkspace({ project: initialProject, company, con
               </section>
             )}
 
+            {projectTypeList(project).includes("performance_marketing") && (
+              <section className={card}>
+                <h2 className="font-semibold text-slate-900">Performance Marketing</h2>
+                <p className="mt-2 text-sm text-slate-500">Campaigns, date ranges, objectives and budget split by platform.</p>
+                <Link href={`/performance-marketing?project=${project.id}`} className="mt-3 inline-block text-sm font-semibold text-brand-olive hover:underline">
+                  Open campaigns
+                </Link>
+              </section>
+            )}
+
             <section className={card}>
               <h2 className="font-semibold text-slate-900">Manage</h2>
               <div className="mt-3 flex flex-wrap gap-2">

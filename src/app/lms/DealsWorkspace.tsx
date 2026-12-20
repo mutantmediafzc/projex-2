@@ -1,5 +1,6 @@
 "use client";
 
+import CreateTaskDrawer from "@/components/CreateTaskDrawer";
 import { formatTaskDateTime } from "@/lib/taskDates";
 import {
   useCallback,
@@ -284,21 +285,7 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
     () => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("task") === "new",
   );
   const [detailTab, setDetailTab] = useState<"overview" | "history">("overview");
-  const [taskSaving, setTaskSaving] = useState(false);
-  const [taskError, setTaskError] = useState("");
-  const [taskType, setTaskType] = useState("todo");
-  const [taskStatus, setTaskStatus] = useState<"in_progress" | "completed">(
-    "in_progress",
-  );
-  const [taskName, setTaskName] = useState("");
-  const [taskDueDate, setTaskDueDate] = useState("");
-  const [taskDueTime, setTaskDueTime] = useState("10:00");
-  const [taskPriority, setTaskPriority] = useState<"low" | "medium" | "high">(
-    "medium",
-  );
-  const [taskNotes, setTaskNotes] = useState("");
-  const [taskAssigneeId, setTaskAssigneeId] = useState("");
-  const [taskReminder] = useState(false);
+
   const authFetch = useCallback(async (url: string, init?: RequestInit) => {
     const { data } = await supabaseClient.auth.getSession();
     if (!data.session?.access_token)
@@ -600,57 +587,9 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
     }
   }
   function toggleTaskForm() {
-    setTaskFormOpen((open) => {
-      if (!open) {
-        setTaskAssigneeId(selected?.assigned_user_id || "");
-        setTaskError("");
-      }
-      return !open;
-    });
+    setTaskFormOpen((open) => !open);
   }
 
-  async function createTask(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!selected || !taskName.trim()) {
-      setTaskError("Task name is required.");
-      return;
-    }
-    setTaskSaving(true);
-    setTaskError("");
-    try {
-      const response = await authFetch("/api/lms", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          leadId: selected.id,
-          taskType,
-          status: taskStatus,
-          name: taskName,
-          dueDate: taskDueDate,
-          dueTime: taskDueTime,
-          priority: taskPriority,
-          notes: taskNotes,
-          assignedUserId: taskAssigneeId || null,
-          reminder: taskReminder,
-        }),
-      });
-      const result = await response.json();
-      if (!response.ok)
-        throw new Error(result.error || "Unable to create task.");
-      setTaskFormOpen(false);
-      setTaskName("");
-      setTaskNotes("");
-      setTaskAssigneeId("");
-      setTaskPriority("medium");
-      await loadLeads();
-    } catch (reason) {
-      setTaskError(
-        reason instanceof Error ? reason.message : "Unable to create task.",
-      );
-    } finally {
-      setTaskSaving(false);
-    }
-  }
 
   async function createLead(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -1428,125 +1367,42 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
           onEditTask={setTaskDetailId}
           taskFormOpen={taskFormOpen}
           onToggleTaskForm={toggleTaskForm}
-          taskForm={
-            <>
-                  {taskFormOpen && (
-                    <form
-                      onSubmit={createTask}
-                      className="mb-5 space-y-3 rounded-xl bg-slate-50 p-4"
-                    >
-                      <label className="block text-xs font-semibold">
-                        Task type
-                        <select
-                          value={taskType}
-                          onChange={(event) => setTaskType(event.target.value)}
-                          className="mt-1 w-full rounded-lg border bg-white p-2 text-sm"
-                        >
-                          {Object.entries(taskLabels).map(([value, label]) => (
-                            <option key={value} value={value}>
-                              {label}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <label className="block text-xs font-semibold">
-                        Status
-                        <select
-                          value={taskStatus}
-                          onChange={(event) =>
-                            setTaskStatus(
-                              event.target.value as "in_progress" | "completed",
-                            )
-                          }
-                          className="mt-1 w-full rounded-lg border bg-white p-2 text-sm"
-                        >
-                          <option value="in_progress">Active</option>
-                          <option value="completed">Completed</option>
-                        </select>
-                      </label>
-                      <label className="block text-xs font-semibold">
-                        Name
-                        <input
-                          required
-                          value={taskName}
-                          onChange={(event) => setTaskName(event.target.value)}
-                          className="mt-1 w-full rounded-lg border bg-white p-2 text-sm"
-                        />
-                      </label>
-                      <label className="block text-xs font-semibold">
-                        Assign to
-                        <select
-                          value={taskAssigneeId}
-                          onChange={(event) =>
-                            setTaskAssigneeId(event.target.value)
-                          }
-                          className="mt-1 w-full rounded-lg border bg-white p-2 text-sm"
-                        >
-                          <option value="">Unassigned</option>
-                          {users.map((user) => (
-                            <option key={user.id} value={user.id}>
-                              {user.full_name || user.email}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <label className="block text-xs font-semibold">
-                        Priority
-                        <select
-                          value={taskPriority}
-                          onChange={(event) =>
-                            setTaskPriority(
-                              event.target.value as "low" | "medium" | "high",
-                            )
-                          }
-                          className="mt-1 w-full rounded-lg border bg-white p-2 text-sm"
-                        >
-                          <option value="low">Low</option>
-                          <option value="medium">Medium</option>
-                          <option value="high">High</option>
-                        </select>
-                      </label>
-                      <div className="grid grid-cols-2 gap-2">
-                        <input
-                          required
-                          type="date"
-                          value={taskDueDate}
-                          onChange={(event) =>
-                            setTaskDueDate(event.target.value)
-                          }
-                          className="rounded-lg border bg-white p-2 text-sm"
-                        />
-                        <input
-                          type="time"
-                          value={taskDueTime}
-                          onChange={(event) =>
-                            setTaskDueTime(event.target.value)
-                          }
-                          className="rounded-lg border bg-white p-2 text-sm"
-                        />
-                      </div>
-                      <textarea
-                        value={taskNotes}
-                        onChange={(event) => setTaskNotes(event.target.value)}
-                        rows={3}
-                        placeholder="Notes"
-                        className="w-full rounded-lg border bg-white p-2 text-sm"
-                      />
-                      {taskError && (
-                        <p role="alert" className="text-xs text-rose-600">
-                          {taskError}
-                        </p>
-                      )}
-                      <button
-                        disabled={taskSaving}
-                        className="w-full rounded-lg bg-brand-olive p-2.5 text-sm font-semibold text-white"
-                      >
-                        {taskSaving ? "Saving…" : "Save task"}
-                      </button>
-                    </form>
-                  )}
-            </>
-          }
+          taskForm={null}
+        />
+      )}
+
+      {taskFormOpen && selected && (
+        <CreateTaskDrawer
+          users={users.map((user) => ({ id: user.id, name: user.full_name || user.email }))}
+          defaultAssigneeId={selected.assigned_user_id || null}
+          submit={async (draft) => {
+            try {
+              const response = await authFetch("/api/lms", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  leadId: selected.id,
+                  taskType: draft.type,
+                  status: "in_progress",
+                  name: draft.name,
+                  dueDate: draft.dueDate,
+                  dueTime: draft.dueTime,
+                  priority: draft.priority,
+                  notes: draft.notes,
+                  assignedUserId: draft.assigneeId,
+                  reminder: draft.reminder,
+                }),
+              });
+              const result = await response.json();
+              if (!response.ok) return result.error || "Unable to create task.";
+              await loadLeads();
+              return null;
+            } catch (reason) {
+              return reason instanceof Error ? reason.message : "Unable to create task.";
+            }
+          }}
+          onClose={() => setTaskFormOpen(false)}
+          onCreated={() => setTaskFormOpen(false)}
         />
       )}
     </main>
@@ -1889,13 +1745,13 @@ function DealDetailView({
             <section className={card}>
               <div className="flex items-center justify-between gap-3">
                 <h2 className="font-semibold text-slate-900">Upcoming activities</h2>
-                <button type="button" onClick={onToggleTaskForm} className="rounded-full border border-slate-300 px-3 py-1 text-xs font-semibold text-slate-800 hover:bg-slate-50">
-                  {taskFormOpen ? "Cancel" : "+ Add task"}
+                <button type="button" onClick={() => { if (!taskFormOpen) onToggleTaskForm(); }} className="rounded-full border border-slate-300 px-3 py-1 text-xs font-semibold text-slate-800 hover:bg-slate-50">
+                  + Add task
                 </button>
               </div>
               {taskFormOpen && <div className="mt-4">{taskForm}</div>}
               {openTasks.length === 0 ? (
-                !taskFormOpen && <p className="mt-3 text-sm text-slate-500">No upcoming activities. Add a task to plan the next step.</p>
+                <p className="mt-3 text-sm text-slate-500">No upcoming activities. Add a task to plan the next step.</p>
               ) : (
                 <ul className="mt-3 divide-y divide-slate-100">
                   {openTasks.map((task) => {

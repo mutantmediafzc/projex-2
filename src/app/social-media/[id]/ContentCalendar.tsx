@@ -788,7 +788,7 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
                         </div>
                       )}
                       {post.image_asset_url ? (
-                        <img src={assetPreviewSrc(getImageUrl(post.image_asset_url), 640)} onError={(e) => fallBackToFullImage(e.currentTarget, getImageUrl(post.image_asset_url))} loading="lazy" alt="" className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
+                        <img src={assetPreviewSrc(getImageUrl(post.image_asset_url), 640)} onError={(e) => fallBackToFullImage(e.currentTarget, getImageUrl(post.image_asset_url))} loading="lazy" alt="" className="w-full h-full object-cover transition-transform" />
                       ) : (
                         <div className="w-full h-full flex items-center justify-center">
                           <svg className="w-12 h-12 text-slate-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">

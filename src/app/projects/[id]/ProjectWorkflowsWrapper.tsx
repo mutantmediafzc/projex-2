@@ -84,7 +84,7 @@ export default function ProjectWorkflowsWrapper({ projectId, projectType }: { pr
             disabled={saving}
             className="group relative overflow-hidden rounded-2xl border-2 border-purple-200 bg-white p-6 text-left shadow-lg transition-all hover:border-purple-500 hover:shadow-xl disabled:opacity-50"
           >
-            <div className="absolute -right-6 -top-6 h-24 w-24 rounded-full bg-gradient-to-br from-purple-100 to-pink-100 transition-transform group-hover:scale-110" />
+            <div className="absolute -right-6 -top-6 h-24 w-24 rounded-full bg-gradient-to-br from-purple-100 to-pink-100 transition-transform" />
             <div className="relative">
               <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-gradient-to-br from-purple-500 to-pink-500 text-white shadow-lg">
                 <svg className="h-7 w-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -115,7 +115,7 @@ export default function ProjectWorkflowsWrapper({ projectId, projectType }: { pr
             disabled={saving}
             className="group relative overflow-hidden rounded-2xl border-2 border-blue-200 bg-white p-6 text-left shadow-lg transition-all hover:border-blue-500 hover:shadow-xl disabled:opacity-50"
           >
-            <div className="absolute -right-6 -top-6 h-24 w-24 rounded-full bg-gradient-to-br from-blue-100 to-indigo-100 transition-transform group-hover:scale-110" />
+            <div className="absolute -right-6 -top-6 h-24 w-24 rounded-full bg-gradient-to-br from-blue-100 to-indigo-100 transition-transform" />
             <div className="relative">
               <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-indigo-500 text-white shadow-lg">
                 <svg className="h-7 w-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -145,7 +145,7 @@ export default function ProjectWorkflowsWrapper({ projectId, projectType }: { pr
             disabled={saving}
             className="group relative overflow-hidden rounded-2xl border-2 border-orange-200 bg-white p-6 text-left shadow-lg transition-all hover:border-orange-500 hover:shadow-xl disabled:opacity-50"
           >
-            <div className="absolute -right-6 -top-6 h-24 w-24 rounded-full bg-gradient-to-br from-orange-100 to-red-100 transition-transform group-hover:scale-110" />
+            <div className="absolute -right-6 -top-6 h-24 w-24 rounded-full bg-gradient-to-br from-orange-100 to-red-100 transition-transform" />
             <div className="relative">
               <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 to-red-500 text-white shadow-lg text-2xl">
                 🚀
@@ -171,7 +171,7 @@ export default function ProjectWorkflowsWrapper({ projectId, projectType }: { pr
             disabled={saving}
             className="group relative overflow-hidden rounded-2xl border-2 border-emerald-200 bg-white p-6 text-left shadow-lg transition-all hover:border-emerald-500 hover:shadow-xl disabled:opacity-50"
           >
-            <div className="absolute -right-6 -top-6 h-24 w-24 rounded-full bg-gradient-to-br from-emerald-100 to-green-100 transition-transform group-hover:scale-110" />
+            <div className="absolute -right-6 -top-6 h-24 w-24 rounded-full bg-gradient-to-br from-emerald-100 to-green-100 transition-transform" />
             <div className="relative">
               <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-green-500 text-white shadow-lg text-2xl">
                 🔍

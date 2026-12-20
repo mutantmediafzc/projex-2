@@ -1160,7 +1160,7 @@ export default function ProjectNotesTasksCard({
             }
           >
             <svg 
-              className={`h-3.5 w-3.5 transition-transform ${activeTab === "activity" ? "animate-pulse" : "group-hover:scale-110"}`}
+              className={`h-3.5 w-3.5 transition-transform ${activeTab === "activity" ? "animate-pulse" : ""}`}
               viewBox="0 0 24 24" 
               fill="none" 
               stroke="currentColor" 
@@ -1208,7 +1208,7 @@ export default function ProjectNotesTasksCard({
             }
           >
             <svg 
-              className={`h-3.5 w-3.5 transition-transform ${activeTab === "tasks" ? "" : "group-hover:scale-110"}`}
+              className={`h-3.5 w-3.5 transition-transform ${activeTab === "tasks" ? "" : ""}`}
               style={activeTab === "tasks" ? { animation: "checkPop 0.6s ease-in-out infinite" } : undefined}
               viewBox="0 0 24 24" 
               fill="none" 
@@ -1233,7 +1233,7 @@ export default function ProjectNotesTasksCard({
             }
           >
             <svg 
-              className={`h-3.5 w-3.5 transition-transform ${activeTab === "files" ? "" : "group-hover:-translate-y-0.5"}`}
+              className={`h-3.5 w-3.5 transition-transform ${activeTab === "files" ? "" : "group-"}`}
               style={activeTab === "files" ? { animation: "float 2s ease-in-out infinite" } : undefined}
               viewBox="0 0 24 24" 
               fill="none" 
@@ -1398,7 +1398,7 @@ export default function ProjectNotesTasksCard({
                     className={`group relative flex gap-3 pb-3 ${index === orderedActivityItems.length - 1 ? "pb-0" : ""}`}
                   >
                     {/* Timeline icon */}
-                    <div className={`relative z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${iconBg} text-white shadow-lg transition-all duration-200 group-hover:scale-110 group-hover:shadow-xl`}>
+                    <div className={`relative z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${iconBg} text-white shadow-lg transition-all duration-200 group-hover:shadow-xl`}>
                       {item.kind === "note" ? (
                         <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                           <path d="M12 20h9" />
@@ -1454,7 +1454,7 @@ export default function ProjectNotesTasksCard({
                                   event.stopPropagation();
                                   openTaskFromActivity(item.taskId!);
                                 }}
-                                className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-semibold transition-all hover:scale-105 ${taskStatusPillClasses(item.taskStatus)}`}
+                                className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-semibold transition-all ${taskStatusPillClasses(item.taskStatus)}`}
                               >
                                 <span className={`h-1.5 w-1.5 rounded-full ${
                                   item.taskStatus === "completed" ? "bg-emerald-500" :
@@ -1549,7 +1549,7 @@ export default function ProjectNotesTasksCard({
                     className={`group relative flex gap-3 pb-3 ${index === orderedNotes.length - 1 ? "pb-0" : ""}`}
                   >
                     {/* Timeline icon */}
-                    <div className="relative z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 text-white shadow-lg shadow-amber-500/30 transition-all duration-200 group-hover:scale-110 group-hover:shadow-xl">
+                    <div className="relative z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 text-white shadow-lg shadow-amber-500/30 transition-all duration-200 group-hover:shadow-xl">
                       <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                         <path d="M12 20h9" />
                         <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
@@ -1672,7 +1672,7 @@ export default function ProjectNotesTasksCard({
                     className={`group relative flex gap-3 pb-3 ${index === links.length - 1 ? "pb-0" : ""}`}
                   >
                     {/* Timeline icon */}
-                    <div className="relative z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-pink-400 to-rose-500 text-white shadow-lg shadow-pink-500/30 transition-all duration-200 group-hover:scale-110 group-hover:shadow-xl">
+                    <div className="relative z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-pink-400 to-rose-500 text-white shadow-lg shadow-pink-500/30 transition-all duration-200 group-hover:shadow-xl">
                       <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                         <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
                         <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
@@ -2090,7 +2090,7 @@ export default function ProjectNotesTasksCard({
                           className={`group relative flex gap-3 pb-3 ${index === visibleGroups.length - 1 ? "pb-0" : ""}`}
                         >
                           {/* Timeline icon */}
-                          <div className={`relative z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${statusIcon} text-white shadow-lg transition-all duration-200 group-hover:scale-110 group-hover:shadow-xl`}>
+                          <div className={`relative z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${statusIcon} text-white shadow-lg transition-all duration-200 group-hover:shadow-xl`}>
                             {displayStatus === "completed" ? (
                               <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                                 <polyline points="20 6 9 17 4 12" />
@@ -2173,7 +2173,7 @@ export default function ProjectNotesTasksCard({
                                       previous === group.key ? null : group.key,
                                     );
                                   }}
-                                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold transition-all hover:scale-105 ${taskStatusPillClasses(displayStatus)}`}
+                                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold transition-all ${taskStatusPillClasses(displayStatus)}`}
                                 >
                                   <span className={`h-1.5 w-1.5 rounded-full ${
                                     displayStatus === "completed" ? "bg-emerald-500" :

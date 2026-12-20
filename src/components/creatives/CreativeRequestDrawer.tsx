@@ -8,63 +8,75 @@ import { projectTypeList } from "@/lib/projectTypes";
 import {
   BRIEF_SECTIONS,
   CREATIVE_PROJECT_TYPES,
-  CREATIVE_SELECT,
-  CREATIVE_STATUSES,
   CREATIVE_TYPES,
   GUIDELINE_STRICTNESS,
-  creativeReference,
+  REQUEST_STATUSES,
+  REQUEST_TABLE,
+  briefAsNotes,
+  creativeStatusMeta,
   creativeTypesForProject,
-  normaliseCreative,
-  type CreativeRequest,
-  type CreativeStatus,
+  type CreativeBrief,
+  type CreativeItem,
   type CreativeType,
+  type RequestStatus,
 } from "@/lib/creatives";
 
 type ProjectOption = { id: string; name: string; companyId: string; companyName: string; types: CreativeType[] };
 type UserOption = { id: string; name: string };
 
 type Props = {
-  /** The request to view and edit; null creates a new one. */
-  request: CreativeRequest | null;
-  /** Preselects the client when adding from a client's page. */
+  /** An ad creative or branding request to edit; null adds a new request. */
+  request: CreativeItem | null;
+  /** Preselects the client (client calendar, project page). */
   companyId?: string | null;
-  /** Preselects the final deadline when adding from a calendar day. */
+  /** Preselects the project (project page). */
+  projectId?: string | null;
+  /** Preselects the final deadline (a calendar day's +). */
   date?: string | null;
   onClose: () => void;
-  onSaved: (request: CreativeRequest) => void;
-  onDeleted: (id: string) => void;
+  onSaved: () => void;
 };
 
-type Brief = Partial<Record<keyof CreativeRequest, string>>;
+/** Same formats as the Social Media post form. */
+const SOCIAL_FORMATS = ["Reel (9:16)", "Static Post (4:5)", "Static Post (4:5) + Story (9:16)", "Story (9:16)", "Carousel Post (4:5)", "Long-Form Video (16:9)", "WhatsApp (1:1)"];
 
-const BRIEF_KEYS = BRIEF_SECTIONS.flatMap((section) => section.fields.map((field) => field.key));
+const BRIEF_TEXT_KEYS = BRIEF_SECTIONS.flatMap((section) => section.fields.map((field) => field.key));
 
-function emptyToNull(value: string | null | undefined) {
+function clean(value: string | null | undefined) {
   const trimmed = (value ?? "").trim();
   return trimmed ? trimmed : null;
 }
 
-/** Add or edit a creative request: client, project, type, status, deadlines, owner and the full creative brief. */
-export default function CreativeRequestDrawer({ request, companyId = null, date = null, onClose, onSaved, onDeleted }: Props) {
+/**
+ * Add a creative request (or edit an ad creative / branding request).
+ * Social Media requests become a post in the client's Social Media calendar under Production;
+ * Performance Marketing requests go to ad_creatives; Branding requests go to branding_requests.
+ */
+export default function CreativeRequestDrawer({ request, companyId = null, projectId = null, date = null, onClose, onSaved }: Props) {
+  const editing = request && request.kind !== "social" ? request : null;
+  const raw = (editing?.raw ?? {}) as Record<string, unknown>;
+  const initialBrief: CreativeBrief = editing?.brief ?? {};
+
   const [projects, setProjects] = useState<ProjectOption[]>([]);
   const [users, setUsers] = useState<UserOption[]>([]);
   const [meId, setMeId] = useState<string | null>(null);
 
-  const [company, setCompany] = useState<string>(request?.company_id ?? companyId ?? "");
-  const [project, setProject] = useState<string>(request?.project_id ?? "");
-  const [type, setType] = useState<CreativeType | "">(request?.request_type ?? "");
-  const [status, setStatus] = useState<CreativeStatus>(request?.status ?? "production");
-  const [title, setTitle] = useState(request?.title ?? "");
-  const [draftDue, setDraftDue] = useState(request?.draft_due ?? "");
-  const [finalDue, setFinalDue] = useState(request?.final_due ?? date ?? "");
-  const [owner, setOwner] = useState<string>(request?.owner_id ?? "");
-  const [hasGuidelines, setHasGuidelines] = useState<"yes" | "no" | null>(request?.has_guidelines ?? null);
-  const [guidelinesLink, setGuidelinesLink] = useState(request?.guidelines_link ?? "");
-  const [strictness, setStrictness] = useState<"strict" | "some" | "free" | null>(request?.guideline_strictness ?? null);
-  const [brief, setBrief] = useState<Brief>(() => {
-    const initial: Brief = {};
-    BRIEF_KEYS.forEach((key) => {
-      initial[key] = (request?.[key] as string | null) ?? "";
+  const [company, setCompany] = useState<string>(editing?.companyId ?? companyId ?? "");
+  const [project, setProject] = useState<string>(editing?.projectId ?? projectId ?? "");
+  const [type, setType] = useState<CreativeType | "">(editing ? (editing.kind === "ad" ? "performance_marketing" : "branding") : "");
+  const [status, setStatus] = useState<RequestStatus>((editing?.status as RequestStatus | undefined) ?? "production");
+  const [title, setTitle] = useState(editing?.title ?? "");
+  const [format, setFormat] = useState("");
+  const [draftDue, setDraftDue] = useState((raw.draft_due as string | null) ?? "");
+  const [finalDue, setFinalDue] = useState((raw.final_due as string | null) ?? date ?? "");
+  const [owner, setOwner] = useState<string>(editing?.ownerId ?? "");
+  const [hasGuidelines, setHasGuidelines] = useState<"yes" | "no" | null>(initialBrief.has_guidelines ?? null);
+  const [guidelinesLink, setGuidelinesLink] = useState(initialBrief.guidelines_link ?? "");
+  const [strictness, setStrictness] = useState<"strict" | "some" | "free" | null>(initialBrief.guideline_strictness ?? null);
+  const [brief, setBrief] = useState<Record<string, string>>(() => {
+    const initial: Record<string, string> = {};
+    BRIEF_TEXT_KEYS.forEach((key) => {
+      initial[key] = (initialBrief[key] as string | null | undefined) ?? "";
     });
     return initial;
   });
@@ -85,11 +97,7 @@ export default function CreativeRequestDrawer({ request, companyId = null, date 
     let alive = true;
     async function load() {
       const [projectsRes, usersRes, auth] = await Promise.all([
-        supabaseClient
-          .from("projects")
-          .select("id, name, project_type, project_types, is_archived, company_id, company:companies(id, name)")
-          .eq("is_archived", false)
-          .order("name"),
+        supabaseClient.from("projects").select("id, name, project_type, project_types, is_archived, company_id, company:companies(id, name)").eq("is_archived", false).order("name"),
         supabaseClient.from("users").select("id, full_name, email").or("is_active.is.null,is_active.eq.true").order("full_name"),
         supabaseClient.auth.getUser(),
       ]);
@@ -106,116 +114,180 @@ export default function CreativeRequestDrawer({ request, companyId = null, date 
       setUsers(((usersRes.data ?? []) as { id: string; full_name: string | null; email: string | null }[]).map((user) => ({ id: user.id, name: user.full_name || user.email || "Unknown" })));
       const id = auth.data.user?.id ?? null;
       setMeId(id);
-      if (!request && id) setOwner((current) => current || id);
+      if (!editing && id) setOwner((current) => current || id);
     }
     void load();
     return () => {
       alive = false;
     };
-  }, [request]);
+  }, [editing]);
 
   const companies = useMemo(() => {
     const map = new Map<string, string>();
     projects.forEach((option) => map.set(option.companyId, option.companyName));
-    // Keep an existing request's client even if its project has since changed type.
-    if (request?.company && !map.has(request.company.id)) map.set(request.company.id, request.company.name);
+    if (editing?.companyId && !map.has(editing.companyId)) map.set(editing.companyId, editing.companyName);
     return [...map.entries()].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
-  }, [projects, request]);
+  }, [projects, editing]);
 
   const companyProjects = useMemo(() => projects.filter((option) => option.companyId === company), [projects, company]);
   const chosenProject = projects.find((option) => option.id === project) ?? null;
-  const allowedTypes = chosenProject ? CREATIVE_TYPES.filter((option) => chosenProject.types.includes(option.value)) : CREATIVE_TYPES;
+  const allowedTypes = editing
+    ? CREATIVE_TYPES.filter((option) => option.value === type)
+    : chosenProject
+      ? CREATIVE_TYPES.filter((option) => chosenProject.types.includes(option.value))
+      : CREATIVE_TYPES;
 
   // Pick the only project for a client, and the only type for a project.
   useEffect(() => {
-    if (!company || project || companyProjects.length !== 1) return;
+    if (editing || !company || project || companyProjects.length !== 1) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setProject(companyProjects[0].id);
-  }, [company, project, companyProjects]);
+  }, [editing, company, project, companyProjects]);
 
   useEffect(() => {
-    if (!chosenProject) return;
+    if (editing || !chosenProject) return;
     if (type && chosenProject.types.includes(type)) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setType(chosenProject.types.length === 1 ? chosenProject.types[0] : "");
-  }, [chosenProject, type]);
+  }, [editing, chosenProject, type]);
 
   const companyName = companies.find((option) => option.id === company)?.name ?? null;
+  const isSocial = type === "social_media";
+
+  function briefPayload(): CreativeBrief {
+    const payload: CreativeBrief = {
+      has_guidelines: hasGuidelines,
+      guidelines_link: clean(guidelinesLink),
+      guideline_strictness: strictness,
+    };
+    BRIEF_TEXT_KEYS.forEach((key) => {
+      (payload as Record<string, unknown>)[key] = clean(brief[key]);
+    });
+    return payload;
+  }
+
+  async function notifyNew(kind: "social" | "ad" | "branding", id: string) {
+    const { data: session } = await supabaseClient.auth.getSession();
+    void fetch("/api/creatives/notify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.session?.access_token ?? ""}` },
+      body: JSON.stringify({ kind, id }),
+    }).catch(() => undefined);
+  }
 
   async function save() {
-    const missing = [!company && "client", !project && "project", !type && "type", !title.trim() && "what we are creating", !finalDue && "final deadline", !owner && "request owner"].filter(Boolean);
+    const missing = [
+      !company && "client",
+      !project && "project",
+      !type && "type",
+      !title.trim() && "what we are creating",
+      !finalDue && (isSocial ? "post date" : "final deadline"),
+      !owner && "request owner",
+    ].filter(Boolean);
     if (missing.length) {
       setError(`Fill in the ${missing.join(", ")}.`);
       return;
     }
     if (draftDue && draftDue > finalDue) {
-      setError("The first draft is due after the final deadline.");
+      setError(`The first draft is due after the ${isSocial ? "post date" : "final deadline"}.`);
       return;
     }
     setSaving(true);
     setError(null);
-    const payload: Record<string, unknown> = {
+
+    if (isSocial) {
+      // Social Media request: a new post in the client's Social Media calendar, under Production.
+      const { data: calendars } = await supabaseClient.from("social_projects").select("id, status").eq("company_id", company).eq("service", "social");
+      const calendar = ((calendars ?? []) as { id: string; status: string | null }[]).sort((a, b) => Number(b.status === "active") - Number(a.status === "active"))[0];
+      if (!calendar) {
+        setSaving(false);
+        setError(`${companyName ?? "This client"} has no Social Media calendar yet. Add the client under Social Media first.`);
+        return;
+      }
+      const fullBrief: CreativeBrief = { ...briefPayload(), project_id: project, owner_id: owner, draft_due: draftDue || null };
+      const ownerName = users.find((user) => user.id === owner)?.name ?? null;
+      const { data, error: insertError } = await supabaseClient
+        .from("social_posts")
+        .insert({
+          project_id: calendar.id,
+          subject: title.trim(),
+          workflow_status: "production",
+          scheduled_date: finalDue,
+          content_type: format || null,
+          creative_notes: briefAsNotes(fullBrief, ownerName),
+          creative_brief: fullBrief,
+          created_by_user_id: meId,
+        })
+        .select("id")
+        .single();
+      setSaving(false);
+      if (insertError || !data) {
+        setError(insertError?.message ?? "Could not add the request.");
+        return;
+      }
+      void notifyNew("social", data.id as string);
+      onSaved();
+      return;
+    }
+
+    const kind = type === "performance_marketing" ? "ad" : "branding";
+    const payload = {
       company_id: company,
       project_id: project,
-      request_type: type,
       status,
       title: title.trim(),
+      brief: briefPayload(),
       draft_due: draftDue || null,
       final_due: finalDue,
       owner_id: owner,
-      has_guidelines: hasGuidelines,
-      guidelines_link: emptyToNull(guidelinesLink),
-      guideline_strictness: strictness,
       updated_at: new Date().toISOString(),
     };
-    BRIEF_KEYS.forEach((key) => {
-      payload[key] = emptyToNull(brief[key]);
-    });
-    const query = request
-      ? supabaseClient.from("creative_briefs").update(payload).eq("id", request.id).select(CREATIVE_SELECT).single()
-      : supabaseClient.from("creative_briefs").insert({ ...payload, created_by: meId }).select(CREATIVE_SELECT).single();
-    const { data, error: saveError } = await query;
+    const table = REQUEST_TABLE[kind];
+    const result = editing
+      ? await supabaseClient.from(table).update(payload).eq("id", editing.id).select("id").single()
+      : await supabaseClient.from(table).insert({ ...payload, created_by: meId }).select("id").single();
     setSaving(false);
-    if (saveError || !data) {
-      setError(saveError?.message ?? "Could not save the request.");
+    if (result.error || !result.data) {
+      setError(result.error?.message ?? "Could not save the request.");
       return;
     }
-    onSaved(normaliseCreative(data as Record<string, unknown>));
+    if (!editing) void notifyNew(kind, result.data.id as string);
+    onSaved();
   }
 
   async function remove() {
-    if (!request) return;
+    if (!editing) return;
     setSaving(true);
-    const { error: deleteError } = await supabaseClient.from("creative_briefs").delete().eq("id", request.id);
+    const { error: deleteError } = await supabaseClient.from(REQUEST_TABLE[editing.kind as "ad" | "branding"]).delete().eq("id", editing.id);
     setSaving(false);
     if (deleteError) {
       setError(deleteError.message);
       return;
     }
-    onDeleted(request.id);
+    onSaved();
   }
 
   const label = "mb-1.5 block text-sm font-semibold text-slate-900";
   const hint = "mb-1.5 block text-xs text-slate-500";
   const field = "h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-brand-olive focus:outline-none";
   const area = "w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-brand-olive focus:outline-none";
-  const chip = (on: boolean) =>
-    `no-lift rounded-full border px-3 py-1.5 text-sm font-medium ${on ? "border-brand-olive bg-brand-olive-tint text-brand-brown" : "border-slate-300 text-slate-700 hover:bg-slate-50"}`;
+  const chip = (on: boolean) => `rounded-full border px-3 py-1.5 text-sm font-medium ${on ? "border-brand-olive bg-brand-olive-tint text-brand-brown" : "border-slate-300 text-slate-700 hover:bg-slate-50"}`;
   const required = <span className="text-rose-600">*</span>;
 
   return createPortal(
     <div className="fixed inset-0 z-[99999] flex justify-end bg-black/30" onClick={(event) => event.target === event.currentTarget && onClose()}>
-      <div role="dialog" aria-label={request ? "Creative request" : "Add a creative request"} className="flex h-full w-full max-w-xl flex-col bg-white shadow-2xl sm:rounded-l-2xl">
+      <div role="dialog" aria-label={editing ? "Creative request" : "Add a creative request"} className="flex h-full w-full max-w-xl flex-col bg-white shadow-2xl sm:rounded-l-2xl">
         <div className="flex items-start justify-between gap-3 bg-brand-olive-tint px-6 py-5 sm:rounded-tl-2xl">
           <div className="min-w-0">
-            <h2 className="text-xl font-semibold text-slate-900">{request ? request.title : "Add a creative request"}</h2>
-            {request && (
+            <h2 className="text-xl font-semibold text-slate-900">{editing ? editing.title : "Add a creative request"}</h2>
+            {editing && (
               <p className="mt-0.5 text-xs text-slate-600">
-                {creativeReference(request)} · {request.company?.name}
+                {editing.reference} · {editing.companyName}
+                {editing.projectName ? ` · ${editing.projectName}` : ""}
               </p>
             )}
           </div>
-          <button type="button" onClick={onClose} aria-label="Close" className="no-lift rounded-lg p-1.5 text-slate-600 hover:bg-white/60">
+          <button type="button" onClick={onClose} aria-label="Close" className="rounded-lg p-1.5 text-slate-600 hover:bg-white/60">
             <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
               <path d="M18 6 6 18M6 6l12 12" />
             </svg>
@@ -223,48 +295,53 @@ export default function CreativeRequestDrawer({ request, companyId = null, date 
         </div>
 
         <div className="flex-1 space-y-5 overflow-y-auto px-6 py-6">
-          <div>
-            <span className={label}>Client {required}</span>
-            <SearchSelect
-              value={companyName}
-              options={companies.map((option) => option.name)}
-              allowCustom={false}
-              placeholder="Search clients"
-              emptyLabel="Choose a client"
-              ariaLabel="Client"
-              className={`${field} pr-8`}
-              onChange={(name) => {
-                const match = companies.find((option) => option.name === name);
-                setCompany(match?.id ?? "");
-                setProject("");
-              }}
-            />
-            {projects.length > 0 && companies.length === 0 && <span className="mt-1 block text-xs text-slate-500">No client has a Branding, Social Media or Performance Marketing project.</span>}
-          </div>
+          {!editing && (
+            <>
+              <div>
+                <span className={label}>Client {required}</span>
+                <SearchSelect
+                  value={companyName}
+                  options={companies.map((option) => option.name)}
+                  allowCustom={false}
+                  placeholder="Search clients"
+                  emptyLabel="Choose a client"
+                  ariaLabel="Client"
+                  className={`${field} pr-8`}
+                  onChange={(name) => {
+                    const match = companies.find((option) => option.name === name);
+                    setCompany(match?.id ?? "");
+                    setProject("");
+                  }}
+                />
+              </div>
 
-          <label className="block">
-            <span className={label}>Project {required}</span>
-            <select value={project} onChange={(event) => setProject(event.target.value)} disabled={!company} className={`${field} disabled:bg-slate-50`}>
-              <option value="">{company ? "Choose a project" : "Choose a client first"}</option>
-              {companyProjects.map((option) => (
-                <option key={option.id} value={option.id}>
-                  {option.name}
-                </option>
-              ))}
-              {request?.project && !companyProjects.some((option) => option.id === request.project?.id) && <option value={request.project.id}>{request.project.name}</option>}
-            </select>
-          </label>
+              <label className="block">
+                <span className={label}>Project {required}</span>
+                <select value={project} onChange={(event) => setProject(event.target.value)} disabled={!company} className={`${field} disabled:bg-slate-50`}>
+                  <option value="">{company ? "Choose a project" : "Choose a client first"}</option>
+                  {companyProjects.map((option) => (
+                    <option key={option.id} value={option.id}>
+                      {option.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </>
+          )}
 
           <div>
             <span className={label}>Type {required}</span>
             <div className="flex flex-wrap gap-2">
               {allowedTypes.map((option) => (
-                <button key={option.value} type="button" onClick={() => setType(option.value)} className={chip(type === option.value)}>
+                <button key={option.value} type="button" disabled={Boolean(editing)} onClick={() => setType(option.value)} className={chip(type === option.value)}>
                   <span className={`mr-1.5 inline-block h-2 w-2 rounded-full ${option.dot}`} />
                   {option.label}
                 </button>
               ))}
             </div>
+            {isSocial && <span className="mt-1.5 block text-xs text-slate-500">Adds a post to this client&apos;s Social Media calendar under Production.</span>}
+            {type === "performance_marketing" && !editing && <span className="mt-1.5 block text-xs text-slate-500">Adds an ad creative to this client&apos;s Performance Marketing project.</span>}
+            {type === "branding" && !editing && <span className="mt-1.5 block text-xs text-slate-500">Adds a branding request to this client&apos;s Branding project.</span>}
           </div>
 
           <label className="block">
@@ -272,16 +349,30 @@ export default function CreativeRequestDrawer({ request, companyId = null, date 
             <input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="e.g. Open day flyer, speaker ads, loop video" className={field} />
           </label>
 
-          <label className="block">
-            <span className={label}>Status</span>
-            <select value={status} onChange={(event) => setStatus(event.target.value as CreativeStatus)} className={field}>
-              {CREATIVE_STATUSES.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          {isSocial ? (
+            <label className="block">
+              <span className={label}>Format</span>
+              <select value={format} onChange={(event) => setFormat(event.target.value)} className={field}>
+                <option value="">Not set</option>
+                {SOCIAL_FORMATS.map((option) => (
+                  <option key={option} value={option}>
+                    {option}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <label className="block">
+              <span className={label}>Status</span>
+              <select value={status} onChange={(event) => setStatus(event.target.value as RequestStatus)} className={field}>
+                {REQUEST_STATUSES.map((value) => (
+                  <option key={value} value={value}>
+                    {creativeStatusMeta(value).label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
 
           <div className="grid grid-cols-2 gap-3">
             <label className="block">
@@ -289,7 +380,9 @@ export default function CreativeRequestDrawer({ request, companyId = null, date 
               <input type="date" value={draftDue} onChange={(event) => setDraftDue(event.target.value)} className={field} />
             </label>
             <label className="block">
-              <span className={label}>Final due {required}</span>
+              <span className={label}>
+                {isSocial ? "Post date" : "Final due"} {required}
+              </span>
               <input type="date" value={finalDue} onChange={(event) => setFinalDue(event.target.value)} className={field} />
             </label>
           </div>
@@ -362,7 +455,7 @@ export default function CreativeRequestDrawer({ request, companyId = null, date 
         </div>
 
         <div className="flex items-center justify-between gap-3 border-t border-slate-200 px-6 py-4">
-          {request ? (
+          {editing ? (
             confirmDelete ? (
               <div className="flex items-center gap-2 text-sm">
                 <span className="text-slate-700">Delete this request?</span>
@@ -383,13 +476,8 @@ export default function CreativeRequestDrawer({ request, companyId = null, date 
               Cancel
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => void save()}
-            disabled={saving}
-            className="rounded-full bg-brand-brown px-6 py-2.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-60"
-          >
-            {saving ? "Saving..." : request ? "Save" : "Add request"}
+          <button type="button" onClick={() => void save()} disabled={saving} className="rounded-full bg-brand-brown px-6 py-2.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-60">
+            {saving ? "Saving..." : editing ? "Save" : "Add request"}
           </button>
         </div>
       </div>

@@ -43,3 +43,23 @@ drop policy if exists "Staff can update creative briefs" on public.creative_brie
 create policy "Staff can update creative briefs" on public.creative_briefs for update to authenticated using (true);
 drop policy if exists "Staff can delete creative briefs" on public.creative_briefs;
 create policy "Staff can delete creative briefs" on public.creative_briefs for delete to authenticated using (true);
+
+-- New creative requests notify Raven (notification source "creative").
+alter table public.tasks drop constraint if exists tasks_source_check;
+alter table public.tasks add constraint tasks_source_check check (source = any (array['operations','admin','social_workflow','leave','document_request','seo_workflow','email_workflow','client_feedback','brand_briefing','document','creative']));
+
+-- Each client's Creatives status (Active / Paused / Completed); clients with no row are Active.
+create table if not exists public.creative_clients (
+  company_id uuid primary key references public.companies(id) on delete cascade,
+  status text not null default 'active' check (status in ('active', 'paused', 'completed')),
+  updated_at timestamptz not null default now()
+);
+alter table public.creative_clients enable row level security;
+drop policy if exists "Staff can view creative clients" on public.creative_clients;
+create policy "Staff can view creative clients" on public.creative_clients for select to authenticated using (true);
+drop policy if exists "Staff can add creative clients" on public.creative_clients;
+create policy "Staff can add creative clients" on public.creative_clients for insert to authenticated with check (true);
+drop policy if exists "Staff can update creative clients" on public.creative_clients;
+create policy "Staff can update creative clients" on public.creative_clients for update to authenticated using (true);
+drop policy if exists "Staff can delete creative clients" on public.creative_clients;
+create policy "Staff can delete creative clients" on public.creative_clients for delete to authenticated using (true);

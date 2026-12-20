@@ -193,25 +193,7 @@ a[href] {
     color 130ms ease;
 }
 
-button:hover,
-a[href]:hover {
-  transform: translateY(-1px) scale(1.02);
-}
-
-button:active,
-a[href]:active {
-  transform: translateY(0) scale(0.98);
-  box-shadow: 0 10px 24px rgba(43, 29, 22, 0.22);
-}
-
-/* Text rows and links in lists: no lift or zoom, just the underline and colour change. */
-button.no-lift:hover,
-button.no-lift:active,
-a[href].no-lift:hover,
-a[href].no-lift:active {
-  transform: none;
-  box-shadow: none;
-}
+/* No lift or zoom on hover or press anywhere: hover is shown with colour and underline only. */
 
 .app-shell-header {
   backdrop-filter: blur(18px);
@@ -240,7 +222,6 @@ a[href].no-lift:active {
 }
 
 .header-icon-button:active {
-  transform: translateY(0) scale(0.96);
   box-shadow:
     0 0 0 1px rgba(43, 29, 22, 0.35),
     0 10px 24px rgba(43, 29, 22, 0.5);
@@ -572,17 +553,6 @@ textarea::placeholder {
     line-height: 1.35;
   }
 
-  /* Reduce button hover effects on touch devices */
-  button:hover,
-  a[href]:hover {
-    transform: none;
-  }
-
-  button:active,
-  a[href]:active {
-    transform: scale(0.97);
-    box-shadow: none;
-  }
 }
 
 /* Tablet adjustments */

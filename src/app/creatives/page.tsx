@@ -7,22 +7,30 @@ import Image from "next/image";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { projectTypeList } from "@/lib/projectTypes";
 import CreativeRequestDrawer from "@/components/creatives/CreativeRequestDrawer";
+import FilterPopover from "@/components/FilterPopover";
+import { loadCreativeItems } from "@/lib/creativesData";
 import {
   CREATIVE_PROJECT_TYPES,
   CREATIVE_STATUSES,
   CREATIVE_TYPES,
   creativeTypesForProject,
   formatCreativeDate,
+  DONE_STATUSES,
   isCreativeOverdue,
-  type CreativeRequest,
+  todayKey,
+  type CreativeClientStatus,
+  type CreativeItem,
   type CreativeType,
 } from "@/lib/creatives";
 
-type Client = { id: string; name: string; logo_url: string | null; types: Set<CreativeType>; projects: number };
-type RequestRow = Pick<CreativeRequest, "id" | "company_id" | "status" | "final_due">;
-type TabKey = "all" | CreativeType;
+type Client = { id: string; name: string; logo_url: string | null; types: Set<CreativeType>; projects: number; status: CreativeClientStatus };
+type TabKey = CreativeClientStatus;
 
-const TABS: { key: TabKey; label: string }[] = [{ key: "all", label: "All" }, ...CREATIVE_TYPES.map((type) => ({ key: type.value as TabKey, label: type.label }))];
+const TABS: { key: TabKey; label: string }[] = [
+  { key: "active", label: "Active" },
+  { key: "paused", label: "Paused" },
+  { key: "completed", label: "Completed" },
+];
 
 function ClientLogo({ client }: { client: Client }) {
   if (client.logo_url) {
@@ -44,21 +52,24 @@ function ClientLogo({ client }: { client: Client }) {
 function CreativesList() {
   const router = useRouter();
   const [clients, setClients] = useState<Client[]>([]);
-  const [requests, setRequests] = useState<RequestRow[]>([]);
+  const [items, setItems] = useState<CreativeItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
-  const [tab, setTab] = useState<TabKey>("all");
+  const [tab, setTab] = useState<TabKey>("active");
+  const [types, setTypes] = useState<string[]>([]);
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
   const [adding, setAdding] = useState(false);
 
   useEffect(() => {
     let alive = true;
     async function load() {
-      const [projectsRes, requestsRes] = await Promise.all([
+      const [projectsRes, requestsRes, statusRes] = await Promise.all([
         supabaseClient.from("projects").select("id, project_type, project_types, is_archived, company:companies(id, name, logo_url)").eq("is_archived", false),
-        supabaseClient.from("creative_briefs").select("id, company_id, status, final_due"),
+        loadCreativeItems(),
+        supabaseClient.from("creative_clients").select("company_id, status"),
       ]);
+      const clientStatus = new Map(((statusRes.data ?? []) as { company_id: string; status: CreativeClientStatus }[]).map((row) => [row.company_id, row.status]));
       if (!alive) return;
       if (projectsRes.error) setError(projectsRes.error.message);
       const map = new Map<string, Client>();
@@ -67,13 +78,13 @@ function CreativesList() {
         if (!types.some((value) => CREATIVE_PROJECT_TYPES.includes(value))) return;
         const company = (Array.isArray(row.company) ? row.company[0] : row.company) as { id: string; name: string; logo_url: string | null } | null;
         if (!company) return;
-        const entry = map.get(company.id) ?? { ...company, types: new Set<CreativeType>(), projects: 0 };
+        const entry = map.get(company.id) ?? { ...company, types: new Set<CreativeType>(), projects: 0, status: clientStatus.get(company.id) ?? "active" };
         creativeTypesForProject(types).forEach((type) => entry.types.add(type));
         entry.projects += 1;
         map.set(company.id, entry);
       });
       setClients([...map.values()]);
-      setRequests((requestsRes.data ?? []) as RequestRow[]);
+      setItems(requestsRes.items);
       setLoading(false);
     }
     void load();
@@ -84,25 +95,26 @@ function CreativesList() {
 
   const stats = useMemo(() => {
     const byClient: Record<string, { stages: Record<string, number>; next: string | null; overdue: number }> = {};
-    requests.forEach((request) => {
-      const entry = (byClient[request.company_id] ??= { stages: {}, next: null, overdue: 0 });
-      if (request.status === "completed") return;
-      entry.stages[request.status] = (entry.stages[request.status] || 0) + 1;
-      if (isCreativeOverdue(request)) entry.overdue += 1;
-      else if (!entry.next || request.final_due < entry.next) entry.next = request.final_due;
+    const today = todayKey();
+    items.forEach((item) => {
+      if (!item.companyId || DONE_STATUSES.includes(item.status)) return;
+      const entry = (byClient[item.companyId] ??= { stages: {}, next: null, overdue: 0 });
+      entry.stages[item.status] = (entry.stages[item.status] || 0) + 1;
+      if (isCreativeOverdue(item)) entry.overdue += 1;
+      else if (item.date && item.date >= today && (!entry.next || item.date < entry.next)) entry.next = item.date;
     });
     return byClient;
-  }, [requests]);
+  }, [items]);
 
   const searched = useMemo(() => {
     const term = search.trim().toLowerCase();
-    return clients.filter((client) => !term || client.name.toLowerCase().includes(term));
-  }, [clients, search]);
+    return clients.filter((client) => (!term || client.name.toLowerCase().includes(term)) && (!types.length || types.some((type) => client.types.has(type as CreativeType))));
+  }, [clients, search, types]);
 
   const counts = useMemo(() => {
     const result = {} as Record<TabKey, number>;
     TABS.forEach(({ key }) => {
-      result[key] = key === "all" ? searched.length : searched.filter((client) => client.types.has(key)).length;
+      result[key] = searched.filter((client) => client.status === key).length;
     });
     return result;
   }, [searched]);
@@ -110,7 +122,7 @@ function CreativesList() {
   const visible = useMemo(
     () =>
       searched
-        .filter((client) => tab === "all" || client.types.has(tab))
+        .filter((client) => client.status === tab)
         .sort((a, b) => (sortDirection === "asc" ? a.name.localeCompare(b.name) : b.name.localeCompare(a.name))),
     [searched, tab, sortDirection],
   );
@@ -123,7 +135,7 @@ function CreativesList() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-baseline gap-3">
           <h1 className="text-2xl font-semibold text-slate-900">Creatives</h1>
-          <span className="text-lg text-slate-400">{loading ? "" : counts.all}</span>
+          <span className="text-lg text-slate-400">{loading ? "" : searched.length}</span>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button
@@ -157,7 +169,16 @@ function CreativesList() {
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-slate-500">Clients with a Branding, Social Media or Performance Marketing project. Open a client to see their requests calendar.</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <FilterPopover
+            label="All types"
+            noun="type"
+            options={CREATIVE_TYPES.map((type) => ({ value: type.value, label: type.label, dot: type.dot, count: clients.filter((client) => client.types.has(type.value)).length }))}
+            selected={types}
+            onChange={setTypes}
+          />
+          <p className="text-sm text-slate-500">Clients with a Branding, Social Media or Performance Marketing project.</p>
+        </div>
         <div className="relative">
           <svg className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
             <circle cx="11" cy="11" r="8" />
@@ -211,7 +232,7 @@ function CreativesList() {
               ) : (
                 visible.map((client) => {
                   const clientStats = stats[client.id];
-                  const pipeline = CREATIVE_STATUSES.filter((status) => status.value !== "completed" && (clientStats?.stages[status.value] || 0) > 0);
+                  const pipeline = CREATIVE_STATUSES.filter((status) => !DONE_STATUSES.includes(status.value) && (clientStats?.stages[status.value] || 0) > 0);
                   return (
                     <tr key={client.id} onClick={() => router.push(`/creatives/${client.id}`)} className="group cursor-pointer hover:bg-slate-50">
                       <td className="sticky left-0 z-10 border-b border-r border-slate-200 bg-white px-4 py-2.5 group-hover:bg-slate-50">
@@ -271,11 +292,10 @@ function CreativesList() {
         <CreativeRequestDrawer
           request={null}
           onClose={() => setAdding(false)}
-          onSaved={(request) => {
+          onSaved={() => {
             setAdding(false);
-            router.push(`/creatives/${request.company_id}`);
+            void loadCreativeItems().then(({ items: loaded }) => setItems(loaded));
           }}
-          onDeleted={() => setAdding(false)}
         />
       )}
     </div>

@@ -2,7 +2,7 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
 /** Server-only: notifications are tasks assigned to each recipient (they show in the bell and on Notifications). */
 
-export type NotificationSource = "social_workflow" | "seo_workflow" | "email_workflow" | "client_feedback" | "brand_briefing" | "document";
+export type NotificationSource = "social_workflow" | "seo_workflow" | "email_workflow" | "client_feedback" | "brand_briefing" | "document" | "creative";
 
 export type ClientService = "social" | "seo" | "email";
 

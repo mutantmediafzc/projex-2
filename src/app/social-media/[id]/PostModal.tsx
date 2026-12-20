@@ -95,7 +95,6 @@ const CONTENT_TYPES = [
   "Carousel Post (4:5)",
   "Long-Form Video (16:9)",
   "WhatsApp (1:1)",
-  "Ad Creatives (Check dimensions on notes)",
 ];
 
 const PLATFORM_LABELS: Record<string, string> = { tiktok: "TikTok", youtube: "YouTube", whatsapp: "WhatsApp", linkedin: "LinkedIn", x: "X" };

@@ -72,7 +72,6 @@ const CONTENT_TYPES = [
   "Carousel Post (4:5)",
   "Long-Form Video (16:9)",
   "WhatsApp (1:1)",
-  "Ad Creatives (Check dimensions on notes)",
 ];
 
 const WORKFLOW_COLORS: Record<WorkflowStatus, { bg: string; text: string; border: string; dot: string }> = {

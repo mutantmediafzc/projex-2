@@ -7,6 +7,7 @@ import { supabaseClient } from "@/lib/supabaseClient";
 import { projectTypeList, projectTypeMeta } from "@/lib/projectTypes";
 import { normaliseProjectStatus, projectStatusPill } from "@/lib/projectStatus";
 import CreateTaskDrawer from "@/components/CreateTaskDrawer";
+import TaskPanel from "@/components/TaskPanel";
 
 type TaskStatus = "not_started" | "in_progress" | "completed";
 
@@ -60,6 +61,7 @@ export default function WebAppProjectTasksPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [openTaskId, setOpenTaskId] = useState<string | null>(null);
   const [savingId, setSavingId] = useState<string | null>(null);
   const [filter, setFilter] = useState<"all" | TaskStatus>("all");
 
@@ -230,9 +232,18 @@ export default function WebAppProjectTasksPage() {
                   const overdue = !done && !!task.activity_date && task.activity_date.slice(0, 10) < today;
                   const meta = statusMeta(task.status);
                   return (
-                    <tr key={task.id} className={done ? "bg-slate-50/60" : undefined}>
+                    <tr key={task.id} onClick={() => setOpenTaskId(task.id)} className={`cursor-pointer hover:bg-slate-50 ${done ? "bg-slate-50/60" : ""}`}>
                       <td className={td}>
-                        <span className={`font-medium ${done ? "text-slate-500 line-through" : "text-slate-900"}`}>{task.name}</span>
+                        <button
+                          type="button"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            setOpenTaskId(task.id);
+                          }}
+                          className={`text-left font-medium hover:text-brand-olive hover:underline ${done ? "text-slate-500 line-through" : "text-slate-900"}`}
+                        >
+                          {task.name}
+                        </button>
                         {task.priority === "high" && !done && <span className="ml-2 rounded bg-rose-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-rose-600">High</span>}
                         {done && task.completed_at && <span className="mt-0.5 block text-xs text-slate-400">Completed {formatDate(task.completed_at)}</span>}
                       </td>
@@ -244,7 +255,7 @@ export default function WebAppProjectTasksPage() {
                         {formatDate(task.activity_date)}
                         {overdue && <span className="block text-xs font-medium">Overdue</span>}
                       </td>
-                      <td className={td}>
+                      <td className={td} onClick={(event) => event.stopPropagation()}>
                         <select
                           value={task.status}
                           disabled={savingId === task.id}
@@ -267,6 +278,18 @@ export default function WebAppProjectTasksPage() {
           </table>
         </div>
       </div>
+
+      {openTaskId && (
+        <TaskPanel
+          taskId={openTaskId}
+          onClose={() => {
+            setOpenTaskId(null);
+            void loadTasks();
+          }}
+          onStatusChange={() => void loadTasks()}
+          onSave={() => void loadTasks()}
+        />
+      )}
 
       {adding && project && (
         <CreateTaskDrawer

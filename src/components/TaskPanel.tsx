@@ -417,21 +417,23 @@ export default function TaskPanel({ taskId, onClose, onStatusChange, onSave, dea
             <p className="px-6 py-10 text-center text-sm text-slate-500">{loadError || "Task not found."}</p>
           ) : (
             <div className="space-y-5 px-6 py-6">
-              {/* Fields, laid out like "Create a task" */}
-              <label className="block">
-                <span className={LABEL}>Task type</span>
-                <select
-                  value={task.type ?? "todo"}
-                  onChange={(event) => void saveFields({ type: event.target.value }, [{ field: "type", oldValue: task.type, newValue: event.target.value }])}
-                  className={INPUT}
-                >
-                  {TYPE_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              {/* Fields, laid out like "Create a task". Task type only matters for sales (deal) tasks. */}
+              {!["operations", "admin", "creative"].includes(task.source ?? "") && (
+                <label className="block">
+                  <span className={LABEL}>Task type</span>
+                  <select
+                    value={task.type ?? "todo"}
+                    onChange={(event) => void saveFields({ type: event.target.value }, [{ field: "type", oldValue: task.type, newValue: event.target.value }])}
+                    className={INPUT}
+                  >
+                    {TYPE_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
 
               <label className="block">
                 <span className={LABEL}>Name</span>

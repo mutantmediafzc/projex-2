@@ -23,10 +23,10 @@ async function authenticate(request: NextRequest) {
 
 async function isAdminUser(userId: string, metadata: Record<string, unknown>) {
   const metaRole = typeof metadata.role === "string" ? metadata.role.toLowerCase() : "";
-  if (metaRole === "admin" || metaRole === "hr" || metaRole === "expense") return true;
+  if (metaRole === "admin" || metaRole === "super_admin" || metaRole === "hr" || metaRole === "expense") return true;
   const { data } = await supabaseAdmin.from("users").select("role").eq("id", userId).maybeSingle();
   const dbRole = typeof data?.role === "string" ? data.role.toLowerCase() : "";
-  return dbRole === "admin" || dbRole === "hr" || dbRole === "expense";
+  return dbRole === "admin" || dbRole === "super_admin" || dbRole === "hr" || dbRole === "expense";
 }
 
 type DealRow = { id: string; lead_name: string | null; email: string | null; questionnaire: unknown } | null;

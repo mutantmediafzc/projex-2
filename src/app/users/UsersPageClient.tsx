@@ -22,6 +22,7 @@ type UserRow = {
 };
 
 const ROLE_COLORS: Record<string, string> = {
+  super_admin: "from-amber-600 to-orange-600",
   admin: "from-violet-500 to-purple-500",
   expense: "from-emerald-500 to-teal-500",
   staff: "from-slate-500 to-gray-500",
@@ -40,8 +41,8 @@ export default function UsersPageClient({ users }: Props) {
   const activeUsers = users.filter(u => u.is_active !== false);
   const inactiveUsers = users.filter(u => u.is_active === false);
   
-  const adminCount = users.filter(u => u.role === "admin").length;
-  const staffCount = users.filter(u => u.role !== "admin").length;
+  const adminCount = users.filter(u => u.role === "admin" || u.role === "super_admin").length;
+  const staffCount = users.filter(u => u.role !== "admin" && u.role !== "super_admin").length;
 
   // Filter users by active tab, then by status, then sort alphabetically
   const tabUsers = activeTab === "active" ? activeUsers : inactiveUsers;
@@ -209,7 +210,7 @@ export default function UsersPageClient({ users }: Props) {
                           {fullName || "Unnamed User"}
                         </p>
                         <span className={`inline-flex rounded-full bg-gradient-to-r px-2 py-0.5 text-[10px] font-semibold text-white capitalize ${roleColor}`}>
-                          {user.role || "staff"}
+                          {user.role === "super_admin" ? "Super Admin" : user.role || "staff"}
                         </span>
                       </div>
                       <p className="text-[11px] text-slate-500 truncate">

@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useState, useEffect, useRef, useCallback } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { supabaseClient } from "@/lib/supabaseClient";
@@ -30,6 +31,7 @@ export default function EditUserModal({ user, onClose }: Props) {
   const [firstName, setFirstName] = useState(user.firstName || "");
   const [lastName, setLastName] = useState(user.lastName || "");
   const [designation, setDesignation] = useState(user.designation || "");
+  const [mounted, setMounted] = useState(false);
   const [role, setRole] = useState(user.role || "staff");
   const [isActive, setIsActive] = useState(user.is_active !== false);
 
@@ -61,6 +63,11 @@ export default function EditUserModal({ user, onClose }: Props) {
           setAvatarUrl(data.avatar_url || null);
         }
         
+        // Job title: the users table's job_title (Directory, documents), else the older designation.
+        const { data: row } = await supabaseClient.from("users").select("job_title, designation").eq("id", user.id).maybeSingle();
+        const title = (row?.job_title as string | null) || (row?.designation as string | null);
+        if (title) setDesignation(title);
+
         // Load current user's role
         const { data: { user: currentUser } } = await supabaseClient.auth.getUser();
         if (currentUser) {
@@ -73,6 +80,15 @@ export default function EditUserModal({ user, onClose }: Props) {
     }
     loadData();
   }, [user.id]);
+
+  useEffect(() => {
+    setMounted(true);
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
 
   const handleResetPassword = async () => {
     setResettingPassword(true);
@@ -219,7 +235,7 @@ export default function EditUserModal({ user, onClose }: Props) {
     event.preventDefault();
 
     if (!firstName.trim() || !lastName.trim() || !designation.trim()) {
-      setError("All fields are required.");
+      setError("First name, last name and job title are required.");
       return;
     }
 
@@ -235,6 +251,7 @@ export default function EditUserModal({ user, onClose }: Props) {
           firstName: firstName.trim(),
           lastName: lastName.trim(),
           designation: designation.trim(),
+          jobTitle: designation.trim(),
           role,
           is_active: isActive,
         }),
@@ -286,258 +303,154 @@ export default function EditUserModal({ user, onClose }: Props) {
     }
   }
 
-  return (
-    <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
-      <div className="w-full max-w-lg rounded-2xl border border-slate-200/50 bg-white shadow-2xl">
-        {/* Header */}
-        <div className="relative overflow-hidden rounded-t-2xl bg-gradient-to-r from-slate-600 via-gray-600 to-zinc-600 px-6 py-5">
-          <div className="absolute -right-10 -top-10 h-32 w-32 rounded-full bg-white/10 blur-2xl" />
-          <div className="relative flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/20 backdrop-blur-sm">
-                <svg className="h-5 w-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
-                  <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
-                </svg>
-              </div>
-              <div>
-                <h2 className="text-lg font-bold text-white">Edit Team Member</h2>
-                <p className="text-sm text-white/80">{user.email}</p>
-              </div>
-            </div>
-            <button onClick={onClose} className="rounded-lg bg-white/20 p-2 text-white hover:bg-white/30">
-              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                <path d="M18 6 6 18M6 6l12 12" />
-              </svg>
-            </button>
+  const label = "mb-1.5 block text-sm font-semibold text-slate-900";
+  const field = "h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-brand-olive focus:outline-none";
+  const initials = `${(firstName || user.firstName || "U").charAt(0)}${(lastName || user.lastName || "").charAt(0)}`.toUpperCase();
+  const canResetPassword = currentUserRole === "admin" || currentUserRole === "super_admin";
+
+  if (!mounted) return null;
+
+  return createPortal(
+    <div className="fixed inset-0 z-[99999] flex justify-end bg-black/30" onClick={(event) => event.target === event.currentTarget && onClose()}>
+      <div role="dialog" aria-label="Edit team member" className="flex h-full w-full max-w-md flex-col bg-white shadow-2xl sm:rounded-l-2xl">
+        <div className="flex items-start justify-between gap-3 bg-brand-olive-tint px-6 py-5 sm:rounded-tl-2xl">
+          <div className="min-w-0">
+            <h2 className="text-xl font-semibold text-slate-900">Edit team member</h2>
+            <p className="truncate text-sm text-slate-600">{user.email}</p>
           </div>
+          <button type="button" onClick={onClose} aria-label="Close" className="rounded-lg p-1.5 text-slate-600 hover:bg-white/60">
+            <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
+          </button>
         </div>
 
-        {/* Form */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
-          {/* Active Status Toggle */}
-          <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 p-4">
-            <div>
-              <p className="text-sm font-medium text-slate-900">Account Status</p>
-              <p className="text-xs text-slate-500">
-                {isActive ? "User can access the system" : "User is deactivated and cannot log in"}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={handleToggleActive}
-              disabled={loading}
-              className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none disabled:opacity-50 ${
-                isActive ? "bg-emerald-500" : "bg-slate-300"
-              }`}
-            >
-              <span
-                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
-                  isActive ? "translate-x-5" : "translate-x-0"
-                }`}
-              />
-            </button>
-          </div>
-
-          {/* Reset Password (Admin Only) */}
-          {currentUserRole === "admin" && (
-            <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-amber-900">Reset Password</p>
-                  <p className="text-xs text-amber-700">Reset user&apos;s password to default (000000)</p>
-                </div>
-                {!showResetConfirm ? (
-                  <button
-                    type="button"
-                    onClick={() => setShowResetConfirm(true)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-100 px-3 py-1.5 text-xs font-medium text-amber-800 hover:bg-amber-200 transition-colors"
-                  >
-                    <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                      <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-                      <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-                    </svg>
-                    Reset
-                  </button>
-                ) : (
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setShowResetConfirm(false)}
-                      disabled={resettingPassword}
-                      className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleResetPassword}
-                      disabled={resettingPassword}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-amber-600 disabled:opacity-50"
-                    >
-                      {resettingPassword ? (
-                        <>
-                          <div className="h-3 w-3 animate-spin rounded-full border-2 border-white/30 border-t-white" />
-                          Resetting...
-                        </>
-                      ) : (
-                        "Confirm Reset"
-                      )}
-                    </button>
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* Profile Photo */}
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-            <p className="text-sm font-medium text-slate-900 mb-3">Profile Photo</p>
+        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+          <div className="flex-1 space-y-6 overflow-y-auto px-6 py-6">
+            {/* Photo */}
             <div className="flex items-center gap-4">
-              <div className="relative">
-                <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-xl border-2 border-slate-200 bg-gradient-to-br from-violet-100 to-purple-100 text-xl font-bold text-violet-600">
-                  {avatarUrl ? (
-                    <Image src={avatarUrl} alt={`${firstName} ${lastName}`} width={64} height={64} className="h-full w-full object-cover" />
-                  ) : (
-                    <span>{(firstName || user.firstName || "U").charAt(0).toUpperCase()}{(lastName || user.lastName || "").charAt(0).toUpperCase()}</span>
-                  )}
-                </div>
-              </div>
-              <div className="flex flex-col gap-2">
-                <div className="flex gap-2">
-                  <label className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-sm hover:bg-slate-50 ${avatarUploading ? "cursor-not-allowed opacity-50" : ""}`}>
-                    <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="17 8 12 3 7 8" /><line x1="12" y1="3" x2="12" y2="15" /></svg>
-                    {avatarUploading ? "Uploading..." : "Upload"}
+              <span className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand-olive text-lg font-semibold text-white">
+                {avatarUrl ? <Image src={avatarUrl} alt="" width={64} height={64} className="h-full w-full object-cover" /> : initials}
+              </span>
+              <div className="min-w-0 space-y-1.5">
+                <div className="flex flex-wrap gap-2">
+                  <label
+                    className={`inline-flex cursor-pointer items-center rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 ${avatarUploading ? "pointer-events-none opacity-50" : ""}`}
+                  >
+                    {avatarUploading ? "Uploading..." : avatarUrl ? "Change photo" : "Upload photo"}
                     <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={handleFileSelect} disabled={avatarUploading} />
                   </label>
                   {avatarUrl && (
-                    <button type="button" onClick={handleRemovePhoto} disabled={avatarUploading} className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-100 disabled:opacity-50">
-                      <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></svg>
+                    <button
+                      type="button"
+                      onClick={handleRemovePhoto}
+                      disabled={avatarUploading}
+                      className="rounded-full border border-rose-200 bg-white px-3 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-50"
+                    >
                       Remove
                     </button>
                   )}
                 </div>
-                {avatarError && <p className="text-[10px] text-red-600">{avatarError}</p>}
-                <p className="text-[10px] text-slate-400">JPG, PNG, or WEBP. Max 5MB.</p>
+                <p className="text-xs text-slate-500">JPG, PNG or WEBP, up to 5 MB.</p>
+                {avatarError && <p className="text-xs text-rose-600">{avatarError}</p>}
               </div>
             </div>
-          </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <label htmlFor="first_name" className="block text-[11px] font-semibold text-slate-700 uppercase tracking-wide">
-                First Name *
+            {/* Details */}
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="block">
+                <span className={label}>First name</span>
+                <input value={firstName} onChange={(e) => setFirstName(e.target.value)} required className={field} />
               </label>
-              <input
-                id="first_name"
-                type="text"
-                value={firstName}
-                onChange={(e) => setFirstName(e.target.value)}
-                required
-                className="block w-full rounded-xl border border-slate-200 bg-slate-50/50 px-4 py-2.5 text-sm text-black placeholder:text-slate-400 shadow-sm transition-all focus:border-violet-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-violet-500/20"
-              />
+              <label className="block">
+                <span className={label}>Last name</span>
+                <input value={lastName} onChange={(e) => setLastName(e.target.value)} required className={field} />
+              </label>
             </div>
-            <div className="space-y-1.5">
-              <label htmlFor="last_name" className="block text-[11px] font-semibold text-slate-700 uppercase tracking-wide">
-                Last Name *
-              </label>
-              <input
-                id="last_name"
-                type="text"
-                value={lastName}
-                onChange={(e) => setLastName(e.target.value)}
-                required
-                className="block w-full rounded-xl border border-slate-200 bg-slate-50/50 px-4 py-2.5 text-sm text-black placeholder:text-slate-400 shadow-sm transition-all focus:border-violet-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-violet-500/20"
-              />
-            </div>
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <label htmlFor="role" className="block text-[11px] font-semibold text-slate-700 uppercase tracking-wide">
-                Role *
-              </label>
-              <select
-                id="role"
-                value={role}
-                onChange={(e) => setRole(e.target.value)}
-                required
-                className="block w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-black shadow-sm transition-all focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-500/20"
-              >
+            <label className="block">
+              <span className={label}>Job title</span>
+              <input value={designation} onChange={(e) => setDesignation(e.target.value)} required placeholder="e.g. Social Media Specialist" className={field} />
+            </label>
+            <label className="block">
+              <span className={label}>Role</span>
+              <select value={role} onChange={(e) => setRole(e.target.value)} required className={field}>
                 <option value="staff">Staff</option>
                 <option value="admin">Admin</option>
+                <option value="super_admin">Super Admin</option>
               </select>
+            </label>
+
+            {/* Account */}
+            <div className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+              <div className="flex items-center justify-between gap-3 p-4">
+                <div>
+                  <p className="text-sm font-semibold text-slate-900">Account active</p>
+                  <p className="text-xs text-slate-500">{isActive ? "Can sign in to Cream." : "Deactivated: cannot sign in."}</p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={isActive}
+                  aria-label="Account active"
+                  onClick={handleToggleActive}
+                  disabled={loading}
+                  className={`relative inline-flex h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-50 ${isActive ? "bg-brand-olive" : "bg-slate-300"}`}
+                >
+                  <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${isActive ? "translate-x-[22px]" : "translate-x-0.5"}`} />
+                </button>
+              </div>
+              {canResetPassword && (
+                <div className="flex items-center justify-between gap-3 p-4">
+                  <div>
+                    <p className="text-sm font-semibold text-slate-900">Password</p>
+                    <p className="text-xs text-slate-500">{showResetConfirm ? "Reset to the default (000000)?" : "Reset to the default password."}</p>
+                  </div>
+                  {!showResetConfirm ? (
+                    <button
+                      type="button"
+                      onClick={() => setShowResetConfirm(true)}
+                      className="shrink-0 rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+                    >
+                      Reset
+                    </button>
+                  ) : (
+                    <div className="flex shrink-0 items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setShowResetConfirm(false)}
+                        disabled={resettingPassword}
+                        className="rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 disabled:opacity-50"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleResetPassword}
+                        disabled={resettingPassword}
+                        className="rounded-full bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
+                      >
+                        {resettingPassword ? "Resetting..." : "Reset"}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
-            <div className="space-y-1.5">
-              <label htmlFor="designation" className="block text-[11px] font-semibold text-slate-700 uppercase tracking-wide">
-                Designation *
-              </label>
-              <select
-                id="designation"
-                value={designation}
-                onChange={(e) => setDesignation(e.target.value)}
-                required
-                className="block w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-black shadow-sm transition-all focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-500/20"
-              >
-                <option value="">Select designation...</option>
-                <option value="Account Manager">Account Manager</option>
-                <option value="Creative Team Lead">Creative Team Lead</option>
-                <option value="Creative">Creative</option>
-                <option value="Social Media Specialist">Social Media Specialist</option>
-                <option value="Performance Marketer">Performance Marketer</option>
-                <option value="Project Manager">Project Manager</option>
-                <option value="Developer">Developer</option>
-                <option value="Designer">Designer</option>
-                <option value="Content Writer">Content Writer</option>
-                <option value="Other">Other</option>
-              </select>
-            </div>
+
+            {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
+            {success && <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{success}</p>}
           </div>
 
-          {error && (
-            <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[13px] text-red-700">
-              {error}
-            </div>
-          )}
-
-          {success && (
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-[13px] text-emerald-700 flex items-center gap-2">
-              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                <path d="M20 6L9 17l-5-5" />
-              </svg>
-              {success}
-            </div>
-          )}
-
-          {/* Footer */}
-          <div className="flex items-center justify-end gap-3 pt-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-full border border-slate-200 bg-white px-5 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50 transition-all"
-            >
+          <div className="flex justify-end gap-3 border-t border-slate-200 px-6 py-4">
+            <button type="button" onClick={onClose} className="rounded-full border border-slate-300 bg-white px-5 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50">
               Cancel
             </button>
             <button
               type="submit"
               disabled={loading || !!success}
-              className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-slate-600 to-gray-600 px-6 py-2 text-sm font-medium text-white shadow-lg shadow-slate-500/25 transition-all hover:shadow-xl disabled:cursor-not-allowed disabled:opacity-60"
+              className="rounded-full bg-brand-brown px-5 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
             >
-              {loading ? (
-                <>
-                  <div className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
-                  Saving...
-                </>
-              ) : (
-                <>
-                  <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                    <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
-                    <polyline points="17 21 17 13 7 13 7 21" />
-                    <polyline points="7 3 7 8 15 8" />
-                  </svg>
-                  Save Changes
-                </>
-              )}
+              {loading ? "Saving..." : "Save"}
             </button>
           </div>
         </form>
@@ -574,17 +487,18 @@ export default function EditUserModal({ user, onClose }: Props) {
             <p className="mt-2 text-center text-[10px] text-slate-500">Drag to reposition • Use slider to zoom</p>
             <div className="mt-3">
               <label className="block text-xs font-medium text-slate-700">Zoom</label>
-              <input type="range" min="0.25" max="3" step="0.05" value={zoom} onChange={(e) => setZoom(parseFloat(e.target.value))} className="mt-1 w-full accent-violet-500" />
+              <input type="range" min="0.25" max="3" step="0.05" value={zoom} onChange={(e) => setZoom(parseFloat(e.target.value))} className="mt-1 w-full accent-brand-olive" />
             </div>
             <div className="mt-4 flex justify-end gap-2">
-              <button type="button" onClick={() => { setShowCropModal(false); setSelectedImage(null); }} className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Cancel</button>
-              <button type="button" onClick={handleCropSave} disabled={avatarUploading} className="rounded-lg bg-gradient-to-r from-violet-500 to-purple-500 px-4 py-2 text-sm font-medium text-white shadow-lg hover:from-violet-600 hover:to-purple-600 disabled:opacity-50">
+              <button type="button" onClick={() => { setShowCropModal(false); setSelectedImage(null); }} className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
+              <button type="button" onClick={handleCropSave} disabled={avatarUploading} className="rounded-full bg-brand-brown px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50">
                 {avatarUploading ? "Saving..." : "Save Photo"}
               </button>
             </div>
           </div>
         </div>
       )}
-    </div>
+    </div>,
+    document.body,
   );
 }

@@ -70,7 +70,7 @@ export async function POST(
     
     // Check if current user is admin
     const currentUserMeta = (currentUser.user_metadata || {}) as Record<string, unknown>;
-    const isAdmin = currentUserMeta.role === "admin";
+    const isAdmin = currentUserMeta.role === "admin" || currentUserMeta.role === "super_admin";
     
     if (!isAdmin) {
       return NextResponse.json({ error: "Only admins can reset passwords" }, { status: 403 });

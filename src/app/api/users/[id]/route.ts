@@ -53,7 +53,7 @@ export async function PATCH(
   try {
     const { id } = await context.params;
     const body = await request.json();
-    const { firstName, lastName, role, designation, is_active, avatar_url } = body;
+    const { firstName, lastName, role, designation, jobTitle, is_active, avatar_url } = body;
 
     // Update auth user metadata
     const updateData: Record<string, unknown> = {};
@@ -76,6 +76,8 @@ export async function PATCH(
     const dbUpdate: Record<string, unknown> = {};
     if (role !== undefined) dbUpdate.role = role;
     if (designation !== undefined) dbUpdate.designation = designation;
+    // Job title (Directory, documents' signatory title) follows the edit form's Job title.
+    if (jobTitle !== undefined) dbUpdate.job_title = jobTitle || null;
     if (is_active !== undefined) dbUpdate.is_active = is_active;
     if (avatar_url !== undefined) dbUpdate.avatar_url = avatar_url;
     if (firstName !== undefined || lastName !== undefined) {

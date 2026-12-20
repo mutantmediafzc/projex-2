@@ -36,6 +36,10 @@ type Props = {
   projectId?: string | null;
   /** Preselects the final deadline (a calendar day's +). */
   date?: string | null;
+  /** Preselects the Performance Marketing campaign (campaign page). */
+  campaignId?: string | null;
+  /** Preselects the request type (e.g. Performance Marketing from its campaign page). */
+  defaultType?: CreativeType | null;
   onClose: () => void;
   onSaved: () => void;
 };
@@ -53,7 +57,7 @@ function clean(value: string | null | undefined) {
  * Social Media requests become a post in the client's Social Media calendar under Production;
  * Performance Marketing requests go to ad_creatives; Branding requests go to branding_requests.
  */
-export default function CreativeRequestDrawer({ request, companyId = null, projectId = null, date = null, onClose, onSaved }: Props) {
+export default function CreativeRequestDrawer({ request, companyId = null, projectId = null, date = null, campaignId = null, defaultType = null, onClose, onSaved }: Props) {
   const editing = request && request.kind !== "social" ? request : null;
   const raw = (editing?.raw ?? {}) as Record<string, unknown>;
   const initialBrief: CreativeBrief = editing?.brief ?? {};
@@ -64,9 +68,11 @@ export default function CreativeRequestDrawer({ request, companyId = null, proje
 
   const [company, setCompany] = useState<string>(editing?.companyId ?? companyId ?? "");
   const [project, setProject] = useState<string>(editing?.projectId ?? projectId ?? "");
-  const [type, setType] = useState<CreativeType | "">(editing ? (editing.kind === "ad" ? "performance_marketing" : "branding") : "");
+  const [type, setType] = useState<CreativeType | "">(editing ? (editing.kind === "ad" ? "performance_marketing" : "branding") : defaultType ?? "");
   const [status, setStatus] = useState<RequestStatus>((editing?.status as RequestStatus | undefined) ?? "production");
   const [title, setTitle] = useState(editing?.title ?? "");
+  const [campaign, setCampaign] = useState<string>((raw.campaign_id as string | null) ?? campaignId ?? "");
+  const [campaigns, setCampaigns] = useState<{ id: string; name: string }[]>([]);
   const [specItems, setSpecItems] = useState<{ format: string; quantity: number }[]>(() => initialBrief.spec_items ?? []);
   const [links, setLinks] = useState<string[]>(() => {
     const saved = initialBrief.inspiration_links?.filter(Boolean) ?? [];
@@ -157,6 +163,27 @@ export default function CreativeRequestDrawer({ request, companyId = null, proje
     setType(chosenProject.types.length === 1 ? chosenProject.types[0] : "");
   }, [editing, chosenProject, type]);
 
+  // Campaigns of the chosen project, for Performance Marketing requests.
+  useEffect(() => {
+    if (!project) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setCampaigns([]);
+      return;
+    }
+    let alive = true;
+    supabaseClient
+      .from("marketing_campaigns")
+      .select("id, name")
+      .eq("project_id", project)
+      .order("start_date", { ascending: false, nullsFirst: false })
+      .then(({ data }) => {
+        if (alive) setCampaigns((data ?? []) as { id: string; name: string }[]);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [project]);
+
   const companyName = companies.find((option) => option.id === company)?.name ?? null;
   const isSocial = type === "social_media";
 
@@ -245,7 +272,7 @@ export default function CreativeRequestDrawer({ request, companyId = null, proje
     }
 
     const kind = type === "performance_marketing" ? "ad" : "branding";
-    const payload = {
+    const payload: Record<string, unknown> = {
       company_id: company,
       project_id: project,
       status,
@@ -256,6 +283,7 @@ export default function CreativeRequestDrawer({ request, companyId = null, proje
       owner_id: owner,
       updated_at: new Date().toISOString(),
     };
+    if (kind === "ad") payload.campaign_id = campaign || null;
     const table = REQUEST_TABLE[kind];
     const result = editing
       ? await supabaseClient.from(table).update(payload).eq("id", editing.id).select("id").single()
@@ -362,6 +390,20 @@ export default function CreativeRequestDrawer({ request, companyId = null, proje
             <span className={label}>What are we creating? {required}</span>
             <input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="e.g. Open day flyer, speaker ads, loop video" className={field} />
           </label>
+
+          {type === "performance_marketing" && (
+            <label className="block">
+              <span className={label}>Campaign</span>
+              <select value={campaign} onChange={(event) => setCampaign(event.target.value)} disabled={!project} className={`${field} disabled:bg-slate-50`}>
+                <option value="">{campaigns.length ? "Not in a campaign yet" : "No campaigns for this project yet"}</option>
+                {campaigns.map((option) => (
+                  <option key={option.id} value={option.id}>
+                    {option.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
 
           {!isSocial && (
             <label className="block">

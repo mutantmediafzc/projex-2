@@ -37,6 +37,8 @@ function Avatar({ user, size = "h-7 w-7 text-[10px]" }: { user: User; size?: str
 function AddPersonPicker({ users, selectedIds, onChange, disabled }: { users: User[]; selectedIds: string[]; onChange: (ids: string[]) => void; disabled?: boolean }) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
+  // Opens upwards when there isn't room below (e.g. the last role on the page).
+  const [upwards, setUpwards] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -69,7 +71,13 @@ function AddPersonPicker({ users, selectedIds, onChange, disabled }: { users: Us
       <button
         type="button"
         disabled={disabled}
-        onClick={() => setOpen(!open)}
+        onClick={() => {
+          if (!open && ref.current) {
+            const rect = ref.current.getBoundingClientRect();
+            setUpwards(window.innerHeight - rect.bottom < 360 && rect.top > window.innerHeight - rect.bottom);
+          }
+          setOpen(!open);
+        }}
         className="inline-flex h-8 items-center gap-1 rounded-full border border-dashed border-slate-300 px-3 text-xs font-semibold text-slate-600 hover:border-brand-olive hover:text-brand-olive disabled:opacity-50"
       >
         <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden>
@@ -78,7 +86,7 @@ function AddPersonPicker({ users, selectedIds, onChange, disabled }: { users: Us
         {selectedIds.length ? "Edit" : "Assign"}
       </button>
       {open && (
-        <div className="absolute right-0 top-10 z-40 w-72 rounded-xl border border-slate-200 bg-white p-2 shadow-xl">
+        <div className={`absolute right-0 z-40 w-72 rounded-xl border border-slate-200 bg-white p-2 shadow-xl ${upwards ? "bottom-10" : "top-10"}`}>
           <input
             autoFocus
             value={search}

@@ -16,6 +16,10 @@ type Props = {
   requestTable: "branding_requests" | "ad_creatives";
   /** "branding requests" / "ad creatives" */
   requestNoun: string;
+  /** Where a row goes (defaults to the project page). */
+  rowHref?: (projectId: string) => string;
+  /** Text of the row's link. */
+  openLabel?: string;
 };
 
 type Row = {
@@ -59,7 +63,7 @@ function ClientLogo({ company }: { company: Row["company"] }) {
 }
 
 /** Every client project of one service type, with its open requests; clicking a row opens the project page. */
-export default function ServiceProjectsList({ projectType, requestTable, requestNoun }: Props) {
+export default function ServiceProjectsList({ projectType, requestTable, requestNoun, rowHref = (id) => `/projects/${id}`, openLabel = "Open project" }: Props) {
   const router = useRouter();
   const [rows, setRows] = useState<Row[]>([]);
   const [requests, setRequests] = useState<{ project_id: string; status: CreativeStatus; final_due: string }[]>([]);
@@ -202,7 +206,7 @@ export default function ServiceProjectsList({ projectType, requestTable, request
                   const rowStats = stats[row.id];
                   const status = normaliseProjectStatus(row.status);
                   return (
-                    <tr key={row.id} onClick={() => router.push(`/projects/${row.id}`)} className="group cursor-pointer hover:bg-slate-50">
+                    <tr key={row.id} onClick={() => router.push(rowHref(row.id))} className="group cursor-pointer hover:bg-slate-50">
                       <td className={td}>
                         <div className="flex items-center gap-3">
                           <ClientLogo company={row.company} />
@@ -210,7 +214,7 @@ export default function ServiceProjectsList({ projectType, requestTable, request
                         </div>
                       </td>
                       <td className={td}>
-                        <Link href={`/projects/${row.id}`} onClick={(event) => event.stopPropagation()} className="font-medium text-slate-900 hover:text-brand-olive hover:underline">
+                        <Link href={rowHref(row.id)} onClick={(event) => event.stopPropagation()} className="font-medium text-slate-900 hover:text-brand-olive hover:underline">
                           {row.name}
                         </Link>
                       </td>
@@ -233,7 +237,7 @@ export default function ServiceProjectsList({ projectType, requestTable, request
                       </td>
                       <td className={`${td} whitespace-nowrap text-slate-700`}>{rowStats?.next ? formatCreativeDate(rowStats.next) : <span className="text-slate-400">None</span>}</td>
                       <td className={`${td} whitespace-nowrap text-right`}>
-                        <span className="text-sm font-semibold text-brand-olive group-hover:underline">Open project →</span>
+                        <span className="text-sm font-semibold text-brand-olive group-hover:underline">{openLabel} →</span>
                       </td>
                     </tr>
                   );

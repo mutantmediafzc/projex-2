@@ -522,7 +522,7 @@ export default function ProjectWorkspace({ project: initialProject, company, con
                   </select>
                 </label>
                 <div>
-                  <span className="text-xs text-slate-500">Project types</span>
+                  <span className="text-xs text-slate-500">Project type</span>
                   <div className="mt-1.5 flex flex-wrap gap-1.5">
                     {PROJECT_TYPES.map((option) => {
                       const current = projectTypeList(project);
@@ -532,7 +532,11 @@ export default function ProjectWorkspace({ project: initialProject, company, con
                           key={option.value}
                           type="button"
                           aria-pressed={on}
-                          onClick={() => void save({ project_types: on ? current.filter((value) => value !== option.value) : [...current, option.value] })}
+                          onClick={() => {
+                            // One type per project: picking a type replaces the current one.
+                            if (on && current.length === 1) return;
+                            void save({ project_types: [option.value], project_type: option.value });
+                          }}
                           className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-left text-xs font-medium transition-colors ${
                             on ? "border-brand-olive bg-brand-olive text-white" : "border-slate-300 bg-white text-slate-600 hover:border-slate-400"
                           }`}

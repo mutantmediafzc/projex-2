@@ -87,7 +87,7 @@ export default function NewProjectDrawer({ company = null, contacts: givenContac
   async function create() {
     if (!chosenCompany) return setError("Choose the company.");
     if (!name.trim()) return setError("Add a project name.");
-    if (!types.length) return setError("Choose at least one project type.");
+    if (!types.length) return setError("Choose a project type.");
     setSaving(true);
     setError(null);
     const { data, error: insertError } = await supabaseClient
@@ -99,6 +99,7 @@ export default function NewProjectDrawer({ company = null, contacts: givenContac
         description: description.trim() || null,
         status,
         project_types: types,
+        project_type: types[0],
         start_date: start || null,
       })
       .select(NEW_PROJECT_SELECT)
@@ -187,7 +188,7 @@ export default function NewProjectDrawer({ company = null, contacts: givenContac
 
           <div>
             <span className={label}>
-              Project types <span className="text-rose-600">*</span> <span className="font-normal text-slate-500">(choose all that apply)</span>
+              Project type <span className="text-rose-600">*</span>
             </span>
             <div className="flex flex-wrap gap-1.5">
               {PROJECT_TYPES.map((option) => {
@@ -197,7 +198,7 @@ export default function NewProjectDrawer({ company = null, contacts: givenContac
                     key={option.value}
                     type="button"
                     aria-pressed={on}
-                    onClick={() => setTypes((current) => (on ? current.filter((value) => value !== option.value) : [...current, option.value]))}
+                    onClick={() => setTypes([option.value])}
                     className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-left text-xs font-medium transition-colors ${
                       on ? "border-brand-olive bg-brand-olive text-white" : "border-slate-300 bg-white text-slate-700 hover:border-slate-400"
                     }`}

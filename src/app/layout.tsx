@@ -9,7 +9,7 @@ import HeaderNotificationsButton from "@/components/HeaderNotificationsButton";
 import HeaderSearch from "@/components/HeaderSearch";
 import { MessagesUnreadProvider } from "@/components/MessagesUnreadContext";
 import { TasksNotificationsProvider } from "@/components/TasksNotificationsContext";
-import SupportChat from "@/components/SupportChat";
+import TeamChat from "@/components/chat/TeamChat";
 import ProfilePrompt from "@/components/ProfilePrompt";
 import { MobileSidebarProvider, MobileMenuButton } from "@/components/MobileSidebarContext";
 import SidebarNav from "@/components/SidebarNav";
@@ -151,7 +151,7 @@ export default function RootLayout({
           </div>
           </ShellFrame>
           </MobileSidebarProvider>
-          <SupportChat />
+          <TeamChat />
           </TasksNotificationsProvider>
           </MessagesUnreadProvider>
         </div>

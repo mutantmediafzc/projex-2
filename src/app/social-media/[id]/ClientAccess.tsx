@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { supabaseClient } from "@/lib/supabaseClient";
 
 type PublicLink = {
   id: string;
   token: string;
-  link_type: "content_review" | "report";
+  link_type?: "content_review" | "report";
   expires_at: string | null;
   created_at: string;
 };
@@ -18,6 +18,10 @@ type Props = {
   viewPath?: string;
   /** What the client reviews, for the description ("post" or "article"). */
   itemNoun?: string;
+  /** project_share_links for a main project's timeline (Web & App Development); social_public_links otherwise. */
+  table?: "social_public_links" | "project_share_links";
+  heading?: string;
+  description?: ReactNode;
 };
 
 
@@ -30,7 +34,8 @@ function formatDate(value: string) {
 }
 
 /** Share Calendar: links that let a client see this calendar without logging in to Cream. */
-export default function ClientAccess({ projectId, projectName, viewPath = "/social-media/view", itemNoun = "post" }: Props) {
+export default function ClientAccess({ projectId, projectName, viewPath = "/social-media/view", itemNoun = "post", table = "social_public_links", heading = "Share calendar", description }: Props) {
+  const linkFields = table === "social_public_links" ? "id, token, link_type, expires_at, created_at" : "id, token, expires_at, created_at";
   const [links, setLinks] = useState<PublicLink[]>([]);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
@@ -42,19 +47,19 @@ export default function ClientAccess({ projectId, projectName, viewPath = "/soci
   useEffect(() => {
     let cancelled = false;
     supabaseClient
-      .from("social_public_links")
-      .select("id, token, link_type, expires_at, created_at")
+      .from(table)
+      .select(linkFields)
       .eq("project_id", projectId)
       .order("created_at", { ascending: false })
       .then(({ data }) => {
         if (cancelled) return;
-        setLinks((data as PublicLink[]) ?? []);
+        setLinks((data as PublicLink[] | null) ?? []);
         setLoading(false);
       });
     return () => {
       cancelled = true;
     };
-  }, [projectId]);
+  }, [projectId, table, linkFields]);
 
   async function copy(link: PublicLink) {
     try {
@@ -70,16 +75,16 @@ export default function ClientAccess({ projectId, projectName, viewPath = "/soci
     setError(null);
     setCreating(true);
     const { data, error: insertError } = await supabaseClient
-      .from("social_public_links")
-      .insert({ project_id: projectId, link_type: "content_review", expires_at: null })
-      .select("id, token, link_type, expires_at, created_at")
+      .from(table)
+      .insert(table === "social_public_links" ? { project_id: projectId, link_type: "content_review", expires_at: null } : { project_id: projectId })
+      .select(linkFields)
       .single();
     setCreating(false);
     if (insertError || !data) {
       setError("Couldn't create the link. Try again.");
       return;
     }
-    const link = data as PublicLink;
+    const link = data as unknown as PublicLink;
     setLinks((prev) => [link, ...prev]);
     void copy(link);
   }
@@ -87,7 +92,7 @@ export default function ClientAccess({ projectId, projectName, viewPath = "/soci
   /** Turns a link off straight away. The row stays so the team can see it was revoked. */
   async function revokeLink(id: string) {
     const now = new Date().toISOString();
-    const { error: updateError } = await supabaseClient.from("social_public_links").update({ expires_at: now }).eq("id", id);
+    const { error: updateError } = await supabaseClient.from(table).update({ expires_at: now }).eq("id", id);
     if (updateError) {
       setError("Couldn't revoke the link. Try again.");
       return;
@@ -98,7 +103,7 @@ export default function ClientAccess({ projectId, projectName, viewPath = "/soci
   }
 
   async function removeLink(id: string) {
-    await supabaseClient.from("social_public_links").delete().eq("id", id);
+    await supabaseClient.from(table).delete().eq("id", id);
     setLinks((prev) => prev.filter((link) => link.id !== id));
   }
 
@@ -109,10 +114,14 @@ export default function ClientAccess({ projectId, projectName, viewPath = "/soci
   return (
     <div className="space-y-4">
       <div>
-        <h2 className="text-xl font-semibold text-slate-900">Share calendar</h2>
+        <h2 className="text-xl font-semibold text-slate-900">{heading}</h2>
         <p className="text-sm text-slate-500">
+          {description ?? (
+            <>
           Create a link {projectName ? `${projectName} can` : "the client can"} open without logging in. It stays open until you revoke it. They see this calendar&apos;s {itemNoun}s month by month and can approve {itemNoun === "article" ? "an" : "a"} {itemNoun} or ask for changes. Nothing
           else in Cream is visible to them.
+            </>
+          )}
         </p>
       </div>
 

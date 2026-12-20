@@ -10,6 +10,8 @@ import { supabaseClient } from "@/lib/supabaseClient";
 import { PROJECT_STATUSES, normaliseProjectStatus, projectStatusPill, type ProjectStatus } from "@/lib/projectStatus";
 import { PROJECT_TYPES, projectTypeList, projectTypeMeta } from "@/lib/projectTypes";
 import TaskPanel from "@/components/TaskPanel";
+import Breadcrumbs from "@/components/Breadcrumbs";
+import UserAvatar, { useUserAvatars } from "@/components/UserAvatar";
 import FollowUpTaskForm from "@/components/FollowUpTaskForm";
 import CreateTaskDrawer from "@/components/CreateTaskDrawer";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
@@ -81,7 +83,7 @@ type OpenTask = {
 
 type DocContact = { id: string; first_name: string | null; last_name: string | null; job_title: string | null; is_primary?: boolean | null };
 
-type DoneTask = { id: string; name: string; completed_at: string | null; updated_at: string | null; assigned_user_name: string | null };
+type DoneTask = { id: string; name: string; completed_at: string | null; updated_at: string | null; assigned_user_id: string | null; assigned_user_name: string | null };
 
 type Calendar = { id: string; name: string };
 
@@ -203,6 +205,7 @@ export default function ProjectWorkspace({ project: initialProject, company, con
       alive = false;
     };
   }, [initialProject]);
+  const avatars = useUserAvatars();
   const [editingLink, setEditingLink] = useState<"social_calendar_id" | "seo_client_id" | "email_client_id" | null>(null);
   const [seoClients, setSeoClients] = useState<Calendar[]>([]);
   const [emailClients, setEmailClients] = useState<Calendar[]>([]);
@@ -232,7 +235,7 @@ export default function ProjectWorkspace({ project: initialProject, company, con
         .order("activity_date", { ascending: true, nullsFirst: false }),
       supabaseClient
         .from("tasks")
-        .select("id, name, completed_at, updated_at, assigned_user_name")
+        .select("id, name, completed_at, updated_at, assigned_user_id, assigned_user_name")
         .eq("project_id", project.id)
         .eq("status", "completed")
         .in("source", ["operations", "admin"])
@@ -344,7 +347,13 @@ export default function ProjectWorkspace({ project: initialProject, company, con
                           <p className="truncate text-sm font-medium text-slate-900 hover:underline">{task.name}</p>
                           <p className={`text-xs ${taskDue.late ? "font-semibold text-rose-600" : "text-slate-500"}`}>
                             {taskDue.text}
-                            {task.assigned_user_name ? <span className="font-normal text-slate-500"> · {task.assigned_user_name}</span> : null}
+                            {task.assigned_user_name ? (
+                              <span className="font-normal text-slate-500">
+                                {" · "}
+                                <UserAvatar name={task.assigned_user_name} url={task.assigned_user_id ? avatars[task.assigned_user_id] : null} size="mr-1 h-4 w-4 text-[8px]" />
+                                {task.assigned_user_name}
+                              </span>
+                            ) : null}
                           </p>
                         </button>
                       </li>
@@ -385,7 +394,13 @@ export default function ProjectWorkspace({ project: initialProject, company, con
                     <p className="truncate text-sm font-medium text-slate-500 line-through decoration-slate-300 hover:text-slate-900 hover:underline">{task.name}</p>
                     <p className="text-xs text-slate-500">
                       {done ? `Done ${formatDay(done)}` : "Done"}
-                      {task.assigned_user_name ? ` · ${task.assigned_user_name}` : ""}
+                      {task.assigned_user_name ? (
+                        <>
+                          {" · "}
+                          <UserAvatar name={task.assigned_user_name} url={task.assigned_user_id ? avatars[task.assigned_user_id] : null} size="mr-1 h-4 w-4 text-[8px]" />
+                          {task.assigned_user_name}
+                        </>
+                      ) : null}
                     </p>
                   </button>
                 </li>
@@ -497,15 +512,10 @@ export default function ProjectWorkspace({ project: initialProject, company, con
 
   return (
     <div className="space-y-4">
+      <Breadcrumbs items={[{ label: "Projects", href: "/projects" }, { label: project.name }]} />
       {/* Title row */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex min-w-0 items-center gap-3">
-          <Link href="/projects" aria-label="Back to Projects" className="rounded-lg p-1.5 text-brand-olive hover:bg-brand-olive-tint">
-            <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-              <path d="M9 14 4 9l5-5" />
-              <path d="M4 9h11a5 5 0 0 1 0 10h-3" />
-            </svg>
-          </Link>
           {company?.logo_url ? (
             <span className="relative h-10 w-10 shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-white">
               <Image src={company.logo_url} alt={company.name ?? ""} fill sizes="40px" className="object-contain p-1" />

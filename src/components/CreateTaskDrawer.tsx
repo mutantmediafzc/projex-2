@@ -68,8 +68,10 @@ type Props = {
 
 /** "Create a task" side panel, like a deal's task form. */
 export default function CreateTaskDrawer({ companyId = null, projectId = null, projects, users, defaultAssigneeId = null, submit, onClose, onCreated }: Props) {
+  // Task type only matters for sales (deal) tasks; project and company tasks are plain to-dos.
+  const showType = Boolean(submit);
   const [type, setType] = useState("todo");
-  const [name, setName] = useState("To do");
+  const [name, setName] = useState(showType ? "To do" : "");
   const [nameTouched, setNameTouched] = useState(false);
   const [due, setDue] = useState(todayKey());
   const [time, setTime] = useState("12:00");
@@ -165,23 +167,25 @@ export default function CreateTaskDrawer({ companyId = null, projectId = null, p
         </div>
 
         <div className="flex-1 space-y-5 overflow-y-auto px-6 py-6">
-          <label className="block">
-            <span className={label}>Task type</span>
-            <select
-              value={type}
-              onChange={(event) => {
-                setType(event.target.value);
-                if (!nameTouched) setName(TASK_TYPE_LABELS[event.target.value] ?? "");
-              }}
-              className={field}
-            >
-              {Object.entries(TASK_TYPE_LABELS).map(([value, text]) => (
-                <option key={value} value={value}>
-                  {text}
-                </option>
-              ))}
-            </select>
-          </label>
+          {showType && (
+            <label className="block">
+              <span className={label}>Task type</span>
+              <select
+                value={type}
+                onChange={(event) => {
+                  setType(event.target.value);
+                  if (!nameTouched) setName(TASK_TYPE_LABELS[event.target.value] ?? "");
+                }}
+                className={field}
+              >
+                {Object.entries(TASK_TYPE_LABELS).map(([value, text]) => (
+                  <option key={value} value={value}>
+                    {text}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
 
           <label className="block">
             <span className={label}>Name</span>

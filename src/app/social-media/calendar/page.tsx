@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import OverdueBadge, { OVERDUE_CARD, isOverdue } from "@/components/OverdueBadge";
 import Link from "next/link";
+import Breadcrumbs from "@/components/Breadcrumbs";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
 import PostModal from "../[id]/PostModal";
@@ -482,15 +483,10 @@ export default function ContentCalendar2026() {
 
   return (
     <div className="space-y-4">
+      <Breadcrumbs items={[{ label: "Social Media", href: "/social-media" }, { label: "All clients calendar" }]} />
       {/* Title row */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex min-w-0 items-center gap-3">
-          <Link href="/social-media" aria-label="Back to Social Media" className="rounded-lg p-1.5 text-brand-olive hover:bg-brand-olive-tint">
-            <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-              <path d="M9 14 4 9l5-5" />
-              <path d="M4 9h11a5 5 0 0 1 0 10h-3" />
-            </svg>
-          </Link>
           <div>
             <h1 className="text-2xl font-semibold text-slate-900">All clients calendar</h1>
             <p className="text-sm text-slate-500">

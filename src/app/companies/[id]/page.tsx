@@ -12,6 +12,8 @@ import { formatTaskDateTime } from "@/lib/taskDates";
 import { normaliseProjectStatus, projectStatusPill } from "@/lib/projectStatus";
 import { projectTypeList, projectTypeMeta } from "@/lib/projectTypes";
 import TaskPanel from "@/components/TaskPanel";
+import Breadcrumbs from "@/components/Breadcrumbs";
+import UserAvatar, { useUserAvatars } from "@/components/UserAvatar";
 import CreateTaskDrawer from "@/components/CreateTaskDrawer";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
 import { LogoUploadCard, type Contact, type Project as FormProject } from "./CompanyForms";
@@ -58,6 +60,7 @@ type Task = {
   name: string;
   status: string;
   activity_date: string | null;
+  assigned_user_id?: string | null;
   assigned_user_name: string | null;
   project_id: string | null;
   completed_at: string | null;
@@ -220,6 +223,7 @@ export default function CompanyDetailPage() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [notes, setNotes] = useState<Note[]>([]);
+  const avatars = useUserAvatars();
   const [tasks, setTasks] = useState<Task[]>([]);
   const [siblings, setSiblings] = useState<{ id: string; name: string }[]>([]);
   const [users, setUsers] = useState<{ id: string; name: string }[]>([]);
@@ -253,7 +257,7 @@ export default function CompanyDetailPage() {
   const loadTasks = useCallback(async (projectIds: string[]) => {
     const { data } = await supabaseClient
       .from("tasks")
-      .select("id, name, status, activity_date, assigned_user_name, project_id, completed_at, created_at, created_by_name")
+      .select("id, name, status, activity_date, assigned_user_id, assigned_user_name, project_id, completed_at, created_at, created_by_name")
       .or(projectIds.length ? `company_id.eq.${companyId},project_id.in.(${projectIds.join(",")})` : `company_id.eq.${companyId}`)
       .order("activity_date", { ascending: true, nullsFirst: false })
       .limit(300);
@@ -520,15 +524,10 @@ export default function CompanyDetailPage() {
 
   return (
     <div className="space-y-4">
+      <Breadcrumbs items={[{ label: "Companies", href: "/companies" }, { label: company.name }]} />
       {/* Title row */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex min-w-0 items-center gap-3">
-          <Link href="/companies" aria-label="Back to Companies" className="rounded-lg p-1.5 text-brand-olive hover:bg-brand-olive-tint">
-            <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-              <path d="M9 14 4 9l5-5" />
-              <path d="M4 9h11a5 5 0 0 1 0 10h-3" />
-            </svg>
-          </Link>
           {company.logo_url ? (
             <span className="relative h-10 w-10 shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-white">
               <Image src={company.logo_url} alt={company.name} fill sizes="40px" className="object-contain p-1" />
@@ -857,7 +856,13 @@ export default function CompanyDetailPage() {
                           <span className="no-lift block truncate text-sm font-medium text-slate-900 group-hover:text-brand-olive group-hover:underline">{task.name}</span>
                           <span className="block truncate text-xs text-slate-500">
                             <span className={due.late ? "font-semibold text-rose-600" : ""}>{due.text}</span>
-                            {task.assigned_user_name ? ` · ${task.assigned_user_name}` : ""}
+                            {task.assigned_user_name ? (
+                              <>
+                                {" · "}
+                                <UserAvatar name={task.assigned_user_name} url={task.assigned_user_id ? avatars[task.assigned_user_id] : null} size="mr-1 h-4 w-4 text-[8px]" />
+                                {task.assigned_user_name}
+                              </>
+                            ) : null}
                             {task.project_id && projectName.get(task.project_id) ? ` · ${projectName.get(task.project_id)}` : ""}
                           </span>
                         </button>

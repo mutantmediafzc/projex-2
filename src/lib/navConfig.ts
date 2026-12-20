@@ -49,6 +49,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "Production",
     items: [
       { href: "/projects", label: "Projects", icon: "projects" },
+      { href: "/creatives", label: "Creatives", icon: "creatives" },
       { href: "/brand-briefing-form", label: "Branding", icon: "branding" },
       { href: "/social-media", label: "Social Media", icon: "social" },
       { href: "/seo", label: "SEO & GEO", icon: "seo" },

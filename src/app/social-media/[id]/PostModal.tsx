@@ -334,9 +334,11 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
     // Send workflow notifications if status changed
     if (savedPostId && workflowStatus !== oldStatus) {
       try {
+        // Sent with the signed-in user's token so the notification says who made the change.
+        const { data: sessionData } = await supabaseClient.auth.getSession();
         await fetch("/api/social-media/notify-workflow", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${sessionData.session?.access_token ?? ""}` },
           body: JSON.stringify({
             postId: savedPostId,
             projectId,

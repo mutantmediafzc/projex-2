@@ -210,11 +210,20 @@ export async function POST(request: NextRequest) {
       (usersRows || []).forEach((u: any) => { if (u.id) userNamesMap.set(u.id, u.full_name || "Unknown"); });
     }
 
-    // Get current user for "created_by_name"
-    const { data: authData } = await supabaseAdmin.auth.getUser();
-    const currentUserName = authData?.user?.user_metadata?.first_name 
-      ? `${authData.user.user_metadata.first_name} ${authData.user.user_metadata.last_name || ""}`.trim()
-      : "System";
+    // Who made the change: the signed-in user who saved the post (sent as a Bearer token).
+    let currentUserName = "System";
+    let currentUserId: string | null = null;
+    const token = request.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
+    if (token) {
+      const { data: authData } = await supabaseAdmin.auth.getUser(token);
+      const authUser = authData?.user;
+      if (authUser) {
+        currentUserId = authUser.id;
+        const { data: me } = await supabaseAdmin.from("users").select("full_name").eq("id", authUser.id).maybeSingle();
+        const metaName = `${authUser.user_metadata?.first_name ?? ""} ${authUser.user_metadata?.last_name ?? ""}`.trim();
+        currentUserName = (me?.full_name as string | null) || metaName || authUser.email || "System";
+      }
+    }
 
     // Determine activity_date: use post's scheduled_date (YYYY-MM-DD) or today
     const activityDate = postData?.scheduled_date
@@ -240,13 +249,15 @@ export async function POST(request: NextRequest) {
       
       if (status === "published") {
         // Live notification has different format
-        return `${calendarName} Calendar - "${postTitle}" is live.`;
+        return `${calendarName} Calendar - "${postTitle}" is live.${currentUserId ? ` Made live by ${currentUserName}.` : ""}`;
       }
       
-      return `A new post has been added to ${statusLabels[status] || status} in the "${calendarName}" Calendar - "${postTitle}".`;
+      return `A new post has been added to ${statusLabels[status] || status} in the "${calendarName}" Calendar - "${postTitle}".${currentUserId ? ` Moved by ${currentUserName}.` : ""}`;
     };
 
     for (const userId of usersToNotify) {
+      // The person who made the change doesn't need to be told about it.
+      if (currentUserId && userId === currentUserId) continue;
       const assigneeName = userNamesMap.get(userId) || "Unknown";
       const taskData = {
         assigned_user_id: userId,

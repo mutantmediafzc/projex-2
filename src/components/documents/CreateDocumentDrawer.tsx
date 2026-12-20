@@ -26,7 +26,7 @@ type Props = {
 /** Create a document for a company. Every field is required; generating it gives the client a signing link. */
 export default function CreateDocumentDrawer({ companyId, projects, contacts, onClose, onCreated }: Props) {
   const [type, setType] = useState<DocType | null>(null);
-  const [projectId, setProjectId] = useState(projects.length === 1 ? projects[0].id : "");
+  const [projectIds, setProjectIds] = useState<string[]>(projects.length === 1 ? [projects[0].id] : []);
   const [content, setContent] = useState("");
   const [contractStart, setContractStart] = useState("");
   const [contractEnd, setContractEnd] = useState("");
@@ -89,7 +89,7 @@ export default function CreateDocumentDrawer({ companyId, projects, contacts, on
   async function generate() {
     const missing = [
       !type && "document type",
-      !projectId && "project",
+      !projectIds.length && "project",
       type && type !== "completion" && (!contractStart || !contractEnd) && "contract start and end dates",
       type === "completion" && !documentDate && "agreement date",
       !content && "content",
@@ -110,7 +110,7 @@ export default function CreateDocumentDrawer({ companyId, projects, contacts, on
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.session?.access_token ?? ""}` },
         body: JSON.stringify({
           companyId,
-          projectId,
+          projectIds,
           docType: type,
           content,
           contractStart: type !== "completion" ? contractStart : undefined,
@@ -194,20 +194,31 @@ export default function CreateDocumentDrawer({ companyId, projects, contacts, on
               </div>
             </div>
 
-            <label className="block">
+            <div>
               <span className={label}>
-                Project <span className="text-rose-600">*</span>
+                Projects <span className="text-rose-600">*</span> <span className="font-normal text-slate-500">(choose all this document covers)</span>
               </span>
-              <select value={projectId} onChange={(event) => setProjectId(event.target.value)} className={field}>
-                <option value="">Choose a project</option>
-                {projects.map((project) => (
-                  <option key={project.id} value={project.id}>
-                    {project.name}
-                  </option>
-                ))}
-              </select>
-              {projects.length === 0 && <span className="mt-1 block text-xs text-rose-700">This company has no projects yet. Create one first.</span>}
-            </label>
+              {projects.length === 0 ? (
+                <span className="block text-xs text-rose-700">This company has no projects yet. Create one first.</span>
+              ) : (
+                <div className="space-y-1.5 rounded-lg border border-slate-300 p-2">
+                  {projects.map((project) => {
+                    const on = projectIds.includes(project.id);
+                    return (
+                      <label key={project.id} className={`flex cursor-pointer items-center gap-3 rounded-md px-2 py-2 text-sm ${on ? "bg-brand-olive-tint text-brand-brown" : "text-slate-800 hover:bg-slate-50"}`}>
+                        <input
+                          type="checkbox"
+                          checked={on}
+                          onChange={() => setProjectIds((current) => (on ? current.filter((id) => id !== project.id) : [...current, project.id]))}
+                          className="h-4 w-4 rounded border-slate-300 accent-brand-olive"
+                        />
+                        {project.name}
+                      </label>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
 
             {type && type !== "completion" && (
               <div>

@@ -50,7 +50,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (error) return NextResponse.json({ error: "Could not save your signature. Try again." }, { status: 500 });
 
   const company = (Array.isArray(doc.company) ? doc.company[0] : doc.company) as { name?: string } | null;
-  const reference = docReference({ doc_type: doc.doc_type as "sow", doc_no: doc.doc_no as number });
+  const reference = docReference({ doc_type: doc.doc_type as "sow", doc_no: doc.doc_no as number, created_at: doc.created_at as string, ref_year: doc.ref_year as number | null, ref_no: doc.ref_no as number | null });
   await notifyUsers([doc.requested_by_id as string | null, doc.mutant_signatory_id as string | null], {
     name: `${docTypeMeta(doc.doc_type as string).title} signed`,
     content: `${doc.client_signatory_name} (${company?.name ?? "the client"}) signed ${reference}, ${docTypeMeta(doc.doc_type as string).title}.`,

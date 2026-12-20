@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
 import { supabaseClient } from "@/lib/supabaseClient";
-import { DOCUMENT_FULL_FIELDS, STATUS_LABEL, STATUS_PILL, docReference, docTypeMeta, formatDocDate, type CompanyDocument } from "@/lib/documents";
+import { DOCUMENT_FULL_FIELDS, STATUS_LABEL, STATUS_PILL, docReference, docTypeMeta, formatDocDate, projectNames, type CompanyDocument } from "@/lib/documents";
 
 const DocumentPdfViewer = dynamic(() => import("./DocumentPDF").then((mod) => mod.DocumentPdfViewer), {
   ssr: false,
@@ -60,7 +60,7 @@ export default function DocumentViewer({ documentId, onClose }: { documentId: st
             {doc && (
               <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-500">
                 <span className={`inline-flex rounded-full px-2 py-0.5 font-semibold ring-1 ring-inset ${STATUS_PILL[doc.status]}`}>{STATUS_LABEL[doc.status]}</span>
-                {doc.project?.name}
+                {projectNames(doc)}
                 {doc.status === "signed" && doc.client_signed_at ? ` · Signed by ${doc.client_signatory_name} on ${formatDocDate(doc.client_signed_at)}` : ` · Sent to ${doc.client_signatory_name}`}
               </p>
             )}

@@ -22,7 +22,7 @@ export async function POST(request: NextRequest) {
 
   const body = await request.json().catch(() => ({}));
   const companyId = typeof body.companyId === "string" ? body.companyId : "";
-  const projectId = typeof body.projectId === "string" ? body.projectId : "";
+  const projectIds: string[] = Array.isArray(body.projectIds) ? [...new Set((body.projectIds as unknown[]).filter((id): id is string => typeof id === "string"))] : [];
   const docType = DOC_TYPES.includes(body.docType) ? (body.docType as DocType) : null;
   const content = typeof body.content === "string" ? body.content : "";
   const clientContactId = typeof body.clientContactId === "string" ? body.clientContactId : "";
@@ -32,20 +32,24 @@ export async function POST(request: NextRequest) {
   const contractEnd = isDate(body.contractEnd) ? body.contractEnd : null;
   const documentDate = isDate(body.documentDate) ? body.documentDate : null;
 
-  if (!companyId || !projectId || !docType || htmlIsEmpty(content) || !clientContactId || !mutantSignatoryId) {
-    return NextResponse.json({ error: "Fill in every field: type, project, content and both signatories." }, { status: 400 });
+  if (!companyId || !projectIds.length || !docType || htmlIsEmpty(content) || !clientContactId || !mutantSignatoryId) {
+    return NextResponse.json({ error: "Fill in every field: type, projects, content and both signatories." }, { status: 400 });
   }
   if (docType !== "completion" && (!contractStart || !contractEnd)) return NextResponse.json({ error: "Add the contract start and end dates." }, { status: 400 });
   if (docType !== "completion" && contractStart && contractEnd && contractEnd < contractStart) return NextResponse.json({ error: "The contract end date is before the start date." }, { status: 400 });
   if (docType === "completion" && !documentDate) return NextResponse.json({ error: "Add the date of the agreement." }, { status: 400 });
 
   const [projectRes, contactRes, signatoryRes, meRes] = await Promise.all([
-    supabaseAdmin.from("projects").select("id, company_id").eq("id", projectId).maybeSingle(),
+    supabaseAdmin.from("projects").select("id, name, company_id").in("id", projectIds),
     supabaseAdmin.from("contacts").select("id, company_id, first_name, last_name, job_title, email").eq("id", clientContactId).maybeSingle(),
     supabaseAdmin.from("users").select("id, full_name, email, role, is_active, job_title, designation, signature").eq("id", mutantSignatoryId).maybeSingle(),
     supabaseAdmin.from("users").select("full_name").eq("id", user.id).maybeSingle(),
   ]);
-  if (!projectRes.data || projectRes.data.company_id !== companyId) return NextResponse.json({ error: "Choose a project of this company." }, { status: 400 });
+  const chosen = (projectRes.data ?? []) as { id: string; name: string; company_id: string }[];
+  if (chosen.length !== projectIds.length || chosen.some((project) => project.company_id !== companyId)) {
+    return NextResponse.json({ error: "Choose projects of this company." }, { status: 400 });
+  }
+  const ordered = projectIds.map((id) => chosen.find((project) => project.id === id)!);
   if (!contactRes.data || contactRes.data.company_id !== companyId) return NextResponse.json({ error: "Choose a client signatory from this company's people." }, { status: 400 });
   const signatory = signatoryRes.data;
   if (!signatory || signatory.role !== "admin" || signatory.is_active === false) return NextResponse.json({ error: "Choose an active admin as the Mutant Media signatory." }, { status: 400 });
@@ -66,7 +70,9 @@ export async function POST(request: NextRequest) {
     .from("company_documents")
     .insert({
       company_id: companyId,
-      project_id: projectId,
+      project_id: ordered[0].id,
+      project_ids: ordered.map((project) => project.id),
+      project_names: ordered.map((project) => project.name),
       doc_type: docType,
       content,
       contract_start: docType === "completion" ? null : contractStart,

@@ -18,7 +18,7 @@ import { LogoUploadCard, type Contact, type Project as FormProject } from "./Com
 import ContactDrawer from "@/components/ContactDrawer";
 import CreateDocumentDrawer from "@/components/documents/CreateDocumentDrawer";
 import DocumentViewer from "@/components/documents/DocumentViewer";
-import { DOCUMENT_LIST_FIELDS, STATUS_LABEL as DOC_STATUS_LABEL, STATUS_PILL as DOC_STATUS_PILL, docReference, docTypeMeta, contractPeriod, documentDate, type CompanyDocument } from "@/lib/documents";
+import { DOCUMENT_LIST_FIELDS, STATUS_LABEL as DOC_STATUS_LABEL, STATUS_PILL as DOC_STATUS_PILL, docReference, docTypeMeta, contractPeriod, documentDate, projectNames, type CompanyDocument } from "@/lib/documents";
 import NewProjectDrawer from "@/components/NewProjectDrawer";
 
 type Company = {
@@ -892,7 +892,7 @@ export default function CompanyDetailPage() {
                             {docTypeMeta(doc.doc_type).title} <span className="font-normal text-slate-500">· {docReference(doc)}</span>
                           </span>
                           <span className="block truncate text-xs text-slate-500">
-                            {doc.project?.name ?? "No project"} · For {doc.client_signatory_name} · Requested by {doc.requested_by_name ?? "unknown"} ·{" "}
+                            {projectNames(doc) || "No project"} · For {doc.client_signatory_name} · Requested by {doc.requested_by_name ?? "unknown"} ·{" "}
                             {contractPeriod(doc) || formatDay(documentDate(doc))}
                           </span>
                         </span>

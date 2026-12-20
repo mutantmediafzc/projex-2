@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
 import { canFilePastLeave, getLeaveToday } from "@/lib/leaveDateAccess";
@@ -43,7 +44,11 @@ interface AIRecommendation {
 
 interface LeaveManagementProps {
   includeRecommendation?: boolean;
+  /** Older callers: "file" opens the request form straight away. */
   view?: "overview" | "file";
+  /** Controlled "File a leave" panel (Holiday Tracker header button). Left out, the component shows its own button. */
+  formOpen?: boolean;
+  onFormOpenChange?: (open: boolean) => void;
 }
 
 interface EmployeeOption {
@@ -55,7 +60,9 @@ interface EmployeeOption {
 
 export default function LeaveManagement({
   includeRecommendation = true,
-  view = "file",
+  view = "overview",
+  formOpen,
+  onFormOpenChange,
 }: LeaveManagementProps) {
   const { hasHrAccess } = useUserRole();
   const [userId, setUserId] = useState<string | null>(null);
@@ -67,7 +74,13 @@ export default function LeaveManagement({
   const [recommendation, setRecommendation] = useState<AIRecommendation | null>(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
-  const [showForm, setShowForm] = useState(view === "file");
+  const [ownFormOpen, setOwnFormOpen] = useState(view === "file");
+  const controlled = formOpen !== undefined;
+  const showForm = controlled ? formOpen : ownFormOpen;
+  const setShowForm = (open: boolean) => {
+    if (controlled) onFormOpenChange?.(open);
+    else setOwnFormOpen(open);
+  };
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [formData, setFormData] = useState({
@@ -135,6 +148,16 @@ export default function LeaveManagement({
     void loadEmployees();
   }, [hasHrAccess]);
 
+  useEffect(() => {
+    if (!showForm) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setShowForm(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showForm]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!userId) return;
@@ -189,238 +212,247 @@ export default function LeaveManagement({
     ? selectedEmployee?.maternity_leave_eligible === true
     : balance?.maternityLeaveEligible === true;
 
-  if (loading) return <div className="flex min-h-[40vh] items-center justify-center"><div className="text-sm text-slate-500">Loading leave data...</div></div>;
+  const leaveTypeLabel: Record<LeaveRequest["leave_type"], string> = { annual: "Annual", sick: "Sick", unpaid: "Unpaid", maternity: "Maternity" };
+  const leaveTypeDot: Record<LeaveRequest["leave_type"], string> = { annual: "bg-sky-500", sick: "bg-rose-500", unpaid: "bg-slate-400", maternity: "bg-fuchsia-500" };
+  const formatDay = (value: string) => new Date(`${value.slice(0, 10)}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  const pct = (part: number, whole: number) => (whole > 0 ? Math.min(100, Math.max(0, (part / whole) * 100)) : 0);
+
+  const stats: { label: string; value: string; unit: string; foot: [string, string]; progress: number; bar: string }[] = [
+    {
+      label: "Annual leave",
+      value: String(balance?.annualLeaveRemaining ?? 30),
+      unit: "days left",
+      foot: [`${balance?.annualLeaveUsed ?? 0} used`, `${balance?.annualLeaveTotal ?? 30} a year`],
+      progress: pct(balance?.annualLeaveUsed ?? 0, balance?.annualLeaveTotal ?? 30),
+      bar: "bg-sky-500",
+    },
+    {
+      label: "Sick leave",
+      value: String(balance?.sickLeaveRemaining ?? 90),
+      unit: "days left",
+      foot: [`${balance?.sickLeaveUsed ?? 0} used`, `${balance?.sickLeaveTotal ?? 90} a year`],
+      progress: pct(balance?.sickLeaveUsed ?? 0, balance?.sickLeaveTotal ?? 90),
+      bar: "bg-rose-500",
+    },
+    ...(balance?.maternityLeaveEligible
+      ? [
+          {
+            label: "Maternity leave",
+            value: String(balance.maternityLeaveRemaining),
+            unit: "days left",
+            foot: [`${balance.maternityLeaveUsed} used`, "90 in total"] as [string, string],
+            progress: pct(balance.maternityLeaveUsed, 90),
+            bar: "bg-fuchsia-500",
+          },
+        ]
+      : []),
+    {
+      label: "Used this year",
+      value: String(usedLeaveDays),
+      unit: usedLeaveDays === 1 ? "day" : "days",
+      foot: [`${approvedAnnualLeaves.length} approved request${approvedAnnualLeaves.length === 1 ? "" : "s"}`, `${balance?.lieuLeaveTotal ?? 0} lieu days`],
+      progress: pct(usedLeaveDays, usedLeaveAllowance),
+      bar: "bg-brand-olive",
+    },
+    {
+      label: "Ticket allowance",
+      value: `AED ${(balance?.ticketPrice ?? 0).toLocaleString()}`,
+      unit: "",
+      foot: [`AED ${(balance?.ticketPriceClaimed ?? 0).toLocaleString()} claimed`, ""],
+      progress: pct(balance?.ticketPriceClaimed ?? 0, balance?.ticketPrice ?? 0),
+      bar: "bg-amber-500",
+    },
+  ];
+
+  const label = "mb-1.5 block text-sm font-semibold text-slate-900";
+  const field = "h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-brand-olive focus:outline-none";
+  const th = "whitespace-nowrap border-b border-slate-200 px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-900";
+  const td = "border-b border-slate-100 px-4 py-3";
+
+  // File a leave: side panel (opens even while balances are still loading).
+  const drawer = (
+    showForm &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div className="fixed inset-0 z-[99999] flex justify-end bg-black/30" onClick={(event) => event.target === event.currentTarget && setShowForm(false)}>
+            <form onSubmit={handleSubmit} role="dialog" aria-label="File a leave" className="flex h-full w-full max-w-md flex-col bg-white shadow-2xl sm:rounded-l-2xl">
+              <div className="flex items-center justify-between bg-brand-olive-tint px-6 py-5 sm:rounded-tl-2xl">
+                <h2 className="text-xl font-semibold text-slate-900">File a leave</h2>
+                <button type="button" onClick={() => setShowForm(false)} aria-label="Close" className="rounded-lg p-1.5 text-slate-600 hover:bg-white/60">
+                  <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+                    <path d="M18 6 6 18M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+              <div className="flex-1 space-y-5 overflow-y-auto px-6 py-6">
+                {hasHrAccess && (
+                  <label className="block">
+                    <span className={label}>File leave for</span>
+                    <select value={requestUserId} onChange={(event) => setRequestUserId(event.target.value)} className={field}>
+                      <option value="">Myself</option>
+                      {employees
+                        .filter((employee) => employee.id !== userId)
+                        .map((employee) => (
+                          <option key={employee.id} value={employee.id}>
+                            {employee.full_name || employee.email || "Unnamed employee"}
+                          </option>
+                        ))}
+                    </select>
+                    <span className="mt-1 block text-xs text-slate-500">Leave approvers can file for someone else.</span>
+                  </label>
+                )}
+                <label className="block">
+                  <span className={label}>Leave type</span>
+                  <select value={formData.leaveType} onChange={(e) => setFormData({ ...formData, leaveType: e.target.value as "annual" | "sick" | "unpaid" | "maternity" })} className={field}>
+                    <option value="annual">Annual leave ({balance?.annualLeaveRemaining ?? 30} days left)</option>
+                    <option value="sick">Sick leave ({balance?.sickLeaveRemaining ?? 90} days left)</option>
+                    <option value="unpaid">Unpaid leave</option>
+                    {canRequestMaternityLeave && <option value="maternity">Maternity leave (90 days)</option>}
+                  </select>
+                </label>
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="block">
+                    <span className={label}>From</span>
+                    <input
+                      type="date"
+                      value={formData.startDate}
+                      min={canBackdate ? undefined : getLeaveToday()}
+                      onChange={(e) => setFormData({ ...formData, startDate: e.target.value, endDate: formData.endDate && formData.endDate < e.target.value ? e.target.value : formData.endDate })}
+                      required
+                      className={field}
+                    />
+                  </label>
+                  <label className="block">
+                    <span className={label}>To</span>
+                    <input type="date" value={formData.endDate} min={formData.startDate || undefined} onChange={(e) => setFormData({ ...formData, endDate: e.target.value })} required className={field} />
+                  </label>
+                </div>
+                <label className="block">
+                  <span className={label}>Reason</span>
+                  <textarea
+                    value={formData.reason}
+                    onChange={(e) => setFormData({ ...formData, reason: e.target.value })}
+                    rows={4}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-brand-olive focus:outline-none"
+                    placeholder="Optional"
+                  />
+                </label>
+                {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
+              </div>
+              <div className="flex justify-end gap-3 border-t border-slate-200 px-6 py-4">
+                <button type="button" onClick={() => setShowForm(false)} className="rounded-full border border-slate-300 bg-white px-5 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50">
+                  Cancel
+                </button>
+                <button type="submit" disabled={submitting} className="rounded-full bg-brand-brown px-5 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50">
+                  {submitting ? "Submitting..." : "Submit request"}
+                </button>
+              </div>
+            </form>
+          </div>,
+          document.body,
+        )
+  );
+
+  if (loading) {
+    return (
+      <div className="space-y-4">
+        {drawer}
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, index) => (
+            <div key={index} className="h-[124px] animate-pulse rounded-2xl border border-slate-200 bg-white" />
+          ))}
+        </div>
+        <div className="h-48 animate-pulse rounded-2xl border border-slate-200 bg-white" />
+      </div>
+    );
+  }
 
   return (
-    <div className="space-y-6">
-      {/* Leave Balances */}
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-2xl border border-sky-200/50 bg-gradient-to-br from-sky-50 to-blue-50 p-5 shadow-lg">
-          <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-sky-400 to-blue-500 text-white shadow-lg">
-              <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" /></svg>
+    <div className="space-y-4">
+      {/* Balances */}
+      <div className={`grid gap-3 sm:grid-cols-2 ${stats.length > 4 ? "xl:grid-cols-5" : "xl:grid-cols-4"}`}>
+        {stats.map((stat) => (
+          <div key={stat.label} className="rounded-2xl border border-slate-200 bg-white p-5">
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{stat.label}</p>
+            <p className="mt-2 text-2xl font-semibold text-slate-900">
+              {stat.value} {stat.unit && <span className="text-sm font-normal text-slate-500">{stat.unit}</span>}
+            </p>
+            <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-100">
+              <div className={`h-full rounded-full ${stat.bar}`} style={{ width: `${stat.progress}%` }} />
             </div>
-            <div>
-              <p className="text-[11px] font-medium uppercase tracking-wider text-sky-600">Annual Leave (UAE)</p>
-              <p className="text-xl font-bold text-sky-900">{balance?.annualLeaveRemaining ?? 30} <span className="text-sm font-normal text-sky-600">days left</span></p>
-            </div>
-          </div>
-          <div className="mt-4">
-            <div className="flex justify-end text-xs text-sky-600"><span>Total: {balance?.annualLeaveTotal ?? 30}</span></div>
-            <div className="mt-2 h-2 overflow-hidden rounded-full bg-sky-200/50">
-              <div className="h-full rounded-full bg-gradient-to-r from-sky-400 to-blue-500" style={{ width: `${((balance?.annualLeaveUsed ?? 0) / (balance?.annualLeaveTotal ?? 30)) * 100}%` }} />
+            <div className="mt-2 flex justify-between text-xs text-slate-500">
+              <span>{stat.foot[0]}</span>
+              <span>{stat.foot[1]}</span>
             </div>
           </div>
-        </div>
-        <div className="rounded-2xl border border-rose-200/50 bg-gradient-to-br from-rose-50 to-pink-50 p-5 shadow-lg">
-          <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-rose-400 to-red-500 text-white shadow-lg">
-              <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" /></svg>
-            </div>
-            <div>
-              <p className="text-[11px] font-medium uppercase tracking-wider text-rose-600">Sick Leave (UAE)</p>
-              <p className="text-xl font-bold text-rose-900">{balance?.sickLeaveRemaining ?? 90} <span className="text-sm font-normal text-rose-600">days left</span></p>
-            </div>
-          </div>
-          <div className="mt-4">
-            <div className="flex justify-between text-xs text-rose-600"><span>Used: {balance?.sickLeaveUsed ?? 0}</span><span>Total: {balance?.sickLeaveTotal ?? 90}</span></div>
-            <div className="mt-2 h-2 overflow-hidden rounded-full bg-rose-200/50">
-              <div className="h-full rounded-full bg-gradient-to-r from-rose-400 to-red-500" style={{ width: `${((balance?.sickLeaveUsed ?? 0) / (balance?.sickLeaveTotal ?? 90)) * 100}%` }} />
-            </div>
-          </div>
-        </div>
-        {balance?.maternityLeaveEligible && (
-          <div className="rounded-2xl border border-fuchsia-200/50 bg-gradient-to-br from-fuchsia-50 to-pink-50 p-5 shadow-lg">
-            <div className="flex items-center gap-3">
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-fuchsia-400 to-pink-500 text-white shadow-lg">
-                <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <circle cx="12" cy="8" r="4" />
-                  <path d="M6 21v-2a6 6 0 0 1 12 0v2" />
-                  <path d="M12 12v9" />
-                </svg>
-              </div>
-              <div>
-                <p className="text-[11px] font-medium uppercase tracking-wider text-fuchsia-600">Maternity Leave</p>
-                <p className="text-xl font-bold text-fuchsia-900">{balance.maternityLeaveRemaining} <span className="text-sm font-normal text-fuchsia-600">days left</span></p>
-              </div>
-            </div>
-            <div className="mt-4">
-              <div className="flex justify-between text-xs text-fuchsia-600"><span>Used: {balance.maternityLeaveUsed}</span><span>Total: 90</span></div>
-              <div className="mt-2 h-2 overflow-hidden rounded-full bg-fuchsia-200/50">
-                <div className="h-full rounded-full bg-gradient-to-r from-fuchsia-400 to-pink-500" style={{ width: `${Math.min(100, (balance.maternityLeaveUsed / 90) * 100)}%` }} />
-              </div>
-            </div>
-          </div>
-        )}
-        <div className="rounded-2xl border border-emerald-200/50 bg-gradient-to-br from-emerald-50 to-teal-50 p-5 shadow-lg">
-          <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 to-teal-500 text-white shadow-lg">
-              <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M9 11l3 3L22 4" />
-                <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
-              </svg>
-            </div>
-            <div>
-              <p className="text-[11px] font-medium uppercase tracking-wider text-emerald-600">Used Leave</p>
-              <p className="text-xl font-bold text-emerald-900">
-                {usedLeaveDays} <span className="text-sm font-normal text-emerald-600">days used</span>
-              </p>
-            </div>
-          </div>
-          <div className="mt-4">
-            <div className="flex justify-between text-xs text-emerald-700">
-              <span>Approved annual: {approvedAnnualLeaves.length}</span>
-              <span>Lieu days: {balance?.lieuLeaveTotal ?? 0}</span>
-            </div>
-            <div className="mt-2 h-2 overflow-hidden rounded-full bg-emerald-200/50">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-teal-500"
-                style={{
-                  width: `${Math.min(100, usedLeaveAllowance > 0 ? (usedLeaveDays / usedLeaveAllowance) * 100 : 0)}%`,
-                }}
-              />
-            </div>
-          </div>
-        </div>
-        <div className="rounded-2xl border border-amber-200/50 bg-gradient-to-br from-amber-50 to-orange-50 p-5 shadow-lg">
-          <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 text-white shadow-lg">
-              <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M2 9a3 3 0 0 0 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 0 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z" />
-                <path d="M13 5v2M13 17v2M13 11v2" />
-              </svg>
-            </div>
-            <div>
-              <p className="text-[11px] font-medium uppercase tracking-wider text-amber-600">Ticket Allowance</p>
-              <p className="text-xl font-bold text-amber-900">
-                AED {(balance?.ticketPrice ?? 0).toLocaleString()}
-              </p>
-            </div>
-          </div>
-          <div className="mt-4">
-            <div className="flex justify-between text-xs text-amber-700">
-              <span>Ticket price</span>
-              <span>Claimed: AED {(balance?.ticketPriceClaimed ?? 0).toLocaleString()}</span>
-            </div>
-            <div className="mt-2 h-2 overflow-hidden rounded-full bg-amber-200/50">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-amber-400 to-orange-500"
-                style={{
-                  width: `${Math.min(100, (balance?.ticketPrice ?? 0) > 0 ? ((balance?.ticketPriceClaimed ?? 0) / (balance?.ticketPrice ?? 1)) * 100 : 0)}%`,
-                }}
-              />
-            </div>
-          </div>
-        </div>
+        ))}
       </div>
 
       {/* AI Recommendation */}
       {includeRecommendation && recommendation && (
-        <div className={`rounded-2xl border p-5 shadow-lg ${recommendation.workloadLevel === "low" ? "border-emerald-200/50 bg-gradient-to-br from-emerald-50 to-green-50" : recommendation.workloadLevel === "high" ? "border-amber-200/50 bg-gradient-to-br from-amber-50 to-orange-50" : "border-slate-200/50 bg-gradient-to-br from-slate-50 to-gray-50"}`}>
-          <div className="flex items-start gap-3">
-            <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-lg ${recommendation.workloadLevel === "low" ? "bg-gradient-to-br from-emerald-400 to-green-500" : recommendation.workloadLevel === "high" ? "bg-gradient-to-br from-amber-400 to-orange-500" : "bg-gradient-to-br from-slate-400 to-gray-500"}`}>
-              <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 2a10 10 0 1 0 10 10H12V2Z" /><path d="M12 2a10 10 0 0 1 10 10" /><path d="M12 12 2.1 9.3" /></svg>
-            </div>
-            <div>
-              <h3 className="text-sm font-semibold text-slate-900">AI Leave Recommendation</h3>
-              <p className="mt-1 text-sm text-slate-600">{recommendation.recommendation}</p>
-              <div className="mt-2 flex gap-2">
-                <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium ${recommendation.workloadLevel === "low" ? "bg-emerald-100 text-emerald-700" : recommendation.workloadLevel === "high" ? "bg-amber-100 text-amber-700" : "bg-slate-100 text-slate-700"}`}>
-                  Workload: {recommendation.workloadLevel}
-                </span>
-                <span className="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-700">{recommendation.pendingTaskCount} pending tasks</span>
-              </div>
-            </div>
-          </div>
+        <div className="rounded-2xl border border-slate-200 bg-white p-5">
+          <p className="text-sm font-semibold text-slate-900">Leave suggestion</p>
+          <p className="mt-1 text-sm text-slate-600">{recommendation.recommendation}</p>
+          <p className="mt-2 text-xs text-slate-500">
+            Workload: {recommendation.workloadLevel} · {recommendation.pendingTaskCount} pending tasks
+          </p>
         </div>
       )}
 
-      {/* Request Leave Button & Form */}
-      {view === "file" && <div className="rounded-2xl border border-slate-200/80 bg-white/80 p-5 shadow-lg backdrop-blur">
-        <div className="flex items-center justify-between">
-          <h3 className="text-sm font-semibold text-slate-900">Request Leave</h3>
-          <button onClick={() => setShowForm(!showForm)} className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-violet-500 to-purple-500 px-4 py-2 text-sm font-medium text-white shadow-lg shadow-violet-500/25 hover:from-violet-600 hover:to-purple-600">
-            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
-            {showForm ? "Cancel" : "New Request"}
-          </button>
-        </div>
-        {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
-        {success && <p className="mt-3 text-sm text-emerald-600">{success}</p>}
-        {showForm && (
-          <form onSubmit={handleSubmit} className="mt-4 space-y-4">
-            <div className="grid gap-4 sm:grid-cols-2">
-              {hasHrAccess && (
-                <div className="sm:col-span-2">
-                  <label className="block text-xs font-medium text-slate-700">File leave for</label>
-                  <select
-                    value={requestUserId}
-                    onChange={(event) => setRequestUserId(event.target.value)}
-                    className="mt-1 block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm shadow-sm focus:border-violet-500 focus:ring-1 focus:ring-violet-500"
-                  >
-                    <option value="">Myself</option>
-                    {employees.filter((employee) => employee.id !== userId).map((employee) => (
-                      <option key={employee.id} value={employee.id}>
-                        {employee.full_name || employee.email || "Unnamed employee"}{employee.full_name && employee.email ? ` (${employee.email})` : ""}
-                      </option>
-                    ))}
-                  </select>
-                  <p className="mt-1 text-xs text-slate-500">Leave approvers can submit a request on behalf of another employee.</p>
-                </div>
-              )}
-              <div>
-                <label className="block text-xs font-medium text-slate-700">Leave Type</label>
-                <select value={formData.leaveType} onChange={(e) => setFormData({ ...formData, leaveType: e.target.value as "annual" | "sick" | "unpaid" | "maternity" })} className="mt-1 block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm shadow-sm focus:border-violet-500 focus:ring-1 focus:ring-violet-500">
-                  <option value="annual">Annual Leave</option>
-                  <option value="sick">Sick Leave</option>
-                  <option value="unpaid">Unpaid Leave</option>
-                  {canRequestMaternityLeave && <option value="maternity">Maternity Leave (90 days)</option>}
-                </select>
-              </div>
-              <div />
-              <div>
-                <label className="block text-xs font-medium text-slate-700">Start Date</label>
-                <input type="date" value={formData.startDate} onChange={(e) => setFormData({ ...formData, startDate: e.target.value })} required className="mt-1 block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm shadow-sm focus:border-violet-500 focus:ring-1 focus:ring-violet-500" />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700">End Date</label>
-                <input type="date" value={formData.endDate} onChange={(e) => setFormData({ ...formData, endDate: e.target.value })} required className="mt-1 block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm shadow-sm focus:border-violet-500 focus:ring-1 focus:ring-violet-500" />
-              </div>
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-700">Reason / Notes</label>
-              <textarea value={formData.reason} onChange={(e) => setFormData({ ...formData, reason: e.target.value })} rows={3} className="mt-1 block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm shadow-sm focus:border-violet-500 focus:ring-1 focus:ring-violet-500" placeholder="Optional: Provide any additional details..." />
-            </div>
-            <button type="submit" disabled={submitting} className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-emerald-500 to-green-500 px-4 py-2 text-sm font-medium text-white shadow-lg shadow-emerald-500/25 hover:from-emerald-600 hover:to-green-600 disabled:opacity-50">
-              {submitting ? "Submitting..." : "Submit Request"}
-            </button>
-          </form>
-        )}
-      </div>}
+      {success && <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{success}</p>}
 
-      {/* Leave History */}
-      <div className="rounded-2xl border border-slate-200/80 bg-white/80 p-5 shadow-lg backdrop-blur">
-        <h3 className="text-sm font-semibold text-slate-900">Leave History</h3>
+      {/* Leave history */}
+      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+        <div className="flex items-center justify-between gap-3 px-5 py-4">
+          <h2 className="font-semibold text-slate-900">Leave history</h2>
+          {!controlled && (
+            <button type="button" onClick={() => setShowForm(true)} className="rounded-full bg-brand-brown px-4 py-2 text-sm font-semibold text-white hover:opacity-90">
+              + File a leave
+            </button>
+          )}
+        </div>
         {leaves.length === 0 ? (
-          <p className="mt-4 text-sm text-slate-500">No leave requests yet.</p>
+          <p className="border-t border-slate-100 px-5 py-10 text-center text-sm text-slate-500">No leave requests yet.</p>
         ) : (
-          <div className="mt-4 space-y-3">
-            {leaves.map((leave) => (
-              <div key={leave.id} className="flex items-center justify-between rounded-xl border border-slate-200/80 bg-slate-50/50 p-4">
-                <div className="flex items-center gap-3">
-                  <div className={`rounded-lg px-2 py-1 text-xs font-medium ${leave.leave_type === "annual" ? "bg-sky-100 text-sky-700" : leave.leave_type === "sick" ? "bg-rose-100 text-rose-700" : "bg-slate-100 text-slate-700"}`}>
-                    {leave.leave_type.charAt(0).toUpperCase() + leave.leave_type.slice(1)}
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium text-slate-900">{new Date(leave.start_date).toLocaleDateString()} - {new Date(leave.end_date).toLocaleDateString()}</p>
-                    <p className="text-xs text-slate-500">{leave.days_count} day(s) {leave.reason ? `• ${leave.reason}` : ""}</p>
-                  </div>
-                </div>
-                <span className={`rounded-full px-3 py-1 text-xs font-medium ${getStatusBadge(leave.status)}`}>{leave.status.charAt(0).toUpperCase() + leave.status.slice(1)}</span>
-              </div>
-            ))}
+          <div className="overflow-x-auto">
+            <table className="w-full border-separate border-spacing-0 text-sm">
+              <thead>
+                <tr>
+                  <th className={th}>Type</th>
+                  <th className={th}>Dates</th>
+                  <th className={th}>Days</th>
+                  <th className={`${th} min-w-[220px]`}>Reason</th>
+                  <th className={th}>Requested</th>
+                  <th className={th}>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {leaves.map((leave) => (
+                  <tr key={leave.id}>
+                    <td className={`${td} whitespace-nowrap`}>
+                      <span className="inline-flex items-center gap-1.5 text-slate-800">
+                        <span className={`h-2 w-2 rounded-full ${leaveTypeDot[leave.leave_type] ?? "bg-slate-400"}`} />
+                        {leaveTypeLabel[leave.leave_type] ?? leave.leave_type}
+                      </span>
+                    </td>
+                    <td className={`${td} whitespace-nowrap text-slate-800`}>
+                      {leave.start_date === leave.end_date ? formatDay(leave.start_date) : `${formatDay(leave.start_date)} to ${formatDay(leave.end_date)}`}
+                    </td>
+                    <td className={`${td} text-slate-700`}>{leave.days_count}</td>
+                    <td className={`${td} text-slate-600`}>{leave.reason || <span className="text-slate-400">No reason given</span>}</td>
+                    <td className={`${td} whitespace-nowrap text-slate-600`}>{formatDay(leave.created_at)}</td>
+                    <td className={td}>
+                      <span className={`whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${getStatusBadge(leave.status)}`}>{leave.status.charAt(0).toUpperCase() + leave.status.slice(1)}</span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
       </div>
+
+      {drawer}
     </div>
   );
 }

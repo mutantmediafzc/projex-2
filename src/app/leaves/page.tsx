@@ -99,7 +99,7 @@ function LeaveSettings() {
   }
 
   return (
-    <div className="rounded-2xl border border-slate-200/80 bg-white/80 p-6 shadow-lg backdrop-blur">
+    <div className="rounded-2xl border border-slate-200 bg-white p-6">
       <form onSubmit={handleSubmit}>
       <div>
         <h2 className="text-base font-semibold text-slate-900">Leave Settings</h2>
@@ -123,7 +123,7 @@ function LeaveSettings() {
                   ...current,
                   [field.key]: Number(event.target.value),
                 }))}
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 pr-14 text-sm text-slate-900 shadow-sm outline-none transition focus:border-violet-500 focus:ring-2 focus:ring-violet-500/20"
+                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 pr-14 text-sm text-slate-900 shadow-sm outline-none transition focus:border-brand-olive focus:ring-2 focus:ring-brand-olive/20"
               />
               <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-slate-400">days</span>
             </div>
@@ -141,7 +141,7 @@ function LeaveSettings() {
         <button
           type="submit"
           disabled={saving}
-          className="rounded-lg bg-gradient-to-r from-violet-500 to-purple-500 px-5 py-2.5 text-sm font-medium text-white shadow-lg shadow-violet-500/25 transition hover:from-violet-600 hover:to-purple-600 disabled:cursor-not-allowed disabled:opacity-50"
+          className="rounded-full bg-brand-brown px-5 py-2.5 text-sm font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {saving ? "Saving..." : "Save Settings"}
         </button>
@@ -154,144 +154,77 @@ function LeaveSettings() {
   );
 }
 
+const TAB_ICONS: Record<Exclude<LeaveTab, "file">, string[]> = {
+  overview: ["M8 6h13", "M8 12h13", "M8 18h13", "M3 6h.01", "M3 12h.01", "M3 18h.01"],
+  workforce: ["M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2", "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z", "M22 21v-2a4 4 0 0 0-3-3.87", "M16 3.13a4 4 0 0 1 0 7.75"],
+  calendar: ["M5 4h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z", "M16 2v4", "M8 2v4", "M3 10h18"],
+  approvals: ["m9 11 3 3L22 4", "M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"],
+  employees: ["M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2", "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z", "M19 8v6", "M16 11h6"],
+  settings: ["M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z", "M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"],
+};
+
 function LeavesPageContent() {
   const searchParams = useSearchParams();
-  const [activeTab, setActiveTab] = useState<LeaveTab>(() => {
-    const requestedTab = searchParams.get("tab");
-    const validTabs: LeaveTab[] = ["overview", "file", "workforce", "calendar", "employees", "settings", "approvals"];
-    return requestedTab && validTabs.includes(requestedTab as LeaveTab)
-      ? requestedTab as LeaveTab
-      : "file";
+  const requestedTab = searchParams.get("tab");
+  const [activeTab, setActiveTab] = useState<Exclude<LeaveTab, "file">>(() => {
+    const validTabs: LeaveTab[] = ["overview", "workforce", "calendar", "employees", "settings", "approvals"];
+    return requestedTab && validTabs.includes(requestedTab as LeaveTab) ? (requestedTab as Exclude<LeaveTab, "file">) : "overview";
   });
+  // Old links to ?tab=file open the form straight away.
+  const [filing, setFiling] = useState(requestedTab === "file");
   const { hasHrAccess, role, userId } = useUserRole();
   const canManageLeaves = hasHrAccess;
   const canViewCalendar = role === "admin" || hasHrAccess || hasLeaveCalendarAccess(userId);
-  const visibleTab = activeTab === "calendar" && !canViewCalendar ? "file" : activeTab;
+  const visibleTab = activeTab === "calendar" && !canViewCalendar ? "overview" : activeTab;
+
+  const tabs: { key: Exclude<LeaveTab, "file">; label: string; show: boolean }[] = [
+    { key: "overview", label: "My leaves", show: true },
+    { key: "workforce", label: "Workforce", show: true },
+    { key: "calendar", label: "Calendar", show: canViewCalendar },
+    { key: "approvals", label: "Approvals", show: canManageLeaves },
+    { key: "employees", label: "Employee leaves", show: canManageLeaves },
+    { key: "settings", label: "Settings", show: canManageLeaves },
+  ];
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-semibold text-slate-900">Holiday Tracker</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Your leave balance, leave requests and the team holiday calendar.
-        </p>
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold text-slate-900">Holiday Tracker</h1>
+          <p className="mt-1 text-sm text-slate-500">Your leave balance, leave requests and the team holiday calendar.</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            setActiveTab("overview");
+            setFiling(true);
+          }}
+          className="rounded-full bg-brand-brown px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90"
+        >
+          + File a leave
+        </button>
       </div>
 
-      <div className="flex gap-2 border-b border-slate-200 pb-3">
-        <button
-          type="button"
-          onClick={() => setActiveTab("overview")}
-          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-all ${
-            visibleTab === "overview"
-              ? "bg-gradient-to-r from-violet-500 to-purple-500 text-white shadow-lg shadow-violet-500/25"
-              : "bg-white text-slate-600 shadow-sm hover:bg-slate-50 hover:text-slate-900"
-          }`}
-        >
-          <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M8 6h13M8 12h13M8 18h13" />
-            <path d="M3 6h.01M3 12h.01M3 18h.01" />
-          </svg>
-          My Leaves
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab("file")}
-          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-all ${
-            visibleTab === "file"
-              ? "bg-gradient-to-r from-violet-500 to-purple-500 text-white shadow-lg shadow-violet-500/25"
-              : "bg-white text-slate-600 shadow-sm hover:bg-slate-50 hover:text-slate-900"
-          }`}
-        >
-          <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M12 5v14M5 12h14" />
-          </svg>
-          File a Leave
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab("workforce")}
-          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-all ${
-            visibleTab === "workforce"
-              ? "bg-gradient-to-r from-violet-500 to-purple-500 text-white shadow-lg shadow-violet-500/25"
-              : "bg-white text-slate-600 shadow-sm hover:bg-slate-50 hover:text-slate-900"
-          }`}
-        >
-          <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-            <circle cx="9" cy="7" r="4" />
-            <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
-          </svg>
-          Workforce
-        </button>
-        {canViewCalendar && (
-          <button
-            type="button"
-            onClick={() => setActiveTab("calendar")}
-            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-all ${
-              visibleTab === "calendar"
-                ? "bg-gradient-to-r from-violet-500 to-purple-500 text-white shadow-lg shadow-violet-500/25"
-                : "bg-white text-slate-600 shadow-sm hover:bg-slate-50 hover:text-slate-900"
-            }`}
-          >
-            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <rect x="3" y="4" width="18" height="17" rx="2" />
-              <path d="M8 2v4M16 2v4M3 10h18" />
-            </svg>
-            Calendar
-          </button>
-        )}
-        {canManageLeaves && (
-          <button
-            type="button"
-            onClick={() => setActiveTab("employees")}
-            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-all ${
-              visibleTab === "employees"
-                ? "bg-gradient-to-r from-violet-500 to-purple-500 text-white shadow-lg shadow-violet-500/25"
-                : "bg-white text-slate-600 shadow-sm hover:bg-slate-50 hover:text-slate-900"
-            }`}
-          >
-            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-              <circle cx="9" cy="7" r="4" />
-              <path d="M19 8v6M16 11h6" />
-            </svg>
-            Employee Leaves
-          </button>
-        )}
-        {canManageLeaves && (
-          <button
-            type="button"
-            onClick={() => setActiveTab("settings")}
-            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-all ${
-              visibleTab === "settings"
-                ? "bg-gradient-to-r from-violet-500 to-purple-500 text-white shadow-lg shadow-violet-500/25"
-                : "bg-white text-slate-600 shadow-sm hover:bg-slate-50 hover:text-slate-900"
-            }`}
-          >
-            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <circle cx="12" cy="12" r="3" />
-              <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.83 2.83-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 .6 1.7 1.7 0 0 0-.4 1.1V21h-4v-.09A1.7 1.7 0 0 0 8.6 19.4a1.7 1.7 0 0 0-1.88.34l-.06.06-2.83-2.83.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-.6-1 1.7 1.7 0 0 0-1.1-.4H3v-4h.09A1.7 1.7 0 0 0 4.6 8.6a1.7 1.7 0 0 0-.34-1.88l-.06-.06 2.83-2.83.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-.6 1.7 1.7 0 0 0 .4-1.1V3h4v.09A1.7 1.7 0 0 0 15.4 4.6a1.7 1.7 0 0 0 1.88-.34l.06-.06 2.83 2.83-.06.06A1.7 1.7 0 0 0 19.4 9c.15.38.37.72.66 1 .3.28.69.43 1.1.4H21v4h-.09A1.7 1.7 0 0 0 19.4 15Z" />
-            </svg>
-            Leave Settings
-          </button>
-        )}
-        {canManageLeaves && (
-          <button
-            type="button"
-            onClick={() => setActiveTab("approvals")}
-            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-all ${
-              visibleTab === "approvals"
-                ? "bg-gradient-to-r from-violet-500 to-purple-500 text-white shadow-lg shadow-violet-500/25"
-                : "bg-white text-slate-600 shadow-sm hover:bg-slate-50 hover:text-slate-900"
-            }`}
-          >
-            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="m9 11 3 3L22 4" />
-              <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
-            </svg>
-            Leave Approvals
-          </button>
-        )}
+      <div className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-slate-200 scrollbar-hide">
+        {tabs
+          .filter((tab) => tab.show)
+          .map((tab) => (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => setActiveTab(tab.key)}
+              className={`-mb-px flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-medium transition-colors ${
+                visibleTab === tab.key ? "border-brand-olive text-brand-olive" : "border-transparent text-slate-500 hover:text-slate-800"
+              }`}
+            >
+              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                {TAB_ICONS[tab.key].map((d) => (
+                  <path key={d} d={d} />
+                ))}
+              </svg>
+              {tab.label}
+            </button>
+          ))}
       </div>
 
       {visibleTab === "calendar" ? (
@@ -305,11 +238,7 @@ function LeavesPageContent() {
       ) : visibleTab === "settings" && canManageLeaves ? (
         <LeaveSettings />
       ) : (
-        <LeaveManagement
-          key={visibleTab}
-          includeRecommendation={false}
-          view={visibleTab === "overview" ? "overview" : "file"}
-        />
+        <LeaveManagement includeRecommendation={false} formOpen={filing} onFormOpenChange={setFiling} />
       )}
     </div>
   );

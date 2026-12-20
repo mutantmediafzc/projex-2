@@ -114,15 +114,15 @@ export default function LeaveCalendar() {
   }
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-lg">
+    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
       <div className="flex min-h-[680px]">
         <aside className="hidden w-60 shrink-0 border-r border-slate-200 bg-slate-50/60 p-4 md:block">
-          <button type="button" onClick={goToToday} className="w-full rounded-xl bg-gradient-to-r from-violet-500 to-indigo-500 py-2.5 text-sm font-medium text-white shadow-md">
+          <button type="button" onClick={goToToday} className="w-full rounded-full bg-brand-brown py-2.5 text-sm font-semibold text-white hover:opacity-90">
             Today
           </button>
           <div className="mt-6">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Staff Calendars</p>
-            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search staff..." className="mt-3 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-violet-400" />
+            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search staff..." className="mt-3 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-brand-olive" />
             <div className="mt-3 max-h-[500px] space-y-2 overflow-y-auto">
               {visiblePeople.map((person) => (
                 <label key={person.id} className="flex cursor-pointer items-center gap-2 text-xs text-slate-600">
@@ -167,7 +167,7 @@ export default function LeaveCalendar() {
               const inMonth = date.getMonth() === month.getMonth();
               return (
                 <div key={key} className={`min-h-24 border-b border-r border-slate-200 p-1.5 sm:min-h-28 ${inMonth ? "bg-white" : "bg-slate-50/70"}`}>
-                  <span className={`inline-flex h-6 min-w-6 items-center justify-center rounded-full text-[11px] ${key === today ? "bg-violet-600 font-semibold text-white" : inMonth ? "text-slate-600" : "text-slate-400"}`}>{date.getDate()}</span>
+                  <span className={`inline-flex h-6 min-w-6 items-center justify-center rounded-full text-[11px] ${key === today ? "bg-brand-olive font-semibold text-white" : inMonth ? "text-slate-600" : "text-slate-400"}`}>{date.getDate()}</span>
                   <div className="mt-1 space-y-1">
                     {events.slice(0, 3).map((leave) => (
                       <div key={leave.id} title={`${userName(leave)} — ${leave.leave_type} leave`} className={`truncate rounded px-1.5 py-1 text-[10px] font-medium text-white ${colorFor(leave.user_id)}`}>

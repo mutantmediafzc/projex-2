@@ -62,6 +62,7 @@ export const SOURCE_LABELS: Record<string, string> = {
   email_workflow: "Email & WhatsApp",
   client_feedback: "Client reply",
   brand_briefing: "Brand briefing",
+  document: "Document",
 };
 
 let audioContext: AudioContext | null = null;

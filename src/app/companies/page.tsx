@@ -2,6 +2,7 @@
 
 import SearchSelect from "@/components/SearchSelect";
 import { INDUSTRIES } from "@/lib/industries";
+import { COUNTRY_NAMES } from "@/lib/countries";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
@@ -873,7 +874,18 @@ export default function CompaniesPage() {
                 <Field label="Street address" value={draft.street_address} onChange={(value) => setDraft({ ...draft, street_address: value })} />
                 <div className="grid grid-cols-3 gap-3">
                   <Field label="City" value={draft.town} onChange={(value) => setDraft({ ...draft, town: value })} />
-                  <Field label="Country" value={draft.country} onChange={(value) => setDraft({ ...draft, country: value })} />
+                  <div>
+                    <span className="mb-1 block text-sm font-medium text-slate-700">Country</span>
+                    <SearchSelect
+                      value={draft.country || null}
+                      options={COUNTRY_NAMES}
+                      onChange={(value) => setDraft({ ...draft, country: value ?? "" })}
+                      placeholder="Search countries"
+                      ariaLabel="Country"
+                      allowCustom={false}
+                      className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 pr-8 text-sm text-slate-900 focus:border-brand-olive focus:outline-none"
+                    />
+                  </div>
                   <Field label="Postal code" value={draft.postal_code} onChange={(value) => setDraft({ ...draft, postal_code: value })} />
                 </div>
                 <Field label="TRN" value={draft.trn} onChange={(value) => setDraft({ ...draft, trn: value })} />

@@ -2,6 +2,7 @@
 
 import SearchSelect from "@/components/SearchSelect";
 import { INDUSTRIES } from "@/lib/industries";
+import { COUNTRY_NAMES } from "@/lib/countries";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -15,6 +16,9 @@ import CreateTaskDrawer from "@/components/CreateTaskDrawer";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
 import { LogoUploadCard, type Contact, type Project as FormProject } from "./CompanyForms";
 import ContactDrawer from "@/components/ContactDrawer";
+import CreateDocumentDrawer from "@/components/documents/CreateDocumentDrawer";
+import DocumentViewer from "@/components/documents/DocumentViewer";
+import { DOCUMENT_LIST_FIELDS, STATUS_LABEL as DOC_STATUS_LABEL, STATUS_PILL as DOC_STATUS_PILL, docReference, docTypeMeta, type CompanyDocument } from "@/lib/documents";
 import NewProjectDrawer from "@/components/NewProjectDrawer";
 
 type Company = {
@@ -232,6 +236,11 @@ export default function CompanyDetailPage() {
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [showContactModal, setShowContactModal] = useState(false);
   const [editContactId, setEditContactId] = useState<string | null>(null);
+  const [documents, setDocuments] = useState<CompanyDocument[]>([]);
+  const [createDocOpen, setCreateDocOpen] = useState(false);
+  const [viewDocId, setViewDocId] = useState<string | null>(() =>
+    typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("doc"),
+  );
   const [showProjectModal, setShowProjectModal] = useState(false);
   const [summaryBusy, setSummaryBusy] = useState(false);
   const [summaryError, setSummaryError] = useState<string | null>(null);
@@ -301,6 +310,17 @@ export default function CompanyDetailPage() {
 
       void loadNotes();
       void loadTasks(projectRows.map((project) => project.id));
+      void supabaseClient
+        .from("company_documents")
+        .select(DOCUMENT_LIST_FIELDS)
+        .eq("company_id", companyId)
+        .order("created_at", { ascending: false })
+        .then(({ data }) => {
+          if (!active) return;
+          setDocuments(
+            ((data ?? []) as Record<string, unknown>[]).map((row) => ({ ...row, project: Array.isArray(row.project) ? row.project[0] ?? null : row.project }) as CompanyDocument),
+          );
+        });
     }
     void load();
     return () => {
@@ -455,6 +475,19 @@ export default function CompanyDetailPage() {
         meta: [task.assigned_user_name, task.project_id ? projectName.get(task.project_id) : null].filter(Boolean).join(" · "),
         onOpen: () => setSelectedTaskId(task.id),
       })),
+      ...documents.flatMap((doc) => [
+        {
+          id: `doc-${doc.id}`,
+          at: doc.created_at,
+          title: `${docTypeMeta(doc.doc_type).title} created`,
+          text: `${docReference(doc)} · for ${doc.client_signatory_name}`,
+          meta: doc.requested_by_name ?? "",
+          onOpen: () => setViewDocId(doc.id),
+        },
+        ...(doc.client_signed_at
+          ? [{ id: `docsigned-${doc.id}`, at: doc.client_signed_at, title: `${docTypeMeta(doc.doc_type).title} signed`, text: `${docReference(doc)} · by ${doc.client_signatory_name}`, meta: "", onOpen: () => setViewDocId(doc.id) }]
+          : []),
+      ]),
       ...(isAdmin ? invoices : []).map((invoice) => ({
         id: `invoice-${invoice.id}`,
         at: invoice.created_at,
@@ -465,7 +498,7 @@ export default function CompanyDetailPage() {
       })),
     ];
     return items.filter((item) => item.at).sort((a, b) => (dayKey(b.at) ?? 0) - (dayKey(a.at) ?? 0) || String(b.at).localeCompare(String(a.at)));
-  }, [company, contacts, projects, notes, tasks, invoices, projectName, isAdmin, userName]);
+  }, [company, contacts, projects, notes, tasks, invoices, projectName, isAdmin, userName, documents]);
 
   if (loading) {
     return <div className="p-6 text-sm text-slate-500">Loading company...</div>;
@@ -688,7 +721,12 @@ export default function CompanyDetailPage() {
                   <TextField label="Town" value={company.town} onSave={(value) => void save({ town: value })} />
                   <TextField label="Postal code" value={company.postal_code} onSave={(value) => void save({ postal_code: value })} />
                 </div>
-                <TextField label="Country" value={company.country} onSave={(value) => void save({ country: value })} />
+                <div>
+                  <span className="text-xs text-slate-500">Country</span>
+                  <div className="mt-1">
+                    <SearchSelect value={company.country} options={COUNTRY_NAMES} onChange={(value) => void save({ country: value })} placeholder="Search countries" ariaLabel="Country" allowCustom={false} className={`${fieldClass.replace("mt-1 ", "")} pr-8`} />
+                  </div>
+                </div>
               </div>
             </section>
 
@@ -826,6 +864,41 @@ export default function CompanyDetailPage() {
                       </li>
                     );
                   })}
+                </ul>
+              )}
+            </section>
+
+            <section className={card}>
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="font-semibold text-slate-900">Documents ({documents.length})</h2>
+                <button
+                  type="button"
+                  onClick={() => setCreateDocOpen(true)}
+                  className="rounded-full border border-slate-300 px-3 py-1 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+                >
+                  + Add document
+                </button>
+              </div>
+              {documents.length === 0 ? (
+                <p className="mt-3 text-sm text-slate-500">No documents yet. Add a Scope of Work, Memorandum of Agreement or Project Completion Agreement.</p>
+              ) : (
+                <ul className="mt-3 divide-y divide-slate-100">
+                  {documents.map((doc) => (
+                    <li key={doc.id}>
+                      <button type="button" onClick={() => setViewDocId(doc.id)} className="flex w-full items-center gap-3 py-3 text-left hover:bg-brand-cream/40">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-olive-tint text-[10px] font-bold text-brand-brown">{docTypeMeta(doc.doc_type).short}</span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-medium text-slate-900">
+                            {docTypeMeta(doc.doc_type).title} <span className="font-normal text-slate-500">· {docReference(doc)}</span>
+                          </span>
+                          <span className="block truncate text-xs text-slate-500">
+                            {doc.project?.name ?? "No project"} · For {doc.client_signatory_name} · Requested by {doc.requested_by_name ?? "unknown"} · {formatDay(doc.created_at)}
+                          </span>
+                        </span>
+                        <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ${DOC_STATUS_PILL[doc.status]}`}>{DOC_STATUS_LABEL[doc.status]}</span>
+                      </button>
+                    </li>
+                  ))}
                 </ul>
               )}
             </section>
@@ -1007,6 +1080,26 @@ export default function CompanyDetailPage() {
           onCreated={() => {
             setTaskOpen(false);
             void loadTasks(projects.map((project) => project.id));
+          }}
+        />
+      )}
+
+      {createDocOpen && (
+        <CreateDocumentDrawer
+          companyId={company.id}
+          projects={projects.map((project) => ({ id: project.id, name: project.name }))}
+          contacts={contacts}
+          onClose={() => setCreateDocOpen(false)}
+          onCreated={(doc) => setDocuments((current) => [doc, ...current])}
+        />
+      )}
+
+      {viewDocId && (
+        <DocumentViewer
+          documentId={viewDocId}
+          onClose={() => {
+            setViewDocId(null);
+            if (window.location.search.includes("doc=")) window.history.replaceState(null, "", `/companies/${company.id}`);
           }}
         />
       )}

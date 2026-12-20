@@ -54,7 +54,12 @@ export default function DocumentViewer({ documentId, onClose }: { documentId: st
     <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4" role="dialog" aria-label="Document">
       <button type="button" aria-label="Close" className="absolute inset-0 bg-slate-900/50" onClick={onClose} />
       <div className="relative flex h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-6 py-4">
+        <button type="button" onClick={onClose} aria-label="Close" className="no-lift absolute right-3 top-3 z-10 rounded-lg p-2 text-slate-500 hover:bg-slate-100">
+          <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 py-4 pl-6 pr-14">
           <div className="min-w-0">
             <h3 className="text-lg font-semibold text-slate-900">{doc ? `${docReference(doc)} · ${docTypeMeta(doc.doc_type).title}` : "Document"}</h3>
             {doc && (
@@ -83,11 +88,6 @@ export default function DocumentViewer({ documentId, onClose }: { documentId: st
                 <DocumentPdfDownload doc={doc} className="rounded-full bg-brand-brown px-4 py-2 text-sm font-semibold text-white hover:opacity-90" />
               </>
             )}
-            <button type="button" onClick={onClose} aria-label="Close" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100">
-              <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-                <path d="M18 6 6 18M6 6l12 12" />
-              </svg>
-            </button>
           </div>
         </div>
         <div className="flex-1 bg-slate-100">

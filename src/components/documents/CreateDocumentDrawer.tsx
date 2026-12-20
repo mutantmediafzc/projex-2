@@ -21,13 +21,17 @@ type Props = {
   contacts: { id: string; first_name: string | null; last_name: string | null; job_title: string | null; is_primary?: boolean | null }[];
   onClose: () => void;
   onCreated: (doc: CompanyDocument) => void;
+  /** Opens on this document type (e.g. a Project Completion Agreement when a project is completed). */
+  initialType?: DocType | null;
+  /** Projects ticked to start with. */
+  initialProjectIds?: string[];
 };
 
 /** Create a document for a company. Every field is required; generating it gives the client a signing link. */
-export default function CreateDocumentDrawer({ companyId, projects, contacts, onClose, onCreated }: Props) {
-  const [type, setType] = useState<DocType | null>(null);
-  const [projectIds, setProjectIds] = useState<string[]>(projects.length === 1 ? [projects[0].id] : []);
-  const [content, setContent] = useState("");
+export default function CreateDocumentDrawer({ companyId, projects, contacts, onClose, onCreated, initialType = null, initialProjectIds }: Props) {
+  const [type, setType] = useState<DocType | null>(initialType);
+  const [projectIds, setProjectIds] = useState<string[]>(initialProjectIds ?? (projects.length === 1 ? [projects[0].id] : []));
+  const [content, setContent] = useState(initialType ? DOC_TEMPLATES[initialType] : "");
   const [contractStart, setContractStart] = useState("");
   const [contractEnd, setContractEnd] = useState("");
   const [documentDate, setDocumentDate] = useState(() => {

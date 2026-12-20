@@ -143,7 +143,6 @@ export default function CampaignModal({ client, campaign, defaultDate, onClose, 
 
   const brand = client.brand_color || "#66683F";
   const ar = tab === "ar";
-  const hasArabic = Boolean(titleAr.trim() || !htmlIsEmpty(contentAr));
   const isEmail = channel === "email";
 
   return createPortal(
@@ -308,7 +307,7 @@ export default function CampaignModal({ client, campaign, defaultDate, onClose, 
                 [
                   { key: "publishing", label: "Publishing", note: "" },
                   { key: "en", label: "English", note: "" },
-                  { key: "ar", label: "Arabic", note: hasArabic ? "" : "Empty" },
+                  { key: "ar", label: "Arabic", note: "" },
                 ] as const
               ).map((item) => (
                 <button

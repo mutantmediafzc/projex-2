@@ -18,6 +18,7 @@ type Row = {
   name: string;
   status: string | null;
   project_type: string | null;
+  project_types: string[] | null;
   company: { id: string; name: string | null; logo_url: string | null } | null;
 };
 
@@ -94,7 +95,7 @@ export default function PerformanceMarketingPage() {
       const [projectsRes, expensesRes, leadsRes] = await Promise.all([
         supabaseClient
           .from("projects")
-          .select("id, name, status, project_type, is_archived, company:companies(id, name, logo_url)")
+          .select("id, name, status, project_type, project_types, is_archived, company:companies(id, name, logo_url)")
           .eq("is_archived", false)
           .order("created_at", { ascending: false }),
         supabaseClient.from("marketing_expense_logs").select("project_id, spend_amount, currency, date_start"),
@@ -130,7 +131,7 @@ export default function PerformanceMarketingPage() {
         company: Array.isArray(row.company) ? row.company[0] ?? null : row.company,
       })) as Row[];
       setTotals(byProject);
-      setRows(projects.filter((project) => project.project_type === "performance_marketing" || byProject[project.id]));
+      setRows(projects.filter((project) => (project.project_types ?? [project.project_type]).includes("performance_marketing") || byProject[project.id]));
       setLoading(false);
     }
     void load();

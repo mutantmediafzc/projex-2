@@ -8,7 +8,7 @@ import { useRouter } from "next/navigation";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
 import { PROJECT_STATUSES, normaliseProjectStatus, projectStatusPill, type ProjectStatus } from "@/lib/projectStatus";
-import { PROJECT_TYPES, projectTypeMeta } from "@/lib/projectTypes";
+import { PROJECT_TYPES, projectTypeList, projectTypeMeta } from "@/lib/projectTypes";
 import TaskPanel from "@/components/TaskPanel";
 import FollowUpTaskForm from "@/components/FollowUpTaskForm";
 import { useProjectActivityFeed } from "./ProjectActivityFeed";
@@ -27,6 +27,7 @@ export type WorkspaceProject = {
   status: string | null;
   pipeline: string | null;
   project_type: string | null;
+  project_types: string[] | null;
   social_calendar_id: string | null;
   seo_client_id: string | null;
   email_client_id: string | null;
@@ -191,7 +192,12 @@ export default function ProjectWorkspace({ project: initialProject, company, con
 
   const today = useMemo(() => startOfToday(), []);
   const status = normaliseProjectStatus(project.status);
-  const type = projectTypeMeta(project.project_type);
+  const types = projectTypeList(project).map((value) => projectTypeMeta(value)).filter(Boolean) as NonNullable<ReturnType<typeof projectTypeMeta>>[];
+  const type = {
+    hasCalendar: types.some((item) => item.hasCalendar),
+    hasSeoClient: types.some((item) => item.hasSeoClient),
+    hasEmailClient: types.some((item) => item.hasEmailClient),
+  };
   const { items: activity, loading: activityLoading } = useProjectActivityFeed(project.id, { reloadKey });
 
   const loadTasks = useCallback(async () => {
@@ -404,12 +410,12 @@ export default function ProjectWorkspace({ project: initialProject, company, con
             <h1 className="truncate text-2xl font-semibold text-slate-900">{project.name}</h1>
             <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
               <span className={`inline-flex rounded-full px-2.5 py-0.5 font-semibold ring-1 ring-inset ${projectStatusPill(project.status)}`}>{status ?? "No status"}</span>
-              {type && (
-                <span className="inline-flex items-center gap-1.5 rounded-md bg-brand-cream px-2 py-0.5 font-medium text-brand-brown">
-                  <span className={`h-2 w-2 rounded-full ${type.dot}`} />
-                  {type.label}
+              {types.map((item) => (
+                <span key={item.value} className="inline-flex items-center gap-1.5 rounded-md bg-brand-cream px-2 py-0.5 font-medium text-brand-brown">
+                  <span className={`h-2 w-2 rounded-full ${item.dot}`} />
+                  {item.label}
                 </span>
-              )}
+              ))}
               {project.is_archived && <span className="rounded-full bg-amber-100 px-2 py-0.5 font-semibold text-amber-800">Archived</span>}
               {savedHint && <span className="font-medium text-green-700">Saved</span>}
             </div>
@@ -539,17 +545,35 @@ export default function ProjectWorkspace({ project: initialProject, company, con
                     ))}
                   </select>
                 </label>
-                <label className="block">
-                  <span className="text-xs text-slate-500">Project type</span>
-                  <select value={project.project_type ?? ""} onChange={(event) => void save({ project_type: event.target.value || null })} className={fieldClass}>
-                    <option value="">Not set</option>
-                    {PROJECT_TYPES.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <div>
+                  <span className="text-xs text-slate-500">Project types</span>
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {PROJECT_TYPES.map((option) => {
+                      const current = projectTypeList(project);
+                      const on = current.includes(option.value);
+                      return (
+                        <button
+                          key={option.value}
+                          type="button"
+                          aria-pressed={on}
+                          onClick={() => void save({ project_types: on ? current.filter((value) => value !== option.value) : [...current, option.value] })}
+                          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-left text-xs font-medium transition-colors ${
+                            on ? "border-brand-olive bg-brand-olive text-white" : "border-slate-300 bg-white text-slate-600 hover:border-slate-400"
+                          }`}
+                        >
+                          {on ? (
+                            <svg className="h-3 w-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden="true">
+                              <path d="M20 6 9 17l-5-5" />
+                            </svg>
+                          ) : (
+                            <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${option.dot}`} />
+                          )}
+                          {option.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
                 <div className="space-y-4">
                   <label className="block">
                     <span className="text-xs text-slate-500">Start date</span>
@@ -937,7 +961,9 @@ export default function ProjectWorkspace({ project: initialProject, company, con
               <h2 className="font-semibold text-slate-900">Contact</h2>
               {contact ? (
                 <div className="mt-3 space-y-1 text-sm">
-                  <p className="font-medium text-slate-900">{contactName || "Unnamed contact"}</p>
+                  <Link href={`/contacts?edit=${contact.id}`} className="block font-medium text-slate-900 hover:text-brand-olive hover:underline" title="Open to edit">
+                    {contactName || "Unnamed contact"}
+                  </Link>
                   {contact.job_title && <p className="text-slate-500">{contact.job_title}</p>}
                   {contact.email && (
                     <a href={`mailto:${contact.email}`} className="block truncate text-slate-600 hover:text-brand-olive hover:underline">

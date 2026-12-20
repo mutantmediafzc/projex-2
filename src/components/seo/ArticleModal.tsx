@@ -245,9 +245,6 @@ export default function ArticleModal({
   const ar = tab === "ar";
   const langFaqs = ar ? faqsAr : faqs;
   const setLangFaqs = ar ? setFaqsAr : setFaqs;
-  const hasArabic = Boolean(
-    titleAr.trim() || !htmlIsEmpty(contentAr) || faqsAr.length,
-  );
 
   return createPortal(
     <div
@@ -507,7 +504,7 @@ export default function ArticleModal({
                   {
                     key: "ar",
                     label: "Arabic",
-                    note: hasArabic ? "" : "Empty",
+                    note: "",
                   },
                 ] as const
               ).map((item) => (

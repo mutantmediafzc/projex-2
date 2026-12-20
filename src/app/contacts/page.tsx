@@ -234,6 +234,14 @@ export default function PeoplePage() {
       setContacts(rows.map((row) => ({ ...row, company: Array.isArray(row.company) ? row.company[0] ?? null : row.company })));
       setCompanies((companiesRes.data ?? []) as Company[]);
       setLoading(false);
+      // /contacts?edit=<id> (for example from a project page) opens that person's edit panel straight away.
+      const editId = new URLSearchParams(window.location.search).get("edit");
+      const target = editId ? rows.find((row) => row.id === editId) : null;
+      if (target) {
+        const { company: _company, ...fields } = { ...target, company: Array.isArray(target.company) ? target.company[0] ?? null : target.company };
+        void _company;
+        setEditing({ ...fields });
+      }
     }
     void load();
     return () => {

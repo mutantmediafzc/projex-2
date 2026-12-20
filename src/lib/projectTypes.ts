@@ -1,4 +1,4 @@
-/** Project types (stored in projects.project_type). */
+/** Project types. A project can have several (projects.project_types); projects.project_type is the first. */
 export const PROJECT_TYPES: { value: string; label: string; dot: string; hasCalendar?: boolean; hasSeoClient?: boolean; hasEmailClient?: boolean }[] = [
   { value: "social_media_seo", label: "Social Media Marketing", dot: "bg-pink-500", hasCalendar: true },
   { value: "performance_marketing", label: "Performance Marketing", dot: "bg-orange-500" },
@@ -16,4 +16,10 @@ export const PROJECT_TYPES: { value: string; label: string; dot: string; hasCale
 
 export function projectTypeMeta(value: string | null | undefined) {
   return value ? PROJECT_TYPES.find((type) => type.value === value) ?? null : null;
+}
+
+/** The types a project covers, from project_types, falling back to the single project_type. */
+export function projectTypeList(project: { project_types?: string[] | null; project_type?: string | null }) {
+  if (project.project_types && project.project_types.length) return project.project_types;
+  return project.project_type ? [project.project_type] : [];
 }

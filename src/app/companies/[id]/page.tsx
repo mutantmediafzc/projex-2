@@ -2206,7 +2206,7 @@ function AddProjectModal({
     const description = (formData.get("description") as string | null)?.trim();
     const status = (formData.get("status") as string | null)?.trim();
     const pipeline = (formData.get("pipeline") as string | null)?.trim();
-    const projectType = (formData.get("project_type") as string | null)?.trim();
+    const projectTypes = formData.getAll("project_types").map((value) => String(value).trim()).filter(Boolean);
     const valueRaw = (formData.get("value") as string | null)?.trim();
     const startDate = (formData.get("start_date") as string | null)?.trim();
     const dueDate = (formData.get("due_date") as string | null)?.trim();
@@ -2217,7 +2217,7 @@ function AddProjectModal({
       return;
     }
 
-    if (!projectType) {
+    if (!projectTypes.length) {
       setError("Project type is required.");
       return;
     }
@@ -2244,7 +2244,7 @@ function AddProjectModal({
           status: status || null,
           processed_outcome: null,
           pipeline: pipeline || null,
-          project_type: projectType,
+          project_types: projectTypes,
           value,
           start_date: startDate || null,
           due_date: dueDate || null,
@@ -2317,7 +2317,7 @@ function AddProjectModal({
           {/* Project Type Selection */}
           <div className="space-y-2">
             <label className="block text-[11px] font-semibold text-slate-700 uppercase tracking-wide">
-              Project Type *
+              Project types * <span className="normal-case font-normal text-slate-500">(choose all that apply)</span>
             </label>
             <div className="grid grid-cols-3 gap-3">
               {[
@@ -2338,11 +2338,10 @@ function AddProjectModal({
                   className="relative cursor-pointer"
                 >
                   <input
-                    type="radio"
-                    name="project_type"
+                    type="checkbox"
+                    name="project_types"
                     value={type.value}
                     className="peer sr-only"
-                    required
                   />
                   <div className="flex flex-col items-center gap-2 rounded-xl border-2 border-slate-200 bg-white p-3 transition-all peer-checked:border-emerald-500 peer-checked:bg-emerald-50/50 peer-checked:shadow-lg peer-checked:shadow-emerald-500/10 hover:border-slate-300 hover:bg-slate-50">
                     <div className={`flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br ${type.color} text-white text-base shadow-lg`}>

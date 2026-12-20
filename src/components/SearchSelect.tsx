@@ -11,10 +11,12 @@ type Props = {
   /** Allow a value that isn't in the list ("Use ..."). */
   allowCustom?: boolean;
   ariaLabel?: string;
+  /** Shown when nothing is chosen. */
+  emptyLabel?: string;
 };
 
 /** A dropdown you can type into to filter, for long lists such as industries. */
-export default function SearchSelect({ value, options, onChange, placeholder = "Search", className = "", allowCustom = true, ariaLabel }: Props) {
+export default function SearchSelect({ value, options, onChange, placeholder = "Search", className = "", allowCustom = true, ariaLabel, emptyLabel = "Not set" }: Props) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
@@ -52,7 +54,7 @@ export default function SearchSelect({ value, options, onChange, placeholder = "
         aria-controls={listId}
         aria-label={ariaLabel}
         value={open ? query : value ?? ""}
-        placeholder={open ? value || placeholder : "Not set"}
+        placeholder={open ? value || placeholder : emptyLabel}
         onFocus={() => {
           setOpen(true);
           setActive(0);

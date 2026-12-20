@@ -1,0 +1,291 @@
+"use client";
+
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import Image from "next/image";
+import { supabaseClient } from "@/lib/supabaseClient";
+import { projectTypeList } from "@/lib/projectTypes";
+import CreativeRequestDrawer from "@/components/creatives/CreativeRequestDrawer";
+import {
+  CREATIVE_PROJECT_TYPES,
+  CREATIVE_STATUSES,
+  CREATIVE_TYPES,
+  creativeTypesForProject,
+  formatCreativeDate,
+  isCreativeOverdue,
+  type CreativeRequest,
+  type CreativeType,
+} from "@/lib/creatives";
+
+type Client = { id: string; name: string; logo_url: string | null; types: Set<CreativeType>; projects: number };
+type RequestRow = Pick<CreativeRequest, "id" | "company_id" | "status" | "final_due">;
+type TabKey = "all" | CreativeType;
+
+const TABS: { key: TabKey; label: string }[] = [{ key: "all", label: "All" }, ...CREATIVE_TYPES.map((type) => ({ key: type.value as TabKey, label: type.label }))];
+
+function ClientLogo({ client }: { client: Client }) {
+  if (client.logo_url) {
+    return (
+      <span className="relative flex h-9 w-9 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-white">
+        <Image src={client.logo_url} alt="" fill sizes="36px" className="object-contain p-1" />
+      </span>
+    );
+  }
+  const initials = client.name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word[0]?.toUpperCase())
+    .join("");
+  return <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-olive text-xs font-bold text-white">{initials || "?"}</span>;
+}
+
+function CreativesList() {
+  const router = useRouter();
+  const [clients, setClients] = useState<Client[]>([]);
+  const [requests, setRequests] = useState<RequestRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [tab, setTab] = useState<TabKey>("all");
+  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
+  const [adding, setAdding] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    async function load() {
+      const [projectsRes, requestsRes] = await Promise.all([
+        supabaseClient.from("projects").select("id, project_type, project_types, is_archived, company:companies(id, name, logo_url)").eq("is_archived", false),
+        supabaseClient.from("creative_briefs").select("id, company_id, status, final_due"),
+      ]);
+      if (!alive) return;
+      if (projectsRes.error) setError(projectsRes.error.message);
+      const map = new Map<string, Client>();
+      ((projectsRes.data ?? []) as Record<string, unknown>[]).forEach((row) => {
+        const types = projectTypeList(row as { project_types?: string[] | null; project_type?: string | null });
+        if (!types.some((value) => CREATIVE_PROJECT_TYPES.includes(value))) return;
+        const company = (Array.isArray(row.company) ? row.company[0] : row.company) as { id: string; name: string; logo_url: string | null } | null;
+        if (!company) return;
+        const entry = map.get(company.id) ?? { ...company, types: new Set<CreativeType>(), projects: 0 };
+        creativeTypesForProject(types).forEach((type) => entry.types.add(type));
+        entry.projects += 1;
+        map.set(company.id, entry);
+      });
+      setClients([...map.values()]);
+      setRequests((requestsRes.data ?? []) as RequestRow[]);
+      setLoading(false);
+    }
+    void load();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const stats = useMemo(() => {
+    const byClient: Record<string, { stages: Record<string, number>; next: string | null; overdue: number }> = {};
+    requests.forEach((request) => {
+      const entry = (byClient[request.company_id] ??= { stages: {}, next: null, overdue: 0 });
+      if (request.status === "completed") return;
+      entry.stages[request.status] = (entry.stages[request.status] || 0) + 1;
+      if (isCreativeOverdue(request)) entry.overdue += 1;
+      else if (!entry.next || request.final_due < entry.next) entry.next = request.final_due;
+    });
+    return byClient;
+  }, [requests]);
+
+  const searched = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return clients.filter((client) => !term || client.name.toLowerCase().includes(term));
+  }, [clients, search]);
+
+  const counts = useMemo(() => {
+    const result = {} as Record<TabKey, number>;
+    TABS.forEach(({ key }) => {
+      result[key] = key === "all" ? searched.length : searched.filter((client) => client.types.has(key)).length;
+    });
+    return result;
+  }, [searched]);
+
+  const visible = useMemo(
+    () =>
+      searched
+        .filter((client) => tab === "all" || client.types.has(tab))
+        .sort((a, b) => (sortDirection === "asc" ? a.name.localeCompare(b.name) : b.name.localeCompare(a.name))),
+    [searched, tab, sortDirection],
+  );
+
+  const th = "whitespace-nowrap border-b border-slate-200 px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-900";
+  const td = "border-b border-slate-100 px-4 py-2.5";
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-baseline gap-3">
+          <h1 className="text-2xl font-semibold text-slate-900">Creatives</h1>
+          <span className="text-lg text-slate-400">{loading ? "" : counts.all}</span>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setAdding(true)}
+            className="inline-flex items-center gap-2 rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+          >
+            + Add request
+          </button>
+          <Link href="/creatives/calendar" className="inline-flex items-center gap-2 rounded-full bg-brand-brown px-4 py-2 text-sm font-semibold text-white hover:opacity-90">
+            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+              <rect x="3" y="4" width="18" height="18" rx="2" />
+              <path d="M16 2v4M8 2v4M3 10h18" />
+            </svg>
+            All clients calendar
+          </Link>
+        </div>
+      </div>
+
+      <div className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-slate-200 scrollbar-hide">
+        {TABS.map(({ key, label }) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setTab(key)}
+            className={`no-lift -mb-px shrink-0 border-b-2 px-3 py-2 text-sm font-medium ${tab === key ? "border-brand-olive text-brand-olive" : "border-transparent text-slate-500 hover:text-slate-800"}`}
+          >
+            {label} <span className="text-slate-400">{loading ? "" : counts[key]}</span>
+          </button>
+        ))}
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-slate-500">Clients with a Branding, Social Media or Performance Marketing project. Open a client to see their requests calendar.</p>
+        <div className="relative">
+          <svg className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.35-4.35" />
+          </svg>
+          <input
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search clients"
+            className="h-9 w-64 rounded-lg border border-slate-300 bg-white pl-9 pr-3 text-sm text-slate-900 placeholder-slate-400 focus:border-brand-olive focus:outline-none"
+          />
+        </div>
+      </div>
+
+      {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
+
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+        <div className="overflow-x-auto">
+          <table className="w-full border-separate border-spacing-0 text-sm">
+            <thead>
+              <tr>
+                <th className={`${th} sticky left-0 z-10 min-w-[260px] border-r bg-white`}>
+                  <button type="button" className="no-lift uppercase tracking-wide" onClick={() => setSortDirection((direction) => (direction === "asc" ? "desc" : "asc"))}>
+                    Client {sortDirection === "asc" ? "↑" : "↓"}
+                  </button>
+                </th>
+                <th className={th}>Type</th>
+                <th className={`${th} min-w-[320px]`}>In the pipeline</th>
+                <th className={th}>Next deadline</th>
+                <th className={th}>
+                  <span className="sr-only">Open</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                Array.from({ length: 6 }).map((_, index) => (
+                  <tr key={index}>
+                    <td colSpan={5} className="border-b border-slate-100 px-4 py-3">
+                      <div className="h-4 w-1/2 animate-pulse rounded bg-slate-100" />
+                    </td>
+                  </tr>
+                ))
+              ) : visible.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="px-4 py-12 text-center text-sm text-slate-500">
+                    No clients here.
+                  </td>
+                </tr>
+              ) : (
+                visible.map((client) => {
+                  const clientStats = stats[client.id];
+                  const pipeline = CREATIVE_STATUSES.filter((status) => status.value !== "completed" && (clientStats?.stages[status.value] || 0) > 0);
+                  return (
+                    <tr key={client.id} onClick={() => router.push(`/creatives/${client.id}`)} className="group cursor-pointer hover:bg-slate-50">
+                      <td className="sticky left-0 z-10 border-b border-r border-slate-200 bg-white px-4 py-2.5 group-hover:bg-slate-50">
+                        <div className="flex items-center gap-3">
+                          <ClientLogo client={client} />
+                          <Link
+                            href={`/creatives/${client.id}`}
+                            onClick={(event) => event.stopPropagation()}
+                            className="no-lift block truncate font-medium text-slate-900 hover:text-brand-olive hover:underline"
+                          >
+                            {client.name}
+                          </Link>
+                        </div>
+                      </td>
+                      <td className={td}>
+                        <div className="flex flex-wrap gap-x-3 gap-y-1">
+                          {CREATIVE_TYPES.filter((type) => client.types.has(type.value)).map((type) => (
+                            <span key={type.value} className="inline-flex items-center gap-1.5 whitespace-nowrap text-slate-700">
+                              <span className={`inline-block h-2 w-2 rounded-full ${type.dot}`} />
+                              {type.label}
+                            </span>
+                          ))}
+                        </div>
+                      </td>
+                      <td className={td}>
+                        {pipeline.length === 0 && !clientStats?.overdue ? (
+                          <span className="text-slate-400">Nothing in progress</span>
+                        ) : (
+                          <div className="flex flex-wrap gap-1.5">
+                            {clientStats?.overdue ? (
+                              <span className="whitespace-nowrap rounded-full bg-rose-50 px-2 py-0.5 text-xs font-medium text-rose-700 ring-1 ring-inset ring-rose-200">Overdue {clientStats.overdue}</span>
+                            ) : null}
+                            {pipeline.map((status) => (
+                              <span key={status.value} className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${status.pill}`}>
+                                {status.label} {clientStats!.stages[status.value]}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </td>
+                      <td className={`${td} whitespace-nowrap text-slate-700`}>
+                        {clientStats?.next ? formatCreativeDate(clientStats.next) : <span className="text-slate-400">None</span>}
+                      </td>
+                      <td className={`${td} whitespace-nowrap text-right`}>
+                        <span className="text-sm font-semibold text-brand-olive group-hover:underline">Open calendar →</span>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {adding && (
+        <CreativeRequestDrawer
+          request={null}
+          onClose={() => setAdding(false)}
+          onSaved={(request) => {
+            setAdding(false);
+            router.push(`/creatives/${request.company_id}`);
+          }}
+          onDeleted={() => setAdding(false)}
+        />
+      )}
+    </div>
+  );
+}
+
+export default function CreativesPage() {
+  return (
+    <Suspense fallback={null}>
+      <CreativesList />
+    </Suspense>
+  );
+}

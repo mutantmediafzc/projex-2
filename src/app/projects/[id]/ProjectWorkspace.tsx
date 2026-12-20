@@ -11,6 +11,7 @@ import { PROJECT_STATUSES, normaliseProjectStatus, projectStatusPill, type Proje
 import { PROJECT_TYPES, projectTypeList, projectTypeMeta } from "@/lib/projectTypes";
 import TaskPanel from "@/components/TaskPanel";
 import FollowUpTaskForm from "@/components/FollowUpTaskForm";
+import CreateTaskDrawer from "@/components/CreateTaskDrawer";
 import { useProjectActivityFeed } from "./ProjectActivityFeed";
 
 /**
@@ -182,9 +183,6 @@ export default function ProjectWorkspace({ project: initialProject, company, con
   const [reloadKey, setReloadKey] = useState(0);
 
   const [quickAddOpen, setQuickAddOpen] = useState(false);
-  const [quickName, setQuickName] = useState("");
-  const [quickDue, setQuickDue] = useState("");
-  const [quickAssignee, setQuickAssignee] = useState("");
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [followUpFor, setFollowUpFor] = useState<OpenTask | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -307,39 +305,6 @@ export default function ProjectWorkspace({ project: initialProject, company, con
       return;
     }
     router.push("/projects");
-  }
-
-  async function addTask() {
-    const name = quickName.trim();
-    if (!name) return;
-    const { data: auth } = await supabaseClient.auth.getUser();
-    const me = auth?.user;
-    if (!me) return;
-    const meName = users.find((user) => user.id === me.id)?.name || me.email || "Unknown";
-    const assignee = quickAssignee || me.id;
-    const { error: insertError } = await supabaseClient.from("tasks").insert({
-      project_id: project.id,
-      name,
-      status: "not_started",
-      priority: "medium",
-      type: "todo",
-      source: "operations",
-      activity_date: quickDue || null,
-      assigned_user_id: assignee,
-      assigned_user_name: users.find((user) => user.id === assignee)?.name || meName,
-      created_by_user_id: me.id,
-      created_by_name: meName,
-    });
-    if (insertError) {
-      setError(insertError.message);
-      return;
-    }
-    setQuickName("");
-    setQuickDue("");
-    setQuickAssignee("");
-    setQuickAddOpen(false);
-    void loadTasks();
-    setReloadKey((key) => key + 1);
   }
 
   async function completeTask(task: OpenTask) {
@@ -827,58 +792,16 @@ export default function ProjectWorkspace({ project: initialProject, company, con
                 <h2 className="font-semibold text-slate-900">Open tasks</h2>
                 <button
                   type="button"
-                  onClick={() => setQuickAddOpen((open) => !open)}
+                  onClick={() => setQuickAddOpen(true)}
                   className="rounded-full border border-slate-300 px-3 py-1 text-xs font-semibold text-slate-800 hover:bg-slate-50"
                 >
-                  {quickAddOpen ? "Cancel" : "+ Add task"}
+                  + Add task
                 </button>
               </div>
-              {quickAddOpen && (
-                <div className="mt-4 grid gap-2 sm:grid-cols-[1fr_9rem_10rem_auto]">
-                  <input
-                    value={quickName}
-                    onChange={(event) => setQuickName(event.target.value)}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter") void addTask();
-                    }}
-                    placeholder="What needs doing?"
-                    autoFocus
-                    className="h-9 rounded-lg border border-slate-300 px-2 text-sm text-slate-900 focus:border-brand-olive focus:outline-none"
-                  />
-                  <input
-                    type="date"
-                    value={quickDue}
-                    onChange={(event) => setQuickDue(event.target.value)}
-                    aria-label="Due date"
-                    className="h-9 rounded-lg border border-slate-300 px-2 text-sm text-slate-900"
-                  />
-                  <select
-                    value={quickAssignee}
-                    onChange={(event) => setQuickAssignee(event.target.value)}
-                    aria-label="Assign to"
-                    className="h-9 rounded-lg border border-slate-300 bg-white px-2 text-sm text-slate-900"
-                  >
-                    <option value="">Me</option>
-                    {users.map((user) => (
-                      <option key={user.id} value={user.id}>
-                        {user.name}
-                      </option>
-                    ))}
-                  </select>
-                  <button
-                    type="button"
-                    onClick={() => void addTask()}
-                    disabled={!quickName.trim()}
-                    className="h-9 rounded-full bg-brand-brown px-4 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-40"
-                  >
-                    Add
-                  </button>
-                </div>
-              )}
               {tasksLoading ? (
                 <p className="mt-3 text-sm text-slate-500">Loading...</p>
               ) : tasks.length === 0 ? (
-                !quickAddOpen && <p className="mt-3 text-sm text-slate-500">No open tasks. Add one to plan the next step.</p>
+                <p className="mt-3 text-sm text-slate-500">No open tasks. Add one to plan the next step.</p>
               ) : (
                 <ul className="mt-3 divide-y divide-slate-100">
                   {tasks.map((task) => {
@@ -982,6 +905,20 @@ export default function ProjectWorkspace({ project: initialProject, company, con
             </section>
           </div>
         </div>
+      )}
+
+      {quickAddOpen && (
+        <CreateTaskDrawer
+          companyId={project.company_id}
+          projectId={project.id}
+          users={users}
+          onClose={() => setQuickAddOpen(false)}
+          onCreated={() => {
+            setQuickAddOpen(false);
+            void loadTasks();
+            setReloadKey((key) => key + 1);
+          }}
+        />
       )}
 
       {selectedTaskId && (

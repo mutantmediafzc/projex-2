@@ -9,7 +9,10 @@ import { formatTaskDateTime } from "@/lib/taskDates";
 import { normaliseProjectStatus, projectStatusPill } from "@/lib/projectStatus";
 import { projectTypeList, projectTypeMeta } from "@/lib/projectTypes";
 import TaskPanel from "@/components/TaskPanel";
-import { AddContactModal, AddProjectModal, LogoUploadCard, type Contact, type Project as FormProject } from "./CompanyForms";
+import CreateTaskDrawer from "@/components/CreateTaskDrawer";
+import { useUserRole } from "@/app/profile/hooks/useUserRole";
+import { AddContactModal, LogoUploadCard, type Contact, type Project as FormProject } from "./CompanyForms";
+import NewProjectDrawer from "@/components/NewProjectDrawer";
 
 type Company = {
   id: string;
@@ -190,6 +193,9 @@ function websiteHref(value: string | null) {
 export default function CompanyDetailPage() {
   const params = useParams<{ id: string }>();
   const companyId = params?.id as string;
+  const { role } = useUserRole();
+  // Invoices and quotations are admin-only.
+  const isAdmin = role === "admin";
 
   const [company, setCompany] = useState<Company | null>(null);
   const [contacts, setContacts] = useState<Contact[]>([]);
@@ -209,10 +215,6 @@ export default function CompanyDetailPage() {
   const [noteDraft, setNoteDraft] = useState("");
   const [allNotes, setAllNotes] = useState(false);
   const [taskOpen, setTaskOpen] = useState(false);
-  const [taskName, setTaskName] = useState("");
-  const [taskDue, setTaskDue] = useState("");
-  const [taskAssignee, setTaskAssignee] = useState("");
-  const [taskProject, setTaskProject] = useState("");
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [showContactModal, setShowContactModal] = useState(false);
   const [showProjectModal, setShowProjectModal] = useState(false);
@@ -282,23 +284,31 @@ export default function CompanyDetailPage() {
       if (authUser) setMe({ id: authUser.id, name: userRows.find((user) => user.id === authUser.id)?.name || authUser.email || "Unknown" });
       setLoading(false);
 
-      const projectIds = projectRows.map((project) => project.id);
       void loadNotes();
-      void loadTasks(projectIds);
-      if (projectIds.length) {
-        const { data } = await supabaseClient
-          .from("invoices")
-          .select("id, project_id, invoice_number, invoice_type, status, issue_date, total, currency, created_at")
-          .in("project_id", projectIds)
-          .order("issue_date", { ascending: false });
-        if (active) setInvoices((data ?? []) as Invoice[]);
-      }
+      void loadTasks(projectRows.map((project) => project.id));
     }
     void load();
     return () => {
       active = false;
     };
   }, [companyId, loadNotes, loadTasks]);
+
+  const projectKey = projects.map((project) => project.id).join(",");
+  useEffect(() => {
+    if (!isAdmin || !projectKey) return;
+    let active = true;
+    supabaseClient
+      .from("invoices")
+      .select("id, project_id, invoice_number, invoice_type, status, issue_date, total, currency, created_at")
+      .in("project_id", projectKey.split(","))
+      .order("issue_date", { ascending: false })
+      .then(({ data }) => {
+        if (active) setInvoices((data ?? []) as Invoice[]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isAdmin, projectKey]);
 
   async function save(changes: Partial<Company>) {
     if (!company) return;
@@ -350,36 +360,6 @@ export default function CompanyDetailPage() {
       setError(deleteError.message);
       void loadNotes();
     }
-  }
-
-  async function addTask() {
-    const name = taskName.trim();
-    if (!name || !company || !me) return;
-    const assignee = taskAssignee || me.id;
-    const { error: insertError } = await supabaseClient.from("tasks").insert({
-      company_id: company.id,
-      project_id: taskProject || null,
-      name,
-      status: "not_started",
-      priority: "medium",
-      type: "todo",
-      source: "operations",
-      activity_date: taskDue || null,
-      assigned_user_id: assignee,
-      assigned_user_name: users.find((user) => user.id === assignee)?.name || me.name,
-      created_by_user_id: me.id,
-      created_by_name: me.name,
-    });
-    if (insertError) {
-      setError(insertError.message);
-      return;
-    }
-    setTaskName("");
-    setTaskDue("");
-    setTaskAssignee("");
-    setTaskProject("");
-    setTaskOpen(false);
-    void loadTasks(projects.map((project) => project.id));
   }
 
   async function completeTask(task: Task) {
@@ -459,7 +439,7 @@ export default function CompanyDetailPage() {
         text: task.name,
         meta: [task.assigned_user_name, task.project_id ? projectName.get(task.project_id) : null].filter(Boolean).join(" · "),
       })),
-      ...invoices.map((invoice) => ({
+      ...(isAdmin ? invoices : []).map((invoice) => ({
         id: `invoice-${invoice.id}`,
         at: invoice.created_at,
         title: invoice.invoice_type === "quote" ? "Quotation created" : "Invoice created",
@@ -469,7 +449,7 @@ export default function CompanyDetailPage() {
       })),
     ];
     return items.filter((item) => item.at).sort((a, b) => (dayKey(b.at) ?? 0) - (dayKey(a.at) ?? 0) || String(b.at).localeCompare(String(a.at)));
-  }, [company, contacts, projects, notes, tasks, invoices, projectName]);
+  }, [company, contacts, projects, notes, tasks, invoices, projectName, isAdmin]);
 
   if (loading) {
     return <div className="p-6 text-sm text-slate-500">Loading company...</div>;
@@ -556,10 +536,7 @@ export default function CompanyDetailPage() {
             </button>
             <button
               type="button"
-              onClick={() => {
-                setView("overview");
-                setTaskOpen(true);
-              }}
+              onClick={() => setTaskOpen(true)}
               className={actionButton}
             >
               <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
@@ -655,10 +632,17 @@ export default function CompanyDetailPage() {
                   <p className="text-xs text-slate-500">Generated {formatDay(company.ai_summary_at)}</p>
                 </div>
               ) : (
-                <p className="mt-2 text-sm text-slate-500">{summaryBusy ? "Claude is reading the record..." : "Let Claude summarise this account from its projects, notes, tasks and invoices."}</p>
+                <p className="mt-2 text-sm text-slate-500">{summaryBusy ? "Claude is reading the record..." : "Let Claude summarise this account from its projects, notes and tasks."}</p>
               )}
               {summaryError && <p className="mt-2 text-xs text-rose-700">{summaryError}</p>}
             </section>
+
+            <LogoUploadCard
+              companyId={company.id}
+              logoUrl={company.logo_url}
+              companyName={company.name}
+              onLogoUpdated={(url) => setCompany((current) => (current ? { ...current, logo_url: url } : current))}
+            />
 
             <section className={card}>
               <h2 className="font-semibold text-slate-900">Information</h2>
@@ -714,13 +698,6 @@ export default function CompanyDetailPage() {
                 </div>
               </div>
             </details>
-
-            <LogoUploadCard
-              companyId={company.id}
-              logoUrl={company.logo_url}
-              companyName={company.name}
-              onLogoUpdated={(url) => setCompany((current) => (current ? { ...current, logo_url: url } : current))}
-            />
           </div>
 
           {/* Centre: notes, tasks, history */}
@@ -797,53 +774,14 @@ export default function CompanyDetailPage() {
                 <h2 className="font-semibold text-slate-900">Open tasks ({openTasks.length})</h2>
                 <button
                   type="button"
-                  onClick={() => setTaskOpen((open) => !open)}
+                  onClick={() => setTaskOpen(true)}
                   className="rounded-full border border-slate-300 px-3 py-1 text-xs font-semibold text-slate-800 hover:bg-slate-50"
                 >
-                  {taskOpen ? "Cancel" : "+ Add task"}
+                  + Add task
                 </button>
               </div>
-              {taskOpen && (
-                <div className="mt-4 grid gap-2 sm:grid-cols-2">
-                  <input
-                    value={taskName}
-                    onChange={(event) => setTaskName(event.target.value)}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter") void addTask();
-                    }}
-                    placeholder="What needs doing?"
-                    autoFocus
-                    className="h-9 rounded-lg border border-slate-300 px-2 text-sm text-slate-900 focus:border-brand-olive focus:outline-none sm:col-span-2"
-                  />
-                  <input type="date" value={taskDue} onChange={(event) => setTaskDue(event.target.value)} aria-label="Due date" className="h-9 rounded-lg border border-slate-300 px-2 text-sm text-slate-900" />
-                  <select value={taskAssignee} onChange={(event) => setTaskAssignee(event.target.value)} aria-label="Assign to" className="h-9 rounded-lg border border-slate-300 bg-white px-2 text-sm text-slate-900">
-                    <option value="">Me</option>
-                    {users.map((user) => (
-                      <option key={user.id} value={user.id}>
-                        {user.name}
-                      </option>
-                    ))}
-                  </select>
-                  <select value={taskProject} onChange={(event) => setTaskProject(event.target.value)} aria-label="Project" className="h-9 rounded-lg border border-slate-300 bg-white px-2 text-sm text-slate-900">
-                    <option value="">No project (company task)</option>
-                    {projects.map((project) => (
-                      <option key={project.id} value={project.id}>
-                        {project.name}
-                      </option>
-                    ))}
-                  </select>
-                  <button
-                    type="button"
-                    onClick={() => void addTask()}
-                    disabled={!taskName.trim()}
-                    className="h-9 rounded-full bg-brand-brown px-4 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-40"
-                  >
-                    Add task
-                  </button>
-                </div>
-              )}
               {openTasks.length === 0 ? (
-                !taskOpen && <p className="mt-3 text-sm text-slate-500">No open tasks.</p>
+                <p className="mt-3 text-sm text-slate-500">No open tasks.</p>
               ) : (
                 <ul className="mt-3 divide-y divide-slate-100">
                   {openTasks.slice(0, 8).map((task) => {
@@ -964,7 +902,8 @@ export default function CompanyDetailPage() {
               )}
             </section>
 
-            <section className={card}>
+            {isAdmin && (
+              <section className={card}>
               <h2 className="font-semibold text-slate-900">Invoices ({invoices.length})</h2>
               {invoiced.length > 0 && (
                 <p className="mt-1 text-xs text-slate-500">
@@ -1001,7 +940,8 @@ export default function CompanyDetailPage() {
                   })}
                 </ul>
               )}
-            </section>
+              </section>
+            )}
           </div>
         </div>
       )}
@@ -1018,13 +958,26 @@ export default function CompanyDetailPage() {
       )}
 
       {showProjectModal && (
-        <AddProjectModal
-          companyId={company.id}
+        <NewProjectDrawer
+          company={{ id: company.id, name: company.name }}
           contacts={contacts}
           onClose={() => setShowProjectModal(false)}
           onCreated={(project) => {
-            setProjects((current) => [project, ...current]);
+            setProjects((current) => [project as unknown as Project, ...current]);
             setShowProjectModal(false);
+          }}
+        />
+      )}
+
+      {taskOpen && (
+        <CreateTaskDrawer
+          companyId={company.id}
+          projects={projects.map((project) => ({ id: project.id, name: project.name }))}
+          users={users}
+          onClose={() => setTaskOpen(false)}
+          onCreated={() => {
+            setTaskOpen(false);
+            void loadTasks(projects.map((project) => project.id));
           }}
         />
       )}

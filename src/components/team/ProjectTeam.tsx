@@ -131,7 +131,7 @@ export default function ProjectTeam({ projectId, projectTypes, links }: Props) {
 
   const load = useCallback(async () => {
     const [usersRes, projectRes] = await Promise.all([
-      supabaseClient.from("users").select("id, email, full_name, designation, avatar_url").eq("is_active", true).order("full_name"),
+      supabaseClient.from("users").select("id, email, full_name, designation:job_title, avatar_url").eq("is_active", true).order("full_name"),
       supabaseClient.from("projects").select("team").eq("id", projectId).maybeSingle(),
     ]);
     setUsers(

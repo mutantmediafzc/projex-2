@@ -30,7 +30,11 @@ export async function PATCH(request: NextRequest) {
   const update: Record<string, string | null> = {};
 
   const jobTitle = clean(body.job_title, 120);
-  if (jobTitle !== undefined) update.job_title = jobTitle;
+  if (jobTitle !== undefined) {
+    update.job_title = jobTitle;
+    // Older screens read designation; keep it the same as the one Job title.
+    update.designation = jobTitle;
+  }
 
   const mobile = clean(body.mobile, 40);
   if (mobile !== undefined) {

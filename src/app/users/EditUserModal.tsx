@@ -63,10 +63,9 @@ export default function EditUserModal({ user, onClose }: Props) {
           setAvatarUrl(data.avatar_url || null);
         }
         
-        // Job title: the users table's job_title (Directory, documents), else the older designation.
-        const { data: row } = await supabaseClient.from("users").select("job_title, designation").eq("id", user.id).maybeSingle();
-        const title = (row?.job_title as string | null) || (row?.designation as string | null);
-        if (title) setDesignation(title);
+        // Job title: users.job_title, the one job title used across Cream.
+        const { data: row } = await supabaseClient.from("users").select("job_title").eq("id", user.id).maybeSingle();
+        setDesignation((row?.job_title as string | null) ?? "");
 
         // Load current user's role
         const { data: { user: currentUser } } = await supabaseClient.auth.getUser();

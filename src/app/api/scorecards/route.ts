@@ -52,7 +52,7 @@ export async function GET(request: NextRequest) {
   // Fetch user details separately (no FK constraint needed)
   const userIds = [...new Set((scorecards || []).map((s: any) => s.user_id))];
   const { data: usersData } = userIds.length
-    ? await supabaseAdmin.from("users").select("id, full_name, email, designation").in("id", userIds)
+    ? await supabaseAdmin.from("users").select("id, full_name, email, designation:job_title").in("id", userIds)
     : { data: [] };
   const usersMap = new Map((usersData || []).map((u: any) => [u.id, u]));
 

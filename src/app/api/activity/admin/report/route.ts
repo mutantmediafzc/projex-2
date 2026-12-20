@@ -34,7 +34,7 @@ export async function GET(request: NextRequest) {
 
   const { data: user } = await supabaseAdmin
     .from("users")
-    .select("id, full_name, email, designation")
+    .select("id, full_name, email, designation:job_title")
     .eq("id", userId)
     .maybeSingle();
   if (!user) return json({ error: "User not found" }, 404);

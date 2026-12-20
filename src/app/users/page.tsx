@@ -35,16 +35,17 @@ async function getUsers(): Promise<UserRow[]> {
   const userIds = data.users.map(u => u.id);
   const { data: statusData } = await supabaseAdmin
     .from("users")
-    .select("id, work_status, is_active, avatar_url")
+    .select("id, work_status, is_active, avatar_url, job_title")
     .in("id", userIds);
 
-  const statusMap = new Map<string, { work_status: WorkStatus; is_active: boolean; avatar_url: string | null }>();
+  const statusMap = new Map<string, { work_status: WorkStatus; is_active: boolean; avatar_url: string | null; job_title: string | null }>();
   if (statusData) {
     statusData.forEach((row: any) => {
       statusMap.set(row.id, {
         work_status: row.work_status || "available",
         is_active: row.is_active !== false,
         avatar_url: row.avatar_url || null,
+        job_title: row.job_title || null,
       });
     });
   }
@@ -59,7 +60,8 @@ async function getUsers(): Promise<UserRow[]> {
       role: (meta["role"] as string) ?? null,
       firstName: (meta["first_name"] as string) ?? null,
       lastName: (meta["last_name"] as string) ?? null,
-      designation: (meta["designation"] as string) ?? null,
+      // One Job title for everyone: users.job_title (edited in Edit team member and on the Profile page).
+      designation: dbData?.job_title ?? null,
       createdAt: (user as any).created_at ?? null,
       work_status: dbData?.work_status || "available",
       is_active: dbData?.is_active !== false,

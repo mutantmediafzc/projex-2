@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { DOCUMENT_LIST_FIELDS, type DocType } from "@/lib/documents";
 
-const DOC_TYPES: DocType[] = ["sow", "moa", "completion"];
+const DOC_TYPES: DocType[] = ["sow", "moa", "completion", "documentation"];
 
 function isSignature(value: unknown): value is string {
   return typeof value === "string" && /^data:image\/(png|jpeg);base64,/.test(value) && value.length < 700_000;
@@ -35,9 +35,10 @@ export async function POST(request: NextRequest) {
   if (!companyId || !projectIds.length || !docType || htmlIsEmpty(content) || !clientContactId || !mutantSignatoryId) {
     return NextResponse.json({ error: "Fill in every field: type, projects, content and both signatories." }, { status: 400 });
   }
-  if (docType !== "completion" && (!contractStart || !contractEnd)) return NextResponse.json({ error: "Add the contract start and end dates." }, { status: 400 });
-  if (docType !== "completion" && contractStart && contractEnd && contractEnd < contractStart) return NextResponse.json({ error: "The contract end date is before the start date." }, { status: 400 });
-  if (docType === "completion" && !documentDate) return NextResponse.json({ error: "Add the date of the agreement." }, { status: 400 });
+  const datedOnce = docType === "completion" || docType === "documentation";
+  if (!datedOnce && (!contractStart || !contractEnd)) return NextResponse.json({ error: "Add the contract start and end dates." }, { status: 400 });
+  if (!datedOnce && contractStart && contractEnd && contractEnd < contractStart) return NextResponse.json({ error: "The contract end date is before the start date." }, { status: 400 });
+  if (datedOnce && !documentDate) return NextResponse.json({ error: "Add the date of the document." }, { status: 400 });
 
   const [projectRes, contactRes, signatoryRes, meRes] = await Promise.all([
     supabaseAdmin.from("projects").select("id, name, company_id").in("id", projectIds),
@@ -75,9 +76,9 @@ export async function POST(request: NextRequest) {
       project_names: ordered.map((project) => project.name),
       doc_type: docType,
       content,
-      contract_start: docType === "completion" ? null : contractStart,
-      contract_end: docType === "completion" ? null : contractEnd,
-      document_date: docType === "completion" ? documentDate : null,
+      contract_start: datedOnce ? null : contractStart,
+      contract_end: datedOnce ? null : contractEnd,
+      document_date: datedOnce ? documentDate : null,
       status: "new",
       client_contact_id: contact.id,
       client_signatory_name: [contact.first_name, contact.last_name].filter(Boolean).join(" ") || "Client",

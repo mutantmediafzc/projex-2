@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
 import { supabaseClient } from "@/lib/supabaseClient";
-import { DOC_TEMPLATES, DOC_TYPES, docReference, type CompanyDocument, type DocType } from "@/lib/documents";
+import { DOC_TEMPLATES, DOC_TYPES, docReference, hasContractPeriod, type CompanyDocument, type DocType } from "@/lib/documents";
 import SignaturePad from "./SignaturePad";
 
 const DocumentEditor = dynamic(() => import("./DocumentEditor"), {
@@ -21,13 +21,17 @@ type Props = {
   contacts: { id: string; first_name: string | null; last_name: string | null; job_title: string | null; is_primary?: boolean | null }[];
   onClose: () => void;
   onCreated: (doc: CompanyDocument) => void;
+  /** Opens on this document type (e.g. a Project Completion Agreement when a project is completed). */
+  initialType?: DocType | null;
+  /** Projects ticked to start with. */
+  initialProjectIds?: string[];
 };
 
 /** Create a document for a company. Every field is required; generating it gives the client a signing link. */
-export default function CreateDocumentDrawer({ companyId, projects, contacts, onClose, onCreated }: Props) {
-  const [type, setType] = useState<DocType | null>(null);
-  const [projectIds, setProjectIds] = useState<string[]>(projects.length === 1 ? [projects[0].id] : []);
-  const [content, setContent] = useState("");
+export default function CreateDocumentDrawer({ companyId, projects, contacts, onClose, onCreated, initialType = null, initialProjectIds }: Props) {
+  const [type, setType] = useState<DocType | null>(initialType);
+  const [projectIds, setProjectIds] = useState<string[]>(initialProjectIds ?? (projects.length === 1 ? [projects[0].id] : []));
+  const [content, setContent] = useState(initialType ? DOC_TEMPLATES[initialType] : "");
   const [contractStart, setContractStart] = useState("");
   const [contractEnd, setContractEnd] = useState("");
   const [documentDate, setDocumentDate] = useState(() => {
@@ -90,8 +94,8 @@ export default function CreateDocumentDrawer({ companyId, projects, contacts, on
     const missing = [
       !type && "document type",
       !projectIds.length && "project",
-      type && type !== "completion" && (!contractStart || !contractEnd) && "contract start and end dates",
-      type === "completion" && !documentDate && "agreement date",
+      type && hasContractPeriod(type) && (!contractStart || !contractEnd) && "contract start and end dates",
+      type && !hasContractPeriod(type) && !documentDate && (type === "completion" ? "agreement date" : "document date"),
       !content && "content",
       !contactId && "client signatory",
       !signatoryId && "Mutant Media signatory",
@@ -113,9 +117,9 @@ export default function CreateDocumentDrawer({ companyId, projects, contacts, on
           projectIds,
           docType: type,
           content,
-          contractStart: type !== "completion" ? contractStart : undefined,
-          contractEnd: type !== "completion" ? contractEnd : undefined,
-          documentDate: type === "completion" ? documentDate : undefined,
+          contractStart: type && hasContractPeriod(type) ? contractStart : undefined,
+          contractEnd: type && hasContractPeriod(type) ? contractEnd : undefined,
+          documentDate: type && !hasContractPeriod(type) ? documentDate : undefined,
           clientContactId: contactId,
           mutantSignatoryId: signatoryId,
           mutantSignature: needsSignature ? newSignature : undefined,
@@ -220,7 +224,7 @@ export default function CreateDocumentDrawer({ companyId, projects, contacts, on
               )}
             </div>
 
-            {type && type !== "completion" && (
+            {type && hasContractPeriod(type) && (
               <div>
                 <span className={label}>
                   Contract period <span className="text-rose-600">*</span>
@@ -238,10 +242,10 @@ export default function CreateDocumentDrawer({ companyId, projects, contacts, on
               </div>
             )}
 
-            {type === "completion" && (
+            {type && !hasContractPeriod(type) && (
               <label className="block">
                 <span className={label}>
-                  Agreement date <span className="text-rose-600">*</span>
+                  {type === "completion" ? "Agreement date" : "Document date"} <span className="text-rose-600">*</span>
                 </span>
                 <input type="date" value={documentDate} onChange={(event) => setDocumentDate(event.target.value)} className={`${field} sm:w-64`} />
               </label>

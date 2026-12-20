@@ -1,15 +1,11 @@
 import { supabaseClient } from "@/lib/supabaseClient";
-import ProjectNotesTasksCard from "./ProjectNotesTasksCard";
 import ProjectWorkspace, { type WorkspaceView } from "./ProjectWorkspace";
-import ProjectWorkflowsWrapper from "./ProjectWorkflowsWrapper";
-import AdminTabsClient from "./AdminTabsClient";
 
 interface ProjectPageProps {
   params: Promise<{ id: string }>;
   searchParams?: Promise<{ [key: string]: string | string[] | undefined }>;
 }
 
-type AdminTab = "cockpit" | "invoice" | "workflows";
 
 type ProjectRow = {
   id: string;
@@ -153,17 +149,9 @@ export default async function ProjectPage({
     return undefined;
   };
 
-  const rawAdminTab = param("tab");
-  const adminTab: AdminTab =
-    rawAdminTab === "cockpit" || rawAdminTab === "invoice" || rawAdminTab === "workflows" ? (rawAdminTab as AdminTab) : "cockpit";
-
   const requestedView = param("view");
-  const initialView: WorkspaceView =
-    param("mode") === "admin"
-      ? "admin"
-      : requestedView === "tasks" || requestedView === "workflow" || requestedView === "history"
-        ? requestedView
-        : "overview";
+  // Old links to Workflow or Admin open the Overview.
+  const initialView: WorkspaceView = requestedView === "tasks" || requestedView === "history" ? requestedView : "overview";
 
   return (
     <>
@@ -173,13 +161,6 @@ export default async function ProjectPage({
         company={company}
         contact={primaryContact}
         initialView={initialView}
-        tasksTab={<ProjectNotesTasksCard projectId={project.id} />}
-        workflowTab={<ProjectWorkflowsWrapper projectId={project.id} projectType={project.project_type} />}
-        adminTab={
-          <div className="rounded-2xl border border-slate-200 bg-white">
-            <AdminTabsClient projectId={project.id} projectName={project.name} projectType={project.project_type} activeTab={adminTab} />
-          </div>
-        }
       />
     </>
   );

@@ -30,8 +30,6 @@ export default function NewProjectDrawer({ company = null, contacts: givenContac
   const [types, setTypes] = useState<string[]>([]);
   const [contactId, setContactId] = useState(() => (givenContacts ?? []).find((contact) => contact.is_primary)?.id ?? "");
   const [status, setStatus] = useState<string>(DEFAULT_PROJECT_STATUS);
-  const [start, setStart] = useState("");
-  const [description, setDescription] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -87,7 +85,7 @@ export default function NewProjectDrawer({ company = null, contacts: givenContac
   async function create() {
     if (!chosenCompany) return setError("Choose the company.");
     if (!name.trim()) return setError("Add a project name.");
-    if (!types.length) return setError("Choose at least one project type.");
+    if (!types.length) return setError("Choose a project type.");
     setSaving(true);
     setError(null);
     const { data, error: insertError } = await supabaseClient
@@ -96,10 +94,9 @@ export default function NewProjectDrawer({ company = null, contacts: givenContac
         company_id: chosenCompany.id,
         primary_contact_id: contactId || null,
         name: name.trim(),
-        description: description.trim() || null,
         status,
         project_types: types,
-        start_date: start || null,
+        project_type: types[0],
       })
       .select(NEW_PROJECT_SELECT)
       .single();
@@ -187,7 +184,7 @@ export default function NewProjectDrawer({ company = null, contacts: givenContac
 
           <div>
             <span className={label}>
-              Project types <span className="text-rose-600">*</span> <span className="font-normal text-slate-500">(choose all that apply)</span>
+              Project type <span className="text-rose-600">*</span>
             </span>
             <div className="flex flex-wrap gap-1.5">
               {PROJECT_TYPES.map((option) => {
@@ -197,7 +194,7 @@ export default function NewProjectDrawer({ company = null, contacts: givenContac
                     key={option.value}
                     type="button"
                     aria-pressed={on}
-                    onClick={() => setTypes((current) => (on ? current.filter((value) => value !== option.value) : [...current, option.value]))}
+                    onClick={() => setTypes([option.value])}
                     className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-left text-xs font-medium transition-colors ${
                       on ? "border-brand-olive bg-brand-olive text-white" : "border-slate-300 bg-white text-slate-700 hover:border-slate-400"
                     }`}
@@ -239,22 +236,6 @@ export default function NewProjectDrawer({ company = null, contacts: givenContac
                 </option>
               ))}
             </select>
-          </label>
-
-          <label className="block">
-            <span className={label}>Start date</span>
-            <input type="date" value={start} onChange={(event) => setStart(event.target.value)} className={field} />
-          </label>
-
-          <label className="block">
-            <span className={label}>Description</span>
-            <textarea
-              value={description}
-              onChange={(event) => setDescription(event.target.value)}
-              rows={4}
-              placeholder="What the project covers"
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-brand-olive focus:outline-none"
-            />
           </label>
 
           {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}

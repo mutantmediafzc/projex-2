@@ -2,7 +2,7 @@
 
 import ContactDrawer from "@/components/ContactDrawer";
 import { formatTaskDateTime } from "@/lib/taskDates";
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -12,8 +12,7 @@ import { PROJECT_TYPES, projectTypeList, projectTypeMeta } from "@/lib/projectTy
 import TaskPanel from "@/components/TaskPanel";
 import FollowUpTaskForm from "@/components/FollowUpTaskForm";
 import CreateTaskDrawer from "@/components/CreateTaskDrawer";
-import ProjectRequests from "@/components/creatives/ProjectRequests";
-import { CREATIVE_PROJECT_TYPES } from "@/lib/creatives";
+import CreateDocumentDrawer from "@/components/documents/CreateDocumentDrawer";
 import { useProjectActivityFeed } from "./ProjectActivityFeed";
 
 /**
@@ -61,7 +60,7 @@ export type WorkspaceContact = {
   job_title: string | null;
 };
 
-export type WorkspaceView = "overview" | "tasks" | "workflow" | "history" | "admin";
+export type WorkspaceView = "overview" | "tasks" | "history";
 
 type OpenTask = {
   id: string;
@@ -77,14 +76,16 @@ type OpenTask = {
   lead_submission_id: string | null;
 };
 
+type DocContact = { id: string; first_name: string | null; last_name: string | null; job_title: string | null; is_primary?: boolean | null };
+
+type DoneTask = { id: string; name: string; completed_at: string | null; updated_at: string | null; assigned_user_name: string | null };
+
 type Calendar = { id: string; name: string };
 
 const VIEWS: { key: WorkspaceView; label: string }[] = [
   { key: "overview", label: "Overview" },
-  { key: "tasks", label: "Tasks & notes" },
-  { key: "workflow", label: "Workflow" },
+  { key: "tasks", label: "Tasks" },
   { key: "history", label: "History" },
-  { key: "admin", label: "Admin" },
 ];
 
 const STATUS_STEPS: ProjectStatus[] = ["New", "Ongoing", "Completed"];
@@ -161,15 +162,13 @@ type Props = {
   company: WorkspaceCompany | null;
   contact: WorkspaceContact | null;
   initialView: WorkspaceView;
-  tasksTab: ReactNode;
-  workflowTab: ReactNode;
-  adminTab: ReactNode;
 };
 
-export default function ProjectWorkspace({ project: initialProject, company, contact, initialView, tasksTab, workflowTab, adminTab }: Props) {
+export default function ProjectWorkspace({ project: initialProject, company, contact, initialView }: Props) {
   const router = useRouter();
   const [project, setProject] = useState(initialProject);
-  const [doneCount, setDoneCount] = useState(0);
+  const [doneTasks, setDoneTasks] = useState<DoneTask[]>([]);
+  const doneCount = doneTasks.length;
   const [view, setView] = useState<WorkspaceView>(initialView);
   const [error, setError] = useState<string | null>(null);
   const [savedHint, setSavedHint] = useState(false);
@@ -178,6 +177,12 @@ export default function ProjectWorkspace({ project: initialProject, company, con
   const [tasksLoading, setTasksLoading] = useState(true);
   const [users, setUsers] = useState<{ id: string; name: string }[]>([]);
   const [calendars, setCalendars] = useState<Calendar[]>([]);
+  // "Create a Project Completion Agreement?" after the project becomes Completed, then the document form.
+  const [completionPrompt, setCompletionPrompt] = useState(false);
+  const [completionDoc, setCompletionDoc] = useState<{ projects: { id: string; name: string }[]; contacts: DocContact[] } | null>(null);
+  const lastStatus = useRef<string | null>(initialProject.status);
+  // Which linked calendar's dropdown is open (shown only after the pencil is clicked).
+  const [editingLink, setEditingLink] = useState<"social_calendar_id" | "seo_client_id" | "email_client_id" | null>(null);
   const [seoClients, setSeoClients] = useState<Calendar[]>([]);
   const [emailClients, setEmailClients] = useState<Calendar[]>([]);
   const [siblings, setSiblings] = useState<{ id: string }[]>([]);
@@ -193,11 +198,6 @@ export default function ProjectWorkspace({ project: initialProject, company, con
   const today = useMemo(() => startOfToday(), []);
   const status = normaliseProjectStatus(project.status);
   const types = projectTypeList(project).map((value) => projectTypeMeta(value)).filter(Boolean) as NonNullable<ReturnType<typeof projectTypeMeta>>[];
-  const type = {
-    hasCalendar: types.some((item) => item.hasCalendar),
-    hasSeoClient: types.some((item) => item.hasSeoClient),
-    hasEmailClient: types.some((item) => item.hasEmailClient),
-  };
   const { items: activity, loading: activityLoading } = useProjectActivityFeed(project.id, { reloadKey });
 
   const loadTasks = useCallback(async () => {
@@ -209,12 +209,18 @@ export default function ProjectWorkspace({ project: initialProject, company, con
         .neq("status", "completed")
         .in("source", ["operations", "admin"])
         .order("activity_date", { ascending: true, nullsFirst: false }),
-      supabaseClient.from("tasks").select("id", { count: "exact", head: true }).eq("project_id", project.id).eq("status", "completed").in("source", ["operations", "admin"]),
+      supabaseClient
+        .from("tasks")
+        .select("id, name, completed_at, updated_at, assigned_user_name")
+        .eq("project_id", project.id)
+        .eq("status", "completed")
+        .in("source", ["operations", "admin"])
+        .order("completed_at", { ascending: false, nullsFirst: false }),
       // Tasks set the project's status (see 20261220_project_status_from_tasks.sql), so pick up any change.
       supabaseClient.from("projects").select("status").eq("id", project.id).maybeSingle(),
     ]);
     setTasks((openRes.data ?? []) as OpenTask[]);
-    setDoneCount(doneRes.count ?? 0);
+    setDoneTasks((doneRes.data ?? []) as DoneTask[]);
     const latest = (statusRes.data?.status as string | null | undefined) ?? undefined;
     if (latest !== undefined) setProject((current) => (current.status === latest ? current : { ...current, status: latest }));
     setTasksLoading(false);
@@ -251,11 +257,123 @@ export default function ProjectWorkspace({ project: initialProject, company, con
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project.id, project.company_id, loadTasks]);
 
+  // Ask once each time the project moves to Completed (by hand or when its last task is done).
+  useEffect(() => {
+    const previous = lastStatus.current;
+    lastStatus.current = project.status;
+     
+    if (project.status === "Completed" && previous !== "Completed") setCompletionPrompt(true);
+  }, [project.status]);
+
+  async function openCompletionDocument() {
+    setCompletionPrompt(false);
+    if (!project.company_id) {
+      setError("Link this project to a company to create a Project Completion Agreement.");
+      return;
+    }
+    const [projectsRes, contactsRes] = await Promise.all([
+      supabaseClient.from("projects").select("id, name").eq("company_id", project.company_id).order("name"),
+      supabaseClient.from("contacts").select("id, first_name, last_name, job_title, is_primary").eq("company_id", project.company_id),
+    ]);
+    setCompletionDoc({ projects: (projectsRes.data ?? []) as { id: string; name: string }[], contacts: (contactsRes.data ?? []) as DocContact[] });
+  }
+
   function changeView(next: WorkspaceView) {
     setView(next);
-    const url = next === "overview" ? `/projects/${project.id}` : next === "admin" ? `/projects/${project.id}?mode=admin` : `/projects/${project.id}?view=${next}`;
-    if (next === "admin") router.push(url);
-    else window.history.replaceState(null, "", url);
+    const url = next === "overview" ? `/projects/${project.id}` : `/projects/${project.id}?view=${next}`;
+    window.history.replaceState(null, "", url);
+  }
+
+  /** The Open tasks card (Overview and the Tasks tab). */
+  function openTasksCard(withLink: boolean) {
+    return (
+            <section className={card}>
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="font-semibold text-slate-900">Open tasks</h2>
+                <button
+                  type="button"
+                  onClick={() => setQuickAddOpen(true)}
+                  className="rounded-full border border-slate-300 px-3 py-1 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+                >
+                  + Add task
+                </button>
+              </div>
+              {tasksLoading ? (
+                <p className="mt-3 text-sm text-slate-500">Loading...</p>
+              ) : tasks.length === 0 ? (
+                <p className="mt-3 text-sm text-slate-500">No open tasks. Add one to plan the next step.</p>
+              ) : (
+                <ul className="mt-3 divide-y divide-slate-100">
+                  {tasks.map((task) => {
+                    const taskDue = dueText(task.activity_date, today);
+                    return (
+                      <li key={task.id} className="flex items-center gap-3 py-3">
+                        <button
+                          type="button"
+                          onClick={() => void completeTask(task)}
+                          aria-label={`Mark ${task.name} as done`}
+                          title="Mark as done"
+                          className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-slate-300 text-transparent hover:border-brand-olive hover:text-brand-olive"
+                        >
+                          <svg className="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden>
+                            <path d="m5 12 5 5L20 7" />
+                          </svg>
+                        </button>
+                        <button type="button" onClick={() => setSelectedTaskId(task.id)} className="min-w-0 flex-1 text-left">
+                          <p className="truncate text-sm font-medium text-slate-900 hover:underline">{task.name}</p>
+                          <p className={`text-xs ${taskDue.late ? "font-semibold text-rose-600" : "text-slate-500"}`}>
+                            {taskDue.text}
+                            {task.assigned_user_name ? <span className="font-normal text-slate-500"> · {task.assigned_user_name}</span> : null}
+                          </p>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+              {withLink && tasks.length + doneCount > 0 && (
+                <button type="button" onClick={() => changeView("tasks")} className="mt-2 text-sm font-semibold text-brand-olive hover:underline">
+                  See all tasks
+                </button>
+              )}
+            </section>
+    );
+  }
+
+  /** Completed tasks, newest first, in the same style as Open tasks. */
+  function completedTasksCard() {
+    return (
+      <section className={card}>
+        <h2 className="font-semibold text-slate-900">Completed tasks {tasksLoading ? "" : `(${doneTasks.length})`}</h2>
+        {tasksLoading ? (
+          <p className="mt-3 text-sm text-slate-500">Loading...</p>
+        ) : doneTasks.length === 0 ? (
+          <p className="mt-3 text-sm text-slate-500">No completed tasks yet.</p>
+        ) : (
+          <ul className="mt-3 divide-y divide-slate-100">
+            {doneTasks.map((task) => {
+              const done = task.completed_at ?? task.updated_at;
+              return (
+                <li key={task.id} className="flex items-center gap-3 py-3">
+                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-olive text-white" aria-hidden>
+                    <svg className="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
+                      <path d="m5 12 5 5L20 7" />
+                    </svg>
+                  </span>
+                  <button type="button" onClick={() => setSelectedTaskId(task.id)} className="min-w-0 flex-1 text-left">
+                    <p className="truncate text-sm font-medium text-slate-500 line-through decoration-slate-300 hover:text-slate-900 hover:underline">{task.name}</p>
+                    <p className="text-xs text-slate-500">
+                      {done ? `Done ${formatDay(done)}` : "Done"}
+                      {task.assigned_user_name ? ` · ${task.assigned_user_name}` : ""}
+                    </p>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+    );
   }
 
   async function save(changes: Partial<WorkspaceProject>) {
@@ -278,10 +396,10 @@ export default function ProjectWorkspace({ project: initialProject, company, con
     const ok = await save({ status: next });
     const linked = [project.social_calendar_id, project.seo_client_id, project.email_client_id].filter(Boolean) as string[];
     if (ok && linked.length) {
-      // Keep the linked Social Media and SEO & GEO clients in step: cancelled projects close them, anything else keeps them active.
+      // Keep the linked Social Media and SEO & GEO clients in step: completed and cancelled projects close them, anything else keeps them active.
       await supabaseClient
         .from("social_projects")
-        .update({ status: next === "Cancelled" ? "completed" : "active" })
+        .update({ status: next === "Cancelled" || next === "Completed" ? "completed" : "active" })
         .in("id", linked);
     }
   }
@@ -481,9 +599,12 @@ export default function ProjectWorkspace({ project: initialProject, company, con
 
       {error && <div className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</div>}
 
-      {view === "tasks" && tasksTab}
-      {view === "workflow" && <div className={card}>{workflowTab}</div>}
-      {view === "admin" && adminTab}
+      {view === "tasks" && (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <div className="space-y-4">{openTasksCard(false)}</div>
+          <div className="space-y-4">{completedTasksCard()}</div>
+        </div>
+      )}
       {view === "history" && (
         <div className={`${card} max-w-3xl`}>
           <h2 className="font-semibold text-slate-900">Project history</h2>
@@ -522,7 +643,7 @@ export default function ProjectWorkspace({ project: initialProject, company, con
                   </select>
                 </label>
                 <div>
-                  <span className="text-xs text-slate-500">Project types</span>
+                  <span className="text-xs text-slate-500">Project type</span>
                   <div className="mt-1.5 flex flex-wrap gap-1.5">
                     {PROJECT_TYPES.map((option) => {
                       const current = projectTypeList(project);
@@ -532,7 +653,11 @@ export default function ProjectWorkspace({ project: initialProject, company, con
                           key={option.value}
                           type="button"
                           aria-pressed={on}
-                          onClick={() => void save({ project_types: on ? current.filter((value) => value !== option.value) : [...current, option.value] })}
+                          onClick={() => {
+                            // One type per project: picking a type replaces the current one.
+                            if (on && current.length === 1) return;
+                            void save({ project_types: [option.value], project_type: option.value });
+                          }}
                           className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-left text-xs font-medium transition-colors ${
                             on ? "border-brand-olive bg-brand-olive text-white" : "border-slate-300 bg-white text-slate-600 hover:border-slate-400"
                           }`}
@@ -550,116 +675,12 @@ export default function ProjectWorkspace({ project: initialProject, company, con
                     })}
                   </div>
                 </div>
-                <div className="space-y-4">
-                  <label className="block">
-                    <span className="text-xs text-slate-500">Start date</span>
-                    <input
-                      type="date"
-                      value={project.start_date?.slice(0, 10) ?? ""}
-                      onChange={(event) => void save({ start_date: event.target.value || null })}
-                      className={fieldClass}
-                    />
-                  </label>
-                </div>
-                <label className="block">
-                  <span className="text-xs text-slate-500">Description</span>
-                  <textarea
-                    key={`description-${project.description}`}
-                    defaultValue={project.description ?? ""}
-                    rows={4}
-                    placeholder="What this project covers"
-                    onBlur={(event) => {
-                      const value = event.target.value.trim() || null;
-                      if (value !== project.description) void save({ description: value });
-                    }}
-                    className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-900 focus:border-brand-olive focus:outline-none"
-                  />
-                </label>
                 <div>
                   <span className="text-xs text-slate-500">Created</span>
                   <p className="mt-1 text-slate-900">{formatDay(project.created_at) ?? "Unknown"}</p>
                 </div>
               </div>
             </section>
-
-            {(type?.hasCalendar || project.social_calendar_id) && (
-              <section className={card}>
-                <h2 className="font-semibold text-slate-900">Social media calendar</h2>
-                {linkedCalendar ? (
-                  <Link href={`/social-media/${linkedCalendar.id}`} className="mt-3 block font-medium text-brand-olive hover:underline">
-                    {linkedCalendar.name}
-                  </Link>
-                ) : (
-                  <p className="mt-3 text-sm text-slate-500">No calendar linked.</p>
-                )}
-                <select
-                  aria-label="Linked calendar"
-                  value={project.social_calendar_id ?? ""}
-                  onChange={(event) => void save({ social_calendar_id: event.target.value || null })}
-                  className={fieldClass}
-                >
-                  <option value="">No calendar</option>
-                  {calendars.map((calendar) => (
-                    <option key={calendar.id} value={calendar.id}>
-                      {calendar.name}
-                    </option>
-                  ))}
-                </select>
-              </section>
-            )}
-
-            {(type?.hasSeoClient || project.seo_client_id) && (
-              <section className={card}>
-                <h2 className="font-semibold text-slate-900">SEO &amp; GEO</h2>
-                {linkedSeoClient ? (
-                  <Link href={`/seo/${linkedSeoClient.id}`} className="mt-3 block font-medium text-brand-olive hover:underline">
-                    {linkedSeoClient.name}
-                  </Link>
-                ) : (
-                  <p className="mt-3 text-sm text-slate-500">Not linked yet.</p>
-                )}
-                <select
-                  aria-label="Linked SEO & GEO client"
-                  value={project.seo_client_id ?? ""}
-                  onChange={(event) => void save({ seo_client_id: event.target.value || null })}
-                  className={fieldClass}
-                >
-                  <option value="">Not linked</option>
-                  {seoClients.map((client) => (
-                    <option key={client.id} value={client.id}>
-                      {client.name}
-                    </option>
-                  ))}
-                </select>
-              </section>
-            )}
-
-            {(type?.hasEmailClient || project.email_client_id) && (
-              <section className={card}>
-                <h2 className="font-semibold text-slate-900">Email &amp; WhatsApp</h2>
-                {linkedEmailClient ? (
-                  <Link href={`/email-whatsapp/${linkedEmailClient.id}`} className="mt-3 block font-medium text-brand-olive hover:underline">
-                    {linkedEmailClient.name}
-                  </Link>
-                ) : (
-                  <p className="mt-3 text-sm text-slate-500">Not linked yet.</p>
-                )}
-                <select
-                  aria-label="Linked Email & WhatsApp client"
-                  value={project.email_client_id ?? ""}
-                  onChange={(event) => void save({ email_client_id: event.target.value || null })}
-                  className={fieldClass}
-                >
-                  <option value="">Not linked</option>
-                  {emailClients.map((client) => (
-                    <option key={client.id} value={client.id}>
-                      {client.name}
-                    </option>
-                  ))}
-                </select>
-              </section>
-            )}
-
 
             <section className={card}>
               <h2 className="font-semibold text-slate-900">Manage</h2>
@@ -769,60 +790,7 @@ export default function ProjectWorkspace({ project: initialProject, company, con
               )}
             </section>
 
-            <section className={card}>
-              <div className="flex items-center justify-between gap-3">
-                <h2 className="font-semibold text-slate-900">Open tasks</h2>
-                <button
-                  type="button"
-                  onClick={() => setQuickAddOpen(true)}
-                  className="rounded-full border border-slate-300 px-3 py-1 text-xs font-semibold text-slate-800 hover:bg-slate-50"
-                >
-                  + Add task
-                </button>
-              </div>
-              {tasksLoading ? (
-                <p className="mt-3 text-sm text-slate-500">Loading...</p>
-              ) : tasks.length === 0 ? (
-                <p className="mt-3 text-sm text-slate-500">No open tasks. Add one to plan the next step.</p>
-              ) : (
-                <ul className="mt-3 divide-y divide-slate-100">
-                  {tasks.map((task) => {
-                    const taskDue = dueText(task.activity_date, today);
-                    return (
-                      <li key={task.id} className="flex items-center gap-3 py-3">
-                        <button
-                          type="button"
-                          onClick={() => void completeTask(task)}
-                          aria-label={`Mark ${task.name} as done`}
-                          title="Mark as done"
-                          className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-slate-300 text-transparent hover:border-brand-olive hover:text-brand-olive"
-                        >
-                          <svg className="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden>
-                            <path d="m5 12 5 5L20 7" />
-                          </svg>
-                        </button>
-                        <button type="button" onClick={() => setSelectedTaskId(task.id)} className="min-w-0 flex-1 text-left">
-                          <p className="truncate text-sm font-medium text-slate-900 hover:underline">{task.name}</p>
-                          <p className={`text-xs ${taskDue.late ? "font-semibold text-rose-600" : "text-slate-500"}`}>
-                            {taskDue.text}
-                            {task.assigned_user_name ? <span className="font-normal text-slate-500"> · {task.assigned_user_name}</span> : null}
-                          </p>
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-              {tasks.length > 0 && (
-                <button type="button" onClick={() => changeView("tasks")} className="mt-2 text-sm font-semibold text-brand-olive hover:underline">
-                  See all tasks & notes
-                </button>
-              )}
-            </section>
-
-            {projectTypeList(project).some((value) => CREATIVE_PROJECT_TYPES.includes(value)) && (
-              <ProjectRequests projectId={project.id} companyId={project.company_id} className={card} />
-            )}
+            {openTasksCard(true)}
 
             <section className={card}>
               <h2 className="font-semibold text-slate-900">Recent activity</h2>
@@ -889,8 +857,132 @@ export default function ProjectWorkspace({ project: initialProject, company, con
                 <p className="mt-3 text-sm text-slate-500">No contact for this company yet.</p>
               )}
             </section>
+
+            {/* The calendar for this project's type. The link is changed with the pencil. */}
+            {projectTypeList(project).map((projectType) => {
+              const linkable =
+                projectType === "social_media_seo"
+                  ? { title: "Social Media Calendar", field: "social_calendar_id" as const, linked: linkedCalendar, options: calendars, path: "/social-media" }
+                  : projectType === "seo_aeo"
+                    ? { title: "SEO & GEO Calendar", field: "seo_client_id" as const, linked: linkedSeoClient, options: seoClients, path: "/seo" }
+                    : projectType === "email_whatsapp"
+                      ? { title: "Email & WhatsApp Calendar", field: "email_client_id" as const, linked: linkedEmailClient, options: emailClients, path: "/email-whatsapp" }
+                      : null;
+              if (linkable) {
+                const editing = editingLink === linkable.field;
+                return (
+                  <section key={projectType} className={card}>
+                    <div className="flex items-center justify-between gap-2">
+                      <h2 className="font-semibold text-slate-900">{linkable.title}</h2>
+                      <button
+                        type="button"
+                        onClick={() => setEditingLink(editing ? null : linkable.field)}
+                        aria-label={editing ? "Done" : `Change the linked ${linkable.title}`}
+                        title={editing ? "Done" : "Change"}
+                        className={`rounded-lg p-1.5 ${editing ? "bg-brand-olive-tint text-brand-brown" : "text-slate-400 hover:bg-slate-100 hover:text-slate-700"}`}
+                      >
+                        <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                          <path d="M12 20h9" />
+                          <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                        </svg>
+                      </button>
+                    </div>
+                    {linkable.linked ? (
+                      <Link href={`${linkable.path}/${linkable.linked.id}`} className="mt-3 block font-medium text-brand-olive hover:underline">
+                        {linkable.linked.name}
+                      </Link>
+                    ) : (
+                      <p className="mt-3 text-sm text-slate-500">No calendar linked.</p>
+                    )}
+                    {editing && (
+                      <select
+                        aria-label={`Linked ${linkable.title}`}
+                        value={project[linkable.field] ?? ""}
+                        onChange={(event) => {
+                          void save({ [linkable.field]: event.target.value || null });
+                          setEditingLink(null);
+                        }}
+                        className={fieldClass}
+                      >
+                        <option value="">No calendar</option>
+                        {linkable.options.map((option) => (
+                          <option key={option.id} value={option.id}>
+                            {option.name}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </section>
+                );
+              }
+              if (projectType === "performance_marketing") {
+                return (
+                  <section key={projectType} className={card}>
+                    <h2 className="font-semibold text-slate-900">Performance Marketing</h2>
+                    <Link href={`/performance-marketing/${project.id}`} className="mt-3 block font-medium text-brand-olive hover:underline">
+                      Campaigns and creative assets
+                    </Link>
+                  </section>
+                );
+              }
+              if (projectType === "brand_development" && project.company_id) {
+                return (
+                  <section key={projectType} className={card}>
+                    <h2 className="font-semibold text-slate-900">Branding Calendar</h2>
+                    <Link href={`/creatives/${project.company_id}`} className="mt-3 block font-medium text-brand-olive hover:underline">
+                      Creative calendar
+                    </Link>
+                  </section>
+                );
+              }
+              return null;
+            })}
           </div>
         </div>
+      )}
+
+      {completionPrompt && (
+        <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-labelledby="completion-title">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+            <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-green-50 text-green-700">
+              <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+                <path d="m5 12 5 5L20 7" />
+              </svg>
+            </div>
+            <h3 id="completion-title" className="text-lg font-semibold text-slate-900">
+              Project completed
+            </h3>
+            <p className="mt-2 text-sm text-slate-600">Would you like to create a Project Completion Agreement?</p>
+            <div className="mt-6 flex gap-3">
+              <button
+                type="button"
+                onClick={() => setCompletionPrompt(false)}
+                className="flex-1 rounded-full border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50"
+              >
+                Later
+              </button>
+              <button
+                type="button"
+                onClick={() => void openCompletionDocument()}
+                className="flex-1 rounded-full bg-brand-brown px-4 py-2 text-sm font-semibold text-white hover:opacity-90"
+              >
+                Yes
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {completionDoc && project.company_id && (
+        <CreateDocumentDrawer
+          companyId={project.company_id}
+          projects={completionDoc.projects}
+          contacts={completionDoc.contacts}
+          initialType="completion"
+          initialProjectIds={[project.id]}
+          onClose={() => setCompletionDoc(null)}
+          onCreated={() => undefined}
+        />
       )}
 
       {editContactOpen && contact && (

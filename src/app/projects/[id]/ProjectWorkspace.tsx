@@ -12,8 +12,6 @@ import { PROJECT_TYPES, projectTypeList, projectTypeMeta } from "@/lib/projectTy
 import TaskPanel from "@/components/TaskPanel";
 import FollowUpTaskForm from "@/components/FollowUpTaskForm";
 import CreateTaskDrawer from "@/components/CreateTaskDrawer";
-import ProjectRequests from "@/components/creatives/ProjectRequests";
-import { CREATIVE_PROJECT_TYPES } from "@/lib/creatives";
 import { useProjectActivityFeed } from "./ProjectActivityFeed";
 
 /**
@@ -178,6 +176,8 @@ export default function ProjectWorkspace({ project: initialProject, company, con
   const [tasksLoading, setTasksLoading] = useState(true);
   const [users, setUsers] = useState<{ id: string; name: string }[]>([]);
   const [calendars, setCalendars] = useState<Calendar[]>([]);
+  // Which linked calendar's dropdown is open (shown only after the pencil is clicked).
+  const [editingLink, setEditingLink] = useState<"social_calendar_id" | "seo_client_id" | "email_client_id" | null>(null);
   const [seoClients, setSeoClients] = useState<Calendar[]>([]);
   const [emailClients, setEmailClients] = useState<Calendar[]>([]);
   const [siblings, setSiblings] = useState<{ id: string }[]>([]);
@@ -193,11 +193,6 @@ export default function ProjectWorkspace({ project: initialProject, company, con
   const today = useMemo(() => startOfToday(), []);
   const status = normaliseProjectStatus(project.status);
   const types = projectTypeList(project).map((value) => projectTypeMeta(value)).filter(Boolean) as NonNullable<ReturnType<typeof projectTypeMeta>>[];
-  const type = {
-    hasCalendar: types.some((item) => item.hasCalendar),
-    hasSeoClient: types.some((item) => item.hasSeoClient),
-    hasEmailClient: types.some((item) => item.hasEmailClient),
-  };
   const { items: activity, loading: activityLoading } = useProjectActivityFeed(project.id, { reloadKey });
 
   const loadTasks = useCallback(async () => {
@@ -554,116 +549,12 @@ export default function ProjectWorkspace({ project: initialProject, company, con
                     })}
                   </div>
                 </div>
-                <div className="space-y-4">
-                  <label className="block">
-                    <span className="text-xs text-slate-500">Start date</span>
-                    <input
-                      type="date"
-                      value={project.start_date?.slice(0, 10) ?? ""}
-                      onChange={(event) => void save({ start_date: event.target.value || null })}
-                      className={fieldClass}
-                    />
-                  </label>
-                </div>
-                <label className="block">
-                  <span className="text-xs text-slate-500">Description</span>
-                  <textarea
-                    key={`description-${project.description}`}
-                    defaultValue={project.description ?? ""}
-                    rows={4}
-                    placeholder="What this project covers"
-                    onBlur={(event) => {
-                      const value = event.target.value.trim() || null;
-                      if (value !== project.description) void save({ description: value });
-                    }}
-                    className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-900 focus:border-brand-olive focus:outline-none"
-                  />
-                </label>
                 <div>
                   <span className="text-xs text-slate-500">Created</span>
                   <p className="mt-1 text-slate-900">{formatDay(project.created_at) ?? "Unknown"}</p>
                 </div>
               </div>
             </section>
-
-            {(type?.hasCalendar || project.social_calendar_id) && (
-              <section className={card}>
-                <h2 className="font-semibold text-slate-900">Social media calendar</h2>
-                {linkedCalendar ? (
-                  <Link href={`/social-media/${linkedCalendar.id}`} className="mt-3 block font-medium text-brand-olive hover:underline">
-                    {linkedCalendar.name}
-                  </Link>
-                ) : (
-                  <p className="mt-3 text-sm text-slate-500">No calendar linked.</p>
-                )}
-                <select
-                  aria-label="Linked calendar"
-                  value={project.social_calendar_id ?? ""}
-                  onChange={(event) => void save({ social_calendar_id: event.target.value || null })}
-                  className={fieldClass}
-                >
-                  <option value="">No calendar</option>
-                  {calendars.map((calendar) => (
-                    <option key={calendar.id} value={calendar.id}>
-                      {calendar.name}
-                    </option>
-                  ))}
-                </select>
-              </section>
-            )}
-
-            {(type?.hasSeoClient || project.seo_client_id) && (
-              <section className={card}>
-                <h2 className="font-semibold text-slate-900">SEO &amp; GEO</h2>
-                {linkedSeoClient ? (
-                  <Link href={`/seo/${linkedSeoClient.id}`} className="mt-3 block font-medium text-brand-olive hover:underline">
-                    {linkedSeoClient.name}
-                  </Link>
-                ) : (
-                  <p className="mt-3 text-sm text-slate-500">Not linked yet.</p>
-                )}
-                <select
-                  aria-label="Linked SEO & GEO client"
-                  value={project.seo_client_id ?? ""}
-                  onChange={(event) => void save({ seo_client_id: event.target.value || null })}
-                  className={fieldClass}
-                >
-                  <option value="">Not linked</option>
-                  {seoClients.map((client) => (
-                    <option key={client.id} value={client.id}>
-                      {client.name}
-                    </option>
-                  ))}
-                </select>
-              </section>
-            )}
-
-            {(type?.hasEmailClient || project.email_client_id) && (
-              <section className={card}>
-                <h2 className="font-semibold text-slate-900">Email &amp; WhatsApp</h2>
-                {linkedEmailClient ? (
-                  <Link href={`/email-whatsapp/${linkedEmailClient.id}`} className="mt-3 block font-medium text-brand-olive hover:underline">
-                    {linkedEmailClient.name}
-                  </Link>
-                ) : (
-                  <p className="mt-3 text-sm text-slate-500">Not linked yet.</p>
-                )}
-                <select
-                  aria-label="Linked Email & WhatsApp client"
-                  value={project.email_client_id ?? ""}
-                  onChange={(event) => void save({ email_client_id: event.target.value || null })}
-                  className={fieldClass}
-                >
-                  <option value="">Not linked</option>
-                  {emailClients.map((client) => (
-                    <option key={client.id} value={client.id}>
-                      {client.name}
-                    </option>
-                  ))}
-                </select>
-              </section>
-            )}
-
 
             <section className={card}>
               <h2 className="font-semibold text-slate-900">Manage</h2>
@@ -824,10 +715,6 @@ export default function ProjectWorkspace({ project: initialProject, company, con
               )}
             </section>
 
-            {projectTypeList(project).some((value) => CREATIVE_PROJECT_TYPES.includes(value)) && (
-              <ProjectRequests projectId={project.id} companyId={project.company_id} className={card} />
-            )}
-
             <section className={card}>
               <h2 className="font-semibold text-slate-900">Recent activity</h2>
               {activityLoading ? <p className="mt-3 text-sm text-slate-500">Loading...</p> : <Timeline items={timeline.slice(0, 6)} />}
@@ -893,6 +780,86 @@ export default function ProjectWorkspace({ project: initialProject, company, con
                 <p className="mt-3 text-sm text-slate-500">No contact for this company yet.</p>
               )}
             </section>
+
+            {/* The calendar for this project's type. The link is changed with the pencil. */}
+            {projectTypeList(project).map((projectType) => {
+              const linkable =
+                projectType === "social_media_seo"
+                  ? { title: "Social Media Calendar", field: "social_calendar_id" as const, linked: linkedCalendar, options: calendars, path: "/social-media" }
+                  : projectType === "seo_aeo"
+                    ? { title: "SEO & GEO Calendar", field: "seo_client_id" as const, linked: linkedSeoClient, options: seoClients, path: "/seo" }
+                    : projectType === "email_whatsapp"
+                      ? { title: "Email & WhatsApp Calendar", field: "email_client_id" as const, linked: linkedEmailClient, options: emailClients, path: "/email-whatsapp" }
+                      : null;
+              if (linkable) {
+                const editing = editingLink === linkable.field;
+                return (
+                  <section key={projectType} className={card}>
+                    <div className="flex items-center justify-between gap-2">
+                      <h2 className="font-semibold text-slate-900">{linkable.title}</h2>
+                      <button
+                        type="button"
+                        onClick={() => setEditingLink(editing ? null : linkable.field)}
+                        aria-label={editing ? "Done" : `Change the linked ${linkable.title}`}
+                        title={editing ? "Done" : "Change"}
+                        className={`rounded-lg p-1.5 ${editing ? "bg-brand-olive-tint text-brand-brown" : "text-slate-400 hover:bg-slate-100 hover:text-slate-700"}`}
+                      >
+                        <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                          <path d="M12 20h9" />
+                          <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                        </svg>
+                      </button>
+                    </div>
+                    {linkable.linked ? (
+                      <Link href={`${linkable.path}/${linkable.linked.id}`} className="mt-3 block font-medium text-brand-olive hover:underline">
+                        {linkable.linked.name}
+                      </Link>
+                    ) : (
+                      <p className="mt-3 text-sm text-slate-500">No calendar linked.</p>
+                    )}
+                    {editing && (
+                      <select
+                        aria-label={`Linked ${linkable.title}`}
+                        value={project[linkable.field] ?? ""}
+                        onChange={(event) => {
+                          void save({ [linkable.field]: event.target.value || null });
+                          setEditingLink(null);
+                        }}
+                        className={fieldClass}
+                      >
+                        <option value="">No calendar</option>
+                        {linkable.options.map((option) => (
+                          <option key={option.id} value={option.id}>
+                            {option.name}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </section>
+                );
+              }
+              if (projectType === "performance_marketing") {
+                return (
+                  <section key={projectType} className={card}>
+                    <h2 className="font-semibold text-slate-900">Performance Marketing</h2>
+                    <Link href={`/performance-marketing/${project.id}`} className="mt-3 block font-medium text-brand-olive hover:underline">
+                      Campaigns and creative assets
+                    </Link>
+                  </section>
+                );
+              }
+              if (projectType === "brand_development" && project.company_id) {
+                return (
+                  <section key={projectType} className={card}>
+                    <h2 className="font-semibold text-slate-900">Branding Calendar</h2>
+                    <Link href={`/creatives/${project.company_id}`} className="mt-3 block font-medium text-brand-olive hover:underline">
+                      Creative calendar
+                    </Link>
+                  </section>
+                );
+              }
+              return null;
+            })}
           </div>
         </div>
       )}

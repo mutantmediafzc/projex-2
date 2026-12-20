@@ -30,8 +30,6 @@ export default function NewProjectDrawer({ company = null, contacts: givenContac
   const [types, setTypes] = useState<string[]>([]);
   const [contactId, setContactId] = useState(() => (givenContacts ?? []).find((contact) => contact.is_primary)?.id ?? "");
   const [status, setStatus] = useState<string>(DEFAULT_PROJECT_STATUS);
-  const [start, setStart] = useState("");
-  const [description, setDescription] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -96,11 +94,9 @@ export default function NewProjectDrawer({ company = null, contacts: givenContac
         company_id: chosenCompany.id,
         primary_contact_id: contactId || null,
         name: name.trim(),
-        description: description.trim() || null,
         status,
         project_types: types,
         project_type: types[0],
-        start_date: start || null,
       })
       .select(NEW_PROJECT_SELECT)
       .single();
@@ -240,22 +236,6 @@ export default function NewProjectDrawer({ company = null, contacts: givenContac
                 </option>
               ))}
             </select>
-          </label>
-
-          <label className="block">
-            <span className={label}>Start date</span>
-            <input type="date" value={start} onChange={(event) => setStart(event.target.value)} className={field} />
-          </label>
-
-          <label className="block">
-            <span className={label}>Description</span>
-            <textarea
-              value={description}
-              onChange={(event) => setDescription(event.target.value)}
-              rows={4}
-              placeholder="What the project covers"
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-brand-olive focus:outline-none"
-            />
           </label>
 
           {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}

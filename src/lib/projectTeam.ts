@@ -51,7 +51,7 @@ const TYPE_GROUPS: Record<string, { title: string; keys: TeamRoleKey[] }[]> = {
     { title: "Social Media", keys: ["social_media_specialist_ids"] },
   ],
   performance_marketing: [
-    { title: "Creative and production", keys: ["creative_team_lead_ids", "creative_ids"] },
+    { title: "Creative and production", keys: ["creative_team_lead_ids", "creative_ids", "content_creator_ids", "production_traffic_coordinator_ids"] },
     { title: "Performance Marketing", keys: ["performance_marketer_ids"] },
   ],
   seo_aeo: [{ title: "SEO & GEO", keys: ["website_blogs_specialist_ids", "seo_content_writer_ids"] }],

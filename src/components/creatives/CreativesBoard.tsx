@@ -214,7 +214,8 @@ export default function CreativesBoard({ companyId = null }: Props) {
         <div className="flex flex-wrap items-center gap-2">
           {!companyId && <FilterPopover label="All clients" noun="client" options={clientOptions} selected={clients} onChange={setClients} searchable />}
           <FilterPopover label="All types" noun="type" options={typeOptions} selected={types} onChange={setTypes} />
-          <FilterPopover label="Open" noun="status" options={statusOptions} selected={statuses} onChange={setStatuses} />
+          {/* The all-clients calendar filters by status with the cards above. */}
+          {companyId && <FilterPopover label="Open" noun="status" options={statusOptions} selected={statuses} onChange={setStatuses} />}
           {hasFilters && (
             <button
               type="button"

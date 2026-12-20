@@ -24,6 +24,9 @@ export type CompanyDocument = {
   requested_by_name: string | null;
   client_signature: string | null;
   client_signed_at: string | null;
+  contract_start: string | null;
+  contract_end: string | null;
+  document_date: string | null;
   created_at: string;
   project?: { id: string; name: string } | null;
   company?: { id: string; name: string; legal_name: string | null; street_address: string | null; town: string | null; country: string | null } | null;
@@ -31,7 +34,7 @@ export type CompanyDocument = {
 
 /** Everything except the signatures (kept out of list queries; they are large images). */
 export const DOCUMENT_LIST_FIELDS =
-  "id, doc_no, company_id, project_id, doc_type, status, token, client_contact_id, client_signatory_name, client_signatory_title, client_signatory_email, mutant_signatory_id, mutant_signatory_name, mutant_signatory_title, requested_by_id, requested_by_name, client_signed_at, created_at, project:projects(id, name)";
+  "id, doc_no, company_id, project_id, doc_type, status, token, client_contact_id, client_signatory_name, client_signatory_title, client_signatory_email, mutant_signatory_id, mutant_signatory_name, mutant_signatory_title, requested_by_id, requested_by_name, client_signed_at, contract_start, contract_end, document_date, created_at, project:projects(id, name)";
 
 export const DOCUMENT_FULL_FIELDS = `${DOCUMENT_LIST_FIELDS}, content, mutant_signature, client_signature, company:companies(id, name, legal_name, street_address, town, country)`;
 
@@ -55,9 +58,25 @@ export const STATUS_PILL: Record<DocStatus, string> = {
   signed: "bg-green-50 text-green-700 ring-green-200",
 };
 
+/** SOW and MOA carry a contract period; the completion agreement carries one date. */
+export function hasContractPeriod(type: DocType) {
+  return type !== "completion";
+}
+
+/** The date the document is dated (completion agreement: its chosen date; others: when created). */
+export function documentDate(doc: Pick<CompanyDocument, "doc_type" | "document_date" | "created_at">) {
+  return doc.doc_type === "completion" && doc.document_date ? doc.document_date : doc.created_at;
+}
+
+export function contractPeriod(doc: Pick<CompanyDocument, "contract_start" | "contract_end">) {
+  if (!doc.contract_start || !doc.contract_end) return "";
+  return `${formatDocDate(doc.contract_start)} to ${formatDocDate(doc.contract_end)}`;
+}
+
 export function formatDocDate(value: string | null | undefined) {
   if (!value) return "";
-  return new Date(value).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T00:00:00`) : new Date(value);
+  return date.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 }
 
 /** Starting text for each type, so nobody begins from a blank page. Everything can be edited. */

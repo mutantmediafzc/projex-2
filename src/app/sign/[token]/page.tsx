@@ -4,7 +4,7 @@ import { use, useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import Image from "next/image";
 import SignaturePad from "@/components/documents/SignaturePad";
-import { docReference, docTypeMeta, formatDocDate, type CompanyDocument } from "@/lib/documents";
+import { contractPeriod, docReference, docTypeMeta, documentDate, formatDocDate, type CompanyDocument } from "@/lib/documents";
 
 const DocumentPdfDownload = dynamic(() => import("@/components/documents/DocumentPDF").then((mod) => mod.DocumentPdfDownload), {
   ssr: false,
@@ -125,8 +125,14 @@ export default function SignDocumentPage({ params }: { params: Promise<{ token: 
                 </div>
                 <div>
                   <dt className="text-xs uppercase tracking-wide text-slate-500">Date</dt>
-                  <dd className="text-slate-900">{formatDocDate(doc.created_at)}</dd>
+                  <dd className="text-slate-900">{formatDocDate(documentDate(doc))}</dd>
                 </div>
+                {contractPeriod(doc) && (
+                  <div className="sm:col-span-2">
+                    <dt className="text-xs uppercase tracking-wide text-slate-500">Contract period</dt>
+                    <dd className="text-slate-900">{contractPeriod(doc)}</dd>
+                  </div>
+                )}
               </dl>
               <div
                 className="prose-doc mt-6 text-sm leading-relaxed text-slate-800 [&_h2]:mb-2 [&_h2]:mt-6 [&_h2]:text-lg [&_h2]:font-semibold [&_h2]:text-brand-olive [&_h3]:mb-1.5 [&_h3]:mt-4 [&_h3]:font-semibold [&_li]:ml-5 [&_li[data-list=bullet]]:list-disc [&_li[data-list=ordered]]:list-decimal [&_ol]:my-2 [&_p]:my-2 [&_table]:my-3 [&_table]:w-full [&_table]:border-collapse [&_td]:border [&_td]:border-slate-300 [&_td]:p-2 [&_td]:align-top [&_tr:first-child_td]:bg-brand-cream [&_ul]:my-2 [&_ul]:list-disc"

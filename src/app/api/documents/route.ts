@@ -27,10 +27,17 @@ export async function POST(request: NextRequest) {
   const content = typeof body.content === "string" ? body.content : "";
   const clientContactId = typeof body.clientContactId === "string" ? body.clientContactId : "";
   const mutantSignatoryId = typeof body.mutantSignatoryId === "string" ? body.mutantSignatoryId : "";
+  const isDate = (value: unknown): value is string => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
+  const contractStart = isDate(body.contractStart) ? body.contractStart : null;
+  const contractEnd = isDate(body.contractEnd) ? body.contractEnd : null;
+  const documentDate = isDate(body.documentDate) ? body.documentDate : null;
 
   if (!companyId || !projectId || !docType || htmlIsEmpty(content) || !clientContactId || !mutantSignatoryId) {
     return NextResponse.json({ error: "Fill in every field: type, project, content and both signatories." }, { status: 400 });
   }
+  if (docType !== "completion" && (!contractStart || !contractEnd)) return NextResponse.json({ error: "Add the contract start and end dates." }, { status: 400 });
+  if (docType !== "completion" && contractStart && contractEnd && contractEnd < contractStart) return NextResponse.json({ error: "The contract end date is before the start date." }, { status: 400 });
+  if (docType === "completion" && !documentDate) return NextResponse.json({ error: "Add the date of the agreement." }, { status: 400 });
 
   const [projectRes, contactRes, signatoryRes, meRes] = await Promise.all([
     supabaseAdmin.from("projects").select("id, company_id").eq("id", projectId).maybeSingle(),
@@ -62,6 +69,9 @@ export async function POST(request: NextRequest) {
       project_id: projectId,
       doc_type: docType,
       content,
+      contract_start: docType === "completion" ? null : contractStart,
+      contract_end: docType === "completion" ? null : contractEnd,
+      document_date: docType === "completion" ? documentDate : null,
       status: "new",
       client_contact_id: contact.id,
       client_signatory_name: [contact.first_name, contact.last_name].filter(Boolean).join(" ") || "Client",

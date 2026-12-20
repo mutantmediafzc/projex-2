@@ -44,3 +44,8 @@ alter table public.tasks drop constraint if exists tasks_source_check;
 alter table public.tasks add constraint tasks_source_check check (
   source = any (array['operations', 'admin', 'social_workflow', 'leave', 'document_request', 'seo_workflow', 'email_workflow', 'client_feedback', 'brand_briefing', 'document'])
 );
+
+-- Contract period (SOW, MOA) and the document date (Project Completion Agreement).
+alter table public.company_documents add column if not exists contract_start date;
+alter table public.company_documents add column if not exists contract_end date;
+alter table public.company_documents add column if not exists document_date date;

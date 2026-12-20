@@ -28,6 +28,12 @@ export default function CreateDocumentDrawer({ companyId, projects, contacts, on
   const [type, setType] = useState<DocType | null>(null);
   const [projectId, setProjectId] = useState(projects.length === 1 ? projects[0].id : "");
   const [content, setContent] = useState("");
+  const [contractStart, setContractStart] = useState("");
+  const [contractEnd, setContractEnd] = useState("");
+  const [documentDate, setDocumentDate] = useState(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  });
   const [editorKey, setEditorKey] = useState(0);
   const [contactId, setContactId] = useState(contacts.find((contact) => contact.is_primary)?.id ?? (contacts.length === 1 ? contacts[0].id : ""));
   const [admins, setAdmins] = useState<Admin[]>([]);
@@ -84,6 +90,8 @@ export default function CreateDocumentDrawer({ companyId, projects, contacts, on
     const missing = [
       !type && "document type",
       !projectId && "project",
+      type && type !== "completion" && (!contractStart || !contractEnd) && "contract start and end dates",
+      type === "completion" && !documentDate && "agreement date",
       !content && "content",
       !contactId && "client signatory",
       !signatoryId && "Mutant Media signatory",
@@ -105,6 +113,9 @@ export default function CreateDocumentDrawer({ companyId, projects, contacts, on
           projectId,
           docType: type,
           content,
+          contractStart: type !== "completion" ? contractStart : undefined,
+          contractEnd: type !== "completion" ? contractEnd : undefined,
+          documentDate: type === "completion" ? documentDate : undefined,
           clientContactId: contactId,
           mutantSignatoryId: signatoryId,
           mutantSignature: needsSignature ? newSignature : undefined,
@@ -197,6 +208,33 @@ export default function CreateDocumentDrawer({ companyId, projects, contacts, on
               </select>
               {projects.length === 0 && <span className="mt-1 block text-xs text-rose-700">This company has no projects yet. Create one first.</span>}
             </label>
+
+            {type && type !== "completion" && (
+              <div>
+                <span className={label}>
+                  Contract period <span className="text-rose-600">*</span>
+                </span>
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="block">
+                    <span className="mb-1 block text-xs text-slate-500">Start</span>
+                    <input type="date" value={contractStart} onChange={(event) => setContractStart(event.target.value)} className={field} />
+                  </label>
+                  <label className="block">
+                    <span className="mb-1 block text-xs text-slate-500">End</span>
+                    <input type="date" value={contractEnd} min={contractStart || undefined} onChange={(event) => setContractEnd(event.target.value)} className={field} />
+                  </label>
+                </div>
+              </div>
+            )}
+
+            {type === "completion" && (
+              <label className="block">
+                <span className={label}>
+                  Agreement date <span className="text-rose-600">*</span>
+                </span>
+                <input type="date" value={documentDate} onChange={(event) => setDocumentDate(event.target.value)} className={`${field} sm:w-64`} />
+              </label>
+            )}
 
             <div>
               <span className={label}>

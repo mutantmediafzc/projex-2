@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { Document, Page, Text, View, StyleSheet, PDFViewer, PDFDownloadLink, Image } from "@react-pdf/renderer";
-import { docReference, docTypeMeta, formatDocDate, type CompanyDocument } from "@/lib/documents";
+import { contractPeriod, docReference, docTypeMeta, documentDate, formatDocDate, type CompanyDocument } from "@/lib/documents";
 
 /** Same palette and header as the Mutant Media invoice PDF. */
 const C = {
@@ -176,8 +176,14 @@ export function DocumentPdf({ doc }: { doc: CompanyDocument }) {
             <Text style={s.strong}>Project: </Text>
             {doc.project?.name ?? "Not set"}
             <Text style={s.strong}>{"     "}Date: </Text>
-            {formatDocDate(doc.created_at)}
+            {formatDocDate(documentDate(doc))}
           </Text>
+          {contractPeriod(doc) ? (
+            <Text style={{ marginTop: 3 }}>
+              <Text style={s.strong}>Contract period: </Text>
+              {contractPeriod(doc)}
+            </Text>
+          ) : null}
         </View>
 
         {blocks(doc.content)}
@@ -191,7 +197,7 @@ export function DocumentPdf({ doc }: { doc: CompanyDocument }) {
             </View>
             <Text style={[s.value, s.strong]}>{doc.mutant_signatory_name}</Text>
             {doc.mutant_signatory_title ? <Text style={s.value}>{doc.mutant_signatory_title}</Text> : null}
-            <Text style={s.value}>Date: {formatDocDate(doc.created_at)}</Text>
+            <Text style={s.value}>Date: {formatDocDate(documentDate(doc))}</Text>
           </View>
           <View style={s.sigCol}>
             <Text style={s.label}>For {clientName}</Text>

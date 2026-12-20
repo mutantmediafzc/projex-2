@@ -147,11 +147,11 @@ function Timeline({ items }: { items: TimelineItem[] }) {
           <p className="text-sm font-semibold text-slate-900">{item.title}</p>
           {item.text &&
             (item.onOpen ? (
-              <button type="button" onClick={item.onOpen} className="block text-left text-sm text-slate-700 hover:text-brand-olive hover:underline">
+              <button type="button" onClick={item.onOpen} className="no-lift block text-left text-sm text-slate-700 hover:text-brand-olive hover:underline">
                 {item.text}
               </button>
             ) : item.href ? (
-              <Link href={item.href} className="block text-sm text-slate-700 hover:text-brand-olive hover:underline">
+              <Link href={item.href} className="no-lift block text-sm text-slate-700 hover:text-brand-olive hover:underline">
                 {item.text}
               </Link>
             ) : (
@@ -508,7 +508,7 @@ export default function CompanyDetailPage() {
     return (
       <div className="space-y-3 p-6">
         <p className="text-sm text-rose-700">{error ?? "Company not found."}</p>
-        <Link href="/companies" className="text-sm font-semibold text-brand-olive hover:underline">
+        <Link href="/companies" className="no-lift text-sm font-semibold text-brand-olive hover:underline">
           Back to Companies
         </Link>
       </div>
@@ -666,7 +666,7 @@ export default function CompanyDetailPage() {
             <section className={`${card} border-brand-olive/40`}>
               <div className="flex items-center justify-between gap-2">
                 <h2 className="font-semibold text-slate-900">Company summary</h2>
-                <button type="button" onClick={() => void generateSummary()} disabled={summaryBusy} className="text-xs font-semibold text-brand-olive hover:underline disabled:opacity-50">
+                <button type="button" onClick={() => void generateSummary()} disabled={summaryBusy} className="no-lift text-xs font-semibold text-brand-olive hover:underline disabled:opacity-50">
                   {summaryBusy ? "Writing..." : company.ai_summary ? "Refresh" : "Generate"}
                 </button>
               </div>
@@ -708,7 +708,7 @@ export default function CompanyDetailPage() {
                 <div>
                   <TextField label="Website" value={company.website} onSave={(value) => void save({ website: value })} placeholder="www.example.com" />
                   {site && (
-                    <a href={site} target="_blank" rel="noreferrer" className="mt-1 inline-block text-xs font-medium text-brand-olive hover:underline">
+                    <a href={site} target="_blank" rel="noreferrer" className="no-lift mt-1 inline-block text-xs font-medium text-brand-olive hover:underline">
                       Open website
                     </a>
                   )}
@@ -808,10 +808,10 @@ export default function CompanyDetailPage() {
                           {note.author_name ? ` · ${note.author_name}` : ""}
                         </p>
                         <div className="flex shrink-0 items-center gap-3 text-xs font-semibold">
-                          <button type="button" onClick={() => void togglePin(note)} className="text-brand-olive hover:underline">
+                          <button type="button" onClick={() => void togglePin(note)} className="no-lift text-brand-olive hover:underline">
                             {note.is_pinned ? "Unpin" : "Pin"}
                           </button>
-                          <button type="button" onClick={() => void deleteNote(note)} className="text-rose-600 hover:underline">
+                          <button type="button" onClick={() => void deleteNote(note)} className="no-lift text-rose-600 hover:underline">
                             Delete
                           </button>
                         </div>
@@ -822,7 +822,7 @@ export default function CompanyDetailPage() {
                 </ul>
               )}
               {notes.length > 0 && (
-                <button type="button" onClick={() => setAllNotes((value) => !value)} className="mt-3 text-sm font-semibold text-brand-olive hover:underline">
+                <button type="button" onClick={() => setAllNotes((value) => !value)} className="no-lift mt-3 text-sm font-semibold text-brand-olive hover:underline">
                   {allNotes ? "Show pinned notes" : "Show all notes"}
                 </button>
               )}
@@ -853,8 +853,8 @@ export default function CompanyDetailPage() {
                           aria-label={`Complete ${task.name}`}
                           className="h-5 w-5 shrink-0 rounded-full border-2 border-slate-300 hover:border-brand-olive"
                         />
-                        <button type="button" onClick={() => setSelectedTaskId(task.id)} className="min-w-0 flex-1 text-left">
-                          <span className="block truncate text-sm font-medium text-slate-900 hover:text-brand-olive">{task.name}</span>
+                        <button type="button" onClick={() => setSelectedTaskId(task.id)} className="no-lift group min-w-0 flex-1 text-left">
+                          <span className="no-lift block truncate text-sm font-medium text-slate-900 group-hover:text-brand-olive group-hover:underline">{task.name}</span>
                           <span className="block truncate text-xs text-slate-500">
                             <span className={due.late ? "font-semibold text-rose-600" : ""}>{due.text}</span>
                             {task.assigned_user_name ? ` · ${task.assigned_user_name}` : ""}
@@ -885,10 +885,10 @@ export default function CompanyDetailPage() {
                 <ul className="mt-3 divide-y divide-slate-100">
                   {documents.map((doc) => (
                     <li key={doc.id}>
-                      <button type="button" onClick={() => setViewDocId(doc.id)} className="flex w-full items-center gap-3 py-3 text-left hover:bg-brand-cream/40">
+                      <button type="button" onClick={() => setViewDocId(doc.id)} className="no-lift group flex w-full items-center gap-3 py-3 text-left">
                         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-olive-tint text-[10px] font-bold text-brand-brown">{docTypeMeta(doc.doc_type).short}</span>
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm font-medium text-slate-900">
+                          <span className="no-lift block truncate text-sm font-medium text-slate-900 group-hover:text-brand-olive group-hover:underline">
                             {docTypeMeta(doc.doc_type).title} <span className="font-normal text-slate-500">· {docReference(doc)}</span>
                           </span>
                           <span className="block truncate text-xs text-slate-500">
@@ -908,7 +908,7 @@ export default function CompanyDetailPage() {
               <h2 className="font-semibold text-slate-900">Recent history</h2>
               <Timeline items={timeline.slice(0, 8)} />
               {timeline.length > 8 && (
-                <button type="button" onClick={() => setView("history")} className="mt-4 text-sm font-semibold text-brand-olive hover:underline">
+                <button type="button" onClick={() => setView("history")} className="no-lift mt-4 text-sm font-semibold text-brand-olive hover:underline">
                   See full history
                 </button>
               )}
@@ -920,7 +920,7 @@ export default function CompanyDetailPage() {
             <section className={card}>
               <div className="flex items-center justify-between gap-2">
                 <h2 className="font-semibold text-slate-900">Projects ({projects.length})</h2>
-                <button type="button" onClick={() => setShowProjectModal(true)} className="text-xs font-semibold text-brand-olive hover:underline">
+                <button type="button" onClick={() => setShowProjectModal(true)} className="no-lift text-xs font-semibold text-brand-olive hover:underline">
                   + Add
                 </button>
               </div>
@@ -959,7 +959,7 @@ export default function CompanyDetailPage() {
             <section className={card}>
               <div className="flex items-center justify-between gap-2">
                 <h2 className="font-semibold text-slate-900">Contacts ({contacts.length})</h2>
-                <button type="button" onClick={() => setShowContactModal(true)} className="text-xs font-semibold text-brand-olive hover:underline">
+                <button type="button" onClick={() => setShowContactModal(true)} className="no-lift text-xs font-semibold text-brand-olive hover:underline">
                   + Add
                 </button>
               </div>
@@ -973,19 +973,19 @@ export default function CompanyDetailPage() {
                     return (
                       <li key={contact.id} className="space-y-0.5 py-3 text-sm first:pt-0 last:pb-0">
                         <div className="flex items-center gap-2">
-                          <button type="button" onClick={() => setEditContactId(contact.id)} title="Edit contact" className="text-left font-semibold text-slate-900 hover:text-brand-olive hover:underline">
+                          <button type="button" onClick={() => setEditContactId(contact.id)} title="Edit contact" className="no-lift text-left font-semibold text-slate-900 hover:text-brand-olive hover:underline">
                             {name}
                           </button>
                           {contact.is_primary && <span className="rounded-full bg-brand-olive-tint px-2 py-0.5 text-[10px] font-semibold text-brand-brown">Primary</span>}
                         </div>
                         {contact.job_title && <p className="text-xs font-medium text-slate-600">{contact.job_title}</p>}
                         {contact.email && (
-                          <a href={`mailto:${contact.email}`} className="block truncate text-slate-700 hover:text-brand-olive">
+                          <a href={`mailto:${contact.email}`} className="no-lift block truncate text-slate-700 hover:text-brand-olive">
                             {contact.email}
                           </a>
                         )}
                         {number && (
-                          <a href={`tel:${number.replace(/[^\d+]/g, "")}`} className="block text-slate-700 hover:text-brand-olive">
+                          <a href={`tel:${number.replace(/[^\d+]/g, "")}`} className="no-lift block text-slate-700 hover:text-brand-olive">
                             {number}
                           </a>
                         )}

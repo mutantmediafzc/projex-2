@@ -204,6 +204,15 @@ a[href]:active {
   box-shadow: 0 10px 24px rgba(43, 29, 22, 0.22);
 }
 
+/* Text rows and links in lists: no lift or zoom, just the underline and colour change. */
+button.no-lift:hover,
+button.no-lift:active,
+a[href].no-lift:hover,
+a[href].no-lift:active {
+  transform: none;
+  box-shadow: none;
+}
+
 .app-shell-header {
   backdrop-filter: blur(18px);
 }

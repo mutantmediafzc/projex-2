@@ -70,6 +70,7 @@ type Invoice = {
   issue_date: string;
   total: number;
   currency: string;
+  created_by: string | null;
   created_at: string;
 };
 
@@ -99,6 +100,13 @@ function formatDay(value: string | null) {
   return day == null ? "—" : new Date(day).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }
 
+/** "paid" -> "Paid", "partially_paid" -> "Partially paid". */
+function statusLabel(value: string | null) {
+  if (!value) return "";
+  const text = value.replace(/_/g, " ");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 function money(amount: number | null | undefined, currency = "AED") {
   return `${currency} ${Math.round(amount ?? 0).toLocaleString("en-GB")}`;
 }
@@ -123,7 +131,7 @@ function Initials({ name, className }: { name: string; className: string }) {
   return <span className={`flex shrink-0 items-center justify-center rounded-xl bg-brand-olive-tint font-bold text-brand-brown ${className}`}>{initials || "?"}</span>;
 }
 
-type TimelineItem = { id: string; at: string | null; title: string; text: string | null; meta: string; href?: string };
+type TimelineItem = { id: string; at: string | null; title: string; text: string | null; meta: string; href?: string; onOpen?: () => void };
 
 function Timeline({ items }: { items: TimelineItem[] }) {
   if (items.length === 0) return <p className="mt-3 text-sm text-slate-500">No activity yet.</p>;
@@ -134,8 +142,12 @@ function Timeline({ items }: { items: TimelineItem[] }) {
           <span className="absolute -left-[25px] top-1.5 h-2.5 w-2.5 rounded-full bg-slate-300" />
           <p className="text-sm font-semibold text-slate-900">{item.title}</p>
           {item.text &&
-            (item.href ? (
-              <Link href={item.href} className="line-clamp-3 text-sm text-slate-700 hover:text-brand-olive hover:underline">
+            (item.onOpen ? (
+              <button type="button" onClick={item.onOpen} className="block text-left text-sm text-slate-700 hover:text-brand-olive hover:underline">
+                {item.text}
+              </button>
+            ) : item.href ? (
+              <Link href={item.href} className="block text-sm text-slate-700 hover:text-brand-olive hover:underline">
                 {item.text}
               </Link>
             ) : (
@@ -302,7 +314,7 @@ export default function CompanyDetailPage() {
     let active = true;
     supabaseClient
       .from("invoices")
-      .select("id, project_id, invoice_number, invoice_type, status, issue_date, total, currency, created_at")
+      .select("id, project_id, invoice_number, invoice_type, status, issue_date, total, currency, created_by, created_at")
       .in("project_id", projectKey.split(","))
       .eq("invoice_type", "invoice")
       .order("issue_date", { ascending: false })
@@ -396,6 +408,7 @@ export default function CompanyDetailPage() {
   }
 
   const projectName = useMemo(() => new Map(projects.map((project) => [project.id, project.name])), [projects]);
+  const userName = useMemo(() => new Map(users.map((user) => [user.id, user.name])), [users]);
   const openTasks = tasks.filter((task) => task.status !== "completed");
   const pinnedNotes = [...notes].sort((a, b) => Number(b.is_pinned) - Number(a.is_pinned));
   const shownNotes = allNotes ? pinnedNotes : pinnedNotes.filter((note) => note.is_pinned).slice(0, 3);
@@ -440,18 +453,19 @@ export default function CompanyDetailPage() {
         title: task.status === "completed" ? "Task completed" : "Task created",
         text: task.name,
         meta: [task.assigned_user_name, task.project_id ? projectName.get(task.project_id) : null].filter(Boolean).join(" · "),
+        onOpen: () => setSelectedTaskId(task.id),
       })),
       ...(isAdmin ? invoices : []).map((invoice) => ({
         id: `invoice-${invoice.id}`,
         at: invoice.created_at,
         title: invoice.invoice_type === "quote" ? "Quotation created" : "Invoice created",
         text: `${invoice.invoice_number} · ${money(invoice.total, invoice.currency)}`,
-        meta: invoice.status,
+        meta: [invoice.created_by ? userName.get(invoice.created_by) : null, statusLabel(invoice.status)].filter(Boolean).join(" · "),
         href: invoice.project_id ? `/projects/${invoice.project_id}?mode=admin` : undefined,
       })),
     ];
     return items.filter((item) => item.at).sort((a, b) => (dayKey(b.at) ?? 0) - (dayKey(a.at) ?? 0) || String(b.at).localeCompare(String(a.at)));
-  }, [company, contacts, projects, notes, tasks, invoices, projectName, isAdmin]);
+  }, [company, contacts, projects, notes, tasks, invoices, projectName, isAdmin, userName]);
 
   if (loading) {
     return <div className="p-6 text-sm text-slate-500">Loading company...</div>;
@@ -926,7 +940,7 @@ export default function CompanyDetailPage() {
                         <span className="min-w-0">
                           <span className="block truncate font-medium text-slate-900">{invoice.invoice_number}</span>
                           <span className="block text-xs text-slate-500">
-                            {formatDay(invoice.issue_date)} · <span className="capitalize">{invoice.status}</span>
+                            {formatDay(invoice.issue_date)} · {statusLabel(invoice.status)}
                           </span>
                         </span>
                         <span className="shrink-0 font-medium text-slate-800">{money(invoice.total, invoice.currency)}</span>

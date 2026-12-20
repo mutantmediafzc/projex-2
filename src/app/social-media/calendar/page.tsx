@@ -892,7 +892,7 @@ export default function ContentCalendar2026() {
                               onMouseEnter={() => setHoveredPost(post.id)}
                               onMouseLeave={() => setHoveredPost(null)}
                               className={`group cursor-pointer active:cursor-grabbing rounded-lg overflow-hidden border transition-all ${
-                                isHovered ? "scale-105 shadow-lg z-10 relative" : ""
+                                isHovered ? "shadow-lg z-10 relative" : ""
                               } ${overdue ? OVERDUE_CARD : `${style.border} ${style.bg}`}`}
                               style={{
                                 borderLeftWidth: "3px",

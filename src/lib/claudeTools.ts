@@ -26,12 +26,12 @@ const MAX_ROWS = 50;
 export async function resolveAccess(user: User): Promise<CreamAccess> {
   const meta = (user.user_metadata || {}) as Record<string, unknown>;
   const metaRole = typeof meta.role === "string" ? meta.role.toLowerCase() : "";
-  let isAdmin = metaRole === "admin" || metaRole === "expense";
+  let isAdmin = metaRole === "admin" || metaRole === "super_admin" || metaRole === "expense";
   let hasExpenseAccess = meta.expense_access === true || metaRole === "expense";
 
   const { data: row } = await supabaseAdmin.from("users").select("role, full_name").eq("id", user.id).maybeSingle();
   const dbRole = typeof row?.role === "string" ? row.role.toLowerCase() : "";
-  if (!isAdmin && (dbRole === "admin" || dbRole === "expense")) isAdmin = true;
+  if (!isAdmin && (dbRole === "admin" || dbRole === "super_admin" || dbRole === "expense")) isAdmin = true;
   if (dbRole === "expense") hasExpenseAccess = true;
 
   return {

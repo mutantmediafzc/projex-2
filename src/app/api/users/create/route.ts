@@ -40,6 +40,7 @@ export async function POST(request: Request) {
       full_name: fullName || null,
       email,
       designation,
+      job_title: designation || null,
     });
 
     if (insertError) {

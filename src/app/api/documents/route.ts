@@ -53,7 +53,7 @@ export async function POST(request: NextRequest) {
   const ordered = projectIds.map((id) => chosen.find((project) => project.id === id)!);
   if (!contactRes.data || contactRes.data.company_id !== companyId) return NextResponse.json({ error: "Choose a client signatory from this company's people." }, { status: 400 });
   const signatory = signatoryRes.data;
-  if (!signatory || signatory.role !== "admin" || signatory.is_active === false) return NextResponse.json({ error: "Choose an active admin as the Mutant Media signatory." }, { status: 400 });
+  if (!signatory || !["admin", "super_admin"].includes(signatory.role) || signatory.is_active === false) return NextResponse.json({ error: "Choose an active admin as the Mutant Media signatory." }, { status: 400 });
 
   // First time: save the signature to the signatory's profile so it is reused next time.
   let signature = signatory.signature as string | null;

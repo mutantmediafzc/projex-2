@@ -197,30 +197,21 @@ export default function NewUserModal({ onClose }: Props) {
               >
                 <option value="staff">Staff</option>
                 <option value="admin">Admin</option>
+                <option value="super_admin">Super Admin</option>
               </select>
             </div>
             <div className="space-y-1.5">
               <label htmlFor="designation" className="block text-[11px] font-semibold text-slate-700 uppercase tracking-wide">
-                Designation *
+                Job Title *
               </label>
-              <select
+              <input
                 id="designation"
                 name="designation"
+                type="text"
                 required
-                className="block w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-black shadow-sm transition-all focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-500/20"
-              >
-                <option value="">Select designation...</option>
-                <option value="Account Manager">Account Manager</option>
-                <option value="Creative Team Lead">Creative Team Lead</option>
-                <option value="Creative">Creative</option>
-                <option value="Social Media Specialist">Social Media Specialist</option>
-                <option value="Performance Marketer">Performance Marketer</option>
-                <option value="Project Manager">Project Manager</option>
-                <option value="Developer">Developer</option>
-                <option value="Designer">Designer</option>
-                <option value="Content Writer">Content Writer</option>
-                <option value="Other">Other</option>
-              </select>
+                placeholder="e.g. Social Media Specialist"
+                className="block w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-black placeholder:text-slate-400 shadow-sm transition-all focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-500/20"
+              />
             </div>
           </div>
 

@@ -9,6 +9,8 @@ interface UseUserRoleResult {
   role: UserRole;
   hasExpenseAccess: boolean;
   hasHrAccess: boolean;
+  /** Super Admins get everything an Admin gets; role reads "admin" for them. */
+  isSuperAdmin: boolean;
   userId: string | null;
   loading: boolean;
 }
@@ -17,6 +19,7 @@ export function useUserRole(): UseUserRoleResult {
   const [role, setRole] = useState<UserRole>(null);
   const [hasExpenseAccess, setHasExpenseAccess] = useState(false);
   const [hasHrAccess, setHasHrAccess] = useState(false);
+  const [isSuperAdmin, setIsSuperAdmin] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -40,7 +43,9 @@ export function useUserRole(): UseUserRoleResult {
 
         // Check user metadata for role
         const meta = (user.user_metadata || {}) as Record<string, unknown>;
-        const metaRole = (meta["role"] as string)?.toLowerCase();
+        const rawMetaRole = (meta["role"] as string)?.toLowerCase();
+        if (rawMetaRole === "super_admin") setIsSuperAdmin(true);
+        const metaRole = rawMetaRole === "super_admin" ? "admin" : rawMetaRole;
         const expenseAccess = meta["expense_access"] === true || metaRole === "expense";
         const hrAccess = user.app_metadata?.["hr_access"] === true || metaRole === "hr";
         setHasExpenseAccess(expenseAccess);
@@ -58,7 +63,9 @@ export function useUserRole(): UseUserRoleResult {
             .eq("id", user.id)
             .single();
 
-          const dbRole = (dbUser?.role as string)?.toLowerCase();
+          const rawDbRole = (dbUser?.role as string)?.toLowerCase();
+          if (rawDbRole === "super_admin") setIsSuperAdmin(true);
+          const dbRole = rawDbRole === "super_admin" ? "admin" : rawDbRole;
           if (dbUser?.hr_access === true) setHasHrAccess(true);
           if (dbRole === "admin" || dbRole === "hr" || dbRole === "expense") {
             setRole(dbRole === "expense" ? "admin" : dbRole as UserRole);
@@ -85,5 +92,5 @@ export function useUserRole(): UseUserRoleResult {
     };
   }, []);
 
-  return { role, hasExpenseAccess, hasHrAccess, userId, loading };
+  return { role, hasExpenseAccess, hasHrAccess, isSuperAdmin, userId, loading };
 }

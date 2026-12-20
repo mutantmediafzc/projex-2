@@ -42,10 +42,10 @@ export async function requireActivityAdmin(request: NextRequest): Promise<AuthRe
   const auth = await requireUser(request);
   if (auth.error) return auth;
   const metaRole = String(auth.user.user_metadata?.role ?? "").toLowerCase();
-  if (metaRole === "admin" || metaRole === "expense") return auth;
+  if (metaRole === "admin" || metaRole === "super_admin" || metaRole === "expense") return auth;
   const { data } = await supabaseAdmin.from("users").select("role").eq("id", auth.user.id).maybeSingle();
   const dbRole = String(data?.role ?? "").toLowerCase();
-  if (dbRole === "admin" || dbRole === "expense") return auth;
+  if (dbRole === "admin" || dbRole === "super_admin" || dbRole === "expense") return auth;
   return { error: json({ error: "You do not have access to the Activity Monitor" }, 403) };
 }
 

@@ -59,7 +59,7 @@ export default function CreateDocumentDrawer({ companyId, projects, contacts, on
   useEffect(() => {
     let alive = true;
     void Promise.all([
-      supabaseClient.from("users").select("id, full_name, email, signature").eq("role", "admin").or("is_active.is.null,is_active.eq.true").order("full_name"),
+      supabaseClient.from("users").select("id, full_name, email, signature").in("role", ["admin", "super_admin"]).or("is_active.is.null,is_active.eq.true").order("full_name"),
       supabaseClient.auth.getUser(),
     ]).then(([{ data }, { data: auth }]) => {
       if (!alive) return;

@@ -1,5 +1,6 @@
 "use client";
 
+import ContactDrawer from "@/components/ContactDrawer";
 import CreateTaskDrawer from "@/components/CreateTaskDrawer";
 import { formatTaskDateTime } from "@/lib/taskDates";
 import {
@@ -281,6 +282,7 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
   const [newCreateTask, setNewCreateTask] = useState(false);
   const boardHeaderRef = useRef<HTMLDivElement>(null);
   const boardBodyRef = useRef<HTMLDivElement>(null);
+  const [editContactId, setEditContactId] = useState<string | null>(null);
   const [taskFormOpen, setTaskFormOpen] = useState(
     () => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("task") === "new",
   );
@@ -1368,6 +1370,18 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
           taskFormOpen={taskFormOpen}
           onToggleTaskForm={toggleTaskForm}
           taskForm={null}
+          onEditContact={setEditContactId}
+        />
+      )}
+
+      {editContactId && (
+        <ContactDrawer
+          contactId={editContactId}
+          onClose={() => setEditContactId(null)}
+          onSaved={() => {
+            setEditContactId(null);
+            void loadLeads();
+          }}
         />
       )}
 
@@ -1465,6 +1479,7 @@ type DealDetailViewProps = {
   taskFormOpen: boolean;
   onToggleTaskForm: () => void;
   taskForm: React.ReactNode;
+  onEditContact: (contactId: string) => void;
 };
 
 function DealDetailView({
@@ -1487,6 +1502,7 @@ function DealDetailView({
   taskFormOpen,
   onToggleTaskForm,
   taskForm,
+  onEditContact,
 }: DealDetailViewProps) {
   if (loading) {
     return <div className="py-20 text-center text-sm text-slate-500">Loading deal…</div>;
@@ -1829,7 +1845,14 @@ function DealDetailView({
               <h2 className="font-semibold text-slate-900">Contact</h2>
               {contact.name || contact.email || contact.phone ? (
                 <div className="mt-3 space-y-1 text-sm">
-                  {contact.name && <p className="font-medium text-slate-900">{contact.name}</p>}
+                  {contact.name &&
+                    (deal.contact_id ? (
+                      <button type="button" onClick={() => onEditContact(deal.contact_id!)} title="Edit contact" className="block text-left font-medium text-slate-900 hover:text-brand-olive hover:underline">
+                        {contact.name}
+                      </button>
+                    ) : (
+                      <p className="font-medium text-slate-900">{contact.name}</p>
+                    ))}
                   {contact.email && (
                     <a href={`mailto:${contact.email}`} className="block truncate text-slate-600 hover:text-brand-olive hover:underline">
                       {contact.email}

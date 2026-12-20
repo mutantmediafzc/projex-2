@@ -1,5 +1,7 @@
 "use client";
 
+import SearchSelect from "@/components/SearchSelect";
+import { INDUSTRIES } from "@/lib/industries";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -11,7 +13,8 @@ import { projectTypeList, projectTypeMeta } from "@/lib/projectTypes";
 import TaskPanel from "@/components/TaskPanel";
 import CreateTaskDrawer from "@/components/CreateTaskDrawer";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
-import { AddContactModal, LogoUploadCard, type Contact, type Project as FormProject } from "./CompanyForms";
+import { LogoUploadCard, type Contact, type Project as FormProject } from "./CompanyForms";
+import ContactDrawer from "@/components/ContactDrawer";
 import NewProjectDrawer from "@/components/NewProjectDrawer";
 
 type Company = {
@@ -74,7 +77,6 @@ type View = "overview" | "history";
 
 const COMPANY_SELECT =
   "id, name, legal_name, website, email, phone, industry, size, street_address, postal_code, trn, town, country, social_facebook, social_instagram, social_twitter, social_linkedin, social_youtube, social_tiktok, logo_url, created_by, created_at, updated_at, ai_summary, ai_summary_at";
-const INDUSTRIES = ["Healthcare", "Finance", "Technology", "Hospitality", "Retail", "Education", "Manufacturing", "Real Estate"];
 const SIZES = ["1-10", "11-50", "51-200", "201-500", "500+"];
 const DAY_MS = 86_400_000;
 const card = "rounded-2xl border border-slate-200 bg-white p-5";
@@ -217,6 +219,7 @@ export default function CompanyDetailPage() {
   const [taskOpen, setTaskOpen] = useState(false);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [showContactModal, setShowContactModal] = useState(false);
+  const [editContactId, setEditContactId] = useState<string | null>(null);
   const [showProjectModal, setShowProjectModal] = useState(false);
   const [summaryBusy, setSummaryBusy] = useState(false);
   const [summaryError, setSummaryError] = useState<string | null>(null);
@@ -301,6 +304,7 @@ export default function CompanyDetailPage() {
       .from("invoices")
       .select("id, project_id, invoice_number, invoice_type, status, issue_date, total, currency, created_at")
       .in("project_id", projectKey.split(","))
+      .eq("invoice_type", "invoice")
       .order("issue_date", { ascending: false })
       .then(({ data }) => {
         if (active) setInvoices((data ?? []) as Invoice[]);
@@ -421,7 +425,6 @@ export default function CompanyDetailPage() {
         title: "Contact added",
         text: [fullName(contact.first_name, contact.last_name), contact.job_title].filter(Boolean).join(", "),
         meta: "",
-        href: `/contacts?edit=${contact.id}`,
       })),
       ...projects.map((project) => ({
         id: `project-${project.id}`,
@@ -649,7 +652,12 @@ export default function CompanyDetailPage() {
               <div className="mt-4 space-y-4 text-sm">
                 <TextField label="Company name" value={company.name} onSave={(value) => value && void save({ name: value })} />
                 <TextField label="Legal name" value={company.legal_name} onSave={(value) => void save({ legal_name: value })} />
-                <SelectField label="Industry" value={company.industry} options={INDUSTRIES} onSave={(value) => void save({ industry: value })} />
+                <div>
+                  <span className="text-xs text-slate-500">Industry</span>
+                  <div className="mt-1">
+                    <SearchSelect value={company.industry} options={INDUSTRIES} onChange={(value) => void save({ industry: value })} placeholder="Search industries" ariaLabel="Industry" className={`${fieldClass.replace("mt-1 ", "")} pr-8`} />
+                  </div>
+                </div>
                 <SelectField label="Size" value={company.size} options={SIZES} onSave={(value) => void save({ size: value })} />
                 <div>
                   <TextField label="Website" value={company.website} onSave={(value) => void save({ website: value })} placeholder="www.example.com" />
@@ -879,9 +887,9 @@ export default function CompanyDetailPage() {
                     return (
                       <li key={contact.id} className="space-y-0.5 py-3 text-sm first:pt-0 last:pb-0">
                         <div className="flex items-center gap-2">
-                          <Link href={`/contacts?edit=${contact.id}`} title="Open to edit" className="font-semibold text-slate-900 hover:text-brand-olive hover:underline">
+                          <button type="button" onClick={() => setEditContactId(contact.id)} title="Edit contact" className="text-left font-semibold text-slate-900 hover:text-brand-olive hover:underline">
                             {name}
-                          </Link>
+                          </button>
                           {contact.is_primary && <span className="rounded-full bg-brand-olive-tint px-2 py-0.5 text-[10px] font-semibold text-brand-brown">Primary</span>}
                         </div>
                         {contact.job_title && <p className="text-xs font-medium text-slate-600">{contact.job_title}</p>}
@@ -911,7 +919,7 @@ export default function CompanyDetailPage() {
                 </p>
               )}
               {invoices.length === 0 ? (
-                <p className="mt-3 text-sm text-slate-500">No quotations or invoices yet.</p>
+                <p className="mt-3 text-sm text-slate-500">No invoices yet.</p>
               ) : (
                 <ul className="mt-3 divide-y divide-slate-100">
                   {invoices.slice(0, 8).map((invoice) => {
@@ -920,7 +928,7 @@ export default function CompanyDetailPage() {
                         <span className="min-w-0">
                           <span className="block truncate font-medium text-slate-900">{invoice.invoice_number}</span>
                           <span className="block text-xs text-slate-500">
-                            {invoice.invoice_type === "quote" ? "Quotation" : "Invoice"} · {formatDay(invoice.issue_date)} · <span className="capitalize">{invoice.status}</span>
+                            {formatDay(invoice.issue_date)} · <span className="capitalize">{invoice.status}</span>
                           </span>
                         </span>
                         <span className="shrink-0 font-medium text-slate-800">{money(invoice.total, invoice.currency)}</span>
@@ -946,13 +954,22 @@ export default function CompanyDetailPage() {
         </div>
       )}
 
-      {showContactModal && (
-        <AddContactModal
+      {(showContactModal || editContactId) && (
+        <ContactDrawer
+          contactId={editContactId}
           companyId={company.id}
-          onClose={() => setShowContactModal(false)}
-          onCreated={(contact) => {
-            setContacts((current) => (contact.is_primary ? [contact, ...current] : [...current, contact]));
+          onClose={() => {
             setShowContactModal(false);
+            setEditContactId(null);
+          }}
+          onSaved={(saved) => {
+            setContacts((current) => {
+              const others = current.filter((item) => item.id !== saved.id);
+              if (saved.company_id !== company.id) return others;
+              return saved.is_primary ? [saved as Contact, ...others] : [...others, saved as Contact].sort((a, b) => Number(b.is_primary) - Number(a.is_primary));
+            });
+            setShowContactModal(false);
+            setEditContactId(null);
           }}
         />
       )}

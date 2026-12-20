@@ -16,7 +16,7 @@ export const TASK_TYPE_LABELS: Record<string, string> = {
   linkedin: "LinkedIn",
 };
 
-const TIMES = Array.from({ length: 48 }, (_, index) => {
+export const TIMES = Array.from({ length: 48 }, (_, index) => {
   const hours = Math.floor(index / 2);
   const minutes = index % 2 ? "30" : "00";
   const value = `${String(hours).padStart(2, "0")}:${minutes}`;
@@ -29,7 +29,7 @@ function todayKey() {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 }
 
-function Toggle({ on, onChange, label }: { on: boolean; onChange: (value: boolean) => void; label: string }) {
+export function Toggle({ on, onChange, label }: { on: boolean; onChange: (value: boolean) => void; label: string }) {
   return (
     <button type="button" role="switch" aria-checked={on} onClick={() => onChange(!on)} className="flex items-center gap-3 text-sm text-slate-800">
       <span className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${on ? "bg-brand-olive" : "bg-slate-300"}`}>

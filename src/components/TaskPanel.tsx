@@ -1,5 +1,6 @@
 "use client";
 
+import { TIMES, Toggle } from "@/components/CreateTaskDrawer";
 import { calendarDate, isDateOnly } from "@/lib/taskDates";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
@@ -33,6 +34,7 @@ type Task = {
   assigned_user_name: string | null;
   project_id: string | null;
   lead_submission_id: string | null;
+  reminder_enabled: boolean | null;
   project: { id: string; name: string } | null;
 };
 
@@ -71,6 +73,7 @@ const FIELD_LABELS: Record<string, string> = {
   description: "notes",
   content: "notes",
   type: "type",
+  reminder: "reminder",
   status: "status",
   priority: "priority",
   due_date: "due date",
@@ -113,17 +116,9 @@ function describeHistory(entry: HistoryEntry) {
   return `Changed ${field} from ${show(entry.old_value)} to ${show(entry.new_value)}`;
 }
 
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="grid grid-cols-[8.5rem_1fr] items-center gap-3 py-1.5">
-      <span className="text-sm text-slate-500">{label}</span>
-      <div className="min-w-0">{children}</div>
-    </div>
-  );
-}
 
-const FIELD_CLASS =
-  "h-9 w-full rounded-lg border border-transparent bg-transparent px-2 text-sm text-slate-900 hover:border-slate-300 focus:border-brand-olive focus:bg-white focus:outline-none";
+const LABEL = "mb-1.5 block text-sm font-semibold text-slate-900";
+const INPUT = "h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-brand-olive focus:outline-none";
 
 type Props = {
   taskId: string;
@@ -163,7 +158,7 @@ export default function TaskPanel({ taskId, onClose, onStatusChange, onSave, dea
         supabaseClient
           .from("tasks")
           .select(
-            "id, name, content, status, priority, type, source, activity_date, created_at, updated_at, created_by_name, updated_by_name, assigned_user_id, assigned_user_name, project_id, lead_submission_id, project:projects(id, name)",
+            "id, name, content, status, priority, type, source, activity_date, created_at, updated_at, created_by_name, updated_by_name, assigned_user_id, assigned_user_name, project_id, lead_submission_id, reminder_enabled, project:projects(id, name)",
           )
           .eq("id", taskId)
           .single(),
@@ -387,45 +382,26 @@ export default function TaskPanel({ taskId, onClose, onStatusChange, onSave, dea
 
   return createPortal(
     <div className="fixed inset-0 z-[99999] flex justify-end bg-black/30" onClick={(event) => event.target === event.currentTarget && onClose()}>
-      <div className="flex h-full w-full max-w-xl flex-col bg-white shadow-2xl" role="dialog" aria-label="Task">
+      <div className="flex h-full w-full max-w-lg flex-col bg-white shadow-2xl sm:rounded-l-2xl" role="dialog" aria-label="Task">
         {/* Header */}
-        <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-6 py-3">
-          <div className="flex min-w-0 items-center gap-2 text-sm text-slate-500">
-            <span className="font-medium text-slate-900">Task</span>
+        <div className="flex items-start justify-between gap-3 bg-brand-olive-tint px-6 py-5 sm:rounded-tl-2xl">
+          <div className="min-w-0">
+            <h2 className="text-xl font-semibold text-slate-900">Task</h2>
             {linked && (
-              <>
-                <span className="text-slate-300">/</span>
-                <span>{linked.kind}</span>
-                <Link href={linked.href} className="max-w-[16rem] truncate font-medium text-brand-olive hover:underline">
+              <p className="mt-0.5 truncate text-sm text-slate-600">
+                {linked.kind}{" "}
+                <Link href={linked.href} className="font-medium text-brand-olive hover:underline">
                   {linked.label}
                 </Link>
-              </>
+              </p>
             )}
           </div>
           <div className="flex items-center gap-2">
-            {savedHint && <span className="text-xs font-medium text-emerald-600">{savedHint}</span>}
-            {task && (
-              <button
-                type="button"
-                onClick={() => void changeStatus(done ? "not_started" : "completed")}
-                className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold ${
-                  done ? "border border-slate-300 bg-white text-slate-900 hover:bg-slate-50" : "bg-brand-brown text-white hover:opacity-90"
-                }`}
-              >
-                {done ? (
-                  "Reopen"
-                ) : (
-                  <>
-                    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden>
-                      <path d="m5 12 5 5L20 7" />
-                    </svg>
-                    Mark as done
-                  </>
-                )}
-              </button>
-            )}
-            <button type="button" onClick={onClose} className="rounded-lg p-2 text-xl leading-none text-slate-500 hover:bg-slate-100" aria-label="Close">
-              ×
+            {savedHint && <span className="text-xs font-medium text-emerald-700">{savedHint}</span>}
+            <button type="button" onClick={onClose} aria-label="Close" className="rounded-lg p-1.5 text-slate-600 hover:bg-white/60">
+              <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+                <path d="M18 6 6 18M6 6l12 12" />
+              </svg>
             </button>
           </div>
         </div>
@@ -440,38 +416,125 @@ export default function TaskPanel({ taskId, onClose, onStatusChange, onSave, dea
           ) : loadError || !task ? (
             <p className="px-6 py-10 text-center text-sm text-slate-500">{loadError || "Task not found."}</p>
           ) : (
-            <div className="space-y-6 px-6 py-5">
-              {/* Title */}
-              <div className="flex items-start gap-3">
-                <button
-                  type="button"
-                  onClick={() => void changeStatus(done ? "not_started" : "completed")}
-                  aria-label={done ? "Mark as to do" : "Mark as done"}
-                  className={`mt-1.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 ${
-                    done ? "border-brand-olive bg-brand-olive text-white" : "border-slate-300 text-transparent hover:border-brand-olive hover:text-brand-olive"
-                  }`}
+            <div className="space-y-5 px-6 py-6">
+              {/* Fields, laid out like "Create a task" */}
+              <label className="block">
+                <span className={LABEL}>Task type</span>
+                <select
+                  value={task.type ?? "todo"}
+                  onChange={(event) => void saveFields({ type: event.target.value }, [{ field: "type", oldValue: task.type, newValue: event.target.value }])}
+                  className={INPUT}
                 >
-                  <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden>
-                    <path d="m5 12 5 5L20 7" />
-                  </svg>
-                </button>
-                <textarea
+                  {TYPE_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="block">
+                <span className={LABEL}>Name</span>
+                <input
                   value={nameDraft}
                   onChange={(event) => setNameDraft(event.target.value)}
                   onBlur={() => void saveName()}
                   onKeyDown={(event) => {
-                    if (event.key === "Enter") {
-                      event.preventDefault();
-                      event.currentTarget.blur();
-                    }
+                    if (event.key === "Enter") event.currentTarget.blur();
                   }}
-                  rows={1}
-                  aria-label="Task name"
-                  className={`field-sizing-content w-full resize-none rounded-lg border border-transparent px-2 py-1 text-xl font-semibold hover:border-slate-200 focus:border-brand-olive focus:outline-none ${
-                    done ? "text-slate-400 line-through" : "text-slate-900"
-                  }`}
+                  className={`${INPUT} ${done ? "text-slate-400 line-through" : ""}`}
+                />
+              </label>
+
+              <div className="grid grid-cols-2 gap-3">
+                <label className="block">
+                  <span className={LABEL}>Due date</span>
+                  <input type="date" value={due.date} onChange={(event) => void saveDue(event.target.value, due.time)} className={INPUT} />
+                </label>
+                <label className="block">
+                  <span className={LABEL}>Time</span>
+                  <select value={due.time} disabled={!due.date} onChange={(event) => void saveDue(due.date, event.target.value)} className={`${INPUT} disabled:opacity-50`}>
+                    <option value="">No time</option>
+                    {due.time && !TIMES.some((option) => option.value === due.time) && <option value={due.time}>{due.time}</option>}
+                    {TIMES.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+
+              <label className="block">
+                <span className={LABEL}>Assign to</span>
+                <select value={task.assigned_user_id ?? ""} onChange={(event) => void saveAssignee(event.target.value)} className={INPUT}>
+                  <option value="">Unassigned</option>
+                  {task.assigned_user_id && !users.some((user) => user.id === task.assigned_user_id) && (
+                    <option value={task.assigned_user_id}>{task.assigned_user_name || "Former user"} (inactive)</option>
+                  )}
+                  {users.map((user) => (
+                    <option key={user.id} value={user.id}>
+                      {user.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="block">
+                <span className={LABEL}>Status</span>
+                <select value={task.status} onChange={(event) => void changeStatus(event.target.value as TaskStatus)} className={INPUT}>
+                  {STATUS_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <div>
+                <span className={LABEL}>Linked to</span>
+                {linked ? (
+                  <Link href={linked.href} className="block truncate text-sm font-medium text-brand-olive hover:underline">
+                    {linked.kind}: {linked.label}
+                  </Link>
+                ) : (
+                  <span className="text-sm text-slate-500">Personal task</span>
+                )}
+              </div>
+
+              <div>
+                <span className={LABEL}>Set reminder</span>
+                <Toggle
+                  on={Boolean(task.reminder_enabled)}
+                  onChange={(value) =>
+                    void saveFields({ reminder_enabled: value }, [{ field: "reminder", oldValue: task.reminder_enabled ? "on" : "off", newValue: value ? "on" : "off" }])
+                  }
+                  label={task.reminder_enabled ? "Remind the assignee before it's due" : "No reminder"}
                 />
               </div>
+
+              <div>
+                <span className={LABEL}>Task priority</span>
+                <Toggle
+                  on={task.priority === "high"}
+                  onChange={(value) =>
+                    void saveFields({ priority: value ? "high" : "medium" }, [{ field: "priority", oldValue: task.priority, newValue: value ? "high" : "medium" }])
+                  }
+                  label="Set task to high priority"
+                />
+              </div>
+
+              <label className="block">
+                <span className={LABEL}>Notes</span>
+                <textarea
+                  value={notesDraft}
+                  onChange={(event) => setNotesDraft(event.target.value)}
+                  onBlur={() => void saveNotes()}
+                  rows={5}
+                  placeholder="Take notes here..."
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-brand-olive focus:outline-none"
+                />
+              </label>
 
               {followUpOpen && (
                 <FollowUpTaskForm
@@ -497,104 +560,6 @@ export default function TaskPanel({ taskId, onClose, onStatusChange, onSave, dea
               {followUpCreated && !followUpOpen && (
                 <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">Follow-up task created. It&apos;s in To Do.</p>
               )}
-
-              {/* Details */}
-              <section>
-                <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-900">Details</h3>
-                <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 px-4 py-1">
-                  <Row label="Status">
-                    <select value={task.status} onChange={(event) => void changeStatus(event.target.value as TaskStatus)} className={FIELD_CLASS}>
-                      {STATUS_OPTIONS.map((option) => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </select>
-                  </Row>
-                  <Row label="Due">
-                    <div className="grid grid-cols-[1fr_8rem] gap-1">
-                      <input
-                        type="date"
-                        value={due.date}
-                        onChange={(event) => void saveDue(event.target.value, due.time)}
-                        className={FIELD_CLASS}
-                        aria-label="Due date"
-                      />
-                      <input
-                        type="time"
-                        value={due.time}
-                        disabled={!due.date}
-                        onChange={(event) => void saveDue(due.date, event.target.value)}
-                        className={`${FIELD_CLASS} disabled:opacity-40`}
-                        aria-label="Due time"
-                      />
-                    </div>
-                  </Row>
-                  <Row label="Priority">
-                    <select
-                      value={task.priority ?? "medium"}
-                      onChange={(event) =>
-                        void saveFields({ priority: event.target.value as TaskPriority }, [
-                          { field: "priority", oldValue: task.priority, newValue: event.target.value },
-                        ])
-                      }
-                      className={FIELD_CLASS}
-                    >
-                      <option value="high">High</option>
-                      <option value="medium">Medium</option>
-                      <option value="low">Low</option>
-                    </select>
-                  </Row>
-                  <Row label="Assigned to">
-                    <select value={task.assigned_user_id ?? ""} onChange={(event) => void saveAssignee(event.target.value)} className={FIELD_CLASS}>
-                      <option value="">Unassigned</option>
-                      {task.assigned_user_id && !users.some((user) => user.id === task.assigned_user_id) && (
-                        <option value={task.assigned_user_id}>{task.assigned_user_name || "Former user"} (inactive)</option>
-                      )}
-                      {users.map((user) => (
-                        <option key={user.id} value={user.id}>
-                          {user.name}
-                        </option>
-                      ))}
-                    </select>
-                  </Row>
-                  <Row label="Type">
-                    <select
-                      value={task.type ?? "todo"}
-                      onChange={(event) => void saveFields({ type: event.target.value }, [{ field: "type", oldValue: task.type, newValue: event.target.value }])}
-                      className={FIELD_CLASS}
-                    >
-                      {TYPE_OPTIONS.map((option) => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </select>
-                  </Row>
-                  <Row label="Linked to">
-                    {linked ? (
-                      <Link href={linked.href} className="block truncate px-2 text-sm font-medium text-brand-olive hover:underline">
-                        {linked.kind}: {linked.label}
-                      </Link>
-                    ) : (
-                      <span className="px-2 text-sm text-slate-400">Personal task</span>
-                    )}
-                  </Row>
-                </div>
-              </section>
-
-              {/* Notes */}
-              <section>
-                <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-900">Notes</h3>
-                <textarea
-                  value={notesDraft}
-                  onChange={(event) => setNotesDraft(event.target.value)}
-                  onBlur={() => void saveNotes()}
-                  rows={4}
-                  placeholder="Add details, links or context"
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-brand-olive focus:outline-none"
-                />
-              </section>
 
               {/* Checklist */}
               <section>
@@ -750,9 +715,29 @@ export default function TaskPanel({ taskId, onClose, onStatusChange, onSave, dea
         </div>
 
         {task && (
-          <div className="border-t border-slate-200 px-6 py-3 text-xs text-slate-500">
-            Created by {task.created_by_name || "unknown"} on {formatDateTime(task.created_at)}
-            {task.updated_by_name && task.updated_at ? ` · Last updated by ${task.updated_by_name}, ${formatDateTime(task.updated_at)}` : ""}
+          <div className="flex items-center justify-between gap-3 border-t border-slate-200 px-6 py-4">
+            <p className="min-w-0 text-xs text-slate-500">
+              Created by {task.created_by_name || "unknown"} on {formatDateTime(task.created_at)}
+              {task.updated_by_name && task.updated_at ? ` · Last updated by ${task.updated_by_name}, ${formatDateTime(task.updated_at)}` : ""}
+            </p>
+            <button
+              type="button"
+              onClick={() => void changeStatus(done ? "not_started" : "completed")}
+              className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-5 py-2.5 text-sm font-semibold ${
+                done ? "border border-slate-300 bg-white text-slate-900 hover:bg-slate-50" : "bg-brand-brown text-white hover:opacity-90"
+              }`}
+            >
+              {done ? (
+                "Reopen"
+              ) : (
+                <>
+                  <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden>
+                    <path d="m5 12 5 5L20 7" />
+                  </svg>
+                  Mark as done
+                </>
+              )}
+            </button>
           </div>
         )}
       </div>

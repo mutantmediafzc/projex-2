@@ -1,5 +1,7 @@
 "use client";
 
+import SearchSelect from "@/components/SearchSelect";
+import { INDUSTRIES } from "@/lib/industries";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
@@ -54,7 +56,6 @@ const QUICK_FILTERS: { key: QuickFilter; label: string }[] = [
   { key: "recent", label: "Created in the last 30 days" },
 ];
 
-const INDUSTRIES = ["Healthcare", "Finance", "Technology", "Hospitality", "Retail", "Education", "Manufacturing", "Real Estate"];
 const SIZES = ["1-10", "11-50", "51-200", "201-500", "500+"];
 const COLUMNS_STORAGE_KEY = "cream-companies-columns";
 const PAGE_SIZES = [25, 50, 100];
@@ -851,7 +852,17 @@ export default function CompaniesPage() {
                 <Field label="Company name *" value={draft.name} onChange={(value) => setDraft({ ...draft, name: value })} />
                 <Field label="Legal name" value={draft.legal_name} onChange={(value) => setDraft({ ...draft, legal_name: value })} />
                 <div className="grid grid-cols-2 gap-3">
-                  <SelectField label="Sector" value={draft.industry} options={[...new Set([...INDUSTRIES, ...industries])]} onChange={(value) => setDraft({ ...draft, industry: value })} />
+                  <div>
+                    <span className="mb-1 block text-sm font-medium text-slate-700">Industry</span>
+                    <SearchSelect
+                      value={draft.industry || null}
+                      options={[...new Set([...INDUSTRIES, ...industries])].sort((a, b) => a.localeCompare(b))}
+                      onChange={(value) => setDraft({ ...draft, industry: value ?? "" })}
+                      placeholder="Search industries"
+                      ariaLabel="Industry"
+                      className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 pr-8 text-sm text-slate-900 focus:border-brand-olive focus:outline-none"
+                    />
+                  </div>
                   <SelectField label="Size" value={draft.size} options={SIZES} onChange={(value) => setDraft({ ...draft, size: value })} />
                 </div>
                 <Field label="Website" type="url" value={draft.website} onChange={(value) => setDraft({ ...draft, website: value })} />

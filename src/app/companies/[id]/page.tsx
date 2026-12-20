@@ -9,6 +9,7 @@ import { formatTaskDateTime } from "@/lib/taskDates";
 import { normaliseProjectStatus, projectStatusPill } from "@/lib/projectStatus";
 import { projectTypeList, projectTypeMeta } from "@/lib/projectTypes";
 import TaskPanel from "@/components/TaskPanel";
+import { useUserRole } from "@/app/profile/hooks/useUserRole";
 import { AddContactModal, AddProjectModal, LogoUploadCard, type Contact, type Project as FormProject } from "./CompanyForms";
 
 type Company = {
@@ -190,6 +191,9 @@ function websiteHref(value: string | null) {
 export default function CompanyDetailPage() {
   const params = useParams<{ id: string }>();
   const companyId = params?.id as string;
+  const { role } = useUserRole();
+  // Invoices and quotations are admin-only.
+  const isAdmin = role === "admin";
 
   const [company, setCompany] = useState<Company | null>(null);
   const [contacts, setContacts] = useState<Contact[]>([]);
@@ -282,23 +286,31 @@ export default function CompanyDetailPage() {
       if (authUser) setMe({ id: authUser.id, name: userRows.find((user) => user.id === authUser.id)?.name || authUser.email || "Unknown" });
       setLoading(false);
 
-      const projectIds = projectRows.map((project) => project.id);
       void loadNotes();
-      void loadTasks(projectIds);
-      if (projectIds.length) {
-        const { data } = await supabaseClient
-          .from("invoices")
-          .select("id, project_id, invoice_number, invoice_type, status, issue_date, total, currency, created_at")
-          .in("project_id", projectIds)
-          .order("issue_date", { ascending: false });
-        if (active) setInvoices((data ?? []) as Invoice[]);
-      }
+      void loadTasks(projectRows.map((project) => project.id));
     }
     void load();
     return () => {
       active = false;
     };
   }, [companyId, loadNotes, loadTasks]);
+
+  const projectKey = projects.map((project) => project.id).join(",");
+  useEffect(() => {
+    if (!isAdmin || !projectKey) return;
+    let active = true;
+    supabaseClient
+      .from("invoices")
+      .select("id, project_id, invoice_number, invoice_type, status, issue_date, total, currency, created_at")
+      .in("project_id", projectKey.split(","))
+      .order("issue_date", { ascending: false })
+      .then(({ data }) => {
+        if (active) setInvoices((data ?? []) as Invoice[]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isAdmin, projectKey]);
 
   async function save(changes: Partial<Company>) {
     if (!company) return;
@@ -459,7 +471,7 @@ export default function CompanyDetailPage() {
         text: task.name,
         meta: [task.assigned_user_name, task.project_id ? projectName.get(task.project_id) : null].filter(Boolean).join(" · "),
       })),
-      ...invoices.map((invoice) => ({
+      ...(isAdmin ? invoices : []).map((invoice) => ({
         id: `invoice-${invoice.id}`,
         at: invoice.created_at,
         title: invoice.invoice_type === "quote" ? "Quotation created" : "Invoice created",
@@ -469,7 +481,7 @@ export default function CompanyDetailPage() {
       })),
     ];
     return items.filter((item) => item.at).sort((a, b) => (dayKey(b.at) ?? 0) - (dayKey(a.at) ?? 0) || String(b.at).localeCompare(String(a.at)));
-  }, [company, contacts, projects, notes, tasks, invoices, projectName]);
+  }, [company, contacts, projects, notes, tasks, invoices, projectName, isAdmin]);
 
   if (loading) {
     return <div className="p-6 text-sm text-slate-500">Loading company...</div>;
@@ -655,7 +667,7 @@ export default function CompanyDetailPage() {
                   <p className="text-xs text-slate-500">Generated {formatDay(company.ai_summary_at)}</p>
                 </div>
               ) : (
-                <p className="mt-2 text-sm text-slate-500">{summaryBusy ? "Claude is reading the record..." : "Let Claude summarise this account from its projects, notes, tasks and invoices."}</p>
+                <p className="mt-2 text-sm text-slate-500">{summaryBusy ? "Claude is reading the record..." : "Let Claude summarise this account from its projects, notes and tasks."}</p>
               )}
               {summaryError && <p className="mt-2 text-xs text-rose-700">{summaryError}</p>}
             </section>
@@ -964,7 +976,8 @@ export default function CompanyDetailPage() {
               )}
             </section>
 
-            <section className={card}>
+            {isAdmin && (
+              <section className={card}>
               <h2 className="font-semibold text-slate-900">Invoices ({invoices.length})</h2>
               {invoiced.length > 0 && (
                 <p className="mt-1 text-xs text-slate-500">
@@ -1001,7 +1014,8 @@ export default function CompanyDetailPage() {
                   })}
                 </ul>
               )}
-            </section>
+              </section>
+            )}
           </div>
         </div>
       )}

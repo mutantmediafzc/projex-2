@@ -34,7 +34,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     .limit(30);
   const projectIds = (projects ?? []).map((project) => project.id as string);
 
-  const [contactsRes, notesRes, tasksRes, invoicesRes] = await Promise.all([
+  // Invoices are admin-only and the summary is shown to everyone, so it never reads them.
+  const [contactsRes, notesRes, tasksRes] = await Promise.all([
     supabaseAdmin.from("contacts").select("first_name, last_name, job_title, is_primary, created_at").eq("company_id", id).limit(20),
     supabaseAdmin.from("company_notes").select("body, is_pinned, author_name, created_at").eq("company_id", id).order("created_at", { ascending: false }).limit(15),
     supabaseAdmin
@@ -43,9 +44,6 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       .or(projectIds.length ? `company_id.eq.${id},project_id.in.(${projectIds.join(",")})` : `company_id.eq.${id}`)
       .order("activity_date", { ascending: false })
       .limit(30),
-    projectIds.length
-      ? supabaseAdmin.from("invoices").select("invoice_type, status, total, currency, issue_date, paid_date").in("project_id", projectIds).limit(40)
-      : Promise.resolve({ data: [] }),
   ]);
 
   const record = {
@@ -55,7 +53,6 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     projects: projects ?? [],
     notes: (notesRes.data ?? []).map((note) => ({ ...note, body: String(note.body).slice(0, 800) })),
     tasks: tasksRes.data ?? [],
-    invoices: invoicesRes.data ?? [],
   };
 
   const client = new Anthropic({ apiKey });
@@ -64,7 +61,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       model: MODEL,
       max_tokens: 600,
       system:
-        "You summarise a client company's record in a CRM for an agency account team. Use only facts in the record; never guess. Write in British English, plain and specific, with no em dashes. Reply with JSON only: {\"headline\": string (under 12 words, the account's current state), \"points\": string[] (3 or 4 short sentences: what we do for them, where the work stands, money owed or paid, what needs attention next)}.",
+        "You summarise a client company's record in a CRM for an agency account team. Use only facts in the record; never guess. Write in British English, plain and specific, with no em dashes. Reply with JSON only: {\"headline\": string (under 12 words, the account's current state), \"points\": string[] (3 or 4 short sentences: what we do for them, where the work stands, what needs attention next. Never mention invoices, payments or amounts owed)}.",
       messages: [{ role: "user", content: JSON.stringify(record) }],
     });
     const text = response.content.map((block) => (block.type === "text" ? block.text : "")).join("");

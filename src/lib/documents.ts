@@ -1,0 +1,87 @@
+/** Company documents: Scope of Work, Memorandum of Agreement, Project Completion Agreement. */
+
+export type DocType = "sow" | "moa" | "completion";
+export type DocStatus = "new" | "signed";
+
+export type CompanyDocument = {
+  id: string;
+  doc_no: number;
+  company_id: string;
+  project_id: string | null;
+  doc_type: DocType;
+  content: string;
+  status: DocStatus;
+  token: string;
+  client_contact_id: string | null;
+  client_signatory_name: string;
+  client_signatory_title: string | null;
+  client_signatory_email: string | null;
+  mutant_signatory_id: string | null;
+  mutant_signatory_name: string;
+  mutant_signatory_title: string | null;
+  mutant_signature: string;
+  requested_by_id: string | null;
+  requested_by_name: string | null;
+  client_signature: string | null;
+  client_signed_at: string | null;
+  contract_start: string | null;
+  contract_end: string | null;
+  document_date: string | null;
+  created_at: string;
+  project?: { id: string; name: string } | null;
+  company?: { id: string; name: string; legal_name: string | null; street_address: string | null; town: string | null; country: string | null } | null;
+};
+
+/** Everything except the signatures (kept out of list queries; they are large images). */
+export const DOCUMENT_LIST_FIELDS =
+  "id, doc_no, company_id, project_id, doc_type, status, token, client_contact_id, client_signatory_name, client_signatory_title, client_signatory_email, mutant_signatory_id, mutant_signatory_name, mutant_signatory_title, requested_by_id, requested_by_name, client_signed_at, contract_start, contract_end, document_date, created_at, project:projects(id, name)";
+
+export const DOCUMENT_FULL_FIELDS = `${DOCUMENT_LIST_FIELDS}, content, mutant_signature, client_signature, company:companies(id, name, legal_name, street_address, town, country)`;
+
+export const DOC_TYPES: { key: DocType; label: string; short: string; title: string }[] = [
+  { key: "sow", label: "Scope of Work (SOW)", short: "SOW", title: "Scope of Work" },
+  { key: "moa", label: "Memorandum of Agreement (MOA)", short: "MOA", title: "Memorandum of Agreement" },
+  { key: "completion", label: "Project Completion Agreement", short: "PCA", title: "Project Completion Agreement" },
+];
+
+export function docTypeMeta(type: string) {
+  return DOC_TYPES.find((item) => item.key === type) ?? DOC_TYPES[0];
+}
+
+export function docReference(doc: Pick<CompanyDocument, "doc_type" | "doc_no">) {
+  return `${docTypeMeta(doc.doc_type).short}-${String(doc.doc_no).padStart(4, "0")}`;
+}
+
+export const STATUS_LABEL: Record<DocStatus, string> = { new: "Awaiting signature", signed: "Signed" };
+export const STATUS_PILL: Record<DocStatus, string> = {
+  new: "bg-amber-50 text-amber-800 ring-amber-200",
+  signed: "bg-green-50 text-green-700 ring-green-200",
+};
+
+/** SOW and MOA carry a contract period; the completion agreement carries one date. */
+export function hasContractPeriod(type: DocType) {
+  return type !== "completion";
+}
+
+/** The date the document is dated (completion agreement: its chosen date; others: when created). */
+export function documentDate(doc: Pick<CompanyDocument, "doc_type" | "document_date" | "created_at">) {
+  return doc.doc_type === "completion" && doc.document_date ? doc.document_date : doc.created_at;
+}
+
+export function contractPeriod(doc: Pick<CompanyDocument, "contract_start" | "contract_end">) {
+  if (!doc.contract_start || !doc.contract_end) return "";
+  return `${formatDocDate(doc.contract_start)} to ${formatDocDate(doc.contract_end)}`;
+}
+
+export function formatDocDate(value: string | null | undefined) {
+  if (!value) return "";
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T00:00:00`) : new Date(value);
+  return date.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+}
+
+/** Starting text for each type, so nobody begins from a blank page. Everything can be edited. */
+export const DOC_TEMPLATES: Record<DocType, string> = {
+  sow: `<h2>1. Overview</h2><p>This Scope of Work sets out the services Mutant Media FZC will deliver for the project named above.</p><h2>2. Deliverables</h2><table><tbody><tr><td><strong>Deliverable</strong></td><td><strong>Details</strong></td><td><strong>Timeline</strong></td></tr><tr><td></td><td></td><td></td></tr><tr><td></td><td></td><td></td></tr></tbody></table><h2>3. Out of scope</h2><p>Anything not listed under Deliverables is out of scope and will be quoted separately.</p><h2>4. Fees and payment</h2><p></p><h2>5. Client responsibilities</h2><p>The client will provide timely access, approvals and feedback so the agreed timeline can be met.</p>`,
+  moa: `<h2>1. Purpose</h2><p>This Memorandum of Agreement records how Mutant Media FZC and the client will work together on the project named above.</p><h2>2. Responsibilities of Mutant Media FZC</h2><p></p><h2>3. Responsibilities of the client</h2><p></p><h2>4. Term</h2><p></p><h2>5. Confidentiality</h2><p>Both parties will keep confidential any non-public information shared during the engagement.</p><h2>6. Termination</h2><p></p>`,
+  completion: `<h2>1. Project acceptance</h2><p>By signing, the client confirms the project named above has been reviewed and accepted in line with the agreed scope and approved deliverables.</p><h2>2. Deliverables handed over</h2><table><tbody><tr><td><strong>Item</strong></td><td><strong>Status</strong></td></tr><tr><td></td><td>Delivered</td></tr></tbody></table><h2>3. Project closure</h2><p>On signature the project is formally complete. Further changes, support or new work fall outside this scope and will be agreed separately.</p>`,
+};

@@ -982,3 +982,14 @@ textarea::placeholder {
   font-weight: 600;
   color: var(--color-brand-brown);
 }
+
+/* No visible scrollbars anywhere in Cream; areas still scroll with wheel, trackpad, touch and keyboard. */
+* {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+*::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}

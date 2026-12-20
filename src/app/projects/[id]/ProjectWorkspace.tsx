@@ -12,6 +12,7 @@ import { PROJECT_TYPES, projectTypeList, projectTypeMeta } from "@/lib/projectTy
 import TaskPanel from "@/components/TaskPanel";
 import FollowUpTaskForm from "@/components/FollowUpTaskForm";
 import CreateTaskDrawer from "@/components/CreateTaskDrawer";
+import { useUserRole } from "@/app/profile/hooks/useUserRole";
 import CreateDocumentDrawer from "@/components/documents/CreateDocumentDrawer";
 import { useProjectActivityFeed } from "./ProjectActivityFeed";
 
@@ -44,6 +45,7 @@ export type WorkspaceCompany = {
   id: string;
   name: string | null;
   logo_url: string | null;
+  website?: string | null;
   social_instagram: string | null;
   social_facebook: string | null;
   social_twitter: string | null;
@@ -57,6 +59,7 @@ export type WorkspaceContact = {
   last_name: string;
   email: string | null;
   phone: string | null;
+  mobile?: string | null;
   job_title: string | null;
 };
 
@@ -182,6 +185,24 @@ export default function ProjectWorkspace({ project: initialProject, company, con
   const [completionDoc, setCompletionDoc] = useState<{ projects: { id: string; name: string }[]; contacts: DocContact[] } | null>(null);
   const lastStatus = useRef<string | null>(initialProject.status);
   // Which linked calendar's dropdown is open (shown only after the pencil is clicked).
+  const { role } = useUserRole();
+  const isAdmin = role === "admin";
+  const [campaigns, setCampaigns] = useState<{ id: string; name: string; is_active: boolean }[]>([]);
+  useEffect(() => {
+    if (!projectTypeList(initialProject).includes("performance_marketing")) return;
+    let alive = true;
+    void supabaseClient
+      .from("marketing_campaigns")
+      .select("id, name, is_active, start_date")
+      .eq("project_id", initialProject.id)
+      .order("start_date", { ascending: false, nullsFirst: false })
+      .then(({ data }) => {
+        if (alive) setCampaigns(((data ?? []) as { id: string; name: string; is_active: boolean }[]).sort((a, b) => Number(b.is_active) - Number(a.is_active)));
+      });
+    return () => {
+      alive = false;
+    };
+  }, [initialProject]);
   const [editingLink, setEditingLink] = useState<"social_calendar_id" | "seo_client_id" | "email_client_id" | null>(null);
   const [seoClients, setSeoClients] = useState<Calendar[]>([]);
   const [emailClients, setEmailClients] = useState<Calendar[]>([]);
@@ -461,16 +482,8 @@ export default function ProjectWorkspace({ project: initialProject, company, con
   const linkedSeoClient = seoClients.find((client) => client.id === project.seo_client_id) ?? null;
   const linkedEmailClient = emailClients.find((client) => client.id === project.email_client_id) ?? null;
   const contactName = contact ? [contact.first_name, contact.last_name].filter(Boolean).join(" ") : "";
-  const phoneDigits = contact?.phone?.replace(/\D/g, "") ?? "";
-  const socials = company
-    ? ([
-        ["Instagram", company.social_instagram],
-        ["Facebook", company.social_facebook],
-        ["LinkedIn", company.social_linkedin],
-        ["TikTok", company.social_tiktok],
-        ["X", company.social_twitter],
-      ] as const).filter(([, handle]) => Boolean(handle))
-    : [];
+  const contactNumber = contact?.mobile || contact?.phone || "";
+  const phoneDigits = contactNumber.replace(/\D/g, "");
 
   const timeline = activity.map((item) => ({
     id: item.id,
@@ -642,39 +655,34 @@ export default function ProjectWorkspace({ project: initialProject, company, con
                     ))}
                   </select>
                 </label>
-                <div>
+                <label className="block">
                   <span className="text-xs text-slate-500">Project type</span>
-                  <div className="mt-1.5 flex flex-wrap gap-1.5">
-                    {PROJECT_TYPES.map((option) => {
-                      const current = projectTypeList(project);
-                      const on = current.includes(option.value);
-                      return (
-                        <button
-                          key={option.value}
-                          type="button"
-                          aria-pressed={on}
-                          onClick={() => {
+                  {(() => {
+                    const current = projectTypeList(project)[0] ?? "";
+                    const dot = PROJECT_TYPES.find((option) => option.value === current)?.dot ?? "bg-slate-300";
+                    return (
+                      <div className="relative mt-1">
+                        <span className={`pointer-events-none absolute left-3 top-1/2 h-2 w-2 -translate-y-1/2 rounded-full ${dot}`} />
+                        <select
+                          value={current}
+                          onChange={(event) => {
                             // One type per project: picking a type replaces the current one.
-                            if (on && current.length === 1) return;
-                            void save({ project_types: [option.value], project_type: option.value });
+                            const value = event.target.value;
+                            if (value && value !== current) void save({ project_types: [value], project_type: value });
                           }}
-                          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-left text-xs font-medium transition-colors ${
-                            on ? "border-brand-olive bg-brand-olive text-white" : "border-slate-300 bg-white text-slate-600 hover:border-slate-400"
-                          }`}
+                          className={fieldClass.replace("mt-1 ", "").replace("px-2", "pl-7 pr-2")}
                         >
-                          {on ? (
-                            <svg className="h-3 w-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden="true">
-                              <path d="M20 6 9 17l-5-5" />
-                            </svg>
-                          ) : (
-                            <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${option.dot}`} />
-                          )}
-                          {option.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
+                          {!current && <option value="">Choose a type</option>}
+                          {PROJECT_TYPES.map((option) => (
+                            <option key={option.value} value={option.value}>
+                              {option.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    );
+                  })()}
+                </label>
                 <div>
                   <span className="text-xs text-slate-500">Created</span>
                   <p className="mt-1 text-slate-900">{formatDay(project.created_at) ?? "Unknown"}</p>
@@ -682,6 +690,7 @@ export default function ProjectWorkspace({ project: initialProject, company, con
               </div>
             </section>
 
+            {isAdmin && (
             <section className={card}>
               <h2 className="font-semibold text-slate-900">Manage</h2>
               <div className="mt-3 flex flex-wrap gap-2">
@@ -724,6 +733,7 @@ export default function ProjectWorkspace({ project: initialProject, company, con
                 </div>
               )}
             </section>
+            )}
           </div>
 
           {/* Middle: status, tasks, recent activity */}
@@ -819,15 +829,15 @@ export default function ProjectWorkspace({ project: initialProject, company, con
                     )}
                     <span className="min-w-0 truncate">{company.name ?? "Unnamed company"}</span>
                   </Link>
-                  {socials.length > 0 && (
-                    <ul className="mt-3 space-y-1 text-sm">
-                      {socials.map(([label, handle]) => (
-                        <li key={label} className="flex justify-between gap-2">
-                          <span className="text-slate-500">{label}</span>
-                          <span className="truncate text-slate-800">{handle}</span>
-                        </li>
-                      ))}
-                    </ul>
+                  {company.website && (
+                    <a
+                      href={/^https?:\/\//i.test(company.website) ? company.website : `https://${company.website}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-3 block truncate text-sm text-slate-600 hover:text-brand-olive hover:underline"
+                    >
+                      {company.website.replace(/^https?:\/\//i, "").replace(/^www\./i, "").replace(/\/$/, "")}
+                    </a>
                   )}
                 </>
               ) : (
@@ -847,11 +857,13 @@ export default function ProjectWorkspace({ project: initialProject, company, con
                       {contact.email}
                     </a>
                   )}
-                  {contact.phone && (
-                    <a href={`tel:${contact.phone}`} className="block text-slate-600 hover:text-brand-olive hover:underline">
-                      {contact.phone}
-                    </a>
-                  )}
+                  {[contact.mobile, contact.phone]
+                    .filter((value, index, list): value is string => !!value && list.indexOf(value) === index)
+                    .map((value) => (
+                      <a key={value} href={`tel:${value.replace(/[^\d+]/g, "")}`} className="block text-slate-600 hover:text-brand-olive hover:underline">
+                        {value}
+                      </a>
+                    ))}
                 </div>
               ) : (
                 <p className="mt-3 text-sm text-slate-500">No contact for this company yet.</p>
@@ -874,6 +886,7 @@ export default function ProjectWorkspace({ project: initialProject, company, con
                   <section key={projectType} className={card}>
                     <div className="flex items-center justify-between gap-2">
                       <h2 className="font-semibold text-slate-900">{linkable.title}</h2>
+                      {isAdmin && (
                       <button
                         type="button"
                         onClick={() => setEditingLink(editing ? null : linkable.field)}
@@ -886,6 +899,7 @@ export default function ProjectWorkspace({ project: initialProject, company, con
                           <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
                         </svg>
                       </button>
+                      )}
                     </div>
                     {linkable.linked ? (
                       <Link href={`${linkable.path}/${linkable.linked.id}`} className="mt-3 block font-medium text-brand-olive hover:underline">
@@ -894,7 +908,7 @@ export default function ProjectWorkspace({ project: initialProject, company, con
                     ) : (
                       <p className="mt-3 text-sm text-slate-500">No calendar linked.</p>
                     )}
-                    {editing && (
+                    {editing && isAdmin && (
                       <select
                         aria-label={`Linked ${linkable.title}`}
                         value={project[linkable.field] ?? ""}
@@ -919,8 +933,20 @@ export default function ProjectWorkspace({ project: initialProject, company, con
                 return (
                   <section key={projectType} className={card}>
                     <h2 className="font-semibold text-slate-900">Performance Marketing</h2>
-                    <Link href={`/performance-marketing/${project.id}`} className="mt-3 block font-medium text-brand-olive hover:underline">
-                      Campaigns and creative assets
+                    {campaigns.length ? (
+                      <ul className="mt-3 space-y-1.5 text-sm">
+                        {campaigns.map((campaign) => (
+                          <li key={campaign.id} className="flex items-center gap-2">
+                            <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${campaign.is_active ? "bg-emerald-500" : "bg-slate-300"}`} title={campaign.is_active ? "Running" : "Ended"} />
+                            <span className={`truncate ${campaign.is_active ? "text-slate-800" : "text-slate-400"}`}>{campaign.name}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="mt-3 text-sm text-slate-500">No campaigns yet.</p>
+                    )}
+                    <Link href={`/performance-marketing/${project.id}`} className="mt-3 block text-sm font-semibold text-brand-olive hover:underline">
+                      Campaigns and creative assets →
                     </Link>
                   </section>
                 );

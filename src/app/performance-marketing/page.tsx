@@ -16,6 +16,7 @@ export default function PerformanceMarketingPage() {
         requestNoun="ad creatives"
         rowHref={(id) => `/performance-marketing/${id}`}
         openLabel="Open campaigns"
+        showCampaigns
       />
     </div>
   );

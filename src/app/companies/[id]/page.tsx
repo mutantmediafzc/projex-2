@@ -404,7 +404,6 @@ export default function CompanyDetailPage() {
   const phone = company?.phone || primary?.mobile || primary?.phone || null;
   const phoneDigits = phone?.replace(/\D/g, "") ?? "";
   const activeProjects = projects.filter((project) => !project.is_archived && ["New", "Ongoing"].includes(normaliseProjectStatus(project.status) ?? ""));
-  const projectsValue = projects.reduce((sum, project) => sum + (project.value ?? 0), 0);
   const invoiced = invoices.filter((invoice) => invoice.invoice_type === "invoice");
   const paid = invoiced.filter((invoice) => invoice.status === "paid").reduce((sum, invoice) => sum + (invoice.total ?? 0), 0);
   const outstanding = invoiced
@@ -839,7 +838,7 @@ export default function CompanyDetailPage() {
               </div>
               {projects.length > 0 && (
                 <p className="mt-1 text-xs text-slate-500">
-                  {activeProjects.length} active · {money(projectsValue)} total value
+                  {activeProjects.length} active
                 </p>
               )}
               {projects.length === 0 ? (
@@ -856,11 +855,10 @@ export default function CompanyDetailPage() {
                         <Link href={`/projects/${project.id}`} className="block rounded-xl border border-slate-100 p-3 hover:border-brand-olive/50 hover:bg-brand-cream/40">
                           <span className="block text-sm font-semibold text-slate-900">{project.name}</span>
                           {types.length > 0 && <span className="mt-0.5 block text-xs text-slate-500">{types.join(", ")}</span>}
-                          <span className="mt-2 flex items-center justify-between gap-2 text-xs">
+                          <span className="mt-2 flex items-center gap-2 text-xs">
                             <span className={`inline-flex rounded-full px-2 py-0.5 font-semibold ring-1 ring-inset ${projectStatusPill(project.status)}`}>
                               {project.is_archived ? "Archived" : status ?? "No status"}
                             </span>
-                            {project.value != null && <span className="font-medium text-slate-700">{money(project.value)}</span>}
                           </span>
                         </Link>
                       </li>

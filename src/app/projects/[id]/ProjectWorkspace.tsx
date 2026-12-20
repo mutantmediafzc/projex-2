@@ -7,7 +7,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabaseClient } from "@/lib/supabaseClient";
-import { useUserRole } from "@/app/profile/hooks/useUserRole";
 import { PROJECT_STATUSES, normaliseProjectStatus, projectStatusPill, type ProjectStatus } from "@/lib/projectStatus";
 import { PROJECT_TYPES, projectTypeList, projectTypeMeta } from "@/lib/projectTypes";
 import TaskPanel from "@/components/TaskPanel";
@@ -167,8 +166,6 @@ type Props = {
 
 export default function ProjectWorkspace({ project: initialProject, company, contact, initialView, tasksTab, workflowTab, adminTab }: Props) {
   const router = useRouter();
-  const { role } = useUserRole();
-  const isAdmin = role === "admin";
   const [project, setProject] = useState(initialProject);
   const [view, setView] = useState<WorkspaceView>(initialView);
   const [error, setError] = useState<string | null>(null);
@@ -561,12 +558,6 @@ export default function ProjectWorkspace({ project: initialProject, company, con
                     />
                   </label>
                 </div>
-                {isAdmin && (
-                  <div>
-                    <span className="text-xs text-slate-500">Value (AED)</span>
-                    <p className="mt-1 text-sm text-slate-900">{project.value != null ? `AED ${Math.round(project.value).toLocaleString("en-GB")}` : <span className="text-slate-400">From invoices</span>}</p>
-                  </div>
-                )}
                 <label className="block">
                   <span className="text-xs text-slate-500">Description</span>
                   <textarea

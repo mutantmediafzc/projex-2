@@ -20,6 +20,8 @@ type Props = {
   rowHref?: (projectId: string) => string;
   /** Text of the row's link. */
   openLabel?: string;
+  /** Show each project's campaign names (Performance Marketing) instead of the project name. */
+  showCampaigns?: boolean;
 };
 
 type Row = {
@@ -63,7 +65,7 @@ function ClientLogo({ company }: { company: Row["company"] }) {
 }
 
 /** Every client project of one service type, with its open requests; clicking a row opens the project page. */
-export default function ServiceProjectsList({ projectType, requestTable, requestNoun, rowHref = (id) => `/projects/${id}`, openLabel = "Open project" }: Props) {
+export default function ServiceProjectsList({ projectType, requestTable, requestNoun, rowHref = (id) => `/projects/${id}`, openLabel = "Open project", showCampaigns = false }: Props) {
   const router = useRouter();
   const [rows, setRows] = useState<Row[]>([]);
   const [requests, setRequests] = useState<{ project_id: string; status: CreativeStatus; final_due: string }[]>([]);
@@ -71,13 +73,17 @@ export default function ServiceProjectsList({ projectType, requestTable, request
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<TabKey>("active");
   const [search, setSearch] = useState("");
+  const [campaigns, setCampaigns] = useState<Record<string, { name: string; active: boolean }[]>>({});
 
   useEffect(() => {
     let alive = true;
     async function load() {
-      const [projectsRes, requestsRes] = await Promise.all([
+      const [projectsRes, requestsRes, campaignsRes] = await Promise.all([
         supabaseClient.from("projects").select("id, name, status, due_date, project_type, project_types, is_archived, company:companies(id, name, logo_url)").eq("is_archived", false),
         supabaseClient.from(requestTable).select("project_id, status, final_due"),
+        showCampaigns
+          ? supabaseClient.from("marketing_campaigns").select("project_id, name, is_active, start_date").order("start_date", { ascending: false, nullsFirst: false })
+          : Promise.resolve({ data: [] as { project_id: string; name: string; is_active: boolean }[] }),
       ]);
       if (!alive) return;
       if (projectsRes.error) setError(projectsRes.error.message);
@@ -92,6 +98,13 @@ export default function ServiceProjectsList({ projectType, requestTable, request
           company: ((Array.isArray(row.company) ? row.company[0] : row.company) as Row["company"]) ?? null,
         });
       });
+      const byProject: Record<string, { name: string; active: boolean }[]> = {};
+      ((campaignsRes.data ?? []) as { project_id: string; name: string; is_active: boolean }[]).forEach((campaign) => {
+        (byProject[campaign.project_id] ??= []).push({ name: campaign.name, active: campaign.is_active });
+      });
+      // Running campaigns first.
+      Object.values(byProject).forEach((items) => items.sort((a, b) => Number(b.active) - Number(a.active)));
+      setCampaigns(byProject);
       setRows(list);
       setRequests((requestsRes.data ?? []) as { project_id: string; status: CreativeStatus; final_due: string }[]);
       setLoading(false);
@@ -100,7 +113,7 @@ export default function ServiceProjectsList({ projectType, requestTable, request
     return () => {
       alive = false;
     };
-  }, [projectType, requestTable]);
+  }, [projectType, requestTable, showCampaigns]);
 
   const stats = useMemo(() => {
     const today = todayKey();
@@ -117,8 +130,14 @@ export default function ServiceProjectsList({ projectType, requestTable, request
 
   const searched = useMemo(() => {
     const term = search.trim().toLowerCase();
-    return rows.filter((row) => !term || row.name.toLowerCase().includes(term) || (row.company?.name ?? "").toLowerCase().includes(term));
-  }, [rows, search]);
+    return rows.filter(
+      (row) =>
+        !term ||
+        row.name.toLowerCase().includes(term) ||
+        (row.company?.name ?? "").toLowerCase().includes(term) ||
+        (campaigns[row.id] ?? []).some((campaign) => campaign.name.toLowerCase().includes(term)),
+    );
+  }, [rows, search, campaigns]);
 
   const counts = useMemo(() => {
     const result: Record<TabKey, number> = { active: 0, completed: 0, cancelled: 0 };
@@ -177,7 +196,7 @@ export default function ServiceProjectsList({ projectType, requestTable, request
             <thead>
               <tr>
                 <th className={`${th} min-w-[240px]`}>Client</th>
-                <th className={`${th} min-w-[220px]`}>Project</th>
+                <th className={`${th} min-w-[220px]`}>{showCampaigns ? "Campaigns" : "Project"}</th>
                 <th className={th}>Status</th>
                 <th className={th}>Open {requestNoun}</th>
                 <th className={th}>Next deadline</th>
@@ -214,9 +233,28 @@ export default function ServiceProjectsList({ projectType, requestTable, request
                         </div>
                       </td>
                       <td className={td}>
-                        <Link href={rowHref(row.id)} onClick={(event) => event.stopPropagation()} className="font-medium text-slate-900 hover:text-brand-olive hover:underline">
-                          {row.name}
-                        </Link>
+                        {showCampaigns ? (
+                          (campaigns[row.id] ?? []).length ? (
+                            <div className="flex flex-wrap gap-1.5">
+                              {(campaigns[row.id] ?? []).map((campaign, index) => (
+                                <span
+                                  key={`${campaign.name}-${index}`}
+                                  className={`inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-medium ${campaign.active ? "bg-brand-cream text-brand-brown" : "bg-slate-100 text-slate-500"}`}
+                                  title={campaign.active ? "Running" : "Ended"}
+                                >
+                                  <span className={`h-1.5 w-1.5 rounded-full ${campaign.active ? "bg-emerald-500" : "bg-slate-400"}`} />
+                                  {campaign.name}
+                                </span>
+                              ))}
+                            </div>
+                          ) : (
+                            <span className="text-slate-400">No campaigns yet</span>
+                          )
+                        ) : (
+                          <Link href={rowHref(row.id)} onClick={(event) => event.stopPropagation()} className="font-medium text-slate-900 hover:text-brand-olive hover:underline">
+                            {row.name}
+                          </Link>
+                        )}
                       </td>
                       <td className={td}>
                         {status ? (

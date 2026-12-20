@@ -76,7 +76,7 @@ async function getProjectWithRelations(id: string): Promise<{
     if (companyId) {
       const { data: companyData } = await supabaseClient
         .from("companies")
-        .select("id, name, logo_url, social_instagram, social_facebook, social_twitter, social_linkedin, social_tiktok")
+        .select("id, name, logo_url, website, social_instagram, social_facebook, social_twitter, social_linkedin, social_tiktok")
         .eq("id", companyId)
         .maybeSingle();
 
@@ -92,7 +92,7 @@ async function getProjectWithRelations(id: string): Promise<{
     if (primaryContactId) {
       const { data: contactData } = await supabaseClient
         .from("contacts")
-        .select("id, first_name, last_name, email, phone, job_title")
+        .select("id, first_name, last_name, email, phone, mobile, job_title")
         .eq("id", primaryContactId)
         .maybeSingle();
 
@@ -105,7 +105,7 @@ async function getProjectWithRelations(id: string): Promise<{
     if (!primaryContact && companyId) {
       const { data: companyContacts } = await supabaseClient
         .from("contacts")
-        .select("id, first_name, last_name, email, phone, job_title")
+        .select("id, first_name, last_name, email, phone, mobile, job_title")
         .eq("company_id", companyId)
         .order("created_at", { ascending: true })
         .limit(1);

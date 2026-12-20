@@ -35,7 +35,7 @@ export function notificationHref(item: NotificationItem): string {
   }
   if (item.patient_id) return `/patients/${item.patient_id}?mode=crm&tab=tasks`;
   if (item.source === "social_workflow") return "/social-media";
-  if (item.source === "brand_briefing") return "/brand-briefing-form";
+  if (item.source === "brand_briefing") return "/brand-briefing-form?tab=briefs";
   return "/todo";
 }
 

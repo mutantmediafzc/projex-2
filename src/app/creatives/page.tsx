@@ -8,20 +8,22 @@ import { supabaseClient } from "@/lib/supabaseClient";
 import { projectTypeList } from "@/lib/projectTypes";
 import CreativeRequestDrawer from "@/components/creatives/CreativeRequestDrawer";
 import FilterPopover from "@/components/FilterPopover";
+import { loadCreativeItems } from "@/lib/creativesData";
 import {
   CREATIVE_PROJECT_TYPES,
   CREATIVE_STATUSES,
   CREATIVE_TYPES,
   creativeTypesForProject,
   formatCreativeDate,
+  DONE_STATUSES,
   isCreativeOverdue,
+  todayKey,
   type CreativeClientStatus,
-  type CreativeRequest,
+  type CreativeItem,
   type CreativeType,
 } from "@/lib/creatives";
 
 type Client = { id: string; name: string; logo_url: string | null; types: Set<CreativeType>; projects: number; status: CreativeClientStatus };
-type RequestRow = Pick<CreativeRequest, "id" | "company_id" | "status" | "final_due">;
 type TabKey = CreativeClientStatus;
 
 const TABS: { key: TabKey; label: string }[] = [
@@ -50,7 +52,7 @@ function ClientLogo({ client }: { client: Client }) {
 function CreativesList() {
   const router = useRouter();
   const [clients, setClients] = useState<Client[]>([]);
-  const [requests, setRequests] = useState<RequestRow[]>([]);
+  const [items, setItems] = useState<CreativeItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
@@ -64,7 +66,7 @@ function CreativesList() {
     async function load() {
       const [projectsRes, requestsRes, statusRes] = await Promise.all([
         supabaseClient.from("projects").select("id, project_type, project_types, is_archived, company:companies(id, name, logo_url)").eq("is_archived", false),
-        supabaseClient.from("creative_briefs").select("id, company_id, status, final_due"),
+        loadCreativeItems(),
         supabaseClient.from("creative_clients").select("company_id, status"),
       ]);
       const clientStatus = new Map(((statusRes.data ?? []) as { company_id: string; status: CreativeClientStatus }[]).map((row) => [row.company_id, row.status]));
@@ -82,7 +84,7 @@ function CreativesList() {
         map.set(company.id, entry);
       });
       setClients([...map.values()]);
-      setRequests((requestsRes.data ?? []) as RequestRow[]);
+      setItems(requestsRes.items);
       setLoading(false);
     }
     void load();
@@ -93,15 +95,16 @@ function CreativesList() {
 
   const stats = useMemo(() => {
     const byClient: Record<string, { stages: Record<string, number>; next: string | null; overdue: number }> = {};
-    requests.forEach((request) => {
-      const entry = (byClient[request.company_id] ??= { stages: {}, next: null, overdue: 0 });
-      if (request.status === "completed") return;
-      entry.stages[request.status] = (entry.stages[request.status] || 0) + 1;
-      if (isCreativeOverdue(request)) entry.overdue += 1;
-      else if (!entry.next || request.final_due < entry.next) entry.next = request.final_due;
+    const today = todayKey();
+    items.forEach((item) => {
+      if (!item.companyId || DONE_STATUSES.includes(item.status)) return;
+      const entry = (byClient[item.companyId] ??= { stages: {}, next: null, overdue: 0 });
+      entry.stages[item.status] = (entry.stages[item.status] || 0) + 1;
+      if (isCreativeOverdue(item)) entry.overdue += 1;
+      else if (item.date && item.date >= today && (!entry.next || item.date < entry.next)) entry.next = item.date;
     });
     return byClient;
-  }, [requests]);
+  }, [items]);
 
   const searched = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -229,7 +232,7 @@ function CreativesList() {
               ) : (
                 visible.map((client) => {
                   const clientStats = stats[client.id];
-                  const pipeline = CREATIVE_STATUSES.filter((status) => status.value !== "completed" && (clientStats?.stages[status.value] || 0) > 0);
+                  const pipeline = CREATIVE_STATUSES.filter((status) => !DONE_STATUSES.includes(status.value) && (clientStats?.stages[status.value] || 0) > 0);
                   return (
                     <tr key={client.id} onClick={() => router.push(`/creatives/${client.id}`)} className="group cursor-pointer hover:bg-slate-50">
                       <td className="sticky left-0 z-10 border-b border-r border-slate-200 bg-white px-4 py-2.5 group-hover:bg-slate-50">
@@ -289,11 +292,10 @@ function CreativesList() {
         <CreativeRequestDrawer
           request={null}
           onClose={() => setAdding(false)}
-          onSaved={(request) => {
+          onSaved={() => {
             setAdding(false);
-            router.push(`/creatives/${request.company_id}`);
+            void loadCreativeItems().then(({ items: loaded }) => setItems(loaded));
           }}
-          onDeleted={() => setAdding(false)}
         />
       )}
     </div>

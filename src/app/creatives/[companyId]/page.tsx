@@ -72,7 +72,12 @@ export default function CreativesClientPage({ params }: { params: Promise<{ comp
 
   async function deleteRequests() {
     setDeleting(true);
-    const { error: deleteError } = await supabaseClient.from("creative_briefs").delete().eq("company_id", companyId);
+    // Removes the team's Performance Marketing and Branding requests for this client. Social posts stay in the Social Media calendar.
+    const [adsRes, brandingRes] = await Promise.all([
+      supabaseClient.from("ad_creatives").delete().eq("company_id", companyId),
+      supabaseClient.from("branding_requests").delete().eq("company_id", companyId),
+    ]);
+    const deleteError = adsRes.error ?? brandingRes.error;
     if (!deleteError) await supabaseClient.from("creative_clients").delete().eq("company_id", companyId);
     setDeleting(false);
     if (deleteError) {
@@ -187,7 +192,8 @@ export default function CreativesClientPage({ params }: { params: Promise<{ comp
             </div>
             <h3 className="text-lg font-semibold text-slate-900">Delete this calendar?</h3>
             <p className="mt-2 text-sm text-slate-600">
-              This will permanently delete all of <strong>{clientName}</strong>&apos;s creative requests. This action cannot be undone.
+              This will permanently delete all of <strong>{clientName}</strong>&apos;s Performance Marketing and Branding requests. Social media posts stay in the
+              client&apos;s Social Media calendar. This action cannot be undone.
             </p>
             <div className="mt-6 flex gap-3">
               <button

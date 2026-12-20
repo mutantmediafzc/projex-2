@@ -12,6 +12,8 @@ import { PROJECT_TYPES, projectTypeList, projectTypeMeta } from "@/lib/projectTy
 import TaskPanel from "@/components/TaskPanel";
 import FollowUpTaskForm from "@/components/FollowUpTaskForm";
 import CreateTaskDrawer from "@/components/CreateTaskDrawer";
+import ProjectRequests from "@/components/creatives/ProjectRequests";
+import { CREATIVE_PROJECT_TYPES } from "@/lib/creatives";
 import { useProjectActivityFeed } from "./ProjectActivityFeed";
 
 /**
@@ -657,15 +659,6 @@ export default function ProjectWorkspace({ project: initialProject, company, con
               </section>
             )}
 
-            {projectTypeList(project).includes("performance_marketing") && (
-              <section className={card}>
-                <h2 className="font-semibold text-slate-900">Performance Marketing</h2>
-                <p className="mt-2 text-sm text-slate-500">Campaigns, date ranges, objectives and budget split by platform.</p>
-                <Link href={`/performance-marketing?project=${project.id}`} className="mt-3 inline-block text-sm font-semibold text-brand-olive hover:underline">
-                  Open campaigns
-                </Link>
-              </section>
-            )}
 
             <section className={card}>
               <h2 className="font-semibold text-slate-900">Manage</h2>
@@ -817,6 +810,10 @@ export default function ProjectWorkspace({ project: initialProject, company, con
                 </button>
               )}
             </section>
+
+            {projectTypeList(project).some((value) => CREATIVE_PROJECT_TYPES.includes(value)) && (
+              <ProjectRequests projectId={project.id} companyId={project.company_id} className={card} />
+            )}
 
             <section className={card}>
               <h2 className="font-semibold text-slate-900">Recent activity</h2>

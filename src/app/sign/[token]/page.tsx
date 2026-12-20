@@ -4,7 +4,7 @@ import { use, useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import Image from "next/image";
 import SignaturePad from "@/components/documents/SignaturePad";
-import { contractPeriod, docReference, docTypeMeta, documentDate, formatDocDate, projectNames, type CompanyDocument } from "@/lib/documents";
+import { contractPeriod, docReference, docTypeMeta, documentDate, formatDocDate, projectNames, MUTANT_PARTY, clientPartyLines, type CompanyDocument } from "@/lib/documents";
 
 const DocumentPdfDownload = dynamic(() => import("@/components/documents/DocumentPDF").then((mod) => mod.DocumentPdfDownload), {
   ssr: false,
@@ -113,11 +113,19 @@ export default function SignDocumentPage({ params }: { params: Promise<{ token: 
               <dl className="mt-5 grid gap-4 rounded-xl bg-brand-cream/60 p-4 text-sm sm:grid-cols-2">
                 <div>
                   <dt className="text-xs uppercase tracking-wide text-slate-500">Between</dt>
-                  <dd className="font-semibold text-slate-900">Mutant Media FZC</dd>
+                  <dd className="font-semibold text-slate-900">{MUTANT_PARTY.name}</dd>
+                  <dd className="text-slate-700">{MUTANT_PARTY.address}</dd>
+                  <dd className="text-slate-700">{MUTANT_PARTY.phone}</dd>
+                  <dd className="text-slate-700">{MUTANT_PARTY.website}</dd>
                 </div>
                 <div>
                   <dt className="text-xs uppercase tracking-wide text-slate-500">And</dt>
                   <dd className="font-semibold text-slate-900">{doc.company?.legal_name || doc.company?.name}</dd>
+                  {clientPartyLines(doc.company).map((line) => (
+                    <dd key={line} className="text-slate-700">
+                      {line}
+                    </dd>
+                  ))}
                 </div>
                 <div>
                   <dt className="text-xs uppercase tracking-wide text-slate-500">{doc.project_names?.length > 1 ? "Projects" : "Project"}</dt>

@@ -31,14 +31,39 @@ export type CompanyDocument = {
   document_date: string | null;
   created_at: string;
   project?: { id: string; name: string } | null;
-  company?: { id: string; name: string; legal_name: string | null; street_address: string | null; town: string | null; country: string | null } | null;
+  company?: {
+    id: string;
+    name: string;
+    legal_name: string | null;
+    street_address: string | null;
+    town: string | null;
+    country: string | null;
+    phone: string | null;
+    website: string | null;
+  } | null;
 };
 
 /** Everything except the signatures (kept out of list queries; they are large images). */
 export const DOCUMENT_LIST_FIELDS =
   "id, doc_no, company_id, project_id, project_ids, project_names, doc_type, status, token, client_contact_id, client_signatory_name, client_signatory_title, client_signatory_email, mutant_signatory_id, mutant_signatory_name, mutant_signatory_title, requested_by_id, requested_by_name, client_signed_at, contract_start, contract_end, document_date, created_at, project:projects(id, name)";
 
-export const DOCUMENT_FULL_FIELDS = `${DOCUMENT_LIST_FIELDS}, content, mutant_signature, client_signature, company:companies(id, name, legal_name, street_address, town, country)`;
+export const DOCUMENT_FULL_FIELDS = `${DOCUMENT_LIST_FIELDS}, content, mutant_signature, client_signature, company:companies(id, name, legal_name, street_address, town, country, phone, website)`;
+
+/** Mutant Media's details as a party to every document (same as the invoices). */
+export const MUTANT_PARTY = {
+  name: "Mutant Media FZC",
+  address: "Office 303, O2 Tower, Business District 14, JVC, Dubai, UAE",
+  phone: "+971 4 433 2156",
+  website: "www.mutant.ae",
+};
+
+/** The client's address, phone and website lines, skipping anything not filled in on the company. */
+export function clientPartyLines(company: CompanyDocument["company"]) {
+  if (!company) return [] as string[];
+  const address = [company.street_address, company.town, company.country].filter(Boolean).join(", ");
+  const website = company.website?.replace(/^https?:\/\//i, "").replace(/\/$/, "") ?? "";
+  return [address, company.phone ?? "", website].filter(Boolean);
+}
 
 export const DOC_TYPES: { key: DocType; label: string; short: string; title: string }[] = [
   { key: "sow", label: "Scope of Work (SOW)", short: "SOW", title: "Scope of Work" },
@@ -50,8 +75,12 @@ export function docTypeMeta(type: string) {
   return DOC_TYPES.find((item) => item.key === type) ?? DOC_TYPES[0];
 }
 
-export function docReference(doc: Pick<CompanyDocument, "doc_type" | "doc_no">) {
-  return `${docTypeMeta(doc.doc_type).short}-${String(doc.doc_no).padStart(4, "0")}`;
+/** "SOW-2026-0001": type, year the document was created (Dubai time), running number. */
+export function docReference(doc: Pick<CompanyDocument, "doc_type" | "doc_no"> & { created_at?: string | null }) {
+  const year = doc.created_at
+    ? new Date(doc.created_at).toLocaleString("en-GB", { timeZone: "Asia/Dubai", year: "numeric" })
+    : String(new Date().getFullYear());
+  return `${docTypeMeta(doc.doc_type).short}-${year}-${String(doc.doc_no).padStart(4, "0")}`;
 }
 
 export const STATUS_LABEL: Record<DocStatus, string> = { new: "Awaiting signature", signed: "Signed" };

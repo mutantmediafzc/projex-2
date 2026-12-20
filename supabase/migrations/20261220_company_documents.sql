@@ -53,3 +53,22 @@ alter table public.company_documents add column if not exists document_date date
 -- A document can cover several projects (names saved with it for the PDF and the client page).
 alter table public.company_documents add column if not exists project_ids uuid[] not null default '{}';
 alter table public.company_documents add column if not exists project_names text[] not null default '{}';
+
+-- References restart every year with a separate count per type: SOW-2026-0001, MOA-2026-0001, PCA-2026-0001.
+alter table public.company_documents add column if not exists ref_year int;
+alter table public.company_documents add column if not exists ref_no int;
+
+create or replace function public.company_documents_set_ref() returns trigger language plpgsql as $$
+begin
+  new.ref_year := extract(year from coalesce(new.created_at, now()) at time zone 'Asia/Dubai')::int;
+  perform pg_advisory_xact_lock(hashtext('company_documents_ref:' || new.doc_type::text || ':' || new.ref_year));
+  select coalesce(max(ref_no), 0) + 1 into new.ref_no
+    from public.company_documents where doc_type = new.doc_type and ref_year = new.ref_year;
+  return new;
+end $$;
+
+drop trigger if exists company_documents_set_ref on public.company_documents;
+create trigger company_documents_set_ref before insert on public.company_documents
+  for each row execute function public.company_documents_set_ref();
+
+create unique index if not exists company_documents_ref_unique on public.company_documents (doc_type, ref_year, ref_no);

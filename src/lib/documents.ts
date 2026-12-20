@@ -30,6 +30,8 @@ export type CompanyDocument = {
   contract_end: string | null;
   document_date: string | null;
   created_at: string;
+  ref_year: number | null;
+  ref_no: number | null;
   project?: { id: string; name: string } | null;
   company?: {
     id: string;
@@ -45,7 +47,7 @@ export type CompanyDocument = {
 
 /** Everything except the signatures (kept out of list queries; they are large images). */
 export const DOCUMENT_LIST_FIELDS =
-  "id, doc_no, company_id, project_id, project_ids, project_names, doc_type, status, token, client_contact_id, client_signatory_name, client_signatory_title, client_signatory_email, mutant_signatory_id, mutant_signatory_name, mutant_signatory_title, requested_by_id, requested_by_name, client_signed_at, contract_start, contract_end, document_date, created_at, project:projects(id, name)";
+  "id, doc_no, ref_year, ref_no, company_id, project_id, project_ids, project_names, doc_type, status, token, client_contact_id, client_signatory_name, client_signatory_title, client_signatory_email, mutant_signatory_id, mutant_signatory_name, mutant_signatory_title, requested_by_id, requested_by_name, client_signed_at, contract_start, contract_end, document_date, created_at, project:projects(id, name)";
 
 export const DOCUMENT_FULL_FIELDS = `${DOCUMENT_LIST_FIELDS}, content, mutant_signature, client_signature, company:companies(id, name, legal_name, street_address, town, country, phone, website)`;
 
@@ -75,12 +77,14 @@ export function docTypeMeta(type: string) {
   return DOC_TYPES.find((item) => item.key === type) ?? DOC_TYPES[0];
 }
 
-/** "SOW-2026-0001": type, year the document was created (Dubai time), running number. */
-export function docReference(doc: Pick<CompanyDocument, "doc_type" | "doc_no"> & { created_at?: string | null }) {
-  const year = doc.created_at
-    ? new Date(doc.created_at).toLocaleString("en-GB", { timeZone: "Asia/Dubai", year: "numeric" })
-    : String(new Date().getFullYear());
-  return `${docTypeMeta(doc.doc_type).short}-${year}-${String(doc.doc_no).padStart(4, "0")}`;
+/** "SOW-2026-0001": type, year, and a running number per type that restarts every year. */
+export function docReference(
+  doc: Pick<CompanyDocument, "doc_type" | "doc_no"> & { ref_year?: number | null; ref_no?: number | null; created_at?: string | null },
+) {
+  const year =
+    doc.ref_year ??
+    (doc.created_at ? new Date(doc.created_at).toLocaleString("en-GB", { timeZone: "Asia/Dubai", year: "numeric" }) : new Date().getFullYear());
+  return `${docTypeMeta(doc.doc_type).short}-${year}-${String(doc.ref_no ?? doc.doc_no).padStart(4, "0")}`;
 }
 
 export const STATUS_LABEL: Record<DocStatus, string> = { new: "Awaiting signature", signed: "Signed" };

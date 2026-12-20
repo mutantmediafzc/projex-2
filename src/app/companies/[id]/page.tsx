@@ -1,5 +1,7 @@
 "use client";
 
+import SearchSelect from "@/components/SearchSelect";
+import { INDUSTRIES } from "@/lib/industries";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -11,7 +13,8 @@ import { projectTypeList, projectTypeMeta } from "@/lib/projectTypes";
 import TaskPanel from "@/components/TaskPanel";
 import CreateTaskDrawer from "@/components/CreateTaskDrawer";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
-import { AddContactModal, LogoUploadCard, type Contact, type Project as FormProject } from "./CompanyForms";
+import { LogoUploadCard, type Contact, type Project as FormProject } from "./CompanyForms";
+import ContactDrawer from "@/components/ContactDrawer";
 import NewProjectDrawer from "@/components/NewProjectDrawer";
 
 type Company = {
@@ -67,6 +70,7 @@ type Invoice = {
   issue_date: string;
   total: number;
   currency: string;
+  created_by: string | null;
   created_at: string;
 };
 
@@ -74,7 +78,6 @@ type View = "overview" | "history";
 
 const COMPANY_SELECT =
   "id, name, legal_name, website, email, phone, industry, size, street_address, postal_code, trn, town, country, social_facebook, social_instagram, social_twitter, social_linkedin, social_youtube, social_tiktok, logo_url, created_by, created_at, updated_at, ai_summary, ai_summary_at";
-const INDUSTRIES = ["Healthcare", "Finance", "Technology", "Hospitality", "Retail", "Education", "Manufacturing", "Real Estate"];
 const SIZES = ["1-10", "11-50", "51-200", "201-500", "500+"];
 const DAY_MS = 86_400_000;
 const card = "rounded-2xl border border-slate-200 bg-white p-5";
@@ -95,6 +98,13 @@ function dayKey(value: string | null) {
 function formatDay(value: string | null) {
   const day = dayKey(value);
   return day == null ? "—" : new Date(day).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+}
+
+/** "paid" -> "Paid", "partially_paid" -> "Partially paid". */
+function statusLabel(value: string | null) {
+  if (!value) return "";
+  const text = value.replace(/_/g, " ");
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 function money(amount: number | null | undefined, currency = "AED") {
@@ -121,7 +131,7 @@ function Initials({ name, className }: { name: string; className: string }) {
   return <span className={`flex shrink-0 items-center justify-center rounded-xl bg-brand-olive-tint font-bold text-brand-brown ${className}`}>{initials || "?"}</span>;
 }
 
-type TimelineItem = { id: string; at: string | null; title: string; text: string | null; meta: string; href?: string };
+type TimelineItem = { id: string; at: string | null; title: string; text: string | null; meta: string; href?: string; onOpen?: () => void };
 
 function Timeline({ items }: { items: TimelineItem[] }) {
   if (items.length === 0) return <p className="mt-3 text-sm text-slate-500">No activity yet.</p>;
@@ -132,8 +142,12 @@ function Timeline({ items }: { items: TimelineItem[] }) {
           <span className="absolute -left-[25px] top-1.5 h-2.5 w-2.5 rounded-full bg-slate-300" />
           <p className="text-sm font-semibold text-slate-900">{item.title}</p>
           {item.text &&
-            (item.href ? (
-              <Link href={item.href} className="line-clamp-3 text-sm text-slate-700 hover:text-brand-olive hover:underline">
+            (item.onOpen ? (
+              <button type="button" onClick={item.onOpen} className="block text-left text-sm text-slate-700 hover:text-brand-olive hover:underline">
+                {item.text}
+              </button>
+            ) : item.href ? (
+              <Link href={item.href} className="block text-sm text-slate-700 hover:text-brand-olive hover:underline">
                 {item.text}
               </Link>
             ) : (
@@ -217,6 +231,7 @@ export default function CompanyDetailPage() {
   const [taskOpen, setTaskOpen] = useState(false);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [showContactModal, setShowContactModal] = useState(false);
+  const [editContactId, setEditContactId] = useState<string | null>(null);
   const [showProjectModal, setShowProjectModal] = useState(false);
   const [summaryBusy, setSummaryBusy] = useState(false);
   const [summaryError, setSummaryError] = useState<string | null>(null);
@@ -299,8 +314,9 @@ export default function CompanyDetailPage() {
     let active = true;
     supabaseClient
       .from("invoices")
-      .select("id, project_id, invoice_number, invoice_type, status, issue_date, total, currency, created_at")
+      .select("id, project_id, invoice_number, invoice_type, status, issue_date, total, currency, created_by, created_at")
       .in("project_id", projectKey.split(","))
+      .eq("invoice_type", "invoice")
       .order("issue_date", { ascending: false })
       .then(({ data }) => {
         if (active) setInvoices((data ?? []) as Invoice[]);
@@ -392,6 +408,7 @@ export default function CompanyDetailPage() {
   }
 
   const projectName = useMemo(() => new Map(projects.map((project) => [project.id, project.name])), [projects]);
+  const userName = useMemo(() => new Map(users.map((user) => [user.id, user.name])), [users]);
   const openTasks = tasks.filter((task) => task.status !== "completed");
   const pinnedNotes = [...notes].sort((a, b) => Number(b.is_pinned) - Number(a.is_pinned));
   const shownNotes = allNotes ? pinnedNotes : pinnedNotes.filter((note) => note.is_pinned).slice(0, 3);
@@ -400,7 +417,6 @@ export default function CompanyDetailPage() {
   const phone = company?.phone || primary?.mobile || primary?.phone || null;
   const phoneDigits = phone?.replace(/\D/g, "") ?? "";
   const activeProjects = projects.filter((project) => !project.is_archived && ["New", "Ongoing"].includes(normaliseProjectStatus(project.status) ?? ""));
-  const projectsValue = projects.reduce((sum, project) => sum + (project.value ?? 0), 0);
   const invoiced = invoices.filter((invoice) => invoice.invoice_type === "invoice");
   const paid = invoiced.filter((invoice) => invoice.status === "paid").reduce((sum, invoice) => sum + (invoice.total ?? 0), 0);
   const outstanding = invoiced
@@ -421,7 +437,6 @@ export default function CompanyDetailPage() {
         title: "Contact added",
         text: [fullName(contact.first_name, contact.last_name), contact.job_title].filter(Boolean).join(", "),
         meta: "",
-        href: `/contacts?edit=${contact.id}`,
       })),
       ...projects.map((project) => ({
         id: `project-${project.id}`,
@@ -438,18 +453,19 @@ export default function CompanyDetailPage() {
         title: task.status === "completed" ? "Task completed" : "Task created",
         text: task.name,
         meta: [task.assigned_user_name, task.project_id ? projectName.get(task.project_id) : null].filter(Boolean).join(" · "),
+        onOpen: () => setSelectedTaskId(task.id),
       })),
       ...(isAdmin ? invoices : []).map((invoice) => ({
         id: `invoice-${invoice.id}`,
         at: invoice.created_at,
         title: invoice.invoice_type === "quote" ? "Quotation created" : "Invoice created",
         text: `${invoice.invoice_number} · ${money(invoice.total, invoice.currency)}`,
-        meta: invoice.status,
+        meta: [invoice.created_by ? userName.get(invoice.created_by) : null, statusLabel(invoice.status)].filter(Boolean).join(" · "),
         href: invoice.project_id ? `/projects/${invoice.project_id}?mode=admin` : undefined,
       })),
     ];
     return items.filter((item) => item.at).sort((a, b) => (dayKey(b.at) ?? 0) - (dayKey(a.at) ?? 0) || String(b.at).localeCompare(String(a.at)));
-  }, [company, contacts, projects, notes, tasks, invoices, projectName, isAdmin]);
+  }, [company, contacts, projects, notes, tasks, invoices, projectName, isAdmin, userName]);
 
   if (loading) {
     return <div className="p-6 text-sm text-slate-500">Loading company...</div>;
@@ -649,7 +665,12 @@ export default function CompanyDetailPage() {
               <div className="mt-4 space-y-4 text-sm">
                 <TextField label="Company name" value={company.name} onSave={(value) => value && void save({ name: value })} />
                 <TextField label="Legal name" value={company.legal_name} onSave={(value) => void save({ legal_name: value })} />
-                <SelectField label="Industry" value={company.industry} options={INDUSTRIES} onSave={(value) => void save({ industry: value })} />
+                <div>
+                  <span className="text-xs text-slate-500">Industry</span>
+                  <div className="mt-1">
+                    <SearchSelect value={company.industry} options={INDUSTRIES} onChange={(value) => void save({ industry: value })} placeholder="Search industries" ariaLabel="Industry" className={`${fieldClass.replace("mt-1 ", "")} pr-8`} />
+                  </div>
+                </div>
                 <SelectField label="Size" value={company.size} options={SIZES} onSave={(value) => void save({ size: value })} />
                 <div>
                   <TextField label="Website" value={company.website} onSave={(value) => void save({ website: value })} placeholder="www.example.com" />
@@ -831,7 +852,7 @@ export default function CompanyDetailPage() {
               </div>
               {projects.length > 0 && (
                 <p className="mt-1 text-xs text-slate-500">
-                  {activeProjects.length} active · {money(projectsValue)} total value
+                  {activeProjects.length} active
                 </p>
               )}
               {projects.length === 0 ? (
@@ -848,11 +869,10 @@ export default function CompanyDetailPage() {
                         <Link href={`/projects/${project.id}`} className="block rounded-xl border border-slate-100 p-3 hover:border-brand-olive/50 hover:bg-brand-cream/40">
                           <span className="block text-sm font-semibold text-slate-900">{project.name}</span>
                           {types.length > 0 && <span className="mt-0.5 block text-xs text-slate-500">{types.join(", ")}</span>}
-                          <span className="mt-2 flex items-center justify-between gap-2 text-xs">
+                          <span className="mt-2 flex items-center gap-2 text-xs">
                             <span className={`inline-flex rounded-full px-2 py-0.5 font-semibold ring-1 ring-inset ${projectStatusPill(project.status)}`}>
                               {project.is_archived ? "Archived" : status ?? "No status"}
                             </span>
-                            {project.value != null && <span className="font-medium text-slate-700">{money(project.value)}</span>}
                           </span>
                         </Link>
                       </li>
@@ -879,9 +899,9 @@ export default function CompanyDetailPage() {
                     return (
                       <li key={contact.id} className="space-y-0.5 py-3 text-sm first:pt-0 last:pb-0">
                         <div className="flex items-center gap-2">
-                          <Link href={`/contacts?edit=${contact.id}`} title="Open to edit" className="font-semibold text-slate-900 hover:text-brand-olive hover:underline">
+                          <button type="button" onClick={() => setEditContactId(contact.id)} title="Edit contact" className="text-left font-semibold text-slate-900 hover:text-brand-olive hover:underline">
                             {name}
-                          </Link>
+                          </button>
                           {contact.is_primary && <span className="rounded-full bg-brand-olive-tint px-2 py-0.5 text-[10px] font-semibold text-brand-brown">Primary</span>}
                         </div>
                         {contact.job_title && <p className="text-xs font-medium text-slate-600">{contact.job_title}</p>}
@@ -911,7 +931,7 @@ export default function CompanyDetailPage() {
                 </p>
               )}
               {invoices.length === 0 ? (
-                <p className="mt-3 text-sm text-slate-500">No quotations or invoices yet.</p>
+                <p className="mt-3 text-sm text-slate-500">No invoices yet.</p>
               ) : (
                 <ul className="mt-3 divide-y divide-slate-100">
                   {invoices.slice(0, 8).map((invoice) => {
@@ -920,7 +940,7 @@ export default function CompanyDetailPage() {
                         <span className="min-w-0">
                           <span className="block truncate font-medium text-slate-900">{invoice.invoice_number}</span>
                           <span className="block text-xs text-slate-500">
-                            {invoice.invoice_type === "quote" ? "Quotation" : "Invoice"} · {formatDay(invoice.issue_date)} · <span className="capitalize">{invoice.status}</span>
+                            {formatDay(invoice.issue_date)} · {statusLabel(invoice.status)}
                           </span>
                         </span>
                         <span className="shrink-0 font-medium text-slate-800">{money(invoice.total, invoice.currency)}</span>
@@ -946,13 +966,22 @@ export default function CompanyDetailPage() {
         </div>
       )}
 
-      {showContactModal && (
-        <AddContactModal
+      {(showContactModal || editContactId) && (
+        <ContactDrawer
+          contactId={editContactId}
           companyId={company.id}
-          onClose={() => setShowContactModal(false)}
-          onCreated={(contact) => {
-            setContacts((current) => (contact.is_primary ? [contact, ...current] : [...current, contact]));
+          onClose={() => {
             setShowContactModal(false);
+            setEditContactId(null);
+          }}
+          onSaved={(saved) => {
+            setContacts((current) => {
+              const others = current.filter((item) => item.id !== saved.id);
+              if (saved.company_id !== company.id) return others;
+              return saved.is_primary ? [saved as Contact, ...others] : [...others, saved as Contact].sort((a, b) => Number(b.is_primary) - Number(a.is_primary));
+            });
+            setShowContactModal(false);
+            setEditContactId(null);
           }}
         />
       )}

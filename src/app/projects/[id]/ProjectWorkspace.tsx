@@ -1,12 +1,12 @@
 "use client";
 
+import ContactDrawer from "@/components/ContactDrawer";
 import { formatTaskDateTime } from "@/lib/taskDates";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabaseClient } from "@/lib/supabaseClient";
-import { useUserRole } from "@/app/profile/hooks/useUserRole";
 import { PROJECT_STATUSES, normaliseProjectStatus, projectStatusPill, type ProjectStatus } from "@/lib/projectStatus";
 import { PROJECT_TYPES, projectTypeList, projectTypeMeta } from "@/lib/projectTypes";
 import TaskPanel from "@/components/TaskPanel";
@@ -166,8 +166,6 @@ type Props = {
 
 export default function ProjectWorkspace({ project: initialProject, company, contact, initialView, tasksTab, workflowTab, adminTab }: Props) {
   const router = useRouter();
-  const { role } = useUserRole();
-  const isAdmin = role === "admin";
   const [project, setProject] = useState(initialProject);
   const [view, setView] = useState<WorkspaceView>(initialView);
   const [error, setError] = useState<string | null>(null);
@@ -183,6 +181,7 @@ export default function ProjectWorkspace({ project: initialProject, company, con
   const [reloadKey, setReloadKey] = useState(0);
 
   const [quickAddOpen, setQuickAddOpen] = useState(false);
+  const [editContactOpen, setEditContactOpen] = useState(false);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [followUpFor, setFollowUpFor] = useState<OpenTask | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -560,35 +559,6 @@ export default function ProjectWorkspace({ project: initialProject, company, con
                   </label>
                 </div>
                 <label className="block">
-                  <span className="text-xs text-slate-500">Pipeline</span>
-                  <input
-                    key={`pipeline-${project.pipeline}`}
-                    defaultValue={project.pipeline ?? ""}
-                    placeholder="e.g. Development"
-                    onBlur={(event) => {
-                      const value = event.target.value.trim() || null;
-                      if (value !== project.pipeline) void save({ pipeline: value });
-                    }}
-                    className={fieldClass}
-                  />
-                </label>
-                {isAdmin && (
-                  <label className="block">
-                    <span className="text-xs text-slate-500">Value (AED)</span>
-                    <input
-                      key={`value-${project.value}`}
-                      type="number"
-                      min="0"
-                      defaultValue={project.value ?? ""}
-                      onBlur={(event) => {
-                        const value = event.target.value === "" ? null : Number(event.target.value);
-                        if (value !== project.value) void save({ value });
-                      }}
-                      className={fieldClass}
-                    />
-                  </label>
-                )}
-                <label className="block">
                   <span className="text-xs text-slate-500">Description</span>
                   <textarea
                     key={`description-${project.description}`}
@@ -684,6 +654,16 @@ export default function ProjectWorkspace({ project: initialProject, company, con
                     </option>
                   ))}
                 </select>
+              </section>
+            )}
+
+            {projectTypeList(project).includes("performance_marketing") && (
+              <section className={card}>
+                <h2 className="font-semibold text-slate-900">Performance Marketing</h2>
+                <p className="mt-2 text-sm text-slate-500">Campaigns, date ranges, objectives and budget split by platform.</p>
+                <Link href={`/performance-marketing?project=${project.id}`} className="mt-3 inline-block text-sm font-semibold text-brand-olive hover:underline">
+                  Open campaigns
+                </Link>
               </section>
             )}
 
@@ -884,9 +864,9 @@ export default function ProjectWorkspace({ project: initialProject, company, con
               <h2 className="font-semibold text-slate-900">Contact</h2>
               {contact ? (
                 <div className="mt-3 space-y-1 text-sm">
-                  <Link href={`/contacts?edit=${contact.id}`} className="block font-medium text-slate-900 hover:text-brand-olive hover:underline" title="Open to edit">
+                  <button type="button" onClick={() => setEditContactOpen(true)} className="block text-left font-medium text-slate-900 hover:text-brand-olive hover:underline" title="Edit contact">
                     {contactName || "Unnamed contact"}
-                  </Link>
+                  </button>
                   {contact.job_title && <p className="text-slate-500">{contact.job_title}</p>}
                   {contact.email && (
                     <a href={`mailto:${contact.email}`} className="block truncate text-slate-600 hover:text-brand-olive hover:underline">
@@ -905,6 +885,10 @@ export default function ProjectWorkspace({ project: initialProject, company, con
             </section>
           </div>
         </div>
+      )}
+
+      {editContactOpen && contact && (
+        <ContactDrawer contactId={contact.id} onClose={() => setEditContactOpen(false)} onSaved={() => { setEditContactOpen(false); router.refresh(); }} />
       )}
 
       {quickAddOpen && (

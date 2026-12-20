@@ -30,8 +30,6 @@ export default function NewProjectDrawer({ company = null, contacts: givenContac
   const [types, setTypes] = useState<string[]>([]);
   const [contactId, setContactId] = useState(() => (givenContacts ?? []).find((contact) => contact.is_primary)?.id ?? "");
   const [status, setStatus] = useState<string>(DEFAULT_PROJECT_STATUS);
-  const [pipeline, setPipeline] = useState("");
-  const [value, setValue] = useState("");
   const [start, setStart] = useState("");
   const [due, setDue] = useState("");
   const [description, setDescription] = useState("");
@@ -91,8 +89,6 @@ export default function NewProjectDrawer({ company = null, contacts: givenContac
     if (!chosenCompany) return setError("Choose the company.");
     if (!name.trim()) return setError("Add a project name.");
     if (!types.length) return setError("Choose at least one project type.");
-    const amount = value.trim() ? Number(value.replace(/,/g, "")) : null;
-    if (amount != null && (Number.isNaN(amount) || amount < 0)) return setError("Value must be a number.");
     setSaving(true);
     setError(null);
     const { data, error: insertError } = await supabaseClient
@@ -103,9 +99,7 @@ export default function NewProjectDrawer({ company = null, contacts: givenContac
         name: name.trim(),
         description: description.trim() || null,
         status,
-        pipeline: pipeline || null,
         project_types: types,
-        value: amount,
         start_date: start || null,
         due_date: due || null,
       })
@@ -238,21 +232,18 @@ export default function NewProjectDrawer({ company = null, contacts: givenContac
             </label>
           )}
 
+          <label className="block">
+            <span className={label}>Status</span>
+            <select value={status} onChange={(event) => setStatus(event.target.value)} className={field}>
+              {PROJECT_STATUSES.map((option) => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
+              ))}
+            </select>
+          </label>
+
           <div className="grid grid-cols-2 gap-3">
-            <label className="block">
-              <span className={label}>Status</span>
-              <select value={status} onChange={(event) => setStatus(event.target.value)} className={field}>
-                {PROJECT_STATUSES.map((option) => (
-                  <option key={option} value={option}>
-                    {option}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="block">
-              <span className={label}>Value (AED)</span>
-              <input value={value} onChange={(event) => setValue(event.target.value)} inputMode="decimal" placeholder="0" className={field} />
-            </label>
             <label className="block">
               <span className={label}>Start date</span>
               <input type="date" value={start} onChange={(event) => setStart(event.target.value)} className={field} />
@@ -262,18 +253,6 @@ export default function NewProjectDrawer({ company = null, contacts: givenContac
               <input type="date" value={due} onChange={(event) => setDue(event.target.value)} className={field} />
             </label>
           </div>
-
-          <label className="block">
-            <span className={label}>Pipeline</span>
-            <select value={pipeline} onChange={(event) => setPipeline(event.target.value)} className={field}>
-              <option value="">Not set</option>
-              {["Sales", "Marketing", "Development", "Support"].map((option) => (
-                <option key={option} value={option}>
-                  {option}
-                </option>
-              ))}
-            </select>
-          </label>
 
           <label className="block">
             <span className={label}>Description</span>

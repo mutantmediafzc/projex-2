@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
 import { supabaseClient } from "@/lib/supabaseClient";
-import { DOC_TEMPLATES, DOC_TYPES, docReference, type CompanyDocument, type DocType } from "@/lib/documents";
+import { DOC_TEMPLATES, DOC_TYPES, docReference, hasContractPeriod, type CompanyDocument, type DocType } from "@/lib/documents";
 import SignaturePad from "./SignaturePad";
 
 const DocumentEditor = dynamic(() => import("./DocumentEditor"), {
@@ -94,8 +94,8 @@ export default function CreateDocumentDrawer({ companyId, projects, contacts, on
     const missing = [
       !type && "document type",
       !projectIds.length && "project",
-      type && type !== "completion" && (!contractStart || !contractEnd) && "contract start and end dates",
-      type === "completion" && !documentDate && "agreement date",
+      type && hasContractPeriod(type) && (!contractStart || !contractEnd) && "contract start and end dates",
+      type && !hasContractPeriod(type) && !documentDate && (type === "completion" ? "agreement date" : "document date"),
       !content && "content",
       !contactId && "client signatory",
       !signatoryId && "Mutant Media signatory",
@@ -117,9 +117,9 @@ export default function CreateDocumentDrawer({ companyId, projects, contacts, on
           projectIds,
           docType: type,
           content,
-          contractStart: type !== "completion" ? contractStart : undefined,
-          contractEnd: type !== "completion" ? contractEnd : undefined,
-          documentDate: type === "completion" ? documentDate : undefined,
+          contractStart: type && hasContractPeriod(type) ? contractStart : undefined,
+          contractEnd: type && hasContractPeriod(type) ? contractEnd : undefined,
+          documentDate: type && !hasContractPeriod(type) ? documentDate : undefined,
           clientContactId: contactId,
           mutantSignatoryId: signatoryId,
           mutantSignature: needsSignature ? newSignature : undefined,
@@ -224,7 +224,7 @@ export default function CreateDocumentDrawer({ companyId, projects, contacts, on
               )}
             </div>
 
-            {type && type !== "completion" && (
+            {type && hasContractPeriod(type) && (
               <div>
                 <span className={label}>
                   Contract period <span className="text-rose-600">*</span>
@@ -242,10 +242,10 @@ export default function CreateDocumentDrawer({ companyId, projects, contacts, on
               </div>
             )}
 
-            {type === "completion" && (
+            {type && !hasContractPeriod(type) && (
               <label className="block">
                 <span className={label}>
-                  Agreement date <span className="text-rose-600">*</span>
+                  {type === "completion" ? "Agreement date" : "Document date"} <span className="text-rose-600">*</span>
                 </span>
                 <input type="date" value={documentDate} onChange={(event) => setDocumentDate(event.target.value)} className={`${field} sm:w-64`} />
               </label>

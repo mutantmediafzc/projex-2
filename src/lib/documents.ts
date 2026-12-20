@@ -1,6 +1,6 @@
 /** Company documents: Scope of Work, Memorandum of Agreement, Project Completion Agreement. */
 
-export type DocType = "sow" | "moa" | "completion";
+export type DocType = "sow" | "moa" | "completion" | "documentation";
 export type DocStatus = "new" | "signed";
 
 export type CompanyDocument = {
@@ -71,6 +71,7 @@ export const DOC_TYPES: { key: DocType; label: string; short: string; title: str
   { key: "sow", label: "Scope of Work (SOW)", short: "SOW", title: "Scope of Work" },
   { key: "moa", label: "Memorandum of Agreement (MOA)", short: "MOA", title: "Memorandum of Agreement" },
   { key: "completion", label: "Project Completion Agreement", short: "PCA", title: "Project Completion Agreement" },
+  { key: "documentation", label: "Project Documentation", short: "PD", title: "Project Documentation" },
 ];
 
 export function docTypeMeta(type: string) {
@@ -99,14 +100,14 @@ export function projectNames(doc: Pick<CompanyDocument, "project_names" | "proje
   return doc.project?.name ?? "";
 }
 
-/** SOW and MOA carry a contract period; the completion agreement carries one date. */
+/** SOW and MOA carry a contract period; the completion agreement and project documentation carry one date. */
 export function hasContractPeriod(type: DocType) {
-  return type !== "completion";
+  return type === "sow" || type === "moa";
 }
 
-/** The date the document is dated (completion agreement: its chosen date; others: when created). */
+/** The date the document is dated (completion agreement and documentation: their chosen date; others: when created). */
 export function documentDate(doc: Pick<CompanyDocument, "doc_type" | "document_date" | "created_at">) {
-  return doc.doc_type === "completion" && doc.document_date ? doc.document_date : doc.created_at;
+  return !hasContractPeriod(doc.doc_type) && doc.document_date ? doc.document_date : doc.created_at;
 }
 
 export function contractPeriod(doc: Pick<CompanyDocument, "contract_start" | "contract_end">) {
@@ -125,4 +126,5 @@ export const DOC_TEMPLATES: Record<DocType, string> = {
   sow: `<h2>1. Overview</h2><p>This Scope of Work sets out the services Mutant Media FZC will deliver for the project named above.</p><h2>2. Deliverables</h2><table><tbody><tr><td><strong>Deliverable</strong></td><td><strong>Details</strong></td><td><strong>Timeline</strong></td></tr><tr><td></td><td></td><td></td></tr><tr><td></td><td></td><td></td></tr></tbody></table><h2>3. Out of scope</h2><p>Anything not listed under Deliverables is out of scope and will be quoted separately.</p><h2>4. Fees and payment</h2><p></p><h2>5. Client responsibilities</h2><p>The client will provide timely access, approvals and feedback so the agreed timeline can be met.</p>`,
   moa: `<h2>1. Purpose</h2><p>This Memorandum of Agreement records how Mutant Media FZC and the client will work together on the project named above.</p><h2>2. Responsibilities of Mutant Media FZC</h2><p></p><h2>3. Responsibilities of the client</h2><p></p><h2>4. Term</h2><p></p><h2>5. Confidentiality</h2><p>Both parties will keep confidential any non-public information shared during the engagement.</p><h2>6. Termination</h2><p></p>`,
   completion: `<h2>1. Project acceptance</h2><p>By signing, the client confirms the project named above has been reviewed and accepted in line with the agreed scope and approved deliverables.</p><h2>2. Deliverables handed over</h2><table><tbody><tr><td><strong>Item</strong></td><td><strong>Status</strong></td></tr><tr><td></td><td>Delivered</td></tr></tbody></table><h2>3. Project closure</h2><p>On signature the project is formally complete. Further changes, support or new work fall outside this scope and will be agreed separately.</p>`,
+  documentation: `<h2>1. Project overview</h2><p>What was built or delivered for the project named above, and what it is for.</p><h2>2. What was delivered</h2><table><tbody><tr><td><strong>Item</strong></td><td><strong>Details</strong></td><td><strong>Location / link</strong></td></tr><tr><td></td><td></td><td></td></tr></tbody></table><h2>3. Access and accounts</h2><table><tbody><tr><td><strong>Platform</strong></td><td><strong>Account / owner</strong></td><td><strong>Access given to</strong></td></tr><tr><td></td><td></td><td></td></tr></tbody></table><h2>4. How to use and maintain it</h2><p>Steps the client's team should follow day to day, and who to contact for support.</p><h2>5. Handover</h2><p>By signing, the client confirms they have received this documentation and the access listed above.</p>`,
 };

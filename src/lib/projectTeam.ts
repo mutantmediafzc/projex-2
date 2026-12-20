@@ -20,7 +20,10 @@ export type TeamRoleKey =
   | "seo_content_writer_ids"
   | "email_whatsapp_specialist_ids"
   | "email_content_writer_ids"
-  | "email_creative_ids";
+  | "email_creative_ids"
+  | "ui_ux_designer_ids"
+  | "frontend_developer_ids"
+  | "backend_developer_ids";
 
 export type ProjectTeam = Partial<Record<TeamRoleKey, string[]>>;
 
@@ -40,6 +43,9 @@ export const TEAM_ROLES: Record<TeamRoleKey, { label: string; description: strin
   email_whatsapp_specialist_ids: { label: "Email & WhatsApp Marketing", description: "Builds, schedules and sends the campaigns" },
   email_content_writer_ids: { label: "Email Content Writing", description: "Writes the email and WhatsApp copy" },
   email_creative_ids: { label: "Email Creative", description: "Designs the campaign visuals" },
+  ui_ux_designer_ids: { label: "UI/UX Design", description: "Designs the screens, flows and prototypes" },
+  frontend_developer_ids: { label: "Front End Development", description: "Builds the pages and app screens" },
+  backend_developer_ids: { label: "Back End Development", description: "Builds the database, CMS, APIs and integrations" },
 };
 
 const COMMON: TeamRoleKey[] = ["project_manager_ids", "account_manager_ids", "content_approver_ids"];
@@ -62,6 +68,8 @@ const TYPE_GROUPS: Record<string, { title: string; keys: TeamRoleKey[] }[]> = {
   ],
   digital_marketing: [{ title: "Channels", keys: ["social_media_specialist_ids", "performance_marketer_ids"] }],
   event_services: [{ title: "Creative and production", keys: ["content_creator_ids", "production_traffic_coordinator_ids", "videographer_ids"] }],
+  web_design: [{ title: "Design and development", keys: ["ui_ux_designer_ids", "frontend_developer_ids", "backend_developer_ids"] }],
+  app_design: [{ title: "Design and development", keys: ["ui_ux_designer_ids", "frontend_developer_ids", "backend_developer_ids"] }],
   studio_rental: [{ title: "Creative and production", keys: ["production_traffic_coordinator_ids", "videographer_ids"] }],
 };
 

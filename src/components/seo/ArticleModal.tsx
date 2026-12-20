@@ -1,5 +1,6 @@
 "use client";
 
+import { notifyContentStatus } from "@/lib/notifications";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
@@ -223,7 +224,9 @@ export default function ArticleModal({
       setError(result.error?.message || "Could not save. Try again.");
       return;
     }
-    onSaved(result.data as unknown as Article);
+    const saved = result.data as unknown as Article;
+    if (saved.status === "content_approval" && article?.status !== "content_approval") void notifyContentStatus("seo", saved.id);
+    onSaved(saved);
   }
 
   async function remove() {
@@ -245,9 +248,6 @@ export default function ArticleModal({
   const ar = tab === "ar";
   const langFaqs = ar ? faqsAr : faqs;
   const setLangFaqs = ar ? setFaqsAr : setFaqs;
-  const hasArabic = Boolean(
-    titleAr.trim() || !htmlIsEmpty(contentAr) || faqsAr.length,
-  );
 
   return createPortal(
     <div
@@ -507,7 +507,7 @@ export default function ArticleModal({
                   {
                     key: "ar",
                     label: "Arabic",
-                    note: hasArabic ? "" : "Empty",
+                    note: "",
                   },
                 ] as const
               ).map((item) => (

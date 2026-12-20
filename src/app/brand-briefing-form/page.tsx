@@ -102,6 +102,8 @@ export default function BrandBriefingFormPage() {
   const [selected, setSelected] = useState<Submission | null>(null);
   const [showFormDetails, setShowFormDetails] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [linkOpen, setLinkOpen] = useState(false);
+  const [me, setMe] = useState<{ name: string; username: string | null } | null>(null);
 
   const authFetch = useCallback(async (url: string) => {
     const { data } = await supabaseClient.auth.getSession();
@@ -111,13 +113,31 @@ export default function BrandBriefingFormPage() {
     });
   }, []);
 
+  async function openLink() {
+    setCopied(false);
+    setLinkOpen(true);
+    if (me) return;
+    const { data: auth } = await supabaseClient.auth.getUser();
+    if (!auth?.user) return;
+    const { data } = await supabaseClient.from("users").select("full_name, username").eq("id", auth.user.id).maybeSingle();
+    setMe({ name: (data?.full_name as string | null) || auth.user.email || "You", username: (data?.username as string | null) ?? null });
+  }
+
+  const personalLink = me?.username ? `${BRIEFING_FORM_URL}?ref=${encodeURIComponent(me.username)}` : BRIEFING_FORM_URL;
+
   useEffect(() => {
     let active = true;
     authFetch("/api/brand-briefing-form-fetch")
       .then(async (response) => {
         const payload = await response.json();
         if (!response.ok) throw new Error(payload.error || "Unable to load submissions");
-        if (active) setSubmissions(payload.submissions || []);
+        if (!active) return;
+        const rows = (payload.submissions || []) as Submission[];
+        setSubmissions(rows);
+        // ?id=<submission> (from a notification) opens that submission.
+        const openId = new URLSearchParams(window.location.search).get("id");
+        const target = openId ? rows.find((row) => row.id === openId) : null;
+        if (target) setSelected(target);
       })
       .catch((reason) => {
         if (active) setError(reason instanceof Error ? reason.message : "Unable to load submissions");
@@ -194,15 +214,10 @@ export default function BrandBriefingFormPage() {
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => {
-              void navigator.clipboard?.writeText(BRIEFING_FORM_URL).then(() => {
-                setCopied(true);
-                window.setTimeout(() => setCopied(false), 2000);
-              });
-            }}
+            onClick={() => void openLink()}
             className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50"
           >
-            {copied ? "Link copied" : "Copy link"}
+            Copy link
           </button>
           <a
             href={BRIEFING_FORM_URL}
@@ -399,6 +414,56 @@ export default function BrandBriefingFormPage() {
           </div>,
           document.body,
         )}
+      {linkOpen && (
+        <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/40 p-4" onClick={(event) => event.target === event.currentTarget && setLinkOpen(false)}>
+          <div role="dialog" aria-label="Your brand briefing link" className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-semibold text-slate-900">Brand briefing link</h2>
+                <p className="mt-1 text-sm text-slate-600">
+                  {me ? (
+                    <>
+                      For <span className="font-semibold text-slate-900">{me.name}</span>. When the client submits the form, you get a notification.
+                    </>
+                  ) : (
+                    "Loading your link..."
+                  )}
+                </p>
+              </div>
+              <button type="button" onClick={() => setLinkOpen(false)} aria-label="Close" className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100">
+                <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+                  <path d="M18 6 6 18M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+            {me && !me.username && <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">Your profile has no username yet, so this is the general link and no one will be notified.</p>}
+            <input
+              readOnly
+              value={personalLink}
+              onFocus={(event) => event.target.select()}
+              className="mt-4 h-10 w-full rounded-lg border border-slate-300 bg-slate-50 px-3 text-sm text-slate-900"
+            />
+            <div className="mt-4 flex justify-end gap-2">
+              <button type="button" onClick={() => setLinkOpen(false)} className="rounded-full px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100">
+                Close
+              </button>
+              <button
+                type="button"
+                disabled={!me}
+                onClick={() => {
+                  void navigator.clipboard?.writeText(personalLink).then(() => {
+                    setCopied(true);
+                    window.setTimeout(() => setCopied(false), 2000);
+                  });
+                }}
+                className="rounded-full bg-brand-brown px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-40"
+              >
+                {copied ? "Link copied" : "Copy link"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

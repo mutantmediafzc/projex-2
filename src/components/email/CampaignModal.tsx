@@ -1,5 +1,6 @@
 "use client";
 
+import { notifyContentStatus } from "@/lib/notifications";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
@@ -126,7 +127,9 @@ export default function CampaignModal({ client, campaign, defaultDate, onClose, 
       setError(result.error?.message || "Could not save. Try again.");
       return;
     }
-    onSaved(result.data as unknown as Campaign);
+    const saved = result.data as unknown as Campaign;
+    if (saved.status === "content_approval" && campaign?.status !== "content_approval") void notifyContentStatus("email", saved.id);
+    onSaved(saved);
   }
 
   async function remove() {
@@ -143,7 +146,6 @@ export default function CampaignModal({ client, campaign, defaultDate, onClose, 
 
   const brand = client.brand_color || "#66683F";
   const ar = tab === "ar";
-  const hasArabic = Boolean(titleAr.trim() || !htmlIsEmpty(contentAr));
   const isEmail = channel === "email";
 
   return createPortal(
@@ -308,7 +310,7 @@ export default function CampaignModal({ client, campaign, defaultDate, onClose, 
                 [
                   { key: "publishing", label: "Publishing", note: "" },
                   { key: "en", label: "English", note: "" },
-                  { key: "ar", label: "Arabic", note: hasArabic ? "" : "Empty" },
+                  { key: "ar", label: "Arabic", note: "" },
                 ] as const
               ).map((item) => (
                 <button

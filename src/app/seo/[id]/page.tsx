@@ -92,7 +92,7 @@ function TeamIcon() {
 
 /** The roles that matter on an SEO & GEO account. */
 const SEO_TEAM: RoleGroup[] = [
-  { title: "Client and project", keys: ["project_manager_ids", "account_manager_ids"] },
+  { title: "Client and project", keys: ["project_manager_ids", "account_manager_ids", "content_approver_ids"] },
   { title: "SEO & content", keys: ["website_blogs_specialist_ids", "content_creator_ids"] },
 ];
 const SEO_ROLE_TEXT = {

@@ -82,7 +82,13 @@ export default function ArticleCalendar({ client }: { client: ArticleClient }) {
       .then(({ data, error: loadError }) => {
         if (cancelled) return;
         if (loadError) setError(loadError.message);
-        else setArticles((data ?? []) as Article[]);
+        else {
+          setArticles((data ?? []) as Article[]);
+          // ?open=<id> (from a notification) opens that item straight away.
+          const openId = new URLSearchParams(window.location.search).get("open");
+          const target = openId ? ((data ?? []) as Article[]).find((row) => row.id === openId) : null;
+          if (target) setEditing(target);
+        }
         setLoading(false);
       });
     return () => {

@@ -16,6 +16,7 @@ type Project = {
   status: string | null;
   pipeline: string | null;
   project_type: string | null;
+  project_types: string[] | null;
   social_calendar_id: string | null;
   value: number | null;
   start_date: string | null;
@@ -93,6 +94,11 @@ const TYPE_DOT: Record<string, string> = {
   studio_rental: "bg-lime-600",
   technical_assistance: "bg-stone-500",
 };
+
+function typesOf(project: { project_types?: string[] | null; project_type?: string | null }) {
+  if (project.project_types && project.project_types.length) return project.project_types;
+  return project.project_type ? [project.project_type] : [];
+}
 
 function typeLabel(value: string | null) {
   if (!value) return null;
@@ -178,7 +184,7 @@ export default function ProjectsPage() {
         supabaseClient
           .from("projects")
           .select(
-            "id, name, description, status, pipeline, project_type, social_calendar_id, value, start_date, due_date, created_at, is_archived, company:companies(id, name, logo_url)",
+            "id, name, description, status, pipeline, project_type, project_types, social_calendar_id, value, start_date, due_date, created_at, is_archived, company:companies(id, name, logo_url)",
           )
           .order("created_at", { ascending: false }),
         supabaseClient
@@ -219,14 +225,14 @@ export default function ProjectsPage() {
   }, []);
 
   const typeOptions = useMemo(() => {
-    const present = new Set(projects.map((project) => project.project_type).filter(Boolean) as string[]);
+    const present = new Set(projects.flatMap((project) => typesOf(project)));
     return PROJECT_TYPE_OPTIONS.filter((option) => present.has(option.value));
   }, [projects]);
 
   const baseFiltered = useMemo(() => {
     const term = search.trim().toLowerCase();
     return projects.filter((project) => {
-      if (typeFilter === "__none" ? project.project_type : typeFilter && project.project_type !== typeFilter) return false;
+      if (typeFilter === "__none" ? typesOf(project).length : typeFilter && !typesOf(project).includes(typeFilter)) return false;
       if (statusFilter && normaliseProjectStatus(project.status) !== statusFilter) return false;
       if (term) {
         const haystack = [project.name, project.company?.name, project.description].filter(Boolean).join(" ").toLowerCase();
@@ -493,7 +499,7 @@ export default function ProjectsPage() {
               ) : (
                 pageRows.map((project) => {
                   const tasks = taskCounts[project.id];
-                  const type = typeLabel(project.project_type);
+                  const projectTypes = typesOf(project);
                   const due = dayKey(project.due_date);
                   const status = normaliseProjectStatus(project.status);
                   const dueLate = due != null && due < today && (status === "New" || status === "Ongoing") && !project.is_archived;
@@ -534,11 +540,15 @@ export default function ProjectsPage() {
                         </div>
                       </td>
                       <td className="border-b border-slate-100 px-4 py-2.5">
-                        {type ? (
-                          <span className="inline-flex items-center gap-2 whitespace-nowrap rounded-md bg-brand-cream px-2 py-1 text-xs font-medium text-brand-brown">
-                            <span className={`h-2 w-2 rounded-full ${TYPE_DOT[project.project_type ?? ""] ?? "bg-slate-400"}`} />
-                            {type}
-                          </span>
+                        {projectTypes.length ? (
+                          <div className="flex flex-wrap gap-1">
+                            {projectTypes.map((value) => (
+                              <span key={value} className="inline-flex items-center gap-2 whitespace-nowrap rounded-md bg-brand-cream px-2 py-1 text-xs font-medium text-brand-brown">
+                                <span className={`h-2 w-2 rounded-full ${TYPE_DOT[value] ?? "bg-slate-400"}`} />
+                                {typeLabel(value)}
+                              </span>
+                            ))}
+                          </div>
                         ) : (
                           <span className="text-slate-400">Not set</span>
                         )}
@@ -686,7 +696,7 @@ function NewProjectModal({
     const description = (formData.get("description") as string | null)?.trim();
     const status = (formData.get("status") as string | null)?.trim();
     const pipeline = (formData.get("pipeline") as string | null)?.trim();
-    const projectType = (formData.get("project_type") as string | null)?.trim();
+    const projectTypes = formData.getAll("project_types").map((value) => String(value).trim()).filter(Boolean);
     const valueRaw = (formData.get("value") as string | null)?.trim();
     const startDate = (formData.get("start_date") as string | null)?.trim();
     const dueDate = (formData.get("due_date") as string | null)?.trim();
@@ -696,8 +706,8 @@ function NewProjectModal({
       return;
     }
 
-    if (!projectType) {
-      setError("Project type is required.");
+    if (!projectTypes.length) {
+      setError("Choose at least one project type.");
       return;
     }
 
@@ -721,13 +731,13 @@ function NewProjectModal({
           description: description || null,
           status: status || DEFAULT_PROJECT_STATUS,
           pipeline: pipeline || null,
-          project_type: projectType,
+          project_types: projectTypes,
           value,
           start_date: startDate || null,
           due_date: dueDate || null,
         })
         .select(`
-          id, name, description, status, pipeline, project_type, social_calendar_id, value, start_date, due_date, created_at, is_archived,
+          id, name, description, status, pipeline, project_type, project_types, social_calendar_id, value, start_date, due_date, created_at, is_archived,
           company:companies(id, name, logo_url)
         `)
         .single();
@@ -954,7 +964,7 @@ function NewProjectModal({
                 {/* Project Type Selection */}
                 <div className="sm:col-span-2 space-y-2">
                   <label className="block text-[12px] font-semibold text-slate-700 uppercase tracking-wide">
-                    Project Type *
+                    Project types * <span className="normal-case font-normal text-slate-500">(choose all that apply)</span>
                   </label>
                   <div className="grid grid-cols-3 gap-3">
                     {PROJECT_TYPE_OPTIONS.map((type) => (
@@ -963,11 +973,10 @@ function NewProjectModal({
                         className="relative cursor-pointer"
                       >
                         <input
-                          type="radio"
-                          name="project_type"
+                          type="checkbox"
+                          name="project_types"
                           value={type.value}
                           className="peer sr-only"
-                          required
                         />
                         <div className="flex flex-col items-center gap-2 rounded-xl border-2 border-slate-200 bg-white p-4 transition-all peer-checked:border-emerald-500 peer-checked:bg-emerald-50/50 peer-checked:shadow-lg peer-checked:shadow-emerald-500/10 hover:border-slate-300 hover:bg-slate-50">
                           <div className={`flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br ${type.color} text-white text-lg shadow-lg`}>

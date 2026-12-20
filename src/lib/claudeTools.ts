@@ -267,7 +267,7 @@ export async function runTool(name: string, input: Input, access: CreamAccess): 
     case "search_projects": {
       let query = supabaseAdmin
         .from("projects")
-        .select("id, name, status, pipeline, project_type, value, start_date, due_date, created_at, is_archived, company:companies(name)")
+        .select("id, name, status, pipeline, project_type, project_types, value, start_date, due_date, created_at, is_archived, company:companies(name)")
         .order("created_at", { ascending: false })
         .limit(500);
       if (input.include_archived !== true) query = query.eq("is_archived", false);
@@ -282,6 +282,7 @@ export async function runTool(name: string, input: Input, access: CreamAccess): 
           status: row.status,
           pipeline: row.pipeline,
           type: row.project_type,
+          types: row.project_types,
           start: row.start_date,
           due: row.due_date,
           archived: row.is_archived,

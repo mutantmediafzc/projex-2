@@ -92,7 +92,7 @@ function TeamIcon() {
 
 /** The roles that matter on an Email & WhatsApp account. */
 const EMAIL_TEAM: RoleGroup[] = [
-  { title: "Client and project", keys: ["project_manager_ids", "account_manager_ids"] },
+  { title: "Client and project", keys: ["project_manager_ids", "account_manager_ids", "content_approver_ids"] },
   { title: "Email & WhatsApp", keys: ["email_whatsapp_specialist_ids", "content_creator_ids", "creative_ids"] },
 ];
 const EMAIL_ROLE_TEXT = {

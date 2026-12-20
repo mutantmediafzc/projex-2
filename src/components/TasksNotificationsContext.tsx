@@ -4,15 +4,22 @@ import {
   createContext,
   useContext,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
 import { supabaseClient } from "@/lib/supabaseClient";
+import { playDing, unlockNotificationSound } from "@/lib/notifications";
 
 type TasksNotificationsContextValue = {
   openTasksCount: number | null;
   refreshOpenTasksCount: () => Promise<void>;
   setOpenTasksCountOptimistic: (updater: (prev: number) => number) => void;
+  /** Goes up whenever a new notification arrives, so open lists can reload. */
+  latestVersion: number;
+  /** What just arrived, for the pop-up under the bell. Null once dismissed. */
+  arrival: { count: number; title: string } | null;
+  dismissArrival: () => void;
 };
 
 const TasksNotificationsContext =
@@ -24,6 +31,9 @@ export function TasksNotificationsProvider({
   children: ReactNode;
 }) {
   const [openTasksCount, setOpenTasksCount] = useState<number | null>(null);
+  const [latestVersion, setLatestVersion] = useState(0);
+  const latestSeen = useRef<string | null>(null);
+  const [arrival, setArrival] = useState<{ count: number; title: string } | null>(null);
 
   const refreshOpenTasksCount = async () => {
     try {
@@ -35,11 +45,19 @@ export function TasksNotificationsProvider({
         return;
       }
 
-      const { count, error } = await supabaseClient
-        .from("tasks")
-        .select("id", { count: "exact", head: true })
-        .eq("assigned_user_id", user.id)
-        .is("assigned_read_at", null);
+      const [{ count, error }, latestRes] = await Promise.all([
+        supabaseClient
+          .from("tasks")
+          .select("id", { count: "exact", head: true })
+          .eq("assigned_user_id", user.id)
+          .is("assigned_read_at", null),
+        supabaseClient
+          .from("tasks")
+          .select("id, name, created_at")
+          .eq("assigned_user_id", user.id)
+          .order("created_at", { ascending: false })
+          .limit(1),
+      ]);
 
       if (error) {
         setOpenTasksCount(0);
@@ -47,6 +65,32 @@ export function TasksNotificationsProvider({
       }
 
       setOpenTasksCount(count ?? 0);
+
+      // A notification newer than the last one seen: ding (not on the first load of the page).
+      const latest = (latestRes.data?.[0] as { id: string; name: string; created_at: string } | undefined) ?? null;
+      const stamp = latest ? `${latest.created_at}|${latest.id}` : "";
+      if (latestSeen.current !== null && stamp && latest && stamp > latestSeen.current) {
+        const since = latestSeen.current.split("|")[0];
+        const { count: newCount } = await supabaseClient
+          .from("tasks")
+          .select("id", { count: "exact", head: true })
+          .eq("assigned_user_id", user.id)
+          .gt("created_at", since || "1970-01-01");
+        playDing();
+        setArrival({ count: Math.max(1, newCount ?? 1), title: latest.name });
+        setLatestVersion((version) => version + 1);
+      } else if (latestSeen.current === null && (count ?? 0) > 0 && typeof window !== "undefined") {
+        // First load of a session with unread notifications: remind once.
+        try {
+          if (!window.sessionStorage.getItem("cream.notifications.reminded")) {
+            window.sessionStorage.setItem("cream.notifications.reminded", "1");
+            setArrival({ count: count ?? 0, title: "" });
+          }
+        } catch {
+          // Storage can be unavailable; skip the reminder.
+        }
+      }
+      if (latestSeen.current === null || stamp > latestSeen.current) latestSeen.current = stamp;
     } catch {
       setOpenTasksCount(0);
     }
@@ -65,11 +109,18 @@ export function TasksNotificationsProvider({
     const intervalId = window.setInterval(() => {
       if (!isMounted) return;
       void refreshOpenTasksCount();
-    }, 30000);
+    }, 20000);
+    const onFocus = () => void refreshOpenTasksCount();
+    window.addEventListener("focus", onFocus);
+    window.addEventListener("pointerdown", unlockNotificationSound, { once: true });
+    window.addEventListener("keydown", unlockNotificationSound, { once: true });
 
     return () => {
       isMounted = false;
       window.clearInterval(intervalId);
+      window.removeEventListener("focus", onFocus);
+      window.removeEventListener("pointerdown", unlockNotificationSound);
+      window.removeEventListener("keydown", unlockNotificationSound);
     };
   }, []);
 
@@ -85,6 +136,9 @@ export function TasksNotificationsProvider({
     openTasksCount,
     refreshOpenTasksCount,
     setOpenTasksCountOptimistic,
+    latestVersion,
+    arrival,
+    dismissArrival: () => setArrival(null),
   };
 
   return (

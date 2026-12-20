@@ -44,7 +44,13 @@ export default function CampaignCalendar({ client }: { client: CampaignClient })
       .then(({ data, error: loadError }) => {
         if (cancelled) return;
         if (loadError) setError(loadError.message);
-        else setArticles((data ?? []) as Campaign[]);
+        else {
+          setArticles((data ?? []) as Campaign[]);
+          // ?open=<id> (from a notification) opens that item straight away.
+          const openId = new URLSearchParams(window.location.search).get("open");
+          const target = openId ? ((data ?? []) as Campaign[]).find((row) => row.id === openId) : null;
+          if (target) setEditing(target);
+        }
         setLoading(false);
       });
     return () => {

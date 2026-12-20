@@ -25,7 +25,7 @@ export async function GET(
     // Get additional data from users table
     const { data: dbUser } = await supabaseAdmin
       .from("users")
-      .select("is_active, work_status, avatar_url")
+      .select("is_active, work_status, avatar_url, job_title")
       .eq("id", id)
       .single();
 
@@ -35,7 +35,7 @@ export async function GET(
       firstName: meta.first_name || "",
       lastName: meta.last_name || "",
       role: meta.role || "staff",
-      designation: meta.designation || "",
+      designation: (dbUser?.job_title as string | null) || "",
       avatar_url: dbUser?.avatar_url || meta.avatar_url || null,
       is_active: dbUser?.is_active ?? true,
       work_status: dbUser?.work_status || "available",

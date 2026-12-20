@@ -134,7 +134,7 @@ export default function ScorecardsPage() {
     const [{ data: usersData }, scRes] = await Promise.all([
       supabaseClient
         .from("users")
-        .select("id, full_name, email, designation, avatar_url")
+        .select("id, full_name, email, designation:job_title, avatar_url")
         .eq("is_active", true)
         .order("full_name"),
       fetch(`/api/scorecards?quarter=${quarterKey}`),
@@ -301,7 +301,7 @@ export default function ScorecardsPage() {
               onChange={e => setDesignationFilter(e.target.value)}
               className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-[12px] text-black focus:outline-none focus:ring-2 focus:ring-violet-300"
             >
-              <option value="all">All Roles</option>
+              <option value="all">All job titles</option>
               {designations.map(d => <option key={d} value={d}>{d}</option>)}
             </select>
           )}

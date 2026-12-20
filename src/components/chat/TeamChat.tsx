@@ -32,11 +32,14 @@ function initials(name: string) {
   );
 }
 
-function Avatar({ name, url, group = false, size = "h-10 w-10 text-sm" }: { name: string; url?: string | null; group?: boolean; size?: string }) {
+function Avatar({ name, url, group = false, online = false, size = "h-10 w-10 text-sm" }: { name: string; url?: string | null; group?: boolean; online?: boolean; size?: string }) {
   return (
-    <span className={`flex shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold text-white ${group ? "bg-brand-brown" : "bg-brand-olive"} ${size}`}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      {url ? <img src={url} alt="" className="h-full w-full object-cover" /> : group ? <GroupIcon /> : initials(name)}
+    <span className="relative shrink-0">
+      <span className={`flex items-center justify-center overflow-hidden rounded-full font-semibold text-white ${group ? "bg-brand-brown" : "bg-brand-olive"} ${size}`}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {url ? <img src={url} alt="" className="h-full w-full object-cover" /> : group ? <GroupIcon /> : initials(name)}
+      </span>
+      {online && <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-white" style={{ background: "#25D366" }} aria-label="Online" />}
     </span>
   );
 }
@@ -50,6 +53,55 @@ function GroupIcon() {
       <path d="M16 3.13a4 4 0 0 1 0 7.75" />
     </svg>
   );
+}
+
+/* Notification chime: two soft notes made in the browser (no sound file). Browsers only allow sound after
+   the person has clicked or typed on the page, so the audio is unlocked on the first interaction. */
+let audioContext: AudioContext | null = null;
+
+function unlockAudio() {
+  if (typeof window === "undefined") return;
+  const Ctor = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!Ctor) return;
+  audioContext ??= new Ctor();
+  if (audioContext.state === "suspended") void audioContext.resume();
+}
+
+function playChime() {
+  const context = audioContext;
+  if (!context || context.state !== "running") return;
+  const start = context.currentTime;
+  [
+    { frequency: 880, at: 0 },
+    { frequency: 1318.5, at: 0.12 },
+  ].forEach(({ frequency, at }) => {
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    oscillator.type = "sine";
+    oscillator.frequency.value = frequency;
+    gain.gain.setValueAtTime(0.0001, start + at);
+    gain.gain.exponentialRampToValueAtTime(0.18, start + at + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + at + 0.35);
+    oscillator.connect(gain).connect(context.destination);
+    oscillator.start(start + at);
+    oscillator.stop(start + at + 0.4);
+  });
+}
+
+/** Online if Cream was open in the last two and a half minutes (it checks in every minute). */
+const ONLINE_MS = 150000;
+
+function presenceLabel(lastSeen: string | undefined, now: number) {
+  if (!lastSeen) return "";
+  const seen = new Date(lastSeen);
+  if (now - seen.getTime() < ONLINE_MS) return "online";
+  const time = seen.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  const today = new Date(now);
+  const yesterday = new Date(now);
+  yesterday.setDate(today.getDate() - 1);
+  if (seen.toDateString() === today.toDateString()) return `last seen today at ${time}`;
+  if (seen.toDateString() === yesterday.toDateString()) return `last seen yesterday at ${time}`;
+  return `last seen ${seen.toLocaleDateString("en-GB", { day: "numeric", month: "short" })} at ${time}`;
 }
 
 function dayKey(value: string) {
@@ -86,10 +138,11 @@ function Ticks({ read, pending }: { read: boolean; pending?: boolean }) {
       </svg>
     );
   }
+  // Two ticks once sent: grey until everyone has read it, then blue.
   return (
     <svg className="h-4 w-4" style={{ color: read ? "#34B7F1" : "#94A3B8" }} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-label={read ? "Read" : "Sent"}>
       <path d="m2 13 4 4L16 7" />
-      {read && <path d="m10 15 2 2L22 7" />}
+      <path d="m10 15 2 2L22 7" />
     </svg>
   );
 }
@@ -107,7 +160,19 @@ export default function TeamChat() {
   const [unread, setUnread] = useState<Record<string, number>>({});
   const [messages, setMessages] = useState<Record<string, Message[]>>({});
   const [loaded, setLoaded] = useState(false);
+  const [presence, setPresence] = useState<Record<string, string>>({});
+  const [now, setNow] = useState(() => Date.now());
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const unlock = () => unlockAudio();
+    window.addEventListener("pointerdown", unlock, { passive: true });
+    window.addEventListener("keydown", unlock);
+    return () => {
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
+    };
+  }, []);
 
   const viewRef = useRef(view);
   const openRef = useRef(open);
@@ -158,6 +223,39 @@ export default function TeamChat() {
     };
   }, [hidden, loadList]);
 
+  // "Online" / "last seen": check in now and every minute while Cream is open and visible.
+  useEffect(() => {
+    if (!me || hidden) return;
+    let alive = true;
+    const beat = () => {
+      if (document.visibilityState !== "visible") return;
+      const at = new Date().toISOString();
+      setPresence((current) => ({ ...current, [me]: at }));
+      void supabaseClient.from("team_chat_presence").upsert({ user_id: me, last_seen_at: at });
+    };
+    beat();
+    void supabaseClient
+      .from("team_chat_presence")
+      .select("user_id, last_seen_at")
+      .then(({ data }) => {
+        if (!alive) return;
+        const map: Record<string, string> = {};
+        ((data ?? []) as { user_id: string; last_seen_at: string }[]).forEach((row) => {
+          map[row.user_id] = row.last_seen_at;
+        });
+        setPresence((current) => ({ ...map, ...(current[me] ? { [me]: current[me] } : {}) }));
+      });
+    const timer = window.setInterval(beat, 60000);
+    const clock = window.setInterval(() => setNow(Date.now()), 30000);
+    document.addEventListener("visibilitychange", beat);
+    return () => {
+      alive = false;
+      window.clearInterval(timer);
+      window.clearInterval(clock);
+      document.removeEventListener("visibilitychange", beat);
+    };
+  }, [me, hidden]);
+
   const markRead = useCallback(
     async (conversationId: string) => {
       if (!me) return;
@@ -196,13 +294,26 @@ export default function TeamChat() {
         const current = viewRef.current;
         const looking = openRef.current && current.kind === "chat" && current.id === message.conversation_id && document.visibilityState === "visible";
         if (looking) void markRead(message.conversation_id);
-        else setUnread((counts) => ({ ...counts, [message.conversation_id]: (counts[message.conversation_id] ?? 0) + 1 }));
+        else {
+          setUnread((counts) => ({ ...counts, [message.conversation_id]: (counts[message.conversation_id] ?? 0) + 1 }));
+          playChime();
+          // Closed: pop the chat open on the chats list (not straight into the message), like a notification.
+          if (!openRef.current) {
+            setView({ kind: "list" });
+            setOpen(true);
+          }
+        }
       })
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "team_chat_members" }, (payload) => {
         const row = payload.new as Member;
         setMembers((current) => current.map((member) => (member.conversation_id === row.conversation_id && member.user_id === row.user_id ? { ...member, last_read_at: row.last_read_at } : member)));
       })
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "team_chat_members" }, () => void loadList())
+      .on("postgres_changes", { event: "*", schema: "public", table: "team_chat_presence" }, (payload) => {
+        const row = payload.new as { user_id?: string; last_seen_at?: string };
+        if (row.user_id && row.last_seen_at) setPresence((current) => ({ ...current, [row.user_id as string]: row.last_seen_at as string }));
+        setNow(Date.now());
+      })
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "team_chat_conversations" }, (payload) => {
         const row = payload.new as Conversation;
         setConversations((current) => current.map((item) => (item.id === row.id ? { ...item, name: row.name } : item)));
@@ -225,6 +336,12 @@ export default function TeamChat() {
     },
     [membersOf, me, people],
   );
+
+  const otherId = useCallback(
+    (conversation: Conversation) => (conversation.is_group ? null : membersOf(conversation.id).find((member) => member.user_id !== me)?.user_id ?? null),
+    [membersOf, me],
+  );
+  const isOnline = (userId: string | null) => !!userId && !!presence[userId] && now - new Date(presence[userId]).getTime() < ONLINE_MS;
 
   const chatAvatar = useCallback(
     (conversation: Conversation) => {
@@ -337,6 +454,7 @@ export default function TeamChat() {
               unread={unread}
               title={chatTitle}
               avatar={chatAvatar}
+              online={(conversation) => isOnline(otherId(conversation))}
               onOpen={(id) => void openChat(id)}
               onNew={() => setView({ kind: "new" })}
             />
@@ -360,6 +478,7 @@ export default function TeamChat() {
               messages={messages[current.id]}
               title={chatTitle(current)}
               avatar={chatAvatar(current)}
+              status={current.is_group ? "" : presenceLabel(presence[otherId(current) ?? ""], now)}
               onBack={() => {
                 setView({ kind: "list" });
                 void loadList();
@@ -420,6 +539,7 @@ function ChatList({
   unread,
   title,
   avatar,
+  online,
   onOpen,
   onNew,
 }: {
@@ -430,6 +550,7 @@ function ChatList({
   unread: Record<string, number>;
   title: (conversation: Conversation) => string;
   avatar: (conversation: Conversation) => string | null;
+  online: (conversation: Conversation) => boolean;
   onOpen: (id: string) => void;
   onNew: () => void;
 }) {
@@ -478,7 +599,7 @@ function ChatList({
               return (
                 <li key={conversation.id}>
                   <button type="button" onClick={() => onOpen(conversation.id)} className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-slate-50">
-                    <Avatar name={name} url={avatar(conversation)} group={conversation.is_group} size="h-11 w-11 text-sm" />
+                    <Avatar name={name} url={avatar(conversation)} group={conversation.is_group} online={online(conversation)} size="h-11 w-11 text-sm" />
                     <span className="min-w-0 flex-1 border-b border-slate-100 pb-2.5">
                       <span className="flex items-baseline justify-between gap-2">
                         <span className="truncate font-medium text-slate-900">{name}</span>
@@ -626,6 +747,7 @@ function ChatThread({
   messages,
   title,
   avatar,
+  status,
   onBack,
   onSend,
 }: {
@@ -636,6 +758,8 @@ function ChatThread({
   messages: Message[] | undefined;
   title: string;
   avatar: string | null;
+  /** One-to-one chats: "online" or "last seen …". */
+  status: string;
   onBack: () => void;
   onSend: (body: string) => void;
 }) {
@@ -660,7 +784,7 @@ function ChatThread({
         .map((member) => (member.user_id === me ? "You" : people[member.user_id]?.name.split(" ")[0] ?? "Someone"))
         .sort((a, b) => (a === "You" ? 1 : b === "You" ? -1 : a.localeCompare(b)))
         .join(", ")
-    : (others[0] && people[others[0].user_id]?.title) || "";
+    : status || (others[0] && people[others[0].user_id]?.title) || "";
 
   function submit() {
     const text = draft.trim();

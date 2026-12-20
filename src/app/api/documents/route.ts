@@ -43,7 +43,7 @@ export async function POST(request: NextRequest) {
   const [projectRes, contactRes, signatoryRes, meRes] = await Promise.all([
     supabaseAdmin.from("projects").select("id, name, company_id").in("id", projectIds),
     supabaseAdmin.from("contacts").select("id, company_id, first_name, last_name, job_title, email").eq("id", clientContactId).maybeSingle(),
-    supabaseAdmin.from("users").select("id, full_name, email, role, is_active, job_title, designation, signature").eq("id", mutantSignatoryId).maybeSingle(),
+    supabaseAdmin.from("users").select("id, full_name, email, role, is_active, job_title, signature").eq("id", mutantSignatoryId).maybeSingle(),
     supabaseAdmin.from("users").select("full_name").eq("id", user.id).maybeSingle(),
   ]);
   const chosen = (projectRes.data ?? []) as { id: string; name: string; company_id: string }[];
@@ -86,7 +86,7 @@ export async function POST(request: NextRequest) {
       client_signatory_email: contact.email ?? null,
       mutant_signatory_id: signatory.id,
       mutant_signatory_name: signatory.full_name || signatory.email || "Mutant Media",
-      mutant_signatory_title: (signatory.job_title as string | null) || (signatory.designation as string | null) || null,
+      mutant_signatory_title: (signatory.job_title as string | null) || null,
       mutant_signature: signature,
       requested_by_id: user.id,
       requested_by_name: (meRes.data?.full_name as string | null) || user.email || null,

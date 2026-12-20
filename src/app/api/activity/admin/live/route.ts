@@ -21,7 +21,7 @@ export async function GET(request: NextRequest) {
   const { start, end } = gstDayRange(gstDateString());
 
   const [usersRes, todayRes, openRes] = await Promise.all([
-    supabaseAdmin.from("users").select("id, full_name, email, designation, avatar_url").order("full_name"),
+    supabaseAdmin.from("users").select("id, full_name, email, designation:job_title, avatar_url").order("full_name"),
     supabaseAdmin
       .from("work_sessions")
       .select(SESSION_COLUMNS)

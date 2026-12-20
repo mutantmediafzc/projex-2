@@ -4,6 +4,8 @@ import { useMemo, useState } from "react";
 import { creativeStatusMeta, creativeTypeMeta, isCreativeOverdue, type CreativeRequest } from "@/lib/creatives";
 
 type Props = {
+  /** First day of the month shown. */
+  month: Date;
   requests: CreativeRequest[];
   /** Shows the client on each card (all-clients calendar). */
   showClient?: boolean;
@@ -16,11 +18,7 @@ function key(date: Date) {
 }
 
 /** Month calendar of creative requests, placed on their final deadline. */
-export default function CreativesCalendar({ requests, showClient = false, onOpen, onAdd }: Props) {
-  const [month, setMonth] = useState(() => {
-    const now = new Date();
-    return new Date(now.getFullYear(), now.getMonth(), 1);
-  });
+export default function CreativesCalendar({ month, requests, showClient = false, onOpen, onAdd }: Props) {
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
   const days = useMemo(() => {
@@ -44,50 +42,9 @@ export default function CreativesCalendar({ requests, showClient = false, onOpen
   }, [requests]);
 
   const todayKey = key(new Date());
-  const monthLabel = month.toLocaleDateString("en-GB", { month: "long", year: "numeric" });
-  const inMonth = requests.filter((request) => request.final_due.startsWith(key(month).slice(0, 7))).length;
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            aria-label="Previous month"
-            onClick={() => setMonth((current) => new Date(current.getFullYear(), current.getMonth() - 1, 1))}
-            className="rounded-full border border-slate-300 p-2 text-slate-700 hover:bg-slate-50"
-          >
-            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-              <path d="M15 18l-6-6 6-6" />
-            </svg>
-          </button>
-          <h2 className="min-w-[160px] text-center text-lg font-semibold text-slate-900">{monthLabel}</h2>
-          <button
-            type="button"
-            aria-label="Next month"
-            onClick={() => setMonth((current) => new Date(current.getFullYear(), current.getMonth() + 1, 1))}
-            className="rounded-full border border-slate-300 p-2 text-slate-700 hover:bg-slate-50"
-          >
-            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-              <path d="M9 18l6-6-6-6" />
-            </svg>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              const now = new Date();
-              setMonth(new Date(now.getFullYear(), now.getMonth(), 1));
-            }}
-            className="rounded-full border border-slate-300 px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-          >
-            Today
-          </button>
-        </div>
-        <p className="text-sm text-slate-500">
-          {inMonth} {inMonth === 1 ? "request" : "requests"} due in {month.toLocaleDateString("en-GB", { month: "long" })} · placed on the final deadline
-        </p>
-      </div>
-
+    <div>
       <div className="overflow-x-auto">
         <div className="min-w-[800px] overflow-hidden rounded-2xl border border-slate-200 bg-white">
           <div className="grid grid-cols-7 border-b border-slate-200">

@@ -42,13 +42,26 @@ export const CREATIVE_REQUEST_NOTIFY_EMAILS = ["ravenperalta@mutant.ae"];
 
 export const CREATIVE_SELECT = "*, company:companies(id, name, logo_url), project:projects(id, name)";
 
-export const CREATIVE_STATUSES: { value: CreativeStatus; label: string; pill: string; card: string }[] = [
-  { value: "production", label: "Production", pill: "bg-orange-50 text-orange-700 ring-orange-200", card: "border-orange-200 bg-orange-50" },
-  { value: "creative_development", label: "Creative Development", pill: "bg-blue-50 text-blue-700 ring-blue-200", card: "border-blue-200 bg-blue-50" },
-  { value: "creative_approval", label: "Creative Approval", pill: "bg-violet-50 text-violet-700 ring-violet-200", card: "border-violet-200 bg-violet-50" },
-  { value: "final_approval", label: "Final Approval", pill: "bg-fuchsia-50 text-fuchsia-700 ring-fuchsia-200", card: "border-fuchsia-200 bg-fuchsia-50" },
-  { value: "completed", label: "Completed", pill: "bg-green-50 text-green-700 ring-green-200", card: "border-green-200 bg-green-50" },
+export const CREATIVE_STATUSES: { value: CreativeStatus; label: string; pill: string; card: string; dot: string; count: string; ring: string }[] = [
+  { value: "production", label: "Production", pill: "bg-orange-50 text-orange-700 ring-orange-200", card: "border-orange-200 bg-orange-50", dot: "bg-orange-500", count: "bg-orange-100 text-orange-700", ring: "border-orange-300 ring-orange-300" },
+  { value: "creative_development", label: "Creative Development", pill: "bg-blue-50 text-blue-700 ring-blue-200", card: "border-blue-200 bg-blue-50", dot: "bg-blue-500", count: "bg-blue-100 text-blue-700", ring: "border-blue-300 ring-blue-300" },
+  { value: "creative_approval", label: "Creative Approval", pill: "bg-amber-50 text-amber-700 ring-amber-200", card: "border-amber-200 bg-amber-50", dot: "bg-amber-500", count: "bg-amber-100 text-amber-700", ring: "border-amber-300 ring-amber-300" },
+  { value: "final_approval", label: "Final Approval", pill: "bg-violet-50 text-violet-700 ring-violet-200", card: "border-violet-200 bg-violet-50", dot: "bg-violet-500", count: "bg-violet-100 text-violet-700", ring: "border-violet-300 ring-violet-300" },
+  { value: "completed", label: "Completed", pill: "bg-green-50 text-green-700 ring-green-200", card: "border-green-200 bg-green-50", dot: "bg-green-500", count: "bg-green-100 text-green-700", ring: "border-green-300 ring-green-300" },
 ];
+
+export type CreativeClientStatus = "active" | "paused" | "completed";
+
+/** Two-week period used by the calendars: today up to the Sunday two weeks out (same as Social Media). */
+export function creativePeriod() {
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+  const day = start.getDay();
+  const end = new Date(start);
+  end.setDate(start.getDate() + (day === 0 ? 14 : 14 - day));
+  const key = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  return { start, end, startKey: key(start), endKey: key(end) };
+}
 
 export const CREATIVE_TYPES: { value: CreativeType; label: string; dot: string; projectType: string }[] = [
   { value: "branding", label: "Branding", dot: "bg-amber-500", projectType: "brand_development" },

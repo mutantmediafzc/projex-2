@@ -1,15 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { supabaseClient } from "@/lib/supabaseClient";
-import SearchSelect from "@/components/SearchSelect";
+import FilterPopover from "@/components/FilterPopover";
 import CreativesCalendar from "@/components/creatives/CreativesCalendar";
 import CreativeRequestDrawer from "@/components/creatives/CreativeRequestDrawer";
 import {
   CREATIVE_SELECT,
   CREATIVE_STATUSES,
   CREATIVE_TYPES,
+  creativePeriod,
   creativeReference,
   creativeStatusMeta,
   creativeTypeMeta,
@@ -20,13 +22,15 @@ import {
 } from "@/lib/creatives";
 
 type Props = {
-  /** One client's requests; leave out for every client. */
+  /** One client's requests; leave out for the all-clients calendar. */
   companyId?: string | null;
 };
 
 type Drawer = { request: CreativeRequest | null; date: string | null } | null;
 
-/** Creative requests as a calendar or a list, with filters and the add/edit drawer. */
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+/** Creative requests as a calendar or a list, laid out like the Social Media content calendar. */
 export default function CreativesBoard({ companyId = null }: Props) {
   const searchParams = useSearchParams();
   const [requests, setRequests] = useState<CreativeRequest[]>([]);
@@ -34,9 +38,14 @@ export default function CreativesBoard({ companyId = null }: Props) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [view, setView] = useState<"calendar" | "list">("calendar");
-  const [type, setType] = useState<string>("all");
-  const [status, setStatus] = useState<string>("open");
-  const [client, setClient] = useState<string | null>(null);
+  const [month, setMonth] = useState(() => {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), 1);
+  });
+  // Empty selections mean: every type, every client, and open (not completed) requests.
+  const [types, setTypes] = useState<string[]>([]);
+  const [statuses, setStatuses] = useState<string[]>([]);
+  const [clients, setClients] = useState<string[]>([]);
   const [drawer, setDrawer] = useState<Drawer>(null);
 
   const load = useCallback(async () => {
@@ -70,18 +79,36 @@ export default function CreativesBoard({ companyId = null }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loading]);
 
-  const clients = useMemo(() => [...new Set(requests.map((request) => request.company?.name).filter(Boolean) as string[])].sort(), [requests]);
+  const period = useMemo(() => creativePeriod(), []);
+  const periodRequests = useMemo(() => requests.filter((request) => request.final_due >= period.startKey && request.final_due <= period.endKey), [requests, period]);
+
+  const matchesStatus = useCallback((request: CreativeRequest) => (statuses.length ? statuses.includes(request.status) : request.status !== "completed"), [statuses]);
 
   const visible = useMemo(
     () =>
       requests.filter(
         (request) =>
-          (type === "all" || request.request_type === type) &&
-          (status === "all" || (status === "open" ? request.status !== "completed" : request.status === status)) &&
-          (!client || request.company?.name === client),
+          matchesStatus(request) &&
+          (!types.length || types.includes(request.request_type)) &&
+          (!clients.length || clients.includes(request.company_id)),
       ),
-    [requests, type, status, client],
+    [requests, matchesStatus, types, clients],
   );
+
+  const typeOptions = CREATIVE_TYPES.map((type) => ({ value: type.value, label: type.label, dot: type.dot, count: requests.filter((request) => request.request_type === type.value).length }));
+  const statusOptions = CREATIVE_STATUSES.map((status) => ({ value: status.value, label: status.label, dot: status.dot, count: requests.filter((request) => request.status === status.value).length }));
+  const clientOptions = useMemo(() => {
+    const map = new Map<string, { label: string; count: number }>();
+    requests.forEach((request) => {
+      if (!request.company) return;
+      const entry = map.get(request.company_id) ?? { label: request.company.name, count: 0 };
+      entry.count += 1;
+      map.set(request.company_id, entry);
+    });
+    return [...map.entries()].map(([value, entry]) => ({ value, ...entry })).sort((a, b) => a.label.localeCompare(b.label));
+  }, [requests]);
+
+  const hasFilters = types.length > 0 || statuses.length > 0 || clients.length > 0;
 
   function saved(request: CreativeRequest) {
     setRequests((current) => {
@@ -92,66 +119,129 @@ export default function CreativesBoard({ companyId = null }: Props) {
     setDrawer(null);
   }
 
-  const select = "h-9 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-brand-olive focus:outline-none";
+  const formatPeriodDate = (date: Date) => date.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  const periodLine = (
+    <p className="text-sm text-slate-500">
+      Period {formatPeriodDate(period.start)} to {formatPeriodDate(period.end)}:{" "}
+      <strong className="text-slate-800">
+        {periodRequests.length} {periodRequests.length === 1 ? "request" : "requests"}
+      </strong>{" "}
+      due. Requests sit on their final deadline.
+    </p>
+  );
+
+  const viewButton = (mode: "calendar" | "list", label: string) => (
+    <button
+      type="button"
+      onClick={() => setView(mode)}
+      className={`px-3 py-1.5 text-sm font-medium ${view === mode ? "bg-brand-olive text-white" : "bg-white text-slate-600 hover:bg-slate-50"}`}
+    >
+      {label}
+    </button>
+  );
+
   const th = "whitespace-nowrap border-b border-slate-200 px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-900";
   const td = "border-b border-slate-100 px-4 py-2.5";
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-full border border-slate-300 p-0.5">
-            {(["calendar", "list"] as const).map((option) => (
-              <button
-                key={option}
-                type="button"
-                onClick={() => setView(option)}
-                className={`no-lift rounded-full px-3 py-1 text-sm font-semibold capitalize ${view === option ? "bg-brand-brown text-white" : "text-slate-600 hover:text-slate-900"}`}
-              >
-                {option}
-              </button>
-            ))}
+      {/* Title row */}
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        {companyId ? (
+          <div>
+            <h2 className="text-xl font-semibold text-slate-900">Creative calendar</h2>
+            {periodLine}
           </div>
-          {!companyId && (
-            <div className="w-56">
-              <SearchSelect
-                value={client}
-                options={clients}
-                onChange={setClient}
-                allowCustom={false}
-                placeholder="Search clients"
-                emptyLabel="All clients"
-                ariaLabel="Client"
-                className="h-9 w-full rounded-lg border border-slate-300 bg-white px-3 pr-8 text-sm text-slate-900 placeholder-slate-700 focus:border-brand-olive focus:outline-none"
-              />
+        ) : (
+          <div className="flex min-w-0 items-center gap-3">
+            <Link href="/creatives" aria-label="Back to Creatives" className="rounded-lg p-1.5 text-brand-olive hover:bg-brand-olive-tint">
+              <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="M9 14 4 9l5-5" />
+                <path d="M4 9h11a5 5 0 0 1 0 10h-3" />
+              </svg>
+            </Link>
+            <div>
+              <h1 className="text-2xl font-semibold text-slate-900">All clients calendar</h1>
+              {periodLine}
             </div>
-          )}
-          <select value={type} onChange={(event) => setType(event.target.value)} className={select} aria-label="Type">
-            <option value="all">All types</option>
-            {CREATIVE_TYPES.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-          <select value={status} onChange={(event) => setStatus(event.target.value)} className={select} aria-label="Status">
-            <option value="open">Open (not completed)</option>
-            <option value="all">All statuses</option>
-            {CREATIVE_STATUSES.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-          {(client || type !== "all" || status !== "open") && (
+          </div>
+        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setMonth((current) => new Date(current.getFullYear(), current.getMonth() - 1, 1))}
+            aria-label="Previous month"
+            className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
+          >
+            ←
+          </button>
+          <span className="min-w-[150px] text-center text-base font-semibold text-slate-900">
+            {MONTHS[month.getMonth()]} {month.getFullYear()}
+          </span>
+          <button
+            type="button"
+            onClick={() => setMonth((current) => new Date(current.getFullYear(), current.getMonth() + 1, 1))}
+            aria-label="Next month"
+            className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
+          >
+            →
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const now = new Date();
+              setMonth(new Date(now.getFullYear(), now.getMonth(), 1));
+            }}
+            className="h-9 rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          >
+            Today
+          </button>
+          <div className="ml-1 flex overflow-hidden rounded-lg border border-slate-300">
+            {viewButton("calendar", "Calendar")}
+            {viewButton("list", "List")}
+          </div>
+        </div>
+      </div>
+
+      {/* One card per status for the current period; clicking a card filters the calendar */}
+      <div className="flex flex-wrap gap-2">
+        {CREATIVE_STATUSES.map((status) => {
+          const count = periodRequests.filter((request) => request.status === status.value).length;
+          const active = statuses.length === 1 && statuses[0] === status.value;
+          return (
+            <button
+              key={status.value}
+              type="button"
+              onClick={() => setStatuses(active ? [] : [status.value])}
+              className={`inline-flex items-center gap-3 rounded-2xl border bg-white px-3.5 py-2.5 text-left transition-colors ${
+                active ? `${status.ring} ring-1 ring-inset` : "border-slate-200 hover:border-slate-300"
+              }`}
+            >
+              <span className="flex items-center gap-2 whitespace-nowrap text-sm text-slate-700">
+                <span className={`h-2 w-2 shrink-0 rounded-full ${status.dot}`} />
+                {status.label}
+              </span>
+              <span className={`rounded-full px-2 py-0.5 text-sm font-semibold ${status.count}`}>{count}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Filters and actions */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {!companyId && <FilterPopover label="All clients" noun="client" options={clientOptions} selected={clients} onChange={setClients} searchable />}
+          <FilterPopover label="All types" noun="type" options={typeOptions} selected={types} onChange={setTypes} />
+          <FilterPopover label="Open" noun="status" options={statusOptions} selected={statuses} onChange={setStatuses} />
+          {hasFilters && (
             <button
               type="button"
               onClick={() => {
-                setClient(null);
-                setType("all");
-                setStatus("open");
+                setTypes([]);
+                setStatuses([]);
+                setClients([]);
               }}
-              className="no-lift text-sm font-semibold text-brand-olive hover:underline"
+              className="text-sm font-semibold text-brand-olive hover:underline"
             >
               Clear filters
             </button>
@@ -160,9 +250,12 @@ export default function CreativesBoard({ companyId = null }: Props) {
         <button
           type="button"
           onClick={() => setDrawer({ request: null, date: null })}
-          className="inline-flex items-center gap-2 rounded-full bg-brand-brown px-4 py-2 text-sm font-semibold text-white hover:opacity-90"
+          className="inline-flex h-9 items-center gap-1.5 rounded-full bg-brand-brown px-4 text-sm font-semibold text-white hover:opacity-90"
         >
-          + Add request
+          <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+          New request
         </button>
       </div>
 
@@ -171,7 +264,7 @@ export default function CreativesBoard({ companyId = null }: Props) {
       {loading ? (
         <div className="h-96 animate-pulse rounded-2xl bg-slate-100" />
       ) : view === "calendar" ? (
-        <CreativesCalendar requests={visible} showClient={!companyId} onOpen={(request) => setDrawer({ request, date: null })} onAdd={(date) => setDrawer({ request: null, date })} />
+        <CreativesCalendar month={month} requests={visible} showClient={!companyId} onOpen={(request) => setDrawer({ request, date: null })} onAdd={(date) => setDrawer({ request: null, date })} />
       ) : (
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
           <div className="overflow-x-auto">

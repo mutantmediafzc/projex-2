@@ -142,27 +142,11 @@ export default function AdminLeavePortal() {
   };
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="rounded-2xl border border-indigo-200/50 bg-gradient-to-br from-indigo-50 via-purple-50 to-violet-50 p-5 shadow-lg">
-        <div className="flex items-center gap-3">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-purple-500 text-white shadow-lg shadow-indigo-400/30">
-            <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-              <path d="m9 12 2 2 4-4" />
-            </svg>
-          </div>
-          <div>
-            <h2 className="text-lg font-semibold text-slate-900">Admin Leave Portal</h2>
-            <p className="text-sm text-slate-500">Review and manage employee leave requests</p>
-          </div>
-        </div>
-      </div>
-
+    <div className="space-y-4">
       {/* Filter Tabs */}
       <div className="flex flex-wrap gap-2">
         {(["pending", "approved", "rejected", "all"] as const).map((f) => (
-          <button key={f} onClick={() => setFilter(f)} className={`rounded-lg px-4 py-2 text-sm font-medium transition-all ${filter === f ? "bg-gradient-to-r from-violet-500 to-purple-500 text-white shadow-lg shadow-violet-500/25" : "bg-white text-slate-600 shadow-sm hover:bg-slate-50"}`}>
+          <button key={f} onClick={() => setFilter(f)} className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${filter === f ? "border-brand-olive bg-brand-olive text-white" : "border-slate-300 bg-white text-slate-700 hover:border-slate-400"}`}>
             {f.charAt(0).toUpperCase() + f.slice(1)}
           </button>
         ))}
@@ -172,7 +156,7 @@ export default function AdminLeavePortal() {
       {success && <div className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-600">{success}</div>}
 
       {/* Leave Requests Table */}
-      <div className="rounded-2xl border border-slate-200/80 bg-white/80 shadow-lg backdrop-blur overflow-hidden">
+      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
         {loading ? (
           <div className="flex h-40 items-center justify-center text-sm text-slate-500">Loading requests...</div>
         ) : leaves.length === 0 ? (
@@ -183,7 +167,7 @@ export default function AdminLeavePortal() {
               <div key={leave.id} className="p-4 hover:bg-slate-50/50 transition-colors">
                 <div className="flex items-start justify-between gap-4">
                   <div className="flex items-start gap-4">
-                    <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-violet-100 to-purple-100 text-sm font-bold text-violet-600">
+                    <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-brand-olive text-sm font-semibold text-white">
                       {leave.user?.avatar_url ? (
                         <Image src={leave.user.avatar_url} alt={leave.user.full_name || "User"} width={40} height={40} className="h-full w-full object-cover" />
                       ) : (
@@ -217,11 +201,11 @@ export default function AdminLeavePortal() {
                   <div className="flex shrink-0 gap-2">
                     {leave.status === "pending" && (
                       <>
-                      <button onClick={() => handleAction(leave.id, "approved")} disabled={processing === leave.id} className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-emerald-500 to-green-500 px-3 py-1.5 text-xs font-medium text-white shadow-sm hover:from-emerald-600 hover:to-green-600 disabled:opacity-50">
+                      <button onClick={() => handleAction(leave.id, "approved")} disabled={processing === leave.id} className="inline-flex items-center gap-1.5 rounded-full bg-brand-olive px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-50">
                         <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="20 6 9 17 4 12" /></svg>
                         Approve
                       </button>
-                      <button onClick={() => { setRejectingLeave(leave); setDenialReason(""); setError(null); }} disabled={processing === leave.id} className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-red-500 to-rose-500 px-3 py-1.5 text-xs font-medium text-white shadow-sm hover:from-red-600 hover:to-rose-600 disabled:opacity-50">
+                      <button onClick={() => { setRejectingLeave(leave); setDenialReason(""); setError(null); }} disabled={processing === leave.id} className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-white px-3 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-50">
                         <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
                         Reject
                       </button>
@@ -269,7 +253,7 @@ export default function AdminLeavePortal() {
                 type="button"
                 disabled={!denialReason.trim() || processing === rejectingLeave.id}
                 onClick={() => void handleAction(rejectingLeave.id, "rejected", denialReason)}
-                className="rounded-lg bg-gradient-to-r from-red-500 to-rose-500 px-4 py-2 text-sm font-medium text-white shadow-sm disabled:cursor-not-allowed disabled:opacity-50"
+                className="rounded-full bg-rose-600 px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {processing === rejectingLeave.id ? "Denying..." : "Deny Request"}
               </button>
@@ -299,7 +283,7 @@ export default function AdminLeavePortal() {
       )}
 
       {/* Team Calendar Summary */}
-      <div className="rounded-2xl border border-slate-200/80 bg-white/80 p-5 shadow-lg backdrop-blur">
+      <div className="rounded-2xl border border-slate-200 bg-white p-5">
         <h3 className="text-sm font-semibold text-slate-900">Team Availability Overview</h3>
         <p className="mt-1 text-xs text-slate-500">Quick view of approved leaves for this month</p>
         <div className="mt-4 rounded-lg bg-slate-50 p-4 text-center text-sm text-slate-500">

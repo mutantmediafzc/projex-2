@@ -114,14 +114,14 @@ export default function ExcaliburSettings() {
       <h3 className="text-base font-semibold text-slate-900">Excalibur</h3>
       <p className="mt-1 text-sm text-slate-500">Every Excalibur member receives the same fixed leave allowance.</p>
 
-      <form onSubmit={savePolicy} className="mt-5 grid gap-4 rounded-xl border border-violet-200 bg-violet-50/50 p-4 lg:grid-cols-[repeat(2,1fr)_auto] lg:items-end">
+      <form onSubmit={savePolicy} className="mt-5 grid gap-4 rounded-xl border border-slate-200 bg-slate-50 p-4 lg:grid-cols-[repeat(2,1fr)_auto] lg:items-end">
         {fields.map(([key, label]) => (
           <label key={key}>
             <span className="text-xs font-medium text-slate-700">{label}</span>
             <input type="number" min="0" max="999" step="0.5" value={policy[key]} onChange={(event) => setPolicy((current) => ({ ...current, [key]: Number(event.target.value) }))} className="mt-1 block w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm" />
           </label>
         ))}
-        <button disabled={busy === "policy"} className="rounded-lg bg-violet-600 px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50">
+        <button disabled={busy === "policy"} className="rounded-full bg-brand-brown px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">
           {busy === "policy" ? "Saving..." : "Save Excalibur Settings"}
         </button>
       </form>

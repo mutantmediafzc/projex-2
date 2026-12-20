@@ -72,7 +72,7 @@ export default function WorkforceOverview() {
   const dailyPercentage = metrics?.dailyPercentage ?? 0;
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-lg">
+    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
         <div>
           <h2 className="text-lg font-semibold text-slate-900">Workforce Leave</h2>
@@ -85,7 +85,7 @@ export default function WorkforceOverview() {
         </div>
       </div>
 
-      <section className="bg-gradient-to-r from-violet-50/70 via-white to-orange-50/70 p-5" aria-label="Workforce leave overview">
+      <section className="border-t border-slate-100 bg-white p-5" aria-label="Workforce leave overview">
         <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
           <div>
             <h3 className="text-sm font-semibold text-slate-900">Overview</h3>
@@ -99,28 +99,28 @@ export default function WorkforceOverview() {
               min={`${monthKey(month)}-01`}
               max={`${monthKey(month)}-${String(new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate()).padStart(2, "0")}`}
               onChange={(event) => setSelectedDate(new Date(`${event.target.value}T00:00:00`))}
-              className="ml-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-700 outline-none focus:border-violet-400"
+              className="ml-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-700 outline-none focus:border-brand-olive"
             />
           </label>
         </div>
 
         {error && <div className="mb-3 rounded-lg bg-red-50 p-3 text-sm text-red-600">{error}</div>}
         <div className={`grid gap-3 sm:grid-cols-2 ${loading ? "animate-pulse opacity-60" : ""}`}>
-          <div className="rounded-xl border border-violet-100 bg-white p-4 shadow-sm">
+          <div className="rounded-xl border border-slate-200 bg-white p-4">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-violet-600">Monthly</p>
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Monthly</p>
                 <p className="mt-1 text-xs text-slate-500">Employees on leave in {month.toLocaleDateString(undefined, { month: "long" })}</p>
               </div>
               <p className="text-2xl font-bold text-slate-900">{monthlyPercentage}%</p>
             </div>
-            <div className="mt-3 h-2 overflow-hidden rounded-full bg-violet-100">
-              <div className="h-full rounded-full bg-violet-500 transition-all" style={{ width: `${monthlyPercentage}%` }} />
+            <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-100">
+              <div className="h-full rounded-full bg-brand-olive transition-all" style={{ width: `${monthlyPercentage}%` }} />
             </div>
             <p className="mt-2 text-xs font-medium text-slate-600">{monthlyEmployees} of {employeeCount} employees</p>
           </div>
 
-          <div className="rounded-xl border border-orange-100 bg-white p-4 shadow-sm">
+          <div className="rounded-xl border border-slate-200 bg-white p-4">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-orange-600">Daily</p>

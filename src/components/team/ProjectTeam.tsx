@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { supabaseClient } from "@/lib/supabaseClient";
+import { TEAM_ROLES, clientUpdatesFor, teamGroupsFor, type ProjectTeam as Team, type TeamRoleKey } from "@/lib/projectTeam";
 
 type User = {
   id: string;
@@ -12,55 +13,12 @@ type User = {
   avatar_url: string | null;
 };
 
-type TeamAssignment = {
-  project_manager_ids: string[];
-  account_manager_ids: string[];
-  creative_team_lead_ids: string[];
-  creative_ids: string[];
-  videographer_ids: string[];
-  social_media_specialist_ids: string[];
-  performance_marketer_ids: string[];
-  email_whatsapp_specialist_ids: string[];
-  website_blogs_specialist_ids: string[];
-  content_creator_ids: string[];
-  production_traffic_coordinator_ids: string[];
-  content_approver_ids: string[];
-};
-
 type Props = {
   projectId: string;
-  onUpdate?: () => void;
-  /** Which roles to show, grouped (defaults to the social media roles). */
-  groups?: RoleGroup[];
-  /** Per-role label and description overrides, e.g. for SEO & GEO clients. */
-  roleText?: Partial<Record<keyof TeamAssignment, { label: string; description: string }>>;
+  projectTypes: string[];
+  /** Linked clients the team is copied onto, so their notifications and calendar access follow the project. */
+  links: { social: string | null; seo: string | null; email: string | null };
 };
-
-export type RoleGroup = { title: string; keys: (keyof TeamAssignment)[] };
-
-const ROLE_CONFIG = [
-  { key: "project_manager_ids" as const, label: "Project Management", description: "Oversees project execution" },
-  { key: "account_manager_ids" as const, label: "Account Management", description: "Manages the client relationship" },
-  { key: "content_approver_ids" as const, label: "Content Approval", description: "Approves content before it goes to the client" },
-  { key: "creative_team_lead_ids" as const, label: "Creative Team Lead", description: "Leads creative direction" },
-  { key: "creative_ids" as const, label: "Creative", description: "Creates visual assets" },
-  { key: "content_creator_ids" as const, label: "Content Creation", description: "Creates content for all platforms" },
-  { key: "production_traffic_coordinator_ids" as const, label: "Production & Traffic Coordination", description: "Coordinates production schedules and workflow traffic" },
-  { key: "videographer_ids" as const, label: "Photography/Videography", description: "Handles photo and video shoots" },
-  { key: "social_media_specialist_ids" as const, label: "Social Media", description: "Handles captions and publishing" },
-  { key: "performance_marketer_ids" as const, label: "Performance Marketing", description: "Manages boosted content" },
-  { key: "email_whatsapp_specialist_ids" as const, label: "Email & WhatsApp", description: "Handles email and WhatsApp campaigns" },
-  { key: "website_blogs_specialist_ids" as const, label: "SEO & GEO", description: "Manages SEO and articles" },
-];
-
-const ROLE_GROUPS: RoleGroup[] = [
-  { title: "Client and project", keys: ["project_manager_ids", "account_manager_ids", "content_approver_ids"] },
-  {
-    title: "Creative and production",
-    keys: ["creative_team_lead_ids", "creative_ids", "content_creator_ids", "production_traffic_coordinator_ids", "videographer_ids"],
-  },
-  { title: "Channels", keys: ["social_media_specialist_ids"] },
-];
 
 function fullName(user: User) {
   return [user.firstName, user.lastName].filter(Boolean).join(" ") || user.email || "Unknown";
@@ -155,101 +113,57 @@ function AddPersonPicker({ users, selectedIds, onChange, disabled }: { users: Us
   );
 }
 
-export default function TeamAssignments({ projectId, onUpdate, groups = ROLE_GROUPS, roleText }: Props) {
+/** A project's team: only the roles for its project types. Changes save at once and are copied onto its linked clients. */
+export default function ProjectTeam({ projectId, projectTypes, links }: Props) {
   const [users, setUsers] = useState<User[]>([]);
-  const [assignments, setAssignments] = useState<TeamAssignment>({
-    project_manager_ids: [],
-    account_manager_ids: [],
-    creative_team_lead_ids: [],
-    creative_ids: [],
-    videographer_ids: [],
-    social_media_specialist_ids: [],
-    performance_marketer_ids: [],
-    email_whatsapp_specialist_ids: [],
-    website_blogs_specialist_ids: [],
-    content_creator_ids: [],
-    production_traffic_coordinator_ids: [],
-    content_approver_ids: [],
-  });
+  const [team, setTeam] = useState<Team>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    loadData();
+  const load = useCallback(async () => {
+    const [usersRes, projectRes] = await Promise.all([
+      supabaseClient.from("users").select("id, email, full_name, designation, avatar_url").eq("is_active", true).order("full_name"),
+      supabaseClient.from("projects").select("team").eq("id", projectId).maybeSingle(),
+    ]);
+    setUsers(
+      ((usersRes.data ?? []) as { id: string; email: string | null; full_name: string | null; designation: string | null; avatar_url: string | null }[]).map((row) => {
+        const parts = (row.full_name || "").split(" ");
+        return { id: row.id, email: row.email, firstName: parts[0] || null, lastName: parts.slice(1).join(" ") || null, designation: row.designation, avatar_url: row.avatar_url };
+      }),
+    );
+    setTeam(((projectRes.data?.team as Team | null) ?? {}) as Team);
+    setLoading(false);
   }, [projectId]);
 
-  async function loadData() {
-    setLoading(true);
-    
-    // Load users from users table (accessible to all authenticated users)
-    const { data: dbUsers } = await supabaseClient
-      .from("users")
-      .select("id, email, full_name, designation, avatar_url")
-      .eq("is_active", true)
-      .order("full_name");
-    
-    if (dbUsers) {
-      const mappedUsers: User[] = dbUsers.map((u: any) => {
-        const nameParts = (u.full_name || "").split(" ");
-        return {
-          id: u.id,
-          email: u.email,
-          firstName: nameParts[0] || null,
-          lastName: nameParts.slice(1).join(" ") || null,
-          designation: u.designation || null,
-          avatar_url: u.avatar_url || null,
-        };
-      });
-      setUsers(mappedUsers);
-    }
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void load();
+  }, [load]);
 
-    // Load current assignments (now arrays)
-    const { data: project } = await supabaseClient
-      .from("social_projects")
-      .select("project_manager_ids, account_manager_ids, creative_team_lead_ids, creative_ids, videographer_ids, social_media_specialist_ids, performance_marketer_ids, email_whatsapp_specialist_ids, website_blogs_specialist_ids, content_creator_ids, production_traffic_coordinator_ids, content_approver_ids")
-      .eq("id", projectId)
-      .single();
-
-    if (project) {
-      setAssignments({
-        project_manager_ids: project.project_manager_ids || [],
-        account_manager_ids: project.account_manager_ids || [],
-        creative_team_lead_ids: project.creative_team_lead_ids || [],
-        creative_ids: project.creative_ids || [],
-        videographer_ids: project.videographer_ids || [],
-        social_media_specialist_ids: project.social_media_specialist_ids || [],
-        performance_marketer_ids: project.performance_marketer_ids || [],
-        email_whatsapp_specialist_ids: project.email_whatsapp_specialist_ids || [],
-        website_blogs_specialist_ids: project.website_blogs_specialist_ids || [],
-        content_creator_ids: project.content_creator_ids || [],
-        production_traffic_coordinator_ids: project.production_traffic_coordinator_ids || [],
-        content_approver_ids: project.content_approver_ids || [],
-      });
-    }
-
-    setLoading(false);
-  }
-
-  async function handleAssignmentChange(roleKey: keyof TeamAssignment, userIds: string[]) {
+  async function change(role: TeamRoleKey, ids: string[]) {
     setSaving(true);
-    
-    const updateData = { [roleKey]: userIds.length > 0 ? userIds : null };
-    
-    const { error } = await supabaseClient
-      .from("social_projects")
-      .update(updateData)
-      .eq("id", projectId);
-
-    if (!error) {
-      setAssignments(prev => ({ ...prev, [roleKey]: userIds }));
-      onUpdate?.();
+    setError(null);
+    const next: Team = { ...team, [role]: ids };
+    const previous = team;
+    setTeam(next);
+    const { error: saveError } = await supabaseClient.from("projects").update({ team: next }).eq("id", projectId);
+    if (saveError) {
+      setTeam(previous);
+      setError(saveError.message);
+      setSaving(false);
+      return;
     }
-    
+    // Copy onto the linked clients so workflow notifications and calendar access use the same people.
+    const syncs = (["social", "seo", "email"] as const)
+      .filter((service) => links[service])
+      .map((service) => ({ id: links[service] as string, updates: clientUpdatesFor(service, role, ids) }))
+      .filter((sync) => Object.keys(sync.updates).length);
+    const results = await Promise.all(syncs.map((sync) => supabaseClient.from("social_projects").update(sync.updates).eq("id", sync.id)));
+    const syncError = results.find((result) => result.error)?.error;
+    if (syncError) setError(`Saved, but the linked client could not be updated: ${syncError.message}`);
     setSaving(false);
   }
-
-  // Get all unique assigned user IDs for the header avatars
-
 
   if (loading) {
     return (
@@ -260,11 +174,12 @@ export default function TeamAssignments({ projectId, onUpdate, groups = ROLE_GRO
     );
   }
 
+  const groups = teamGroupsFor(projectTypes);
   const shownKeys = groups.flatMap((group) => group.keys);
-  const assignedRolesCount = shownKeys.filter((key) => assignments[key]?.length).length;
-  const allAssignedUserIds = [...new Set(shownKeys.flatMap((key) => assignments[key] || []))];
-  const people = allAssignedUserIds.map((id) => users.find((user) => user.id === id)).filter((user): user is User => Boolean(user));
-  const roleByKey = Object.fromEntries(ROLE_CONFIG.map((role) => [role.key, { ...role, ...(roleText?.[role.key] ?? {}) }]));
+  const filled = shownKeys.filter((key) => team[key]?.length).length;
+  const people = [...new Set(shownKeys.flatMap((key) => team[key] ?? []))]
+    .map((id) => users.find((user) => user.id === id))
+    .filter((user): user is User => Boolean(user));
 
   return (
     <div className="space-y-4">
@@ -272,7 +187,8 @@ export default function TeamAssignments({ projectId, onUpdate, groups = ROLE_GRO
         <div>
           <h2 className="text-xl font-semibold text-slate-900">Team</h2>
           <p className="text-sm text-slate-500">
-            {assignedRolesCount} of {shownKeys.length} roles filled, {people.length} {people.length === 1 ? "person" : "people"}. Everyone here gets this client&apos;s workflow notifications and can open its calendar.
+            {filled} of {shownKeys.length} roles filled, {people.length} {people.length === 1 ? "person" : "people"}. Only the roles for this project&apos;s types are shown.
+            {links.social || links.seo || links.email ? " Everyone here gets the linked calendars' workflow notifications and can open them." : ""}
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -290,13 +206,15 @@ export default function TeamAssignments({ projectId, onUpdate, groups = ROLE_GRO
         </div>
       </div>
 
+      {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
+
       {groups.map((group) => (
         <section key={group.title} className="rounded-2xl border border-slate-200 bg-white">
           <p className="border-b border-slate-200 px-5 py-3 text-xs font-semibold uppercase tracking-wide text-slate-900">{group.title}</p>
           <div className="divide-y divide-slate-100">
             {group.keys.map((key) => {
-              const role = roleByKey[key];
-              const ids = assignments[key] || [];
+              const role = TEAM_ROLES[key];
+              const ids = team[key] ?? [];
               const assigned = ids.map((id) => users.find((user) => user.id === id)).filter((user): user is User => Boolean(user));
               return (
                 <div key={key} className="flex flex-col gap-3 px-5 py-3.5 sm:flex-row sm:items-center">
@@ -306,12 +224,12 @@ export default function TeamAssignments({ projectId, onUpdate, groups = ROLE_GRO
                   </div>
                   <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
                     {assigned.map((user) => (
-                      <span key={user.id} className="group inline-flex h-8 items-center gap-2 rounded-full border border-slate-200 bg-slate-50 pl-1 pr-2.5 text-sm text-slate-900">
+                      <span key={user.id} className="inline-flex h-8 items-center gap-2 rounded-full border border-slate-200 bg-slate-50 pl-1 pr-2.5 text-sm text-slate-900">
                         <Avatar user={user} size="h-6 w-6 text-[9px]" />
                         {fullName(user)}
                         <button
                           type="button"
-                          onClick={() => void handleAssignmentChange(key, ids.filter((id) => id !== user.id))}
+                          onClick={() => void change(key, ids.filter((id) => id !== user.id))}
                           disabled={saving}
                           aria-label={`Remove ${fullName(user)} from ${role.label}`}
                           className="text-slate-400 hover:text-rose-600"
@@ -323,7 +241,7 @@ export default function TeamAssignments({ projectId, onUpdate, groups = ROLE_GRO
                     {assigned.length === 0 && <span className="text-sm text-amber-700">Not assigned</span>}
                   </div>
                   <div className="sm:ml-auto">
-                    <AddPersonPicker users={users} selectedIds={ids} onChange={(next) => void handleAssignmentChange(key, next)} disabled={saving} />
+                    <AddPersonPicker users={users} selectedIds={ids} onChange={(next) => void change(key, next)} disabled={saving} />
                   </div>
                 </div>
               );

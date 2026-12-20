@@ -43,8 +43,9 @@ type ProjectRow = {
   id: string;
   name: string;
   status: string | null;
-  due_date: string | null;
   company: { name: string | null; logo_url: string | null } | null;
+  /** Share of the project's tasks that are done; null when it has no tasks. */
+  progress: number | null;
 };
 
 type TeamTask = {
@@ -191,7 +192,7 @@ export default function DashboardPage() {
       const dayEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999).toISOString();
       const token = sessionRes.data.session?.access_token;
 
-      const [meetingsRes, projectsRes, dealsRes] = await Promise.all([
+      const [meetingsRes, projectsRes, dealsRes, , projectTasksRes] = await Promise.all([
         supabaseClient
           .from("appointments")
           .select("id, start_time, reason, patient:patients(first_name, last_name)")
@@ -201,17 +202,31 @@ export default function DashboardPage() {
           .order("start_time", { ascending: true }),
         supabaseClient
           .from("projects")
-          .select("id, name, status, due_date, company:companies(name, logo_url)")
+          .select("id, name, status, company:companies(name, logo_url)")
           .eq("is_archived", false),
         token ? fetch("/api/dashboard", { headers: { Authorization: `Bearer ${token}` } }).then((res) => (res.ok ? res.json() : null)) : Promise.resolve(null),
         loadTasks(user.id),
+        supabaseClient.from("tasks").select("project_id, status").not("project_id", "is", null).in("source", ["operations", "admin"]),
       ]);
       if (!active) return;
       setMeetings(
         (meetingsRes.data ?? []).map((row) => ({ ...row, patient: Array.isArray(row.patient) ? row.patient[0] ?? null : row.patient })) as Meeting[],
       );
+      const taskTotals: Record<string, { done: number; total: number }> = {};
+      ((projectTasksRes.data ?? []) as { project_id: string; status: string | null }[]).forEach((row) => {
+        const entry = (taskTotals[row.project_id] ??= { done: 0, total: 0 });
+        entry.total += 1;
+        if (row.status === "completed") entry.done += 1;
+      });
       setProjects(
-        (projectsRes.data ?? []).map((row) => ({ ...row, company: Array.isArray(row.company) ? row.company[0] ?? null : row.company })) as ProjectRow[],
+        (projectsRes.data ?? []).map((row) => {
+          const totals = taskTotals[row.id as string];
+          return {
+            ...row,
+            company: Array.isArray(row.company) ? row.company[0] ?? null : row.company,
+            progress: totals?.total ? Math.round((totals.done / totals.total) * 100) : null,
+          };
+        }) as ProjectRow[],
       );
       setDeals(dealsRes as DealCounts | null);
       setLoading(false);
@@ -258,9 +273,10 @@ export default function DashboardPage() {
   const projectStats = useMemo(() => {
     const ongoing = projects.filter((project) => normaliseProjectStatus(project.status) === "Ongoing");
     const fresh = projects.filter((project) => normaliseProjectStatus(project.status) === "New");
-    const dueSoon = [...ongoing, ...fresh]
-      .filter((project) => dayOf(project.due_date) != null)
-      .sort((a, b) => (dayOf(a.due_date) ?? 0) - (dayOf(b.due_date) ?? 0))
+    // Ongoing projects with tasks, least done first.
+    const dueSoon = ongoing
+      .filter((project) => project.progress != null)
+      .sort((a, b) => (a.progress ?? 0) - (b.progress ?? 0))
       .slice(0, 6);
     return { ongoing: ongoing.length, fresh: fresh.length, dueSoon };
   }, [projects]);
@@ -471,17 +487,16 @@ export default function DashboardPage() {
           {/* Projects coming due */}
           <section className={card}>
             <div className="flex items-center justify-between gap-3">
-              <h2 className="font-semibold text-slate-900">Projects coming due</h2>
+              <h2 className="font-semibold text-slate-900">Ongoing projects</h2>
               <Link href="/projects" className="text-sm font-semibold text-brand-olive hover:underline">
                 All projects
               </Link>
             </div>
             {projectStats.dueSoon.length === 0 ? (
-              <p className="mt-3 text-sm text-slate-500">No open projects with a due date.</p>
+              <p className="mt-3 text-sm text-slate-500">No ongoing projects with tasks.</p>
             ) : (
               <ul className="mt-3 space-y-3">
                 {projectStats.dueSoon.map((project) => {
-                  const due = dueLabel(project.due_date, today);
                   return (
                     <li key={project.id}>
                       <Link href={`/projects/${project.id}`} className="flex items-center gap-3 rounded-lg hover:bg-slate-50">
@@ -498,7 +513,12 @@ export default function DashboardPage() {
                           <span className="block truncate text-sm font-medium text-slate-900">{project.name}</span>
                           <span className="block truncate text-xs text-slate-500">{project.company?.name}</span>
                         </span>
-                        <span className={`shrink-0 text-xs ${due.tone}`}>{due.text}</span>
+                        <span className="flex shrink-0 items-center gap-2 text-xs text-slate-600" title="Tasks done">
+                          <span className="h-1.5 w-12 overflow-hidden rounded-full bg-slate-100">
+                            <span className="block h-full rounded-full bg-brand-olive" style={{ width: `${project.progress ?? 0}%` }} />
+                          </span>
+                          {project.progress}%
+                        </span>
                       </Link>
                     </li>
                   );

@@ -167,6 +167,7 @@ type Props = {
 export default function ProjectWorkspace({ project: initialProject, company, contact, initialView, tasksTab, workflowTab, adminTab }: Props) {
   const router = useRouter();
   const [project, setProject] = useState(initialProject);
+  const [doneCount, setDoneCount] = useState(0);
   const [view, setView] = useState<WorkspaceView>(initialView);
   const [error, setError] = useState<string | null>(null);
   const [savedHint, setSavedHint] = useState(false);
@@ -198,14 +199,22 @@ export default function ProjectWorkspace({ project: initialProject, company, con
   const { items: activity, loading: activityLoading } = useProjectActivityFeed(project.id, { reloadKey });
 
   const loadTasks = useCallback(async () => {
-    const { data } = await supabaseClient
-      .from("tasks")
-      .select("id, name, status, priority, type, source, activity_date, assigned_user_id, assigned_user_name, project_id, lead_submission_id")
-      .eq("project_id", project.id)
-      .neq("status", "completed")
-      .in("source", ["operations", "admin"])
-      .order("activity_date", { ascending: true, nullsFirst: false });
-    setTasks((data ?? []) as OpenTask[]);
+    const [openRes, doneRes, statusRes] = await Promise.all([
+      supabaseClient
+        .from("tasks")
+        .select("id, name, status, priority, type, source, activity_date, assigned_user_id, assigned_user_name, project_id, lead_submission_id")
+        .eq("project_id", project.id)
+        .neq("status", "completed")
+        .in("source", ["operations", "admin"])
+        .order("activity_date", { ascending: true, nullsFirst: false }),
+      supabaseClient.from("tasks").select("id", { count: "exact", head: true }).eq("project_id", project.id).eq("status", "completed").in("source", ["operations", "admin"]),
+      // Tasks set the project's status (see 20261220_project_status_from_tasks.sql), so pick up any change.
+      supabaseClient.from("projects").select("status").eq("id", project.id).maybeSingle(),
+    ]);
+    setTasks((openRes.data ?? []) as OpenTask[]);
+    setDoneCount(doneRes.count ?? 0);
+    const latest = (statusRes.data?.status as string | null | undefined) ?? undefined;
+    if (latest !== undefined) setProject((current) => (current.status === latest ? current : { ...current, status: latest }));
     setTasksLoading(false);
   }, [project.id]);
 
@@ -325,7 +334,8 @@ export default function ProjectWorkspace({ project: initialProject, company, con
 
   const created = dayKey(project.created_at);
   const daysOpen = created != null ? Math.max(0, Math.round((today - created) / DAY_MS)) : null;
-  const due = dueText(project.due_date, today);
+  const totalTasks = tasks.length + doneCount;
+  const progress = totalTasks ? Math.round((doneCount / totalTasks) * 100) : 0;
   const stepIndex = status ? STATUS_STEPS.indexOf(status) : -1;
   const linkedCalendar = calendars.find((calendar) => calendar.id === project.social_calendar_id) ?? null;
   const linkedSeoClient = seoClients.find((client) => client.id === project.seo_client_id) ?? null;
@@ -548,15 +558,6 @@ export default function ProjectWorkspace({ project: initialProject, company, con
                       className={fieldClass}
                     />
                   </label>
-                  <label className="block">
-                    <span className="text-xs text-slate-500">Due date</span>
-                    <input
-                      type="date"
-                      value={project.due_date?.slice(0, 10) ?? ""}
-                      onChange={(event) => void save({ due_date: event.target.value || null })}
-                      className={fieldClass}
-                    />
-                  </label>
                 </div>
                 <label className="block">
                   <span className="text-xs text-slate-500">Description</span>
@@ -746,15 +747,23 @@ export default function ProjectWorkspace({ project: initialProject, company, con
                     Open for <strong className="text-slate-700">{dayLabel(daysOpen)}</strong>.{" "}
                   </>
                 )}
-                {project.due_date ? (
+                {tasksLoading ? null : totalTasks ? (
                   <>
-                    Due {formatDay(project.due_date)}:{" "}
-                    <strong className={due.late && (status === "New" || status === "Ongoing") ? "text-rose-600" : "text-slate-700"}>{due.text}</strong>.
+                    <strong className="text-slate-700">
+                      {doneCount} of {totalTasks} {totalTasks === 1 ? "task" : "tasks"} done
+                    </strong>{" "}
+                    ({progress}%).
                   </>
                 ) : (
-                  "No due date set."
+                  "No tasks yet. Add tasks to track progress."
                 )}
               </p>
+              {totalTasks > 0 && (
+                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100} aria-label="Task progress">
+                  <div className="h-full rounded-full bg-brand-olive" style={{ width: `${progress}%` }} />
+                </div>
+              )}
+              <p className="mt-2 text-[11px] text-slate-500">The status follows the tasks: it moves to Ongoing once a task is done, and to Completed when every task is done.</p>
               {status !== "Cancelled" && (
                 <button type="button" onClick={() => void changeStatus("Cancelled")} className="mt-2 text-xs font-medium text-slate-500 hover:text-rose-600 hover:underline">
                   Mark as cancelled

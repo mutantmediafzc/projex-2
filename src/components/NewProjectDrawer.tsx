@@ -31,7 +31,6 @@ export default function NewProjectDrawer({ company = null, contacts: givenContac
   const [contactId, setContactId] = useState(() => (givenContacts ?? []).find((contact) => contact.is_primary)?.id ?? "");
   const [status, setStatus] = useState<string>(DEFAULT_PROJECT_STATUS);
   const [start, setStart] = useState("");
-  const [due, setDue] = useState("");
   const [description, setDescription] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -101,7 +100,6 @@ export default function NewProjectDrawer({ company = null, contacts: givenContac
         status,
         project_types: types,
         start_date: start || null,
-        due_date: due || null,
       })
       .select(NEW_PROJECT_SELECT)
       .single();
@@ -243,16 +241,10 @@ export default function NewProjectDrawer({ company = null, contacts: givenContac
             </select>
           </label>
 
-          <div className="grid grid-cols-2 gap-3">
-            <label className="block">
-              <span className={label}>Start date</span>
-              <input type="date" value={start} onChange={(event) => setStart(event.target.value)} className={field} />
-            </label>
-            <label className="block">
-              <span className={label}>Due date</span>
-              <input type="date" value={due} onChange={(event) => setDue(event.target.value)} className={field} />
-            </label>
-          </div>
+          <label className="block">
+            <span className={label}>Start date</span>
+            <input type="date" value={start} onChange={(event) => setStart(event.target.value)} className={field} />
+          </label>
 
           <label className="block">
             <span className={label}>Description</span>

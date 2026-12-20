@@ -47,7 +47,7 @@ const PROJECT_TYPE_OPTIONS = [
 ] as const;
 
 type ViewKey = "all" | "new" | "ongoing" | "completed" | "cancelled" | "archived";
-type SortKey = "name" | "type" | "status" | "tasks" | "due" | "created";
+type SortKey = "name" | "type" | "status" | "tasks" | "progress" | "created";
 
 const VIEWS: { key: ViewKey; label: string }[] = [
   { key: "all", label: "All projects" },
@@ -134,7 +134,13 @@ function CompanyLogo({ company }: { company: Project["company"] }) {
   );
 }
 
-type TaskCount = { open: number; overdue: number };
+type TaskCount = { open: number; overdue: number; done: number };
+
+/** Share of a project's tasks that are done, or null when it has no tasks. */
+function progressOf(count: TaskCount | undefined) {
+  const total = (count?.open ?? 0) + (count?.done ?? 0);
+  return total ? Math.round(((count?.done ?? 0) / total) * 100) : null;
+}
 
 export default function ProjectsPage() {
   const { role } = useUserRole();
@@ -156,7 +162,6 @@ export default function ProjectsPage() {
   const [showMergeModal, setShowMergeModal] = useState(false);
   const [showNewProjectModal, setShowNewProjectModal] = useState(false);
 
-  const today = useMemo(() => startOfToday(), []);
 
   useEffect(() => {
     let active = true;
@@ -170,9 +175,8 @@ export default function ProjectsPage() {
           .order("created_at", { ascending: false }),
         supabaseClient
           .from("tasks")
-          .select("project_id, activity_date")
+          .select("project_id, activity_date, status")
           .not("project_id", "is", null)
-          .neq("status", "completed")
           .in("source", ["operations", "admin"]),
       ]);
       if (!active) return;
@@ -191,7 +195,11 @@ export default function ProjectsPage() {
       const todayKey = startOfToday();
       (tasksRes.data ?? []).forEach((row) => {
         const id = row.project_id as string;
-        counts[id] ??= { open: 0, overdue: 0 };
+        counts[id] ??= { open: 0, overdue: 0, done: 0 };
+        if (row.status === "completed") {
+          counts[id].done += 1;
+          return;
+        }
         counts[id].open += 1;
         const due = dayKey(row.activity_date as string | null);
         if (due != null && due < todayKey) counts[id].overdue += 1;
@@ -246,13 +254,13 @@ export default function ProjectsPage() {
       if (sort.key === "status") result = statusRank(a.status) - statusRank(b.status);
       if (sort.key === "tasks") result = (taskCounts[a.id]?.open ?? 0) - (taskCounts[b.id]?.open ?? 0);
       if (sort.key === "created") result = (dayKey(a.created_at) ?? 0) - (dayKey(b.created_at) ?? 0);
-      if (sort.key === "due") {
-        const dayA = dayKey(a.due_date);
-        const dayB = dayKey(b.due_date);
-        if (dayA == null && dayB == null) result = 0;
-        else if (dayA == null) return 1;
-        else if (dayB == null) return -1;
-        else result = dayA - dayB;
+      if (sort.key === "progress") {
+        const progressA = progressOf(taskCounts[a.id]);
+        const progressB = progressOf(taskCounts[b.id]);
+        if (progressA == null && progressB == null) result = 0;
+        else if (progressA == null) return 1;
+        else if (progressB == null) return -1;
+        else result = progressA - progressB;
       }
       return result * factor || a.name.localeCompare(b.name);
     });
@@ -451,8 +459,8 @@ export default function ProjectsPage() {
                   </button>
                 </th>
                 <th className="w-36 border-b border-slate-200 px-4 py-3">
-                  <button type="button" onClick={() => toggleSort("due")} className={headerClass}>
-                    Due date{sortIndicator("due")}
+                  <button type="button" onClick={() => toggleSort("progress")} className={headerClass}>
+                    Progress{sortIndicator("progress")}
                   </button>
                 </th>
                 <th className="w-36 border-b border-slate-200 px-4 py-3">
@@ -481,9 +489,8 @@ export default function ProjectsPage() {
                 pageRows.map((project) => {
                   const tasks = taskCounts[project.id];
                   const projectTypes = typesOf(project);
-                  const due = dayKey(project.due_date);
                   const status = normaliseProjectStatus(project.status);
-                  const dueLate = due != null && due < today && (status === "New" || status === "Ongoing") && !project.is_archived;
+                  const progress = progressOf(tasks);
                   const isSelected = selected.has(project.id);
                   return (
                     <tr
@@ -540,7 +547,7 @@ export default function ProjectsPage() {
                         </span>
                       </td>
                       <td className="whitespace-nowrap border-b border-slate-100 px-4 py-2.5 text-slate-700">
-                        {tasks ? (
+                        {tasks?.open ? (
                           <>
                             {tasks.open}
                             {tasks.overdue > 0 && <span className="ml-1.5 font-semibold text-rose-600">· {tasks.overdue} overdue</span>}
@@ -549,8 +556,17 @@ export default function ProjectsPage() {
                           <span className="text-slate-400">None</span>
                         )}
                       </td>
-                      <td className={`whitespace-nowrap border-b border-slate-100 px-4 py-2.5 ${dueLate ? "font-semibold text-rose-600" : "text-slate-700"}`}>
-                        {formatDay(project.due_date) ?? <span className="font-normal text-slate-400">No date</span>}
+                      <td className="whitespace-nowrap border-b border-slate-100 px-4 py-2.5 text-slate-700">
+                        {progress == null ? (
+                          <span className="text-slate-400">No tasks</span>
+                        ) : (
+                          <div className="flex items-center gap-2" title={`${tasks?.done ?? 0} of ${(tasks?.open ?? 0) + (tasks?.done ?? 0)} tasks done`}>
+                            <div className="h-1.5 w-16 overflow-hidden rounded-full bg-slate-100">
+                              <div className="h-full rounded-full bg-brand-olive" style={{ width: `${progress}%` }} />
+                            </div>
+                            <span className="text-xs">{progress}%</span>
+                          </div>
+                        )}
                       </td>
                       <td className="whitespace-nowrap border-b border-slate-100 px-4 py-2.5 text-slate-500">{formatDay(project.created_at) ?? ""}</td>
                     </tr>

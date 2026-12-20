@@ -8,6 +8,8 @@ export type CompanyDocument = {
   doc_no: number;
   company_id: string;
   project_id: string | null;
+  project_ids: string[];
+  project_names: string[];
   doc_type: DocType;
   content: string;
   status: DocStatus;
@@ -34,7 +36,7 @@ export type CompanyDocument = {
 
 /** Everything except the signatures (kept out of list queries; they are large images). */
 export const DOCUMENT_LIST_FIELDS =
-  "id, doc_no, company_id, project_id, doc_type, status, token, client_contact_id, client_signatory_name, client_signatory_title, client_signatory_email, mutant_signatory_id, mutant_signatory_name, mutant_signatory_title, requested_by_id, requested_by_name, client_signed_at, contract_start, contract_end, document_date, created_at, project:projects(id, name)";
+  "id, doc_no, company_id, project_id, project_ids, project_names, doc_type, status, token, client_contact_id, client_signatory_name, client_signatory_title, client_signatory_email, mutant_signatory_id, mutant_signatory_name, mutant_signatory_title, requested_by_id, requested_by_name, client_signed_at, contract_start, contract_end, document_date, created_at, project:projects(id, name)";
 
 export const DOCUMENT_FULL_FIELDS = `${DOCUMENT_LIST_FIELDS}, content, mutant_signature, client_signature, company:companies(id, name, legal_name, street_address, town, country)`;
 
@@ -57,6 +59,12 @@ export const STATUS_PILL: Record<DocStatus, string> = {
   new: "bg-amber-50 text-amber-800 ring-amber-200",
   signed: "bg-green-50 text-green-700 ring-green-200",
 };
+
+/** "Website rebuild, SEO & GEO Setup" for the projects a document covers. */
+export function projectNames(doc: Pick<CompanyDocument, "project_names" | "project">) {
+  if (doc.project_names?.length) return doc.project_names.join(", ");
+  return doc.project?.name ?? "";
+}
 
 /** SOW and MOA carry a contract period; the completion agreement carries one date. */
 export function hasContractPeriod(type: DocType) {

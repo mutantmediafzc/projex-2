@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { Document, Page, Text, View, StyleSheet, PDFViewer, PDFDownloadLink, Image } from "@react-pdf/renderer";
-import { contractPeriod, docReference, docTypeMeta, documentDate, formatDocDate, type CompanyDocument } from "@/lib/documents";
+import { contractPeriod, docReference, docTypeMeta, documentDate, formatDocDate, projectNames, type CompanyDocument } from "@/lib/documents";
 
 /** Same palette and header as the Mutant Media invoice PDF. */
 const C = {
@@ -173,8 +173,8 @@ export function DocumentPdf({ doc }: { doc: CompanyDocument }) {
 
         <View style={s.projectBar}>
           <Text>
-            <Text style={s.strong}>Project: </Text>
-            {doc.project?.name ?? "Not set"}
+            <Text style={s.strong}>{doc.project_names?.length > 1 ? "Projects: " : "Project: "}</Text>
+            {projectNames(doc) || "Not set"}
             <Text style={s.strong}>{"     "}Date: </Text>
             {formatDocDate(documentDate(doc))}
           </Text>

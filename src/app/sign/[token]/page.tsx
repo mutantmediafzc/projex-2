@@ -4,7 +4,7 @@ import { use, useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import Image from "next/image";
 import SignaturePad from "@/components/documents/SignaturePad";
-import { contractPeriod, docReference, docTypeMeta, documentDate, formatDocDate, type CompanyDocument } from "@/lib/documents";
+import { contractPeriod, docReference, docTypeMeta, documentDate, formatDocDate, projectNames, type CompanyDocument } from "@/lib/documents";
 
 const DocumentPdfDownload = dynamic(() => import("@/components/documents/DocumentPDF").then((mod) => mod.DocumentPdfDownload), {
   ssr: false,
@@ -120,8 +120,8 @@ export default function SignDocumentPage({ params }: { params: Promise<{ token: 
                   <dd className="font-semibold text-slate-900">{doc.company?.legal_name || doc.company?.name}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs uppercase tracking-wide text-slate-500">Project</dt>
-                  <dd className="text-slate-900">{doc.project?.name}</dd>
+                  <dt className="text-xs uppercase tracking-wide text-slate-500">{doc.project_names?.length > 1 ? "Projects" : "Project"}</dt>
+                  <dd className="text-slate-900">{projectNames(doc)}</dd>
                 </div>
                 <div>
                   <dt className="text-xs uppercase tracking-wide text-slate-500">Date</dt>

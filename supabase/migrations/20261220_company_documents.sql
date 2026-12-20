@@ -49,3 +49,7 @@ alter table public.tasks add constraint tasks_source_check check (
 alter table public.company_documents add column if not exists contract_start date;
 alter table public.company_documents add column if not exists contract_end date;
 alter table public.company_documents add column if not exists document_date date;
+
+-- A document can cover several projects (names saved with it for the PDF and the client page).
+alter table public.company_documents add column if not exists project_ids uuid[] not null default '{}';
+alter table public.company_documents add column if not exists project_names text[] not null default '{}';

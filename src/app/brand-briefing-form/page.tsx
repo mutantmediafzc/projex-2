@@ -2,7 +2,9 @@
 
 import { Suspense } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import ServiceProjectsList from "@/components/creatives/ServiceProjectsList";
+import TaskProjectsList from "@/components/projects/TaskProjectsList";
+
+const BRANDING_TYPES = ["brand_development"];
 import BrandBriefs from "./BrandBriefs";
 
 type Tab = "projects" | "briefs";
@@ -36,8 +38,8 @@ function BrandingTabs() {
       </div>
       {tab === "projects" ? (
         <>
-          <p className="text-sm text-slate-500">Branding projects. Open a project to see its branding requests under Requests.</p>
-          <ServiceProjectsList projectType="brand_development" requestTable="branding_requests" requestNoun="branding requests" />
+          <p className="text-sm text-slate-500">Branding projects. Open one to see and manage its tasks.</p>
+          <TaskProjectsList types={BRANDING_TYPES} hrefFor={(id) => `/brand-briefing-form/${id}`} />
         </>
       ) : (
         <BrandBriefs />

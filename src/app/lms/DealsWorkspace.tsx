@@ -2,6 +2,7 @@
 
 import ContactDrawer from "@/components/ContactDrawer";
 import CreateTaskDrawer from "@/components/CreateTaskDrawer";
+import Breadcrumbs from "@/components/Breadcrumbs";
 import { formatTaskDateTime } from "@/lib/taskDates";
 import {
   useCallback,
@@ -1563,15 +1564,10 @@ function DealDetailView({
 
   return (
     <div className="space-y-4">
+      <Breadcrumbs items={[{ label: "Deals", onClick: onBack }, { label: leadName(deal) }]} />
       {/* Title row */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex min-w-0 items-center gap-3">
-          <button type="button" onClick={onBack} aria-label="Back to Deals" className="rounded-lg p-1.5 text-brand-olive hover:bg-brand-olive-tint">
-            <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-              <path d="M9 14 4 9l5-5" />
-              <path d="M4 9h11a5 5 0 0 1 0 10h-3" />
-            </svg>
-          </button>
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-olive-tint text-lg font-semibold text-brand-olive">$</span>
           <h1 className="truncate text-2xl font-semibold text-slate-900">{leadName(deal)}</h1>
         </div>

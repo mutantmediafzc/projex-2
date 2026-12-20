@@ -62,6 +62,8 @@ export function creativeTypesForProject(projectTypes: string[]) {
 export type CreativeBrief = {
   project_id?: string | null;
   owner_id?: string | null;
+  /** Who made the request (social requests keep it in the brief). */
+  created_by_user_id?: string | null;
   draft_due?: string | null;
   purpose?: string | null;
   target_audience?: string | null;

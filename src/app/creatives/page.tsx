@@ -9,6 +9,7 @@ import { projectTypeList } from "@/lib/projectTypes";
 import CreativeRequestDrawer from "@/components/creatives/CreativeRequestDrawer";
 import FilterPopover from "@/components/FilterPopover";
 import { loadCreativeItems } from "@/lib/creativesData";
+import RequestsTable from "@/components/creatives/RequestsTable";
 import {
   CREATIVE_PROJECT_TYPES,
   CREATIVE_STATUSES,
@@ -24,12 +25,13 @@ import {
 } from "@/lib/creatives";
 
 type Client = { id: string; name: string; logo_url: string | null; types: Set<CreativeType>; projects: number; status: CreativeClientStatus };
-type TabKey = CreativeClientStatus;
+type TabKey = CreativeClientStatus | "requests";
 
 const TABS: { key: TabKey; label: string }[] = [
   { key: "active", label: "Active" },
   { key: "paused", label: "Paused" },
   { key: "completed", label: "Completed" },
+  { key: "requests", label: "Requests" },
 ];
 
 function ClientLogo({ client }: { client: Client }) {
@@ -60,6 +62,7 @@ function CreativesList() {
   const [types, setTypes] = useState<string[]>([]);
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
   const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<CreativeItem | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -118,8 +121,10 @@ function CreativesList() {
     TABS.forEach(({ key }) => {
       result[key] = searched.filter((client) => client.status === key).length;
     });
+    // Requests tab: open requests (all clients).
+    result.requests = items.filter((item) => item.isRequest && !DONE_STATUSES.includes(item.status)).length;
     return result;
-  }, [searched]);
+  }, [searched, items]);
 
   const visible = useMemo(
     () =>
@@ -179,7 +184,7 @@ function CreativesList() {
             selected={types}
             onChange={setTypes}
           />
-          <p className="text-sm text-slate-500">Clients with a Branding, Social Media or Performance Marketing project.</p>
+          <p className="text-sm text-slate-500">{tab === "requests" ? "Every request the team has made, newest first." : "Clients with a Branding, Social Media or Performance Marketing project."}</p>
         </div>
         <div className="relative">
           <svg className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
@@ -190,7 +195,7 @@ function CreativesList() {
             type="search"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search clients"
+            placeholder={tab === "requests" ? "Search requests or clients" : "Search clients"}
             className="h-9 w-64 rounded-lg border border-slate-300 bg-white pl-9 pr-3 text-sm text-slate-900 placeholder-slate-400 focus:border-brand-olive focus:outline-none"
           />
         </div>
@@ -198,6 +203,19 @@ function CreativesList() {
 
       {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
 
+      {tab === "requests" ? (
+        <RequestsTable
+          items={items}
+          loading={loading}
+          search={search}
+          types={types}
+          onOpen={(item) => {
+            // Social requests live in the client's calendar; ad and branding requests open their form here.
+            if (item.kind === "social") router.push(item.companyId ? `/creatives/${item.companyId}` : "/creatives");
+            else setEditing(item);
+          }}
+        />
+      ) : (
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
         <div className="overflow-x-auto">
           <table className="w-full border-separate border-spacing-0 text-sm">
@@ -289,6 +307,18 @@ function CreativesList() {
           </table>
         </div>
       </div>
+      )}
+
+      {editing && (
+        <CreativeRequestDrawer
+          request={editing}
+          onClose={() => setEditing(null)}
+          onSaved={() => {
+            setEditing(null);
+            void loadCreativeItems().then(({ items: loaded }) => setItems(loaded));
+          }}
+        />
+      )}
 
       {adding && (
         <CreativeRequestDrawer

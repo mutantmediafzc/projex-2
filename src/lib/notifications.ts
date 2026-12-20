@@ -13,10 +13,12 @@ export type NotificationItem = {
   project_id: string | null;
   patient_id: string | null;
   project: { id: string; name: string } | null;
+  link: string | null;
+  image_url: string | null;
 };
 
 export const NOTIFICATION_SELECT =
-  "id, name, content, status, priority, source, created_at, assigned_read_at, created_by_name, project_id, patient_id, project:projects(id, name)";
+  "id, name, content, status, priority, source, created_at, assigned_read_at, created_by_name, project_id, patient_id, link, image_url, project:projects(id, name)";
 
 export function normaliseNotification(row: Record<string, unknown>): NotificationItem {
   const project = Array.isArray(row.project) ? row.project[0] : row.project;
@@ -24,6 +26,7 @@ export function normaliseNotification(row: Record<string, unknown>): Notificatio
 }
 
 export function notificationHref(item: NotificationItem): string {
+  if (item.link) return item.link;
   if (item.source === "document_request") return item.name === "New document request" ? "/request-documents?tab=approvals" : "/request-documents";
   if (item.source === "leave") return item.name.startsWith("New ") ? "/leaves?tab=approvals" : "/leaves?tab=overview";
   if (item.project_id) {
@@ -31,6 +34,8 @@ export function notificationHref(item: NotificationItem): string {
     return `/projects/${item.project_id}?mode=${mode}&tab=${mode === "admin" ? "cockpit" : "tasks"}`;
   }
   if (item.patient_id) return `/patients/${item.patient_id}?mode=crm&tab=tasks`;
+  if (item.source === "social_workflow") return "/social-media";
+  if (item.source === "brand_briefing") return "/brand-briefing-form";
   return "/todo";
 }
 
@@ -53,6 +58,10 @@ export const SOURCE_LABELS: Record<string, string> = {
   social_workflow: "Social Media",
   leave: "Leave",
   document_request: "Document request",
+  seo_workflow: "SEO & GEO",
+  email_workflow: "Email & WhatsApp",
+  client_feedback: "Client reply",
+  brand_briefing: "Brand briefing",
 };
 
 let audioContext: AudioContext | null = null;
@@ -93,5 +102,20 @@ export function playDing() {
     });
   } catch {
     // Sound is a nice-to-have; ignore audio errors.
+  }
+}
+
+/** Tells the server an article or campaign changed status, so Content Approval can notify the approvers. Fire and forget. */
+export async function notifyContentStatus(kind: "seo" | "email", itemId: string) {
+  try {
+    const { supabaseClient } = await import("@/lib/supabaseClient");
+    const { data } = await supabaseClient.auth.getSession();
+    await fetch("/api/content/notify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${data.session?.access_token ?? ""}` },
+      body: JSON.stringify({ kind, itemId }),
+    });
+  } catch {
+    // A missed notification should never block saving.
   }
 }

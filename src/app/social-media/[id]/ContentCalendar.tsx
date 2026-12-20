@@ -143,7 +143,16 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
       .select("*")
       .eq("project_id", projectId)
       .order("scheduled_date", { ascending: true });
-    if (data) setPosts(data as Post[]);
+    if (data) {
+      setPosts(data as Post[]);
+      // ?open=<id> (from a notification) opens that post straight away.
+      const openId = new URLSearchParams(window.location.search).get("open");
+      const target = openId ? (data as Post[]).find((row) => row.id === openId) : null;
+      if (target) {
+        setEditingPost(target);
+        setShowPostModal(true);
+      }
+    }
     setLoading(false);
   }
 

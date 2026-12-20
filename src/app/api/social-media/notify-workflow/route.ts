@@ -38,9 +38,8 @@ const NOTIFICATION_RULES: Record<WorkflowStatus, NotificationRule[]> = {
   ],
   creative_approval: [
     {
-      // Creative Approval: Notify Creative Team Lead and Carlo Nickson
-      roles: ["creative_team_lead_ids"],
-      specificUserNames: ["Carlo Nickson"],
+      // Creative Approval: Notify the Creative Team Lead and the client's Content Approval people (set on the Team tab)
+      roles: ["creative_team_lead_ids", "content_approver_ids"],
     },
   ],
   captions: [
@@ -146,7 +145,8 @@ export async function POST(request: NextRequest) {
         videographer_ids,
         social_media_specialist_ids,
         performance_marketer_ids,
-        content_creator_ids
+        content_creator_ids,
+        content_approver_ids
       `)
       .eq("id", projectId)
       .single();
@@ -260,6 +260,7 @@ export async function POST(request: NextRequest) {
         created_by_name: currentUserName,
         project_id: null,
         activity_date: activityDate,
+        link: `/social-media/${projectId}?open=${postId}`,
         // Include image URL for Live notifications
         ...(newStatus === "published" && postData?.image_asset_url ? { image_url: postData.image_asset_url } : {}),
       };
@@ -313,7 +314,7 @@ export async function GET() {
     rules: {
       production: "Notify Content Creator and Videographer (Reels and Long-form only)",
       creatives_approval: "Notify Creative users",
-      creative_approval: "Notify Creative Team Lead and Carlo Nickson",
+      creative_approval: "Notify Creative Team Lead and the client's Content Approval people",
       captions: "Notify Integrated Marketing (except Long-form/Ad Creatives) or Performance Marketer (Long-form/Ad Creatives)",
       final_approval: "Notify Jeano Pangan",
       for_publishing: "Notify Integrated Marketing (except Long-form/Ad Creatives) or Performance Marketer (Long-form/Ad Creatives)",

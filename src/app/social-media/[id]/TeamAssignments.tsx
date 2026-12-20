@@ -24,6 +24,7 @@ type TeamAssignment = {
   website_blogs_specialist_ids: string[];
   content_creator_ids: string[];
   production_traffic_coordinator_ids: string[];
+  content_approver_ids: string[];
 };
 
 type Props = {
@@ -40,6 +41,7 @@ export type RoleGroup = { title: string; keys: (keyof TeamAssignment)[] };
 const ROLE_CONFIG = [
   { key: "project_manager_ids" as const, label: "Project Management", description: "Oversees project execution" },
   { key: "account_manager_ids" as const, label: "Account Management", description: "Manages the client relationship" },
+  { key: "content_approver_ids" as const, label: "Content Approval", description: "Approves content before it goes to the client" },
   { key: "creative_team_lead_ids" as const, label: "Creative Team Lead", description: "Leads creative direction" },
   { key: "creative_ids" as const, label: "Creative", description: "Creates visual assets" },
   { key: "content_creator_ids" as const, label: "Content Creation", description: "Creates content for all platforms" },
@@ -52,7 +54,7 @@ const ROLE_CONFIG = [
 ];
 
 const ROLE_GROUPS: RoleGroup[] = [
-  { title: "Client and project", keys: ["project_manager_ids", "account_manager_ids"] },
+  { title: "Client and project", keys: ["project_manager_ids", "account_manager_ids", "content_approver_ids"] },
   {
     title: "Creative and production",
     keys: ["creative_team_lead_ids", "creative_ids", "content_creator_ids", "production_traffic_coordinator_ids", "videographer_ids"],
@@ -167,6 +169,7 @@ export default function TeamAssignments({ projectId, onUpdate, groups = ROLE_GRO
     website_blogs_specialist_ids: [],
     content_creator_ids: [],
     production_traffic_coordinator_ids: [],
+    content_approver_ids: [],
   });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -203,7 +206,7 @@ export default function TeamAssignments({ projectId, onUpdate, groups = ROLE_GRO
     // Load current assignments (now arrays)
     const { data: project } = await supabaseClient
       .from("social_projects")
-      .select("project_manager_ids, account_manager_ids, creative_team_lead_ids, creative_ids, videographer_ids, social_media_specialist_ids, performance_marketer_ids, email_whatsapp_specialist_ids, website_blogs_specialist_ids, content_creator_ids, production_traffic_coordinator_ids")
+      .select("project_manager_ids, account_manager_ids, creative_team_lead_ids, creative_ids, videographer_ids, social_media_specialist_ids, performance_marketer_ids, email_whatsapp_specialist_ids, website_blogs_specialist_ids, content_creator_ids, production_traffic_coordinator_ids, content_approver_ids")
       .eq("id", projectId)
       .single();
 
@@ -220,6 +223,7 @@ export default function TeamAssignments({ projectId, onUpdate, groups = ROLE_GRO
         website_blogs_specialist_ids: project.website_blogs_specialist_ids || [],
         content_creator_ids: project.content_creator_ids || [],
         production_traffic_coordinator_ids: project.production_traffic_coordinator_ids || [],
+        content_approver_ids: project.content_approver_ids || [],
       });
     }
 

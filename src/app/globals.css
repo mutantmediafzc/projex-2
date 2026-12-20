@@ -972,3 +972,30 @@ textarea::placeholder {
   width: 0 !important;
   height: 0 !important;
 }
+
+/* Wide tables (DualScrollX): a scrollbar that is always visible, above and below the table.
+   Overrides the app-wide rule that hides scrollbars, so it needs !important. No scrollbar-color:
+   setting it would switch Chrome to its standard (overlay on macOS) scrollbar and drop these styles. */
+.dual-scroll {
+  scrollbar-width: auto !important;
+}
+
+.dual-scroll::-webkit-scrollbar {
+  display: block !important;
+  height: 12px !important;
+  width: 12px !important;
+}
+
+.dual-scroll::-webkit-scrollbar-track {
+  background: rgba(244, 238, 227, 0.9);
+}
+
+.dual-scroll::-webkit-scrollbar-thumb {
+  background: rgba(138, 125, 114, 0.85);
+  border-radius: 9999px;
+  border: 3px solid rgba(244, 238, 227, 0.9);
+}
+
+.dual-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(98, 85, 74, 0.95);
+}

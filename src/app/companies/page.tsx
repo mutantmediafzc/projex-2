@@ -1,5 +1,6 @@
 "use client";
 
+import DualScrollX from "@/components/DualScrollX";
 import SearchSelect from "@/components/SearchSelect";
 import { INDUSTRIES } from "@/lib/industries";
 import { COUNTRY_NAMES } from "@/lib/countries";
@@ -698,7 +699,7 @@ export default function CompaniesPage() {
 
         {/* Table */}
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-          <div className="overflow-x-auto">
+          <DualScrollX>
             <table className="w-full border-separate border-spacing-0 text-sm">
               <thead>
                 <tr>
@@ -775,7 +776,7 @@ export default function CompaniesPage() {
                 )}
               </tbody>
             </table>
-          </div>
+          </DualScrollX>
 
           {/* Pagination */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-4 py-3 text-sm text-slate-600">

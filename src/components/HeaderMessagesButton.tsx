@@ -14,11 +14,11 @@ export default function HeaderMessagesButton() {
     <button
       type="button"
       onClick={() => router.push("/messages")}
-      className="group relative inline-flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl bg-brand-olive-tint text-brand-olive shadow-sm transition-all hover:bg-brand-olive hover:text-brand-cream hover:shadow-lg active:scale-95"
+      className="group relative inline-flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl bg-brand-olive-tint text-brand-olive shadow-sm transition-all hover:bg-brand-olive hover:text-brand-cream hover:shadow-lg"
     >
       <span className="sr-only">Messages</span>
       <svg
-        className="h-4 w-4 sm:h-5 sm:w-5 transition-transform group-hover:scale-110"
+        className="h-4 w-4 sm:h-5 sm:w-5 transition-transform"
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"

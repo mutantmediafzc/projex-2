@@ -180,7 +180,17 @@ export default function CreativeRequestDrawer({ request, companyId = null, date 
       setError(saveError?.message ?? "Could not save the request.");
       return;
     }
-    onSaved(normaliseCreative(data as Record<string, unknown>));
+    const saved = normaliseCreative(data as Record<string, unknown>);
+    if (!request) {
+      // Tell Raven about the new request; saving does not wait on it.
+      const { data: session } = await supabaseClient.auth.getSession();
+      void fetch("/api/creatives/notify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.session?.access_token ?? ""}` },
+        body: JSON.stringify({ id: saved.id }),
+      }).catch(() => undefined);
+    }
+    onSaved(saved);
   }
 
   async function remove() {

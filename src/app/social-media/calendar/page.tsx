@@ -758,7 +758,7 @@ export default function ContentCalendar2026() {
                         {/* Image - 4:5 aspect ratio */}
                         <div className="aspect-[4/5] bg-slate-100 relative overflow-hidden">
                           {post.image_asset_url ? (
-                            <img src={assetPreviewSrc(post.image_asset_url, 640)} onError={(e) => fallBackToFullImage(e.currentTarget, post.image_asset_url)} loading="lazy" alt="" className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
+                            <img src={assetPreviewSrc(post.image_asset_url, 640)} onError={(e) => fallBackToFullImage(e.currentTarget, post.image_asset_url)} loading="lazy" alt="" className="w-full h-full object-cover transition-transform" />
                           ) : (
                             <div className="w-full h-full flex items-center justify-center">
                               <svg className="w-12 h-12 text-slate-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">

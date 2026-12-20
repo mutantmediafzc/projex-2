@@ -63,6 +63,7 @@ export const SOURCE_LABELS: Record<string, string> = {
   client_feedback: "Client reply",
   brand_briefing: "Brand briefing",
   document: "Document",
+  creative: "Creative request",
 };
 
 let audioContext: AudioContext | null = null;

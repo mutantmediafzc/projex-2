@@ -37,6 +37,9 @@ export type CreativeRequest = {
   project?: { id: string; name: string } | null;
 };
 
+/** Who is notified when a new creative request is added (Raven Peralta, Content Production & Traffic Coordinator). */
+export const CREATIVE_REQUEST_NOTIFY_EMAILS = ["ravenperalta@mutant.ae"];
+
 export const CREATIVE_SELECT = "*, company:companies(id, name, logo_url), project:projects(id, name)";
 
 export const CREATIVE_STATUSES: { value: CreativeStatus; label: string; pill: string; card: string }[] = [

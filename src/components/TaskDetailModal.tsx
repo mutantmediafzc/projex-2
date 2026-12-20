@@ -955,7 +955,7 @@ export default function TaskDetailModal({
                     <button
                       type="button"
                       onClick={() => setStatusDropdownOpen((prev) => !prev)}
-                      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-bold shadow-sm transition-all hover:scale-105 ${taskStatusPillClasses(task.status)}`}
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-bold shadow-sm transition-all ${taskStatusPillClasses(task.status)}`}
                     >
                       {formatTaskStatusLabel(task.status)}
                       <svg

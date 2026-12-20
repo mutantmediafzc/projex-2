@@ -43,3 +43,7 @@ drop policy if exists "Staff can update creative briefs" on public.creative_brie
 create policy "Staff can update creative briefs" on public.creative_briefs for update to authenticated using (true);
 drop policy if exists "Staff can delete creative briefs" on public.creative_briefs;
 create policy "Staff can delete creative briefs" on public.creative_briefs for delete to authenticated using (true);
+
+-- New creative requests notify Raven (notification source "creative").
+alter table public.tasks drop constraint if exists tasks_source_check;
+alter table public.tasks add constraint tasks_source_check check (source = any (array['operations','admin','social_workflow','leave','document_request','seo_workflow','email_workflow','client_feedback','brand_briefing','document','creative']));

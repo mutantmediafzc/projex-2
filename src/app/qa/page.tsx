@@ -104,7 +104,7 @@ export default function QaProjectsPage() {
             <Link
               key={p.id}
               href={`/qa/projects/${p.id}`}
-              className="group rounded-2xl border border-slate-200/80 bg-white/90 p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+              className="group rounded-2xl border border-slate-200/80 bg-white/90 p-5 shadow-sm transition hover:shadow-md"
             >
               <div className="flex items-start justify-between gap-3">
                 <h2 className="text-[15px] font-semibold text-slate-900 group-hover:text-emerald-700">{p.name}</h2>

@@ -1107,7 +1107,9 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
       if (inv.invoice_type === "invoice" && inv.status !== "cancelled") {
         totalInvoiced += inv.total;
         const invoicePayments = paymentsMap[inv.id] || [];
-        const paidOnInvoice = invoicePayments.reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
+        const recorded = invoicePayments.reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
+        // Marked Paid counts as collected in full, even where older payments were never recorded in Cream.
+        const paidOnInvoice = inv.status === "paid" ? Math.max(recorded, inv.total) : recorded;
         totalPaid += paidOnInvoice;
         paymentCount += invoicePayments.length;
         if (inv.status === "overdue") totalOverdue += Math.max(0, inv.total - paidOnInvoice);

@@ -667,17 +667,17 @@ export default function InvoiceEditModal({ invoice, settings, onClose, onSaved }
                   </div>
                   <div>
                     <label className="mb-1.5 block text-sm font-semibold text-slate-900">Contact name</label>
-                    <input
-                      type="text"
-                      list="invoice-company-contacts"
+                    <select
                       value={formContactName}
                       onChange={(e) => handleContactNameChange(e.target.value)}
-                      placeholder="Person this is addressed to"
-                      className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none"
-                    />
-                    <datalist id="invoice-company-contacts">
-                      {companyContacts.map((contact) => <option key={contact.name} value={contact.name} />)}
-                    </datalist>
+                      disabled={companyContacts.length === 0 && !formContactName}
+                      className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-brand-olive focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400"
+                    >
+                      <option value="">{companyContacts.length ? "Select a contact" : formClientName ? "No contacts for this company" : "Choose a company first"}</option>
+                      {formContactName && !companyContacts.some((contact) => contact.name === formContactName) && <option value={formContactName}>{formContactName}</option>}
+                      {companyContacts.map((contact) => <option key={contact.name} value={contact.name}>{contact.name}</option>)}
+                    </select>
+                    {companyContacts.length === 0 && formClientName && <p className="mt-1 text-xs text-slate-500">Add contacts to the company in Companies.</p>}
                   </div>
                   <div>
                     <label className="mb-1.5 block text-sm font-semibold text-slate-900">Email</label>

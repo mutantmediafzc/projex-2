@@ -38,6 +38,9 @@ type RevenueItem = {
   /** As on the Invoices tab: Active until due, then Overdue (with the red dot), Paid once payments cover it. */
   status: string;
   due: boolean;
+  /** Set when this amount was moved here from an earlier month: unpaid and overdue, or paid late. */
+  carriedFrom: string | null;
+  carriedKind: "unpaid" | "paid_late" | null;
 };
 
 const COST_KINDS: { key: CostKind; label: string; hint: string; placeholder: string }[] = [
@@ -93,7 +96,9 @@ async function fetchAll() {
     readAll<{ id: string; full_name: string | null; avatar_url: string | null; office: string | null; is_active: boolean | null }>((from, to) =>
       supabaseClient.from("users").select("id, full_name, avatar_url, office, is_active").order("full_name").range(from, to),
     ),
-    readAll<{ invoice_id: string; amount: number }>((from, to) => supabaseClient.from("invoice_payments").select("invoice_id, amount").order("id").range(from, to)),
+    readAll<{ invoice_id: string; amount: number; payment_date: string | null }>((from, to) =>
+      supabaseClient.from("invoice_payments").select("invoice_id, amount, payment_date").order("id").range(from, to),
+    ),
   ]);
   const paidSoFar = new Map<string, number>();
   payments.forEach((payment) => paidSoFar.set(payment.invoice_id, (paidSoFar.get(payment.invoice_id) ?? 0) + (Number(payment.amount) || 0)));
@@ -108,6 +113,44 @@ async function fetchAll() {
     if (due) return { status: "overdue", due: true };
     if (base === "overdue") return { status: paid > 0.01 ? "partially_paid" : "active", due: false };
     return { status: base, due: false };
+  };
+
+  const paymentsOf = new Map<string, { amount: number; date: string }[]>();
+  payments.forEach((payment) => {
+    const list = paymentsOf.get(payment.invoice_id) ?? [];
+    list.push({ amount: Number(payment.amount) || 0, date: (payment.payment_date || "").slice(0, 10) });
+    paymentsOf.set(payment.invoice_id, list);
+  });
+  const thisMonth = currentMonth();
+
+  /**
+   * Which month each part of an invoice counts in. Paid on time, it stays in the month it's dated.
+   * An overdue invoice from an earlier month moves its unpaid balance to the current month, and keeps moving
+   * month by month until it's paid; what's paid late counts in the month it was paid.
+   */
+  const monthShares = (invoice: InvoiceRow, due: boolean) => {
+    const home = monthKey(invoice.issue_date!);
+    const dueDate = (invoice.due_date || invoice.issue_date || "").slice(0, 10);
+    const shares = new Map<string, { amount: number; kind: "unpaid" | "paid_late" | null }>();
+    const add = (month: string, amount: number, kind: "unpaid" | "paid_late" | null) => {
+      if (amount <= 0.004) return;
+      const key = `${month}|${kind ?? ""}`;
+      const existing = shares.get(key);
+      shares.set(key, { amount: (existing?.amount ?? 0) + amount, kind });
+    };
+    let left = Number(invoice.total) || 0;
+    [...(paymentsOf.get(invoice.id) ?? [])]
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .forEach((payment) => {
+        const amount = Math.min(payment.amount, left);
+        left -= amount;
+        const paidMonth = payment.date ? monthKey(payment.date) : home;
+        if (paidMonth > home && payment.date > dueDate) add(paidMonth, amount, "paid_late");
+        else add(home, amount, null);
+      });
+    if (left > 0.01 && due && home < thisMonth) add(thisMonth, left, "unpaid");
+    else add(home, left, null);
+    return [...shares.entries()].map(([key, value]) => ({ month: key.split("|")[0], ...value }));
   };
 
   // Revenue lines: each invoice item's share of the invoice total, so VAT and discounts are included.
@@ -128,19 +171,24 @@ async function fetchAll() {
     const amount = Number(item.amount) || 0;
     if (!invoice || !amount) return;
     const linesTotal = itemsTotal.get(invoice.id) || 0;
-    const ratio = linesTotal > 0 ? (Number(invoice.total) || 0) / linesTotal : 1;
-    const month = monthKey(invoice.issue_date!);
-    revenue.push({
-      id: item.id,
-      invoiceId: invoice.id,
-      invoiceNumber: invoice.invoice_number,
-      client: invoice.client_name,
-      month,
-      description: (item.description || "").split("\n")[0].trim(),
-      service: item.service,
-      amount: Math.round(amount * ratio * 100) / 100,
-      newBusiness: firstMonth.get(clientKey(invoice.client_name || "")) === month,
-      ...statusOf(invoice),
+    if (linesTotal <= 0) return;
+    const home = monthKey(invoice.issue_date!);
+    const status = statusOf(invoice);
+    monthShares(invoice, status.due).forEach((share) => {
+      revenue.push({
+        id: share.kind ? `${item.id}:${share.kind}:${share.month}` : item.id,
+        invoiceId: invoice.id,
+        invoiceNumber: invoice.invoice_number,
+        client: invoice.client_name,
+        month: share.month,
+        description: (item.description || "").split("\n")[0].trim(),
+        service: item.service,
+        amount: Math.round(share.amount * (amount / linesTotal) * 100) / 100,
+        newBusiness: firstMonth.get(clientKey(invoice.client_name || "")) === share.month,
+        ...status,
+        carriedFrom: share.kind ? home : null,
+        carriedKind: share.kind,
+      });
     });
   });
 
@@ -436,6 +484,7 @@ export default function RevenueTracker() {
   }
 
   const countedRevenue = monthRevenue.filter((item) => item.service).sort((a, b) => b.amount - a.amount);
+  const carriedCount = new Set(countedRevenue.filter((item) => item.carriedKind === "unpaid").map((item) => item.invoiceId)).size;
   const revenueTerms = revenueSearch.toLowerCase().replace(/,/g, "").split(/\s+/).filter(Boolean);
   const shownRevenue = revenueTerms.length
     ? countedRevenue.filter((item) => {
@@ -495,7 +544,7 @@ export default function RevenueTracker() {
         <>
           {tab === "overview" && (
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <StatCard label="Revenue" value={money(summary.total.income)} sub={`${new Set(countedRevenue.map((item) => item.invoiceId)).size} invoices, incl. VAT`} />
+            <StatCard label="Revenue" value={money(summary.total.income)} sub={`${new Set(countedRevenue.map((item) => item.invoiceId)).size} invoices${carriedCount ? `, ${carriedCount} carried over` : ""}, incl. VAT`} />
             <StatCard label="Costs" value={money(summary.total.cost)} sub={`${money(summary.total.teamCost)} team · ${money(summary.total.externalCost)} operations`} />
             <StatCard
               label="Profit"
@@ -699,7 +748,7 @@ export default function RevenueTracker() {
                   <div className="mb-3 flex items-baseline justify-between gap-3">
                     <div>
                       <h2 className="text-sm font-semibold text-slate-900">Revenue for {monthLabel(month)}</h2>
-                      <p className="text-xs text-slate-500">From invoices dated this month, incl. VAT</p>
+                      <p className="text-xs text-slate-500">From invoices dated this month, plus what is still unpaid from earlier overdue invoices, incl. VAT</p>
                     </div>
                     <span className="text-sm font-semibold tabular-nums text-brand-olive">{money(subtotal)}</span>
                   </div>
@@ -730,7 +779,14 @@ export default function RevenueTracker() {
                             <StatusBadge status={item.status} />
                             {item.due && <span className="h-2 w-2 shrink-0 rounded-full bg-rose-500" title="Payment due" aria-label="Payment due" />}
                           </p>
-                          <p className="truncate text-xs text-slate-500">{item.invoiceNumber} · {serviceLabel(item.service)}</p>
+                          <p className="truncate text-xs text-slate-500">
+                            {item.invoiceNumber} · {serviceLabel(item.service)}
+                            {item.carriedFrom && (
+                              <span className={item.carriedKind === "unpaid" ? "text-rose-600" : "text-brand-olive"}>
+                                {" · "}{item.carriedKind === "unpaid" ? "Unpaid balance" : "Paid late"} from {monthLabel(item.carriedFrom)}
+                              </span>
+                            )}
+                          </p>
                         </div>
                         <span className="shrink-0 text-sm font-semibold tabular-nums text-slate-900">{money(item.amount)}</span>
                         <InvoiceActions invoiceNumber={item.invoiceNumber} busy={openingInvoice === item.invoiceId} onView={() => void openInvoice(item.invoiceId, "view")} onEdit={() => void openInvoice(item.invoiceId, "edit")} />

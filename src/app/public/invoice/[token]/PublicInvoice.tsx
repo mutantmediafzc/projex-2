@@ -2,13 +2,12 @@
 
 import { useState } from "react";
 import type { Invoice, InvoiceSettings } from "@/app/projects/[id]/InvoiceManagement";
+import { formatMoney } from "@/lib/money";
 
 const MUTANT_LOGO = "/logos/mutant-logo.png";
 
 function money(amount: number, currency: string) {
-  const value = Number(amount) || 0;
-  const hasFils = Math.round(value * 100) % 100 !== 0;
-  return `${currency} ${value.toLocaleString("en-GB", { minimumFractionDigits: hasFils ? 2 : 0, maximumFractionDigits: 2 })}`;
+  return formatMoney(amount, currency);
 }
 
 function date(value: string | null | undefined) {

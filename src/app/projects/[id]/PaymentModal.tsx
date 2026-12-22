@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { supabaseClient } from "@/lib/supabaseClient";
 import type { Invoice } from "./InvoiceManagement";
+import { formatMoney as sharedFormatMoney } from "@/lib/money";
 
 export type Payment = {
   id: string;
@@ -24,7 +25,7 @@ type Props = {
 };
 
 function formatMoney(amount: number, currency = "AED"): string {
-  return new Intl.NumberFormat("en-AE", { style: "currency", currency, minimumFractionDigits: 2 }).format(amount);
+  return sharedFormatMoney(amount, currency, 2);
 }
 
 function formatDate(iso: string | null): string {

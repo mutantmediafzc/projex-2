@@ -3,6 +3,7 @@
 import { Document, Page, Text, View, StyleSheet, PDFViewer, Image } from "@react-pdf/renderer";
 import type { Invoice, InvoiceSettings } from "./InvoiceManagement";
 import type { Payment } from "./PaymentModal";
+import { pdfMoney } from "@/lib/pdfMoney";
 
 const MUTANT = {
   name: "Mutant Media Fzc.",
@@ -23,7 +24,7 @@ const LOGO_SIZES = {
 };
 
 function fmt(amount: number, currency = "AED") {
-  return `${currency} ${amount.toFixed(2)}`;
+  return pdfMoney(amount, currency, 2);
 }
 function fmtDate(iso: string | null) {
   if (!iso) return "—";

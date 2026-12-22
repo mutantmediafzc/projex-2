@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { formatMoney as sharedFormatMoney } from "@/lib/money";
 
 export type StrategyContentPost = {
   id: string;
@@ -143,7 +144,7 @@ export default function StrategyQuarterContentSections({
               <SummaryStat label="All Content" value={socialPosts.length} />
               <SummaryStat label="Boosted Content" value={boostedPosts.length} />
               <div className="sm:text-right">
-                <SummaryStat label="Total Boost Spend" value={`AED ${boostedSpendTotal.toLocaleString()}`} />
+                <SummaryStat label="Total Boost Spend" value={`${sharedFormatMoney(boostedSpendTotal)}`} />
               </div>
             </div>
           </div>

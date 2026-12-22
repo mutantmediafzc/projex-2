@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
 import { canFilePastLeave, getLeaveToday } from "@/lib/leaveDateAccess";
+import { formatMoney as sharedFormatMoney } from "@/lib/money";
 
 interface LeaveBalance {
   annualLeaveUsed: number;
@@ -316,9 +317,9 @@ export default function LeaveManagement({
     },
     {
       label: "Ticket allowance",
-      value: `AED ${(balance?.ticketPrice ?? 0).toLocaleString()}`,
+      value: `${sharedFormatMoney((balance?.ticketPrice ?? 0))}`,
       unit: "",
-      foot: [`AED ${(balance?.ticketPriceClaimed ?? 0).toLocaleString()} claimed`, ""],
+      foot: [`${sharedFormatMoney((balance?.ticketPriceClaimed ?? 0))} claimed`, ""],
       progress: pct(balance?.ticketPriceClaimed ?? 0, balance?.ticketPrice ?? 0),
       bar: "bg-amber-500",
     },

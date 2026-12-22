@@ -1,5 +1,7 @@
 /** Performance Marketing campaigns (table marketing_campaigns). */
 
+import { formatMoney as sharedFormatMoney } from "@/lib/money";
+
 export type CampaignObjective = "brand_awareness" | "lead_generation" | "messaging" | "website_traffic";
 
 export type PlatformBudget = { platform: string; amount: number };
@@ -77,7 +79,7 @@ export const STATUS_PILL: Record<CampaignStatus, string> = {
 };
 
 export function money(amount: number, currency = "AED") {
-  return `${currency} ${Math.round(amount).toLocaleString("en-GB")}`;
+  return sharedFormatMoney(Math.round(amount), currency, 0);
 }
 
 export function formatRange(start: string | null, end: string | null) {

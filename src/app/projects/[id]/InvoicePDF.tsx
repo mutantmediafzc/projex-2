@@ -2,6 +2,7 @@
 
 import { Document, Page, Text, View, StyleSheet, PDFViewer, Image } from "@react-pdf/renderer";
 import type { Invoice, InvoiceSettings } from "./InvoiceManagement";
+import { pdfMoney } from "@/lib/pdfMoney";
 
 const MUTANT = {
   name: "Mutant Media Fzc.",
@@ -129,8 +130,8 @@ function createStyles(settings?: InvoiceSettings | null, isQuote = false) {
   });
 }
 
-function formatMoney(amount: number, currency = "AED"): string {
-  return `${currency} ${Number(amount || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+function formatMoney(amount: number, currency = "AED") {
+  return pdfMoney(amount, currency, 2);
 }
 
 function formatDate(date: string | null): string {

@@ -18,6 +18,7 @@ import LMSTaskEditModal from "@/components/LMSTaskEditModal";
 import FollowUpTaskForm from "@/components/FollowUpTaskForm";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { PIPELINE_STAGES, type PipelineStageKey } from "@/lib/brandTheme";
+import { formatMoney as sharedFormatMoney } from "@/lib/money";
 
 const COLUMNS = [
   ["campaign_leads", "Campaign Leads"],
@@ -200,10 +201,7 @@ function pipelineLabel(lead: Lead) {
   return lead.pipeline || "Mutant Leads";
 }
 function formatAmount(amount: number) {
-  return `AED ${amount.toLocaleString(undefined, {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
+  return sharedFormatMoney(amount, "AED", 2);
 }
 function relativeDue(date: string | null) {
   if (!date) return "No due date";
@@ -1272,7 +1270,7 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
                       className="w-full rounded-lg border border-slate-300 px-3 py-2.5 pr-14 font-normal"
                     />
                     <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-500">
-                      AED
+                      ⃃
                     </span>
                   </div>
                 </label>
@@ -1658,7 +1656,7 @@ function DealDetailView({
                   <p className="mt-1 text-slate-900">{leadName(deal)}</p>
                 </div>
                 <label className="block">
-                  <span className="text-xs text-slate-500">Amount (AED)</span>
+                  <span className="text-xs text-slate-500">Amount (⃃)</span>
                   <input
                     key={`${deal.id}-${deal.amount}`}
                     type="number"

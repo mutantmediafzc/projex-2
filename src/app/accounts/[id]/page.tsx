@@ -6,6 +6,7 @@ import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { supabaseClient } from "@/lib/supabaseClient";
 import type { AccountCompanyForPDF } from "./SOAPDF";
+import { formatMoney as sharedFormatMoney } from "@/lib/money";
 
 const AccountSOAPDFDownload = dynamic(
   () => import("./SOAPDF").then((module) => module.AccountSOAPDFDownload),
@@ -108,10 +109,7 @@ function formatDate(value: string | null): string {
 }
 
 function formatCurrency(amount: number, currency: string = "AED"): string {
-  return new Intl.NumberFormat("en-AE", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(amount) + " " + currency;
+  return sharedFormatMoney(amount, currency, 2);
 }
 
 export default function ClientProfilePage() {
@@ -405,11 +403,11 @@ function EditClientModal({ client, onClose, onSave }: { client: AccountClient; o
               <input name="invoice_due_day" type="text" defaultValue={client.invoice_due_day || ""} placeholder="e.g., 1st, 15th, Annual" className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
             </div>
             <div>
-              <label className="mb-1.5 block text-sm font-semibold text-slate-900">Retainer Fee (AED)</label>
+              <label className="mb-1.5 block text-sm font-semibold text-slate-900">Retainer fee (⃃)</label>
               <input name="retainer_fee" type="number" step="0.01" defaultValue={client.retainer_fee || 0} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
             </div>
             <div>
-              <label className="mb-1.5 block text-sm font-semibold text-slate-900">Service-Based Fee (AED)</label>
+              <label className="mb-1.5 block text-sm font-semibold text-slate-900">Service-based fee (⃃)</label>
               <input name="service_based_fee" type="number" step="0.01" defaultValue={client.service_based_fee || 0} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
             </div>
           </div>

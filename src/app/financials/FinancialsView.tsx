@@ -13,6 +13,7 @@ import PaymentModal, { type Payment } from "@/app/projects/[id]/PaymentModal";
 import ReceiptModal from "@/app/projects/[id]/ReceiptModal";
 import type { InvoiceType, InvoiceSettings, InvoiceItem, InvoicePaymentBreakdown, Invoice as MgmtInvoice } from "@/app/projects/[id]/InvoiceManagement";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
+import { formatMoney as sharedFormatMoney } from "@/lib/money";
 
 type Invoice = {
   id: string;
@@ -149,8 +150,7 @@ const RECORDS_PER_PAGE = 25;
 const PAYMENT_QUERY_BATCH_SIZE = 200;
 
 function formatMoney(amount: number, currency = "AED"): string {
-  const hasFils = Math.round(amount * 100) % 100 !== 0;
-  return new Intl.NumberFormat("en-AE", { style: "currency", currency, minimumFractionDigits: hasFils ? 2 : 0, maximumFractionDigits: 2 }).format(amount);
+  return sharedFormatMoney(amount, currency);
 }
 
 function formatDate(iso: string | null | undefined): string {

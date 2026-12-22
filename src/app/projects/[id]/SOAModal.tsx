@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useState } from "react";
 import type { SOAInvoice } from "./ReceiptPDF";
 import type { InvoiceSettings } from "./InvoiceManagement";
+import { formatMoney as sharedFormatMoney } from "@/lib/money";
 
 const SOAPDFViewer = dynamic(() => import("./ReceiptPDF").then(m => m.SOAPDFViewer), {
   ssr: false,
@@ -112,9 +113,9 @@ export default function SOAModal({ invoices, clientName, settings, onClose }: Pr
                           <td className="px-4 py-2">
                             <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${inv.status === "paid" ? "bg-emerald-100 text-emerald-700" : inv.status === "partially_paid" ? "bg-blue-100 text-blue-700" : "bg-amber-100 text-amber-700"}`}>{inv.status}</span>
                           </td>
-                          <td className="px-4 py-2 text-right text-[12px] font-semibold text-slate-900">{inv.currency} {inv.total.toFixed(2)}</td>
-                          <td className="px-4 py-2 text-right text-[12px] text-emerald-700">{inv.currency} {paid.toFixed(2)}</td>
-                          <td className="px-4 py-2 text-right text-[12px] font-semibold text-amber-700">{inv.currency} {bal.toFixed(2)}</td>
+                          <td className="px-4 py-2 text-right text-[12px] font-semibold text-slate-900">{sharedFormatMoney(inv.total, inv.currency, 2)}</td>
+                          <td className="px-4 py-2 text-right text-[12px] text-emerald-700">{sharedFormatMoney(paid, inv.currency, 2)}</td>
+                          <td className="px-4 py-2 text-right text-[12px] font-semibold text-amber-700">{sharedFormatMoney(bal, inv.currency, 2)}</td>
                         </tr>
                       );
                     })}

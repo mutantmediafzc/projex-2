@@ -5,6 +5,7 @@ import { calculateInvoiceTotals } from "@/lib/invoiceTax";
 import { supabaseClient } from "@/lib/supabaseClient";
 import InvoicePdfModal from "./InvoicePdfModal";
 import type { Invoice as ManagedInvoice, InvoiceSettings, InvoiceItem } from "./InvoiceManagement";
+import { formatMoney as sharedFormatMoney } from "@/lib/money";
 
 type Company = {
   id: string;
@@ -234,7 +235,7 @@ export default function InvoiceEditModal({ invoice, settings, onClose, onSaved }
     .reduce((sum, item) => sum + Math.max(0, item.amount), 0);
   const paymentBalance = Math.max(0, total - paidBreakdownTotal);
   const paymentBreakdownError = paymentBreakdownTotal > total + 0.01
-    ? `The payment schedule is more than the total by ${(paymentBreakdownTotal - total).toFixed(2)} ${formCurrency}.`
+    ? `The payment schedule is more than the total by ${sharedFormatMoney(paymentBreakdownTotal - total, formCurrency, 2)}.`
     : null;
 
   function addItem() {
@@ -768,7 +769,7 @@ export default function InvoiceEditModal({ invoice, settings, onClose, onSaved }
                       </div>
                       <div className="text-right">
                         <label className="mb-1 block text-xs font-semibold text-slate-600">Amount</label>
-                        <p className="py-2 text-[14px] font-bold text-slate-900">{(item.quantity * item.unit_price).toFixed(2)}</p>
+                        <p className="py-2 text-[14px] font-bold text-slate-900">{sharedFormatMoney(item.quantity * item.unit_price, formCurrency, 2)}</p>
                       </div>
                     </div>
                   </div>
@@ -792,17 +793,17 @@ export default function InvoiceEditModal({ invoice, settings, onClose, onSaved }
 
             {/* Summary */}
             <div className="rounded-xl bg-slate-50 p-4 space-y-2">
-              <div className="flex justify-between text-sm"><span className="text-slate-700">Subtotal</span><span className="font-semibold text-slate-900">{subtotal.toFixed(2)}</span></div>
-              {formDiscount > 0 && <div className="flex justify-between text-sm"><span className="text-slate-700">Discount</span><span className="font-semibold text-red-600">-{formDiscount.toFixed(2)}</span></div>}
-              <div className="flex justify-between text-sm"><span className="text-slate-700">{hasPerItemVat ? "VAT (per item)" : `Tax (${formTaxRate}%)`}</span><span className="font-semibold text-slate-900">{taxAmount.toFixed(2)}</span></div>
+              <div className="flex justify-between text-sm"><span className="text-slate-700">Subtotal</span><span className="font-semibold text-slate-900">{sharedFormatMoney(subtotal, formCurrency, 2)}</span></div>
+              {formDiscount > 0 && <div className="flex justify-between text-sm"><span className="text-slate-700">Discount</span><span className="font-semibold text-red-600">-{sharedFormatMoney(formDiscount, formCurrency, 2)}</span></div>}
+              <div className="flex justify-between text-sm"><span className="text-slate-700">{hasPerItemVat ? "VAT (per item)" : `Tax (${formTaxRate}%)`}</span><span className="font-semibold text-slate-900">{sharedFormatMoney(taxAmount, formCurrency, 2)}</span></div>
               {paidBreakdownTotal > 0 ? (
                 <>
-                  <div className="flex justify-between text-sm"><span className="text-slate-700">Total</span><span className="font-semibold text-slate-900">{formCurrency} {total.toFixed(2)}</span></div>
-                  <div className="flex justify-between text-sm"><span className="text-slate-700">Total paid</span><span className="font-semibold text-emerald-700">-{formCurrency} {paidBreakdownTotal.toFixed(2)}</span></div>
-                  <div className="flex justify-between text-[15px] font-bold border-t border-slate-200 pt-2"><span className="text-slate-900">Final amount</span><span className="text-brand-olive">{formCurrency} {paymentBalance.toFixed(2)}</span></div>
+                  <div className="flex justify-between text-sm"><span className="text-slate-700">Total</span><span className="font-semibold text-slate-900">{sharedFormatMoney(total, formCurrency, 2)}</span></div>
+                  <div className="flex justify-between text-sm"><span className="text-slate-700">Total paid</span><span className="font-semibold text-emerald-700">-{sharedFormatMoney(paidBreakdownTotal, formCurrency, 2)}</span></div>
+                  <div className="flex justify-between text-[15px] font-bold border-t border-slate-200 pt-2"><span className="text-slate-900">Final amount</span><span className="text-brand-olive">{sharedFormatMoney(paymentBalance, formCurrency, 2)}</span></div>
                 </>
               ) : (
-                <div className="flex justify-between text-[15px] font-bold border-t border-slate-200 pt-2"><span className="text-slate-900">Total</span><span className="text-slate-900">{formCurrency} {total.toFixed(2)}</span></div>
+                <div className="flex justify-between text-[15px] font-bold border-t border-slate-200 pt-2"><span className="text-slate-900">Total</span><span className="text-slate-900">{sharedFormatMoney(total, formCurrency, 2)}</span></div>
               )}
             </div>
 
@@ -868,9 +869,9 @@ export default function InvoiceEditModal({ invoice, settings, onClose, onSaved }
 
               {(paymentBreakdownError || formError) && <p className="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{paymentBreakdownError || formError}</p>}
               <div className="mt-4 rounded-xl border border-slate-200 bg-white p-4 space-y-2">
-                <div className="flex justify-between text-sm"><span className="text-slate-600">Scheduled total</span><span className="font-semibold text-slate-900">{formCurrency} {paymentBreakdownTotal.toFixed(2)}</span></div>
-                <div className="flex justify-between text-sm"><span className="text-slate-600">Paid so far</span><span className="font-semibold text-emerald-700">{formCurrency} {paidBreakdownTotal.toFixed(2)}</span></div>
-                <div className="flex justify-between border-t border-slate-100 pt-2 text-[14px] font-bold"><span className="text-slate-900">Balance</span><span className={paymentBalance > 0.01 ? "text-amber-700" : "text-emerald-700"}>{formCurrency} {paymentBalance.toFixed(2)}</span></div>
+                <div className="flex justify-between text-sm"><span className="text-slate-600">Scheduled total</span><span className="font-semibold text-slate-900">{sharedFormatMoney(paymentBreakdownTotal, formCurrency, 2)}</span></div>
+                <div className="flex justify-between text-sm"><span className="text-slate-600">Paid so far</span><span className="font-semibold text-emerald-700">{sharedFormatMoney(paidBreakdownTotal, formCurrency, 2)}</span></div>
+                <div className="flex justify-between border-t border-slate-100 pt-2 text-[14px] font-bold"><span className="text-slate-900">Balance</span><span className={paymentBalance > 0.01 ? "text-amber-700" : "text-emerald-700"}>{sharedFormatMoney(paymentBalance, formCurrency, 2)}</span></div>
                 {paidBreakdownTotal > 0 && <p className="text-xs text-slate-500">Balance counts the instalments marked as paid.</p>}
               </div>
             </div>

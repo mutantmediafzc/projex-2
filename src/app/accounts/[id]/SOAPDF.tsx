@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { Document, Image, Page, pdf, StyleSheet, Text, View } from "@react-pdf/renderer";
+import { pdfMoney } from "@/lib/pdfMoney";
 
 export type AccountCompanyForPDF = {
   name: string;
@@ -212,7 +213,7 @@ const styles = StyleSheet.create({
 });
 
 function formatMoney(amount: number, currency = "AED") {
-  return `${currency} ${amount.toFixed(2)}`;
+  return pdfMoney(amount, currency, 2);
 }
 
 function formatLedgerDate(value: string) {

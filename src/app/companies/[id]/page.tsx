@@ -22,6 +22,7 @@ import CreateDocumentDrawer from "@/components/documents/CreateDocumentDrawer";
 import DocumentViewer from "@/components/documents/DocumentViewer";
 import { DOCUMENT_LIST_FIELDS, STATUS_LABEL as DOC_STATUS_LABEL, STATUS_PILL as DOC_STATUS_PILL, docReference, docTypeMeta, contractPeriod, documentDate, projectNames, type CompanyDocument } from "@/lib/documents";
 import NewProjectDrawer from "@/components/NewProjectDrawer";
+import { formatMoney as sharedFormatMoney } from "@/lib/money";
 
 type Company = {
   id: string;
@@ -115,7 +116,7 @@ function statusLabel(value: string | null) {
 }
 
 function money(amount: number | null | undefined, currency = "AED") {
-  return `${currency} ${Math.round(amount ?? 0).toLocaleString("en-GB")}`;
+  return sharedFormatMoney(Math.round(amount ?? 0), currency, 0);
 }
 
 function dueText(value: string | null, today: number) {

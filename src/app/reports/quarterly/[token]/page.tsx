@@ -9,6 +9,7 @@ import StrategyQuarterContentSections, {
   type StrategyContentPost,
   type StrategyEmailCampaign,
 } from "@/components/StrategyQuarterContentSections";
+import { formatMoney as sharedFormatMoney } from "@/lib/money";
 
 type QuarterlyReport = {
   id: string;
@@ -780,7 +781,7 @@ export default function PublicQuarterlyReportPage({ params }: { params: Promise<
                         {Object.keys(post.platform_budgets || {}).join(", ") || post.platforms.join(", ")}
                       </td>
                       <td className="px-4 py-4 text-sm font-semibold text-slate-900 text-right">
-                        AED {Object.values(post.platform_budgets || {}).reduce((sum, v) => sum + v, 0).toLocaleString()}
+                        {sharedFormatMoney(Object.values(post.platform_budgets || {}).reduce((sum, v) => sum + v, 0))}
                       </td>
                     </tr>
                   ))}
@@ -791,7 +792,7 @@ export default function PublicQuarterlyReportPage({ params }: { params: Promise<
                       Total ({filteredBoostedContent.length} posts)
                     </td>
                     <td className="px-4 py-3 text-sm font-bold text-amber-800 text-right">
-                      AED {boostedTotals.total.toLocaleString()}
+                      {sharedFormatMoney(boostedTotals.total)}
                     </td>
                   </tr>
                 </tfoot>

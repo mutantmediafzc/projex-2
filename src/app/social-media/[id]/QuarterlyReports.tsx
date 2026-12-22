@@ -9,6 +9,7 @@ import StrategyQuarterContentSections, {
   type StrategyEmailCampaign,
 } from "@/components/StrategyQuarterContentSections";
 import QuarterlyDeliverables from "./QuarterlyDeliverables";
+import { formatMoney as sharedFormatMoney } from "@/lib/money";
 
 type QuarterlyReport = {
   id: string;
@@ -539,7 +540,7 @@ export default function QuarterlyReports({ projectId, projectName, platforms }: 
                       <tr key={platform} className="border-b border-slate-100">
                         <td className="px-4 py-3 text-sm font-medium text-slate-900 capitalize">{platform}</td>
                         <td className="px-4 py-3 text-sm text-slate-600 text-right">{data.posts}</td>
-                        <td className="px-4 py-3 text-sm text-slate-600 text-right">AED {data.total_spend.toLocaleString()}</td>
+                        <td className="px-4 py-3 text-sm text-slate-600 text-right">{sharedFormatMoney(data.total_spend)}</td>
                       </tr>
                     ))}
                     <tr className="bg-amber-50">
@@ -548,7 +549,7 @@ export default function QuarterlyReports({ projectId, projectName, platforms }: 
                         {Object.values(currentReport.boosted_summary).reduce((sum, d) => sum + d.posts, 0)}
                       </td>
                       <td className="px-4 py-3 text-sm font-bold text-amber-800 text-right">
-                        AED {Object.values(currentReport.boosted_summary).reduce((sum, d) => sum + d.total_spend, 0).toLocaleString()}
+                        {sharedFormatMoney(Object.values(currentReport.boosted_summary).reduce((sum, d) => sum + d.total_spend, 0))}
                       </td>
                     </tr>
                   </tbody>

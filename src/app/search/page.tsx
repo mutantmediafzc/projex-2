@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
+import { formatMoney as sharedFormatMoney } from "@/lib/money";
 
 type CompanyHit = {
   id: string;
@@ -353,7 +354,7 @@ export default function GlobalSearchPage() {
                           {invoice.invoice_number || "Untitled invoice"}
                         </p>
                         <p className="text-[11px] text-slate-500">
-                          {invoice.client_name || "Unknown"} • {invoice.status || "draft"} {invoice.total ? `• AED ${invoice.total.toLocaleString()}` : ""}
+                          {invoice.client_name || "Unknown"} • {invoice.status || "draft"} {invoice.total ? `• ${sharedFormatMoney(invoice.total)}` : ""}
                         </p>
                       </div>
                       <svg className="h-4 w-4 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M9 18l6-6-6-6"/></svg>

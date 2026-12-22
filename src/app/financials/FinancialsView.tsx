@@ -768,6 +768,7 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
   const [typeFilter, setTypeFilter] = useState<FinancialsViewMode>(view);
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [companyFilter, setCompanyFilter] = useState<string>("all");
+  const [search, setSearch] = useState("");
   const [projectFilter, setProjectFilter] = useState<string>("all");
   const [currentPage, setCurrentPage] = useState(1);
 
@@ -956,8 +957,17 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
   }
 
   // Filtered
+  const searchTerms = useMemo(() => search.toLowerCase().replace(/,/g, "").split(/\s+/).filter(Boolean), [search]);
+
   const filteredInvoices = useMemo(() => {
     return invoices.filter((inv) => {
+      if (searchTerms.length) {
+        const proj = projects.find((p) => p.id === inv.project_id);
+        const company = proj ? companies.find((c) => c.id === proj.company_id) : undefined;
+        const haystack = [inv.client_name, inv.invoice_number, inv.contact_name, inv.project?.name, company?.name, company?.legal_name, String(inv.total), inv.total?.toFixed(2)]
+          .filter(Boolean).join(" ").toLowerCase();
+        if (!searchTerms.every((t) => haystack.includes(t))) return false;
+      }
       if (typeFilter !== "all" && inv.invoice_type !== typeFilter) return false;
       if (statusFilter !== "all" && inv.status !== statusFilter) return false;
       if (projectFilter !== "all" && inv.project_id !== projectFilter) return false;
@@ -972,10 +982,14 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
       }
       return true;
     });
-  }, [invoices, typeFilter, statusFilter, projectFilter, companyFilter, dateFromFilter, dateToFilter, projects]);
+  }, [invoices, typeFilter, statusFilter, projectFilter, companyFilter, dateFromFilter, dateToFilter, projects, companies, searchTerms]);
 
   const filteredExpenses = useMemo(() => {
     return expenses.filter((expense) => {
+      if (searchTerms.length) {
+        const haystack = [expense.title, expense.type, expense.other_type, String(expense.total), expense.total?.toFixed(2)].filter(Boolean).join(" ").toLowerCase();
+        if (!searchTerms.every((t) => haystack.includes(t))) return false;
+      }
       if (typeFilter !== "all" && typeFilter !== "expense") return false;
       if (statusFilter !== "all" && expense.status !== statusFilter) return false;
       if (companyFilter !== "all" || projectFilter !== "all") return false;
@@ -986,7 +1000,7 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
       }
       return true;
     });
-  }, [expenses, typeFilter, statusFilter, companyFilter, projectFilter, dateFromFilter, dateToFilter]);
+  }, [expenses, typeFilter, statusFilter, companyFilter, projectFilter, dateFromFilter, dateToFilter, searchTerms]);
 
   const filteredRecords = useMemo<FinancialRecord[]>(() => {
     return [
@@ -1007,7 +1021,7 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [dateFromFilter, dateToFilter, typeFilter, statusFilter, companyFilter, projectFilter]);
+  }, [dateFromFilter, dateToFilter, typeFilter, statusFilter, companyFilter, projectFilter, search]);
 
   useEffect(() => {
     if (currentPage > totalPages) setCurrentPage(totalPages);
@@ -1063,7 +1077,7 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
   const collectionRate = summary.totalInvoiced > 0 ? Math.round((summary.totalPaid / summary.totalInvoiced) * 100) : 0;
 
   function clearFilters() {
-    setDateFromFilter(""); setDateToFilter(""); setTypeFilter(view); setStatusFilter("all"); setCompanyFilter("all"); setProjectFilter("all");
+    setDateFromFilter(""); setDateToFilter(""); setTypeFilter(view); setStatusFilter("all"); setCompanyFilter("all"); setProjectFilter("all"); setSearch("");
   }
 
   async function exportFilteredRecords() {
@@ -1119,7 +1133,7 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
     XLSX.writeFile(workbook, `financials-export-${today}.xlsx`);
   }
 
-  const hasActiveFilters = dateFromFilter || dateToFilter || typeFilter !== view || statusFilter !== "all" || companyFilter !== "all" || projectFilter !== "all";
+  const hasActiveFilters = search.trim() || dateFromFilter || dateToFilter || typeFilter !== view || statusFilter !== "all" || companyFilter !== "all" || projectFilter !== "all";
 
   const companyOptions = companies.map(c => ({ id: c.id, label: c.name }));
   const statusOptionsFor = (type: FinancialsViewMode) =>
@@ -1238,6 +1252,20 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
       </div>
 
       {/* Filters */}
+      <div className="space-y-3">
+      <div className="relative w-full sm:max-w-md">
+          <svg className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-4.35-4.35M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0Z" />
+          </svg>
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={isExpenseView ? "Search expenses by title or type" : "Search by client, number, project or amount"}
+            aria-label="Search"
+            className={`${FILTER_FIELD} w-full pl-9`}
+          />
+      </div>
       <div className="flex flex-wrap items-center gap-2">
         {isReportView && (
           <div className="flex flex-wrap gap-1.5">
@@ -1284,6 +1312,7 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
             Export to Excel
           </button>
         </div>
+      </div>
       </div>
 
       {/* Records */}

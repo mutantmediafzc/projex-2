@@ -257,6 +257,7 @@ export default function RevenueTracker() {
   const [tab, setTab] = useState<"overview" | "revenue" | CostKind>("overview");
   const [saving, setSaving] = useState(false);
   const [savedAt, setSavedAt] = useState<string | null>(null);
+  const [revenueSearch, setRevenueSearch] = useState("");
 
   function apply(result: Awaited<ReturnType<typeof fetchAll>>) {
     setMonths(result.months);
@@ -435,6 +436,13 @@ export default function RevenueTracker() {
   }
 
   const countedRevenue = monthRevenue.filter((item) => item.service).sort((a, b) => b.amount - a.amount);
+  const revenueTerms = revenueSearch.toLowerCase().replace(/,/g, "").split(/\s+/).filter(Boolean);
+  const shownRevenue = revenueTerms.length
+    ? countedRevenue.filter((item) => {
+        const haystack = [item.client, item.invoiceNumber, serviceLabel(item.service), item.description, item.status, String(item.amount), item.amount.toFixed(2)].join(" ").toLowerCase();
+        return revenueTerms.every((t) => haystack.includes(t));
+      })
+    : countedRevenue;
 
   return (
     <div className="space-y-6">
@@ -683,8 +691,9 @@ export default function RevenueTracker() {
               );
             })}
 
-            {tab === "revenue" && [countedRevenue].map((rows) => {
-              const subtotal = rows.reduce((total, item) => total + item.amount, 0);
+            {tab === "revenue" && [shownRevenue].map((rows) => {
+              const subtotal = countedRevenue.reduce((total, item) => total + item.amount, 0);
+              const shownTotal = rows.reduce((total, item) => total + item.amount, 0);
               return (
                 <div key="revenue" className="rounded-2xl border border-slate-200 bg-white p-5">
                   <div className="mb-3 flex items-baseline justify-between gap-3">
@@ -693,6 +702,24 @@ export default function RevenueTracker() {
                       <p className="text-xs text-slate-500">From invoices dated this month, incl. VAT</p>
                     </div>
                     <span className="text-sm font-semibold tabular-nums text-brand-olive">{money(subtotal)}</span>
+                  </div>
+                  <div className="mb-2 flex flex-wrap items-center gap-3">
+                    <div className="relative w-full sm:w-72">
+                      <svg className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-4.35-4.35M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0Z" />
+                      </svg>
+                      <input
+                        type="search"
+                        value={revenueSearch}
+                        onChange={(e) => setRevenueSearch(e.target.value)}
+                        placeholder="Search client, invoice, service, status"
+                        aria-label="Search revenue"
+                        className="h-9 w-full rounded-full border border-slate-300 bg-white pl-9 pr-3 text-sm text-slate-800 focus:border-brand-olive focus:outline-none"
+                      />
+                    </div>
+                    {revenueTerms.length > 0 && (
+                      <span className="text-xs text-slate-500">{rows.length} of {countedRevenue.length} invoices · {money(shownTotal)}</span>
+                    )}
                   </div>
                   <div className="divide-y divide-slate-100">
                     {rows.map((item) => (
@@ -709,7 +736,7 @@ export default function RevenueTracker() {
                         <InvoiceActions invoiceNumber={item.invoiceNumber} busy={openingInvoice === item.invoiceId} onView={() => void openInvoice(item.invoiceId, "view")} onEdit={() => void openInvoice(item.invoiceId, "edit")} />
                       </div>
                     ))}
-                    {rows.length === 0 && <p className="py-1 text-xs text-slate-400">No invoices yet.</p>}
+                    {rows.length === 0 && <p className="py-1 text-xs text-slate-400">{revenueTerms.length ? "No invoices match your search." : "No invoices yet."}</p>}
                   </div>
                 </div>
               );

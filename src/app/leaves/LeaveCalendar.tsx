@@ -39,6 +39,7 @@ export default function LeaveCalendar() {
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [openDay, setOpenDay] = useState<Date | null>(null);
 
   const gridStart = useMemo(() => {
     const start = new Date(month);
@@ -123,7 +124,7 @@ export default function LeaveCalendar() {
           <div className="mt-6">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Staff Calendars</p>
             <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search staff..." className="mt-3 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-brand-olive" />
-            <div className="mt-3 max-h-[500px] space-y-2 overflow-y-auto">
+            <div className="mt-3 space-y-2">
               {visiblePeople.map((person) => (
                 <label key={person.id} className="flex cursor-pointer items-center gap-2 text-xs text-slate-600">
                   <input
@@ -174,7 +175,11 @@ export default function LeaveCalendar() {
                         {userName(leave)} · {leave.leave_type}
                       </div>
                     ))}
-                    {events.length > 3 && <p className="px-1 text-[10px] font-medium text-slate-500">+{events.length - 3} more</p>}
+                    {events.length > 3 && (
+                      <button type="button" onClick={() => setOpenDay(date)} className="rounded px-1 text-[10px] font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-800">
+                        +{events.length - 3} more
+                      </button>
+                    )}
                   </div>
                 </div>
               );
@@ -182,6 +187,35 @@ export default function LeaveCalendar() {
           </div>
         </div>
       </div>
+      {openDay && (() => {
+        const dayEvents = eventsFor(openDay);
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4" onClick={() => setOpenDay(null)}>
+            <div role="dialog" aria-label="Staff on leave" className="max-h-[80vh] w-full max-w-sm overflow-hidden rounded-2xl bg-white shadow-xl" onClick={(event) => event.stopPropagation()}>
+              <div className="flex items-start justify-between border-b border-slate-200 px-5 py-4">
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">On leave</p>
+                  <h3 className="text-base font-semibold text-slate-900">{openDay.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</h3>
+                </div>
+                <button type="button" onClick={() => setOpenDay(null)} aria-label="Close" className="rounded-lg px-2 py-1 text-lg leading-none text-slate-400 hover:bg-slate-100 hover:text-slate-700">×</button>
+              </div>
+              <ul className="max-h-[60vh] space-y-2 overflow-y-auto p-4">
+                {dayEvents.map((leave) => (
+                  <li key={leave.id} className="flex items-center gap-3 rounded-lg border border-slate-200 px-3 py-2">
+                    <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${colorFor(leave.user_id)}`} />
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-slate-800">{userName(leave)}</p>
+                      <p className="text-xs capitalize text-slate-500">
+                        {leave.leave_type} leave · {new Date(`${leave.start_date}T00:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short" })} to {new Date(`${leave.end_date}T00:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }

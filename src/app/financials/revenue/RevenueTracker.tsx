@@ -23,7 +23,7 @@ type CostLine = { key: string; kind: CostKind; label: string; amount: number; se
 type Person = { id: string; name: string; avatar: string | null; office: "dubai" | "remote"; active: boolean };
 type MonthRow = { id: string; month: string; target: number };
 type StoredLine = { id: string; month_id: string; team: RevenueTeam | null; kind: CostKind; label: string; amount: number; sort_order: number; service: string | null; user_id: string | null };
-type InvoiceRow = { id: string; invoice_number: string; client_name: string; issue_date: string | null; due_date: string | null; subtotal: number; total: number; discount_amount: number | null; status: string };
+type InvoiceRow = { id: string; invoice_number: string; client_name: string; issue_date: string | null; due_date: string | null; subtotal: number; total: number; discount_amount: number | null; tax_amount: number | null; status: string };
 type ItemRow = { id: string; invoice_id: string; description: string | null; amount: number; service: string | null };
 type RevenueItem = {
   id: string;
@@ -40,6 +40,8 @@ type RevenueItem = {
   due: boolean;
   /** Set when this amount was moved here from an earlier month: unpaid and overdue, or paid late. */
   carriedFrom: string | null;
+  /** The same amount without VAT: profit and margin use this, because the VAT is owed to the tax authority. */
+  exVat: number;
   carriedKind: "unpaid" | "paid_late" | null;
 };
 
@@ -89,7 +91,7 @@ async function fetchAll() {
     readAll<MonthRow>((from, to) => supabaseClient.from("revenue_months").select("id, month, target").order("month").range(from, to)),
     readAll<StoredLine>((from, to) => supabaseClient.from("revenue_lines").select("id, month_id, team, kind, label, amount, sort_order, service, user_id").order("sort_order").range(from, to)),
     readAll<InvoiceRow>((from, to) =>
-      supabaseClient.from("invoices").select("id, invoice_number, client_name, issue_date, due_date, subtotal, total, discount_amount, status").eq("invoice_type", "invoice").not("status", "in", "(cancelled,draft)").order("issue_date").range(from, to),
+      supabaseClient.from("invoices").select("id, invoice_number, client_name, issue_date, due_date, subtotal, total, discount_amount, tax_amount, status").eq("invoice_type", "invoice").not("status", "in", "(cancelled,draft)").order("issue_date").range(from, to),
     ),
     readAll<{ invoice_id: string }>((from, to) => supabaseClient.from("invoice_deletions").select("invoice_id").range(from, to)),
     readAll<ItemRow>((from, to) => supabaseClient.from("invoice_items").select("id, invoice_id, description, amount, service").order("id").range(from, to)),
@@ -122,6 +124,11 @@ async function fetchAll() {
     paymentsOf.set(payment.invoice_id, list);
   });
   const thisMonth = currentMonth();
+  /** Share of an invoice's total that isn't VAT (0.952… at 5%, 1 when no VAT was charged). */
+  const exVatRatio = (invoice: InvoiceRow) => {
+    const total = Number(invoice.total) || 0;
+    return total > 0 ? Math.max(0, total - (Number(invoice.tax_amount) || 0)) / total : 1;
+  };
 
   /**
    * Which month each part of an invoice counts in. Paid by the end of the month after it's dated, it stays in
@@ -184,6 +191,7 @@ async function fetchAll() {
         description: (item.description || "").split("\n")[0].trim(),
         service: item.service,
         amount: Math.round(share.amount * (amount / linesTotal) * 100) / 100,
+        exVat: Math.round(share.amount * (amount / linesTotal) * exVatRatio(invoice) * 100) / 100,
         newBusiness: firstMonth.get(clientKey(invoice.client_name || "")) === share.month,
         ...status,
         carriedFrom: share.kind ? home : null,
@@ -248,6 +256,7 @@ function summarise(costs: CostLine[], revenue: RevenueItem[], target: number) {
   const teamCost = sumCost("team_cost");
   const externalCost = sumCost("external_cost");
   const income = counted.reduce((total, item) => total + item.amount, 0);
+  const incomeExVat = counted.reduce((total, item) => total + item.exVat, 0);
   const newBusiness = counted.filter((item) => item.newBusiness).reduce((total, item) => total + item.amount, 0);
   // Revenue by product/service (the Service picked on each invoice line), largest first.
   const byService = INVOICE_SERVICES.map((service) => {
@@ -263,7 +272,7 @@ function summarise(costs: CostLine[], revenue: RevenueItem[], target: number) {
     };
   }).sort((a, b) => b.amount - a.amount);
   return {
-    total: { teamCost, externalCost, cost: teamCost + externalCost, revenue: income - newBusiness, newBusiness, income, profit: income - (teamCost + externalCost), toGo: withVat(target) - income },
+    total: { teamCost, externalCost, cost: teamCost + externalCost, revenue: income - newBusiness, newBusiness, income, incomeExVat, vat: income - incomeExVat, profit: incomeExVat - (teamCost + externalCost), toGo: withVat(target) - income },
     byService,
     unassigned: revenue.filter((item) => !item.service),
     // Costs by what they're for (Office cost, each service, or not set yet), largest first.
@@ -544,12 +553,16 @@ export default function RevenueTracker() {
         <>
           {tab === "overview" && (
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <StatCard label="Revenue" value={money(summary.total.income)} sub={`${new Set(countedRevenue.map((item) => item.invoiceId)).size} invoices${carriedCount ? `, ${carriedCount} carried over` : ""}, incl. VAT`} />
+            <StatCard
+              label="Revenue"
+              value={money(summary.total.income)}
+              sub={`Incl. VAT · ${money(summary.total.incomeExVat)} before VAT · ${new Set(countedRevenue.map((item) => item.invoiceId)).size} invoices${carriedCount ? `, ${carriedCount} carried over` : ""}`}
+            />
             <StatCard label="Costs" value={money(summary.total.cost)} sub={`${money(summary.total.teamCost)} team · ${money(summary.total.externalCost)} operations`} />
             <StatCard
               label="Profit"
               value={money(summary.total.profit)}
-              sub={summary.total.income > 0 ? `${Math.round((summary.total.profit / summary.total.income) * 100)}% margin` : "No revenue yet"}
+              sub={summary.total.incomeExVat > 0 ? `${Math.round((summary.total.profit / summary.total.incomeExVat) * 100)}% margin · revenue before VAT, less costs` : "No revenue yet"}
               tone={summary.total.profit < 0 ? "bad" : "good"}
             />
             <div className="rounded-2xl border border-slate-200 bg-white p-5">
@@ -808,9 +821,9 @@ export default function RevenueTracker() {
             <thead>
               <tr className="border-b border-slate-100 text-left text-xs font-semibold text-slate-500">
                 <th className="px-5 py-2.5">Month</th>
-                <th className="px-4 py-2.5 text-right">Revenue</th>
+                <th className="px-4 py-2.5 text-right">Revenue incl. VAT</th>
                 <th className="px-4 py-2.5 text-right">Costs</th>
-                <th className="px-4 py-2.5 text-right">Profit</th>
+                <th className="px-4 py-2.5 text-right">Profit excl. VAT</th>
                 <th className="px-4 py-2.5 text-right">Target incl. VAT</th>
                 <th className="px-5 py-2.5 text-right">Of target</th>
               </tr>

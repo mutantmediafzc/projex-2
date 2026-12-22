@@ -124,13 +124,13 @@ async function fetchAll() {
   const thisMonth = currentMonth();
 
   /**
-   * Which month each part of an invoice counts in. Paid on time, it stays in the month it's dated.
-   * An overdue invoice from an earlier month moves its unpaid balance to the current month, and keeps moving
-   * month by month until it's paid; what's paid late counts in the month it was paid.
+   * Which month each part of an invoice counts in. Paid by the end of the month after it's dated, it stays in
+   * the month it's dated. Paid two or more months later, it counts in the month it was paid. Still unpaid two or
+   * more months on (and overdue), the balance counts in the current month and moves on each month until it's paid.
    */
   const monthShares = (invoice: InvoiceRow, due: boolean) => {
     const home = monthKey(invoice.issue_date!);
-    const dueDate = (invoice.due_date || invoice.issue_date || "").slice(0, 10);
+    const lateFrom = shiftMonth(home, 2);
     const shares = new Map<string, { amount: number; kind: "unpaid" | "paid_late" | null }>();
     const add = (month: string, amount: number, kind: "unpaid" | "paid_late" | null) => {
       if (amount <= 0.004) return;
@@ -145,10 +145,10 @@ async function fetchAll() {
         const amount = Math.min(payment.amount, left);
         left -= amount;
         const paidMonth = payment.date ? monthKey(payment.date) : home;
-        if (paidMonth > home && payment.date > dueDate) add(paidMonth, amount, "paid_late");
+        if (paidMonth >= lateFrom) add(paidMonth, amount, "paid_late");
         else add(home, amount, null);
       });
-    if (left > 0.01 && due && home < thisMonth) add(thisMonth, left, "unpaid");
+    if (left > 0.01 && due && thisMonth >= lateFrom) add(thisMonth, left, "unpaid");
     else add(home, left, null);
     return [...shares.entries()].map(([key, value]) => ({ month: key.split("|")[0], ...value }));
   };

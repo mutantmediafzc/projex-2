@@ -6,6 +6,7 @@ import { supabaseClient } from "@/lib/supabaseClient";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
 import { formatMoney } from "@/lib/money";
 import { INVOICE_SERVICES, serviceLabel, type RevenueTeam } from "@/lib/invoiceServices";
+import { COUNTED_EXPENSE_STATUSES, expenseStatusLabel } from "@/lib/expenses";
 import InvoicePdfModal from "@/app/projects/[id]/InvoicePdfModal";
 import InvoiceEditModal from "@/app/projects/[id]/InvoiceEditModal";
 import type { Invoice as ManagedInvoice, InvoiceSettings } from "@/app/projects/[id]/InvoiceManagement";
@@ -18,6 +19,8 @@ import type { Invoice as ManagedInvoice, InvoiceSettings } from "@/app/projects/
  */
 
 type CostKind = "team_cost" | "external_cost";
+/** An Approved or Paid expense, counted as an Operation cost in its month. */
+type OperationCost = CostLine & { month: string; type: string; payee: string | null; status: string };
 type CostLine = { key: string; kind: CostKind; label: string; amount: number; service: string | null; userId: string | null };
 /** Staff from User Management: team costs are per person, grouped by their office. */
 type Person = { id: string; name: string; avatar: string | null; office: "dubai" | "remote"; active: boolean };
@@ -44,11 +47,6 @@ type RevenueItem = {
   exVat: number;
   carriedKind: "unpaid" | "paid_late" | null;
 };
-
-const COST_KINDS: { key: CostKind; label: string; hint: string; placeholder: string }[] = [
-  { key: "team_cost", label: "Team cost", hint: "Salaries and salary shares", placeholder: "e.g. Corinne" },
-  { key: "external_cost", label: "Operation cost", hint: "Rent, tools, ads, one-offs", placeholder: "e.g. Office rent" },
-];
 
 /** What a cost is for: one of the services, or general office cost. */
 const COST_FOR: { key: string; label: string }[] = [{ key: "office", label: "Office cost" }, ...INVOICE_SERVICES.map((service) => ({ key: service.key, label: service.label }))];
@@ -87,7 +85,7 @@ async function readAll<T>(build: (from: number, to: number) => PromiseLike<{ dat
 }
 
 async function fetchAll() {
-  const [months, lines, invoices, deletions, items, users, payments] = await Promise.all([
+  const [months, lines, invoices, deletions, items, users, payments, expenses] = await Promise.all([
     readAll<MonthRow>((from, to) => supabaseClient.from("revenue_months").select("id, month, target").order("month").range(from, to)),
     readAll<StoredLine>((from, to) => supabaseClient.from("revenue_lines").select("id, month_id, team, kind, label, amount, sort_order, service, user_id").order("sort_order").range(from, to)),
     readAll<InvoiceRow>((from, to) =>
@@ -100,6 +98,15 @@ async function fetchAll() {
     ),
     readAll<{ invoice_id: string; amount: number; payment_date: string | null }>((from, to) =>
       supabaseClient.from("invoice_payments").select("invoice_id, amount, payment_date").order("id").range(from, to),
+    ),
+    // Operation costs are the Approved and Paid expenses (Finance > Expenses).
+    readAll<{ id: string; title: string; type: string; other_type: string | null; payee: string | null; cost_for: string | null; total: number; expense_date: string; status: string }>((from, to) =>
+      supabaseClient
+        .from("financial_expenses")
+        .select("id, title, type, other_type, payee, cost_for, total, expense_date, status")
+        .in("status", COUNTED_EXPENSE_STATUSES)
+        .order("expense_date")
+        .range(from, to),
     ),
   ]);
   const paidSoFar = new Map<string, number>();
@@ -204,6 +211,18 @@ async function fetchAll() {
     months: months.map((row) => ({ ...row, month: monthKey(row.month), target: Number(row.target) || 0 })),
     lines: lines.map((line) => ({ ...line, amount: Number(line.amount) || 0 })),
     revenue,
+    operationCosts: expenses.map((expense) => ({
+      key: `expense:${expense.id}`,
+      kind: "external_cost" as const,
+      label: expense.title,
+      amount: Number(expense.total) || 0,
+      service: expense.cost_for ?? "office",
+      userId: null,
+      month: monthKey(expense.expense_date),
+      type: expense.type === "Others" && expense.other_type ? expense.other_type : expense.type,
+      payee: expense.payee,
+      status: expense.status,
+    })),
     people: users
       .filter((user) => user.full_name)
       .map((user) => ({ id: user.id, name: user.full_name as string, avatar: user.avatar_url, office: user.office === "remote" ? "remote" : "dubai", active: user.is_active !== false }) as Person),
@@ -248,6 +267,11 @@ function monthCosts(stored: StoredLine[], monthId: string | null, people: Person
       else merged.set(key, { key: freshKeys ? newKey() : line.id, kind: line.kind, label: userId ? nameOf.get(userId) ?? line.label : line.label, amount: line.amount, service, userId });
     });
   return [...merged.values()];
+}
+
+/** Team cost lines only: Operation costs come from Expenses (Approved and Paid), not from saved lines. */
+function teamCosts(stored: StoredLine[], monthId: string | null, people: Person[], freshKeys = false) {
+  return monthCosts(stored.filter((line) => line.kind === "team_cost"), monthId, people, freshKeys);
 }
 
 function summarise(costs: CostLine[], revenue: RevenueItem[], target: number) {
@@ -315,8 +339,10 @@ export default function RevenueTracker() {
   const [saving, setSaving] = useState(false);
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [revenueSearch, setRevenueSearch] = useState("");
+  const [operationCosts, setOperationCosts] = useState<OperationCost[]>([]);
 
   function apply(result: Awaited<ReturnType<typeof fetchAll>>) {
+    setOperationCosts(result.operationCosts);
     setMonths(result.months);
     setAllLines(result.lines);
     setRevenue(result.revenue);
@@ -330,6 +356,7 @@ export default function RevenueTracker() {
       try {
         const result = await fetchAll();
         if (!alive) return;
+        setOperationCosts(result.operationCosts);
         setMonths(result.months);
         setAllLines(result.lines);
         setRevenue(result.revenue);
@@ -346,13 +373,14 @@ export default function RevenueTracker() {
   }, [isSuperAdmin]);
 
   const savedMonth = months.find((row) => row.month === month) ?? null;
-  const savedLines = useMemo<CostLine[]>(() => (savedMonth ? monthCosts(allLines, savedMonth.id, people) : []), [allLines, savedMonth, people]);
+  const savedLines = useMemo<CostLine[]>(() => (savedMonth ? teamCosts(allLines, savedMonth.id, people) : []), [allLines, savedMonth, people]);
+  const monthOperationCosts = useMemo(() => operationCosts.filter((line) => line.month === month), [operationCosts, month]);
   const editing = draft && draft.month === month ? draft : null;
   const lines = editing ? editing.lines : savedLines;
   const target = editing ? editing.target : savedMonth?.target ?? 0;
   const dirty = Boolean(editing);
   const monthRevenue = useMemo(() => revenue.filter((item) => item.month === month), [revenue, month]);
-  const summary = useMemo(() => summarise(lines, monthRevenue, target), [lines, monthRevenue, target]);
+  const summary = useMemo(() => summarise([...lines, ...monthOperationCosts], monthRevenue, target), [lines, monthOperationCosts, monthRevenue, target]);
   const previousMonth = useMemo(() => [...months].reverse().find((row) => row.month < month) ?? null, [months, month]);
 
   function startDraft(next: Partial<{ target: number; lines: CostLine[] }>) {
@@ -360,12 +388,11 @@ export default function RevenueTracker() {
     setDraft({ month, target: next.target ?? target, lines: next.lines ?? lines });
   }
   const updateLine = (key: string, change: Partial<CostLine>) => startDraft({ lines: lines.map((line) => (line.key === key ? { ...line, ...change } : line)) });
-  const addLine = (kind: CostKind) => startDraft({ lines: [...lines, { key: newKey(), kind, label: "", amount: 0, service: null, userId: null }] });
   const removeLine = (key: string) => startDraft({ lines: lines.filter((line) => line.key !== key) });
   function copyFrom(source: MonthRow) {
     startDraft({
       target: source.target,
-      lines: monthCosts(allLines, source.id, people, true),
+      lines: teamCosts(allLines, source.id, people, true),
     });
   }
   function goTo(next: string) {
@@ -386,7 +413,7 @@ export default function RevenueTracker() {
         .select("id")
         .single();
       if (monthError || !monthRow) throw monthError ?? new Error("Couldn't save the month.");
-      const oldIds = allLines.filter((line) => line.month_id === monthRow.id).map((line) => line.id);
+      const oldIds = allLines.filter((line) => line.month_id === monthRow.id && line.kind === "team_cost").map((line) => line.id);
       const rows = editing.lines
         .filter((line) => line.userId || line.label.trim() || Number(line.amount))
         .map((line, index) => ({
@@ -477,10 +504,10 @@ export default function RevenueTracker() {
     });
     return [...keys].sort().reverse().map((key) => {
       const row = months.find((item) => item.month === key);
-      const costLines = row ? monthCosts(allLines, row.id, people) : [];
+      const costLines = [...(row ? teamCosts(allLines, row.id, people) : []), ...operationCosts.filter((line) => line.month === key)];
       return { month: key, target: row?.target ?? 0, ...summarise(costLines, revenue.filter((item) => item.month === key), row?.target ?? 0).total };
     });
-  }, [months, allLines, revenue, people]);
+  }, [months, allLines, revenue, people, operationCosts]);
 
   if (roleLoading) return <div className="h-40 animate-pulse rounded-2xl bg-white" />;
   if (!isSuperAdmin) {
@@ -684,7 +711,7 @@ export default function RevenueTracker() {
             </section>
           )}
 
-          {(tab === "team_cost" || tab === "external_cost") && lines.length === 0 && !dirty && previousMonth && (
+          {tab === "team_cost" && lines.length === 0 && !dirty && previousMonth && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-4">
               <p className="text-sm text-slate-600">No costs entered for {monthLabel(month)} yet.</p>
               <button type="button" onClick={() => copyFrom(previousMonth)} className="rounded-full bg-brand-brown px-4 py-2 text-sm font-semibold text-white hover:opacity-90">
@@ -709,49 +736,34 @@ export default function RevenueTracker() {
               />
             )}
 
-            {COST_KINDS.filter((kind) => kind.key === tab && kind.key !== "team_cost").map((kind) => {
-              const kindLines = lines.filter((line) => line.kind === kind.key);
-              const subtotal = kindLines.reduce((total, line) => total + (Number(line.amount) || 0), 0);
-              return (
-                <div key={kind.key} className="rounded-2xl border border-slate-200 bg-white p-5">
-                  <div className="mb-3 flex items-baseline justify-between gap-3">
-                    <div>
-                      <h2 className="text-sm font-semibold text-slate-900">{kind.label} for {monthLabel(month)}</h2>
-                      <p className="text-xs text-slate-500">{kind.hint}</p>
-                    </div>
-                    <span className="text-sm font-semibold tabular-nums text-slate-900">{money(subtotal)}</span>
+            {tab === "external_cost" && (
+              <div className="rounded-2xl border border-slate-200 bg-white p-5">
+                <div className="mb-3 flex flex-wrap items-baseline justify-between gap-3">
+                  <div>
+                    <h2 className="text-sm font-semibold text-slate-900">Operation costs for {monthLabel(month)}</h2>
+                    <p className="text-xs text-slate-500">Approved and Paid expenses dated this month. Add or change them in Expenses.</p>
                   </div>
-                  <div className="space-y-2">
-                    {kindLines.map((line) => (
-                      <div key={line.key} className="flex items-center gap-2">
-                        <input value={line.label} onChange={(e) => updateLine(line.key, { label: e.target.value })} placeholder={kind.placeholder} aria-label="Description" className={`${field} min-w-0 flex-1`} />
-                        <select
-                          value={line.service ?? ""}
-                          onChange={(e) => updateLine(line.key, { service: e.target.value || null })}
-                          aria-label={`What ${line.label || "this cost"} is for`}
-                          className={`${field} w-56 shrink-0 ${line.service ? "" : "text-slate-400"}`}
-                        >
-                          <option value="">What is it for?</option>
-                          {COST_FOR.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}
-                        </select>
-                        <input
-                          type="number"
-                          step="0.01"
-                          value={line.amount === 0 ? "" : line.amount}
-                          onChange={(e) => updateLine(line.key, { amount: Number(e.target.value) || 0 })}
-                          placeholder="0"
-                          aria-label="Amount"
-                          className={`${field} w-32 shrink-0 text-right tabular-nums`}
-                        />
-                        <button type="button" onClick={() => removeLine(line.key)} aria-label={`Remove ${line.label || "line"}`} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-rose-200 text-rose-600 hover:bg-rose-50">×</button>
-                      </div>
-                    ))}
-                    {kindLines.length === 0 && <p className="text-xs text-slate-400">Nothing yet.</p>}
+                  <div className="flex items-center gap-3">
+                    <span className="text-sm font-semibold tabular-nums text-slate-900">{money(monthOperationCosts.reduce((total, line) => total + line.amount, 0))}</span>
+                    <Link href={`/financials/expenses?month=${month.slice(0, 7)}`} className="rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50">Open Expenses</Link>
                   </div>
-                  <button type="button" onClick={() => addLine(kind.key)} className="mt-3 text-sm font-semibold text-brand-olive hover:underline">+ Add line</button>
                 </div>
-              );
-            })}
+                <div className="divide-y divide-slate-100">
+                  {[...monthOperationCosts].sort((a, b) => b.amount - a.amount).map((line) => (
+                    <div key={line.key} className="flex items-center gap-3 py-2">
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm text-slate-900">{line.label}</p>
+                        <p className="truncate text-xs text-slate-500">
+                          {line.type} · {costForLabel(line.service)}{line.payee ? ` · ${line.payee}` : ""} · {expenseStatusLabel(line.status)}
+                        </p>
+                      </div>
+                      <span className="shrink-0 text-sm font-semibold tabular-nums text-slate-900">{money(line.amount)}</span>
+                    </div>
+                  ))}
+                  {monthOperationCosts.length === 0 && <p className="py-1 text-xs text-slate-400">No approved or paid expenses this month.</p>}
+                </div>
+              </div>
+            )}
 
             {tab === "revenue" && [shownRevenue].map((rows) => {
               const subtotal = countedRevenue.reduce((total, item) => total + item.amount, 0);

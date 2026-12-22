@@ -1738,6 +1738,15 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
         allPayments={paymentsMap[receiptInvoice.id] || []}
         settings={settings}
         onClose={() => { setShowReceiptModal(false); setReceiptInvoice(null); setReceiptPayment(null); }}
+        onRemove={isSuperAdmin ? async () => {
+          const { data } = await supabaseClient.auth.getSession();
+          if (!data.session) return "Please sign in again.";
+          const response = await fetch(`/api/financials/payments/${receiptPayment.id}`, { method: "DELETE", headers: { Authorization: `Bearer ${data.session.access_token}` } });
+          if (!response.ok) return ((await response.json().catch(() => ({}))) as { error?: string }).error || "Couldn't remove the payment.";
+          setShowReceiptModal(false); setReceiptInvoice(null); setReceiptPayment(null);
+          await loadAll();
+          return null;
+        } : undefined}
       />
     )}
     </RequireAdmin>

@@ -11,6 +11,8 @@ import { formatMoney as sharedFormatMoney } from "@/lib/money";
 type Company = {
   id: string;
   name: string;
+  /** Legal name: what goes on quotes and invoices (falls back to the name). */
+  legal_name: string | null;
   email: string | null;
   phone: string | null;
   street_address: string | null;
@@ -55,6 +57,7 @@ export default function InvoiceCreateModal({ projectId, projectName, clientName,
   const companyRef = useRef<HTMLDivElement>(null);
 
   // Form state
+  const [legalNameMissing, setLegalNameMissing] = useState(false);
   const [formClientName, setFormClientName] = useState(clientName || "");
   const [formContactName, setFormContactName] = useState("");
   const [companyContacts, setCompanyContacts] = useState<{ name: string; email: string | null; phone: string | null }[]>([]);
@@ -76,11 +79,21 @@ export default function InvoiceCreateModal({ projectId, projectName, clientName,
     async function loadCompanies() {
       const { data } = await supabaseClient
         .from("companies")
-        .select("id, name, email, phone, street_address, town, country")
+        .select("id, name, legal_name, email, phone, street_address, town, country")
         .order("name");
-      if (data) setCompanies(data as Company[]);
+      if (data) {
+        setCompanies(data as Company[]);
+        // The project's client comes in by company name: show its legal name instead.
+        const billed = (clientName || "").trim().toLowerCase();
+        const match = billed ? (data as Company[]).find((company) => company.name.trim().toLowerCase() === billed || (company.legal_name || "").trim().toLowerCase() === billed) : undefined;
+        if (match) {
+          setFormClientName(match.legal_name?.trim() || match.name);
+          setLegalNameMissing(!match.legal_name?.trim());
+        }
+      }
     }
     loadCompanies();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, for the client this modal opened with
   }, []);
 
   // Close dropdown on outside click
@@ -97,7 +110,8 @@ export default function InvoiceCreateModal({ projectId, projectName, clientName,
   // Select company and auto-fill: company as client, primary contact as the person
   async function handleSelectCompany(company: Company) {
     setSelectedCompany(company);
-    setFormClientName(company.name);
+    setFormClientName(company.legal_name?.trim() || company.name);
+    setLegalNameMissing(!company.legal_name?.trim());
     setCompanySearch(company.name);
     setShowCompanyDropdown(false);
 
@@ -326,9 +340,13 @@ export default function InvoiceCreateModal({ projectId, projectName, clientName,
 
 <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="mb-1.5 block text-sm font-semibold text-slate-900">Client name</label>
+                  <label className="mb-1.5 block text-sm font-semibold text-slate-900">Legal name</label>
                   <input type="text" value={formClientName} readOnly tabIndex={-1} title="Comes from the company you choose above" className="h-11 w-full cursor-not-allowed rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm text-slate-500 focus:outline-none" />
-                  <p className="mt-1 text-xs text-slate-500">From the company above.</p>
+                  {legalNameMissing ? (
+                    <p className="mt-1 text-xs text-amber-700">No legal name saved for this company, so its name is used. Add the legal name in Companies.</p>
+                  ) : (
+                    <p className="mt-1 text-xs text-slate-500">The company&apos;s legal name, from Companies.</p>
+                  )}
                 </div>
                 <div>
                   <label className="mb-1.5 block text-sm font-semibold text-slate-900">Contact name</label>

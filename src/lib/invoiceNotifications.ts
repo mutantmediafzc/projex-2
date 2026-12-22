@@ -30,7 +30,10 @@ export async function accountManagerIds(invoice: Pick<InvoiceRow, "project_id" |
     companyId = (data?.company_id as string | null) ?? null;
   }
   if (!companyId && invoice.client_name) {
-    const { data } = await supabaseAdmin.from("companies").select("id").ilike("name", invoice.client_name.trim()).limit(1);
+    // Invoices carry the company's legal name (older ones its name).
+    const billed = invoice.client_name.trim();
+    const { data: byLegal } = await supabaseAdmin.from("companies").select("id").ilike("legal_name", billed).limit(1);
+    const { data } = byLegal?.length ? { data: byLegal } : await supabaseAdmin.from("companies").select("id").ilike("name", billed).limit(1);
     companyId = (data?.[0]?.id as string | undefined) ?? null;
   }
   if (!companyId) return [];

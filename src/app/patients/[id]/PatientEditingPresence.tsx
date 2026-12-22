@@ -149,7 +149,8 @@ export default function PatientEditingPresence({
         void supabaseClient
           .from("patient_edit_locks")
           .delete()
-          .match({ patient_id: patientId, user_id: currentUserId });
+          .match({ patient_id: patientId, user_id: currentUserId })
+          .then(() => undefined);
       }
       if (channel) {
         void supabaseClient.removeChannel(channel);

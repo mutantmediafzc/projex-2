@@ -206,7 +206,7 @@ export default function CreativeRequestDrawer({ request, companyId = null, proje
 
   async function notifyNew(kind: "social" | "ad" | "branding", id: string) {
     // A client taken off Creatives comes back when a new request is added for it.
-    void supabaseClient.from("creative_clients").update({ status: "active", updated_at: new Date().toISOString() }).eq("company_id", company).eq("status", "removed");
+    void supabaseClient.from("creative_clients").update({ status: "active", updated_at: new Date().toISOString() }).eq("company_id", company).eq("status", "removed").then(() => undefined);
     const { data: session } = await supabaseClient.auth.getSession();
     void fetch("/api/creatives/notify", {
       method: "POST",

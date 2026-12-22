@@ -12,6 +12,7 @@ import InvoiceSettingsModal from "@/app/projects/[id]/InvoiceSettingsModal";
 import InvoiceEditModal from "@/app/projects/[id]/InvoiceEditModal";
 import PaymentModal, { type Payment } from "@/app/projects/[id]/PaymentModal";
 import ReceiptModal from "@/app/projects/[id]/ReceiptModal";
+import { serviceLabel } from "@/lib/invoiceServices";
 import type { InvoiceType, InvoiceSettings, InvoiceItem, InvoicePaymentBreakdown, Invoice as MgmtInvoice } from "@/app/projects/[id]/InvoiceManagement";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
 import { formatMoney as sharedFormatMoney } from "@/lib/money";
@@ -759,6 +760,7 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
 
   // Payments & Receipts
   const [paymentsMap, setPaymentsMap] = useState<Record<string, Payment[]>>({});
+  const [servicesMap, setServicesMap] = useState<Record<string, string[]>>({});
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [paymentInvoice, setPaymentInvoice] = useState<Invoice | null>(null);
   const [showReceiptModal, setShowReceiptModal] = useState(false);
@@ -800,6 +802,18 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
         for (let index = 0; index < invoiceIds.length; index += PAYMENT_QUERY_BATCH_SIZE) {
           paymentBatches.push(invoiceIds.slice(index, index + PAYMENT_QUERY_BATCH_SIZE));
         }
+        // Services picked on each invoice's lines, in line order, each named once.
+        const serviceResults = await Promise.all(
+          paymentBatches.map((batch) =>
+            supabaseClient.from("invoice_items").select("invoice_id, service, sort_order").in("invoice_id", batch).not("service", "is", null).order("sort_order"),
+          ),
+        );
+        const services: Record<string, string[]> = {};
+        for (const row of serviceResults.flatMap((result) => result.data || []) as { invoice_id: string; service: string }[]) {
+          const list = (services[row.invoice_id] ??= []);
+          if (!list.includes(row.service)) list.push(row.service);
+        }
+        setServicesMap(services);
         const paymentResults = await Promise.all(
           paymentBatches.map((batch) =>
             supabaseClient
@@ -1017,12 +1031,27 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
   // Filtered
   const searchTerms = useMemo(() => search.toLowerCase().replace(/,/g, "").split(/\s+/).filter(Boolean), [search]);
 
+  /** The company an invoice belongs to: its project's company, or (with no project) the company whose name or legal name it's billed to. */
+  const companyOfInvoice = useMemo(() => {
+    const projectCompany = new Map(projects.map((p) => [p.id, p.company_id]));
+    const byName = new Map<string, Company>();
+    const key = (value: string | null | undefined) => (value || "").trim().toLowerCase().replace(/\s+/g, " ");
+    companies.forEach((c) => {
+      if (c.legal_name) byName.set(key(c.legal_name), c);
+      byName.set(key(c.name), c);
+    });
+    const byId = new Map(companies.map((c) => [c.id, c]));
+    return (inv: Invoice): Company | undefined => {
+      const fromProject = inv.project_id ? projectCompany.get(inv.project_id) : undefined;
+      return (fromProject ? byId.get(fromProject) : undefined) ?? byName.get(key(inv.client_name));
+    };
+  }, [projects, companies]);
+
   const filteredInvoices = useMemo(() => {
     return invoices.filter((inv) => {
       if (searchTerms.length) {
-        const proj = projects.find((p) => p.id === inv.project_id);
-        const company = proj ? companies.find((c) => c.id === proj.company_id) : undefined;
-        const haystack = [inv.client_name, inv.invoice_number, inv.contact_name, inv.project?.name, company?.name, company?.legal_name, String(inv.total), inv.total?.toFixed(2)]
+        const company = companyOfInvoice(inv);
+        const haystack = [inv.client_name, inv.invoice_number, inv.contact_name, inv.project?.name, company?.name, company?.legal_name, ...(servicesMap[inv.id] ?? []).map(serviceLabel), String(inv.total), inv.total?.toFixed(2)]
           .filter(Boolean).join(" ").toLowerCase();
         if (!searchTerms.every((t) => haystack.includes(t))) return false;
       }
@@ -1030,8 +1059,7 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
       if (statusFilter !== "all" && inv.status !== statusFilter) return false;
       if (projectFilter !== "all" && inv.project_id !== projectFilter) return false;
       if (companyFilter !== "all") {
-        const proj = projects.find((p) => p.id === inv.project_id);
-        if (!proj || proj.company_id !== companyFilter) return false;
+        if (companyOfInvoice(inv)?.id !== companyFilter) return false;
       }
       if (dateFromFilter || dateToFilter) {
         const ymd = inv.issue_date?.slice(0, 10);
@@ -1040,7 +1068,7 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
       }
       return true;
     });
-  }, [invoices, typeFilter, statusFilter, projectFilter, companyFilter, dateFromFilter, dateToFilter, projects, companies, searchTerms]);
+  }, [invoices, typeFilter, statusFilter, projectFilter, companyFilter, dateFromFilter, dateToFilter, companyOfInvoice, searchTerms, servicesMap]);
 
   const filteredExpenses = useMemo(() => {
     return expenses.filter((expense) => {
@@ -1093,7 +1121,9 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
       if (inv.invoice_type === "invoice" && inv.status !== "cancelled") {
         totalInvoiced += inv.total;
         const invoicePayments = paymentsMap[inv.id] || [];
-        const paidOnInvoice = invoicePayments.reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
+        const recorded = invoicePayments.reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
+        // Marked Paid counts as collected in full, even where older payments were never recorded in Cream.
+        const paidOnInvoice = inv.status === "paid" ? Math.max(recorded, inv.total) : recorded;
         totalPaid += paidOnInvoice;
         paymentCount += invoicePayments.length;
         if (inv.status === "overdue") totalOverdue += Math.max(0, inv.total - paidOnInvoice);
@@ -1163,7 +1193,7 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
 
       const invoice = record.data;
       const project = projects.find((item) => item.id === invoice.project_id);
-      const company = companies.find((item) => item.id === project?.company_id);
+      const company = companyOfInvoice(invoice);
       return {
         "Record Type": invoice.invoice_type === "quote" ? "Quote" : "Invoice",
         Reference: invoice.invoice_number,
@@ -1425,8 +1455,8 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
               const paidSoFar = invoicePayments.reduce((s, p) => s + p.amount, 0);
               const balance = inv.total - paidSoFar;
               return (
-                <div key={inv.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 hover:bg-slate-50/60">
-                  <div className="flex min-w-0 items-center gap-3">
+                <div key={inv.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 hover:bg-slate-50/60 lg:flex-nowrap">
+                  <div className="flex min-w-0 items-center gap-3 lg:flex-1">
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-olive-tint text-brand-olive">
                       <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                     </span>
@@ -1448,9 +1478,16 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
                           </>
                         )}
                       </p>
+                      {(servicesMap[inv.id]?.length ?? 0) > 0 && (
+                        <div className="mt-1 flex flex-wrap gap-1">
+                          {servicesMap[inv.id].map((service) => (
+                            <span key={service} className="rounded-full bg-brand-olive-tint px-2 py-0.5 text-[11px] font-medium text-brand-olive">{serviceLabel(service)}</span>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   </div>
-                  <div className="flex shrink-0 flex-wrap items-center justify-end gap-3">
+                  <div className="flex flex-wrap items-center justify-end gap-3 lg:shrink">
                     <div className="text-right">
                       <p className="text-sm font-semibold text-slate-900">{formatMoney(inv.total, inv.currency)}</p>
                       {inv.invoice_type === "invoice" && invoicePayments.length > 0 && (
@@ -1459,7 +1496,7 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
                         </p>
                       )}
                     </div>
-                    <div className="flex flex-wrap items-center gap-1.5">
+                    <div className="flex flex-wrap items-center justify-end gap-1.5">
                       <button type="button" onClick={() => handleViewPdf(inv)} title="View PDF" aria-label="View PDF" className={ICON_BUTTON}>
                         <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                       </button>
@@ -1612,7 +1649,7 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
           <h3 id="duplicate-invoice-title" className="text-xl font-semibold text-slate-900">Duplicate this {duplicateTarget.invoice_type === "quote" ? "quote" : "invoice"}?</h3>
           <p className="mt-2 text-sm text-slate-600">
             {duplicateTarget.invoice_number} · {duplicateTarget.client_name}, {sharedFormatMoney(duplicateTarget.total, duplicateTarget.currency)}.<br />
-            The copy gets a new number, the same items, amounts and payment schedule, and today's date. Payments are not copied. It opens for editing straight after.
+            The copy gets a new number, the same items, amounts and payment schedule, and today&apos;s date. Payments are not copied. It opens for editing straight after.
           </p>
           {duplicateError && <p role="alert" className="mt-3 text-sm text-red-600">{duplicateError}</p>}
           <div className="mt-5 flex justify-end gap-2">
@@ -1722,6 +1759,15 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
         allPayments={paymentsMap[receiptInvoice.id] || []}
         settings={settings}
         onClose={() => { setShowReceiptModal(false); setReceiptInvoice(null); setReceiptPayment(null); }}
+        onRemove={isSuperAdmin ? async () => {
+          const { data } = await supabaseClient.auth.getSession();
+          if (!data.session) return "Please sign in again.";
+          const response = await fetch(`/api/financials/payments/${receiptPayment.id}`, { method: "DELETE", headers: { Authorization: `Bearer ${data.session.access_token}` } });
+          if (!response.ok) return ((await response.json().catch(() => ({}))) as { error?: string }).error || "Couldn't remove the payment.";
+          setShowReceiptModal(false); setReceiptInvoice(null); setReceiptPayment(null);
+          await loadAll();
+          return null;
+        } : undefined}
       />
     )}
     </RequireAdmin>

@@ -916,6 +916,7 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
           invoice_id: invoice.id, description: item.description,
           quantity: item.quantity, unit_price: item.unit_price,
           amount: item.amount, sort_order: item.sort_order,
+          tax_rate: item.tax_rate ?? null, service: item.service ?? null,
         }))
       );
     }

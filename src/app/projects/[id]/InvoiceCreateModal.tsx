@@ -69,8 +69,6 @@ export default function InvoiceCreateModal({ projectId, projectName, clientName,
   const [formPaymentBreakdowns, setFormPaymentBreakdowns] = useState<PaymentBreakdownForm[]>([]);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-  const [aiContext, setAiContext] = useState("");
-  const [generatingAi, setGeneratingAi] = useState<number | null>(null);
 
   // Load companies
   useEffect(() => {
@@ -138,29 +136,6 @@ export default function InvoiceCreateModal({ projectId, projectName, clientName,
   const filteredCompanies = companies.filter(c =>
     c.name.toLowerCase().includes(companySearch.toLowerCase())
   );
-
-  // AI generation for line item description
-  async function handleGenerateDescription(index: number) {
-    if (!aiContext.trim()) return;
-    setGeneratingAi(index);
-    try {
-      const response = await fetch("/api/ai/generate-description", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ context: aiContext, projectName, type }),
-      });
-      if (response.ok) {
-        const { description } = await response.json();
-        if (description) {
-          updateItem(index, "description", description);
-        }
-      }
-    } catch (err) {
-      console.error("AI generation failed:", err);
-    } finally {
-      setGeneratingAi(null);
-    }
-  }
 
   const hasPerItemVat = formItems.some((item) => item.tax_rate !== null);
   const { subtotal, taxAmount, total } = calculateInvoiceTotals(formItems, formDiscount, formTaxRate);
@@ -351,17 +326,17 @@ export default function InvoiceCreateModal({ projectId, projectName, clientName,
                 </div>
                 <div>
                   <label className="mb-1.5 block text-sm font-semibold text-slate-900">Contact name</label>
-                  <input
-                    type="text"
-                    list="invoice-company-contacts"
+                  <select
                     value={formContactName}
                     onChange={(e) => handleContactNameChange(e.target.value)}
-                    placeholder="Person this is addressed to"
-                    className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none"
-                  />
-                  <datalist id="invoice-company-contacts">
-                    {companyContacts.map((contact) => <option key={contact.name} value={contact.name} />)}
-                  </datalist>
+                    disabled={companyContacts.length === 0 && !formContactName}
+                    className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-brand-olive focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400"
+                  >
+                    <option value="">{companyContacts.length ? "Select a contact" : formClientName ? "No contacts for this company" : "Choose a company first"}</option>
+                    {formContactName && !companyContacts.some((contact) => contact.name === formContactName) && <option value={formContactName}>{formContactName}</option>}
+                    {companyContacts.map((contact) => <option key={contact.name} value={contact.name}>{contact.name}</option>)}
+                  </select>
+                  {companyContacts.length === 0 && formClientName && <p className="mt-1 text-xs text-slate-500">Add contacts to the company in Companies.</p>}
                 </div>
                 <div>
                   <label className="mb-1.5 block text-sm font-semibold text-slate-900">Email</label>
@@ -402,23 +377,6 @@ export default function InvoiceCreateModal({ projectId, projectName, clientName,
               </button>
             </div>
 
-            {/* AI Context Input */}
-            <div className="mb-4 rounded-xl border border-violet-200 bg-violet-50 p-3">
-              <div className="flex items-center gap-2 mb-2">
-                <svg className="h-4 w-4 text-violet-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7h1a7 7 0 0 1 7 7h1a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-1v1a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-1H2a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1h1a7 7 0 0 1 7-7h1V5.73c-.6-.34-1-.99-1-1.73a2 2 0 0 1 2-2z" />
-                </svg>
-                <span className="text-[11px] font-semibold text-violet-700">AI description generator</span>
-              </div>
-              <textarea
-                value={aiContext}
-                onChange={(e) => setAiContext(e.target.value)}
-                placeholder="Describe what this quote/invoice is for (e.g., 'Website redesign with 5 pages, SEO optimization, and mobile responsiveness')"
-                rows={2}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none py-2"
-              />
-            </div>
-
             <div className="space-y-4">
               {formItems.map((item, index) => (
                 <div key={index} className="rounded-xl border border-slate-200 bg-slate-50/50 p-4">
@@ -444,28 +402,6 @@ export default function InvoiceCreateModal({ projectId, projectName, clientName,
                     rows={Math.min(14, Math.max(4, item.description.split("\n").length + 1))}
                     className="w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none py-2 resize-y"
                   />
-                  {aiContext.trim() && (
-                    <button
-                      type="button"
-                      onClick={() => handleGenerateDescription(index)}
-                      disabled={generatingAi === index}
-                      className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-violet-100 px-3 py-1.5 text-[10px] font-semibold text-violet-700 hover:bg-violet-200 disabled:opacity-50"
-                    >
-                      {generatingAi === index ? (
-                        <>
-                          <div className="h-3 w-3 animate-spin rounded-full border-2 border-violet-300 border-t-violet-700" />
-                          Generating...
-                        </>
-                      ) : (
-                        <>
-                          <svg className="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                            <path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7h1a7 7 0 0 1 7 7h1a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-1v1a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-1H2a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1h1a7 7 0 0 1 7-7h1V5.73c-.6-.34-1-.99-1-1.73a2 2 0 0 1 2-2z" />
-                          </svg>
-                          Generate with AI
-                        </>
-                      )}
-                    </button>
-                  )}
                   <div className="mt-3 grid grid-cols-[96px_160px_minmax(0,1fr)] items-end gap-3">
                     <div>
                       <label className="mb-1 block text-xs font-semibold text-slate-600">Qty</label>

@@ -109,11 +109,22 @@ export default function InvoiceEditModal({ invoice, settings, onClose, onSaved }
         setCompanies(data as Company[]);
         // Offer the existing company's contacts in the Contact name field.
         const current = (data as Company[]).find((company) => company.name.trim().toLowerCase() === (invoice.client_name || "").trim().toLowerCase());
-        if (current) void loadCompanyContacts(current.id);
+        if (current) {
+          const { data: contacts } = await supabaseClient
+            .from("contacts")
+            .select("first_name, last_name, email, phone, is_primary")
+            .eq("company_id", current.id)
+            .order("is_primary", { ascending: false });
+          setCompanyContacts(
+            ((contacts ?? []) as { first_name: string | null; last_name: string | null; email: string | null; phone: string | null }[])
+              .map((contact) => ({ name: [contact.first_name, contact.last_name].filter(Boolean).join(" ").trim(), email: contact.email, phone: contact.phone }))
+              .filter((contact) => contact.name),
+          );
+        }
       }
     }
     loadCompanies();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, for the invoice this modal opened with
   }, []);
 
   // Load invoice items

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { supabaseClient } from "@/lib/supabaseClient";
 import RequireAdmin from "@/components/RequireAdmin";
+import { formatMoney as sharedFormatMoney } from "@/lib/money";
 
 type AccountClient = {
   id: string;
@@ -45,11 +46,7 @@ function formatDate(value: string | null): string {
 }
 
 function formatCurrency(amount: number, currency: string = "AED"): string {
-  return new Intl.NumberFormat("en-AE", {
-    style: "decimal",
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  }).format(amount) + " " + currency;
+  return sharedFormatMoney(Math.round(amount), currency, 0);
 }
 
 function formatContractType(type: string | null): string {
@@ -724,7 +721,7 @@ function NewClientForm({
 
           <div className="space-y-1.5">
             <label className="block text-sm font-semibold text-slate-900">
-              Retainer Fee (AED)
+              Retainer fee (⃃)
             </label>
             <input
               name="retainer_fee"
@@ -737,7 +734,7 @@ function NewClientForm({
 
           <div className="space-y-1.5">
             <label className="block text-sm font-semibold text-slate-900">
-              Service-Based Fee (AED)
+              Service-based fee (⃃)
             </label>
             <input
               name="service_based_fee"

@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo } from "react";
 import { supabaseClient } from "@/lib/supabaseClient";
+import { formatAmount, formatMoney as sharedFormatMoney } from "@/lib/money";
 
 type User = {
   id: string;
@@ -117,7 +118,7 @@ function exportToPDF(data: CreditEntry[], stats: { totalPrompts: number; totalCo
         </div>
         <div class="stat">
           <div class="stat-label">Total Cost</div>
-          <div class="stat-value">AED ${stats.totalCost.toFixed(2)}</div>
+          <div class="stat-value">AED ${formatAmount(stats.totalCost, 2)}</div>
         </div>
         <div class="stat">
           <div class="stat-label">Total Entries</div>
@@ -437,7 +438,7 @@ export default function WSReportsPage() {
             </div>
             <div>
               <p className="text-sm font-medium text-slate-600">Total Spent</p>
-              <p className="text-2xl font-bold text-slate-900">AED {stats.totalCost.toFixed(2)}</p>
+              <p className="text-2xl font-bold text-slate-900">{sharedFormatMoney(stats.totalCost, "AED", 2)}</p>
             </div>
           </div>
         </div>
@@ -637,7 +638,7 @@ export default function WSReportsPage() {
                           <div className="flex items-center justify-between mb-1">
                             <span className="text-sm font-medium text-slate-700">{data.name}</span>
                             <span className="text-sm text-slate-600">
-                              {data.prompts.toLocaleString()} prompts · <span className="font-semibold text-indigo-600">AED {data.cost.toFixed(2)}</span>
+                              {data.prompts.toLocaleString()} prompts · <span className="font-semibold text-indigo-600">{sharedFormatMoney(data.cost, "AED", 2)}</span>
                             </span>
                           </div>
                           <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
@@ -700,7 +701,7 @@ export default function WSReportsPage() {
                           <div className="flex items-center justify-between mb-1">
                             <span className="text-sm font-medium text-slate-700">{data.name}</span>
                             <span className="text-sm text-slate-600">
-                              {data.prompts.toLocaleString()} prompts · <span className="font-semibold text-emerald-600">AED {data.cost.toFixed(2)}</span>
+                              {data.prompts.toLocaleString()} prompts · <span className="font-semibold text-emerald-600">{sharedFormatMoney(data.cost, "AED", 2)}</span>
                             </span>
                           </div>
                           <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
@@ -799,7 +800,7 @@ export default function WSReportsPage() {
                               {/* Tooltip */}
                               <div className="absolute -top-10 left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 transition-opacity bg-slate-800 text-white text-xs px-2 py-1.5 rounded-lg whitespace-nowrap z-10 shadow-lg">
                                 <div className="font-semibold">{prompts.toLocaleString()} prompts</div>
-                                <div className="text-slate-300 text-[10px]">AED {calculateCost(prompts).toFixed(2)}</div>
+                                <div className="text-slate-300 text-[10px]">{sharedFormatMoney(calculateCost(prompts), "AED", 2)}</div>
                               </div>
                             </div>
                           </div>
@@ -848,7 +849,7 @@ export default function WSReportsPage() {
                   <th className="px-5 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">User</th>
                   <th className="px-5 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Project</th>
                   <th className="px-5 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500 text-right">Prompts</th>
-                  <th className="px-5 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500 text-right">Cost (AED)</th>
+                  <th className="px-5 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500 text-right">Cost (⃃)</th>
                   <th className="px-5 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Date</th>
                   <th className="px-5 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Notes</th>
                   <th className="px-5 py-3"></th>
@@ -944,7 +945,7 @@ export default function WSReportsPage() {
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-xs text-slate-500">Cost</span>
-                    <span className="text-sm font-semibold text-indigo-600">AED {calculateCost(entry.prompts_used).toFixed(2)}</span>
+                    <span className="text-sm font-semibold text-indigo-600">{sharedFormatMoney(calculateCost(entry.prompts_used), "AED", 2)}</span>
                   </div>
                   {entry.notes && (
                     <p className="text-xs text-slate-500 pt-2 border-t border-slate-100">{entry.notes}</p>
@@ -1064,8 +1065,8 @@ export default function WSReportsPage() {
                   className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-black placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
                 />
                 <p className="mt-1.5 text-xs text-slate-500">
-                  Estimated cost: <span className="font-semibold text-indigo-600">AED {calculateCost(parseInt(logPrompts) || 0).toFixed(2)}</span>
-                  <span className="text-slate-400"> (500 prompts = AED 41)</span>
+                  Estimated cost: <span className="font-semibold text-indigo-600">{sharedFormatMoney(calculateCost(parseInt(logPrompts) || 0), "AED", 2)}</span>
+                  <span className="text-slate-400"> (500 prompts = ⃃ 41)</span>
                 </p>
               </div>
 

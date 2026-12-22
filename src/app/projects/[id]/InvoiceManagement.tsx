@@ -10,6 +10,7 @@ import ReceiptModal from "./ReceiptModal";
 import SOAModal from "./SOAModal";
 import InvoiceEditModal from "./InvoiceEditModal";
 import type { SOAInvoice } from "./ReceiptPDF";
+import { formatMoney as sharedFormatMoney } from "@/lib/money";
 
 export type InvoiceStatus = "draft" | "active" | "sent" | "paid" | "unpaid" | "overdue" | "cancelled" | "accepted" | "rejected" | "partially_paid";
 export type InvoiceType = "quote" | "invoice";
@@ -96,7 +97,7 @@ export type InvoiceSettings = {
 type FinancialSummary = { quoted: number; invoiced: number; paid: number; overdue: number };
 
 function formatMoney(amount: number, currency = "AED"): string {
-  return new Intl.NumberFormat("en-AE", { style: "currency", currency, minimumFractionDigits: 2 }).format(amount);
+  return sharedFormatMoney(amount, currency, 2);
 }
 
 function formatDate(date: string | null): string {

@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { supabaseClient } from "@/lib/supabaseClient";
 import MentionTextarea, { NoteBodyWithMentions, extractMentionedUserIds } from "@/components/MentionTextarea";
+import { formatMoney as sharedFormatMoney } from "@/lib/money";
 
 type StepStatus = "locked" | "pending" | "in_progress" | "completed";
 type WebsiteProjectSubtype = "custom" | "template" | "saas" | null;
@@ -858,7 +859,7 @@ function StepCard({ step, data, users, projectId, activePickerStep, setActivePic
                   <div key={idx} className="p-3 rounded-lg bg-white border border-slate-200">
                     <div className="flex items-center justify-between mb-2">
                       <span className="font-semibold text-slate-900">{q.invoiceNumber}</span>
-                      <span className="text-sm font-bold text-slate-700">AED {q.total.toLocaleString()}</span>
+                      <span className="text-sm font-bold text-slate-700">{sharedFormatMoney(q.total)}</span>
                     </div>
                     <div className="flex items-center gap-4">
                       <label className="flex items-center gap-2 text-xs">
@@ -909,7 +910,7 @@ function StepCard({ step, data, users, projectId, activePickerStep, setActivePic
                       }} className="w-full text-left px-3 py-2.5 hover:bg-blue-50 rounded-lg border-b border-slate-100 last:border-0">
                         <div className="flex items-center justify-between">
                           <span className="font-semibold text-blue-600">{q.invoice_number}</span>
-                          <span className="text-sm font-bold text-blue-700">AED {q.total.toLocaleString()}</span>
+                          <span className="text-sm font-bold text-blue-700">{sharedFormatMoney(q.total)}</span>
                         </div>
                         {q.notes && <p className="text-xs text-slate-500 mt-1 line-clamp-1">{q.notes}</p>}
                       </button>
@@ -935,7 +936,7 @@ function StepCard({ step, data, users, projectId, activePickerStep, setActivePic
                   <div key={idx} className="p-3 rounded-lg bg-white border border-slate-200">
                     <div className="flex items-center justify-between mb-2">
                       <span className="font-semibold text-slate-900">{inv.invoiceNumber}</span>
-                      <span className="text-sm font-bold text-slate-700">AED {inv.total.toLocaleString()}</span>
+                      <span className="text-sm font-bold text-slate-700">{sharedFormatMoney(inv.total)}</span>
                     </div>
                     <div className="flex items-center gap-2">
                       <label className="text-xs text-slate-600">Payment Status:</label>
@@ -980,7 +981,7 @@ function StepCard({ step, data, users, projectId, activePickerStep, setActivePic
                       }} className="w-full text-left px-3 py-2.5 hover:bg-blue-50 rounded-lg border-b border-slate-100 last:border-0">
                         <div className="flex items-center justify-between">
                           <span className="font-semibold text-blue-600">{i.invoice_number}</span>
-                          <span className="text-sm font-bold text-blue-700">AED {i.total.toLocaleString()}</span>
+                          <span className="text-sm font-bold text-blue-700">{sharedFormatMoney(i.total)}</span>
                         </div>
                         {i.notes && <p className="text-xs text-slate-500 mt-1 line-clamp-1">{i.notes}</p>}
                       </button>

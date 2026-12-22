@@ -8,6 +8,7 @@ import { PLATFORM_ICONS, EMOJI_LIST } from "./socialMediaUtils";
 import DropboxChooseButton from "@/components/DropboxChooseButton";
 import MediaCarousel, { postMedia, type MediaItem } from "@/components/MediaCarousel";
 import { IMAGE_EXTENSIONS, VIDEO_EXTENSIONS, chooseFromDropbox, isDropboxConfigured, isDropboxLink, isVideoFile, toDropboxRawLink } from "@/lib/dropbox";
+import { formatMoney as sharedFormatMoney } from "@/lib/money";
 
 
 // Validate image URL exists (returns true if valid, false if 404)
@@ -618,7 +619,7 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
                     </div>
                     {postType === "boosted" && (
                       <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
-                        <p className="mb-2 text-xs font-semibold text-amber-900">Boost budget per platform (AED)</p>
+                        <p className="mb-2 text-xs font-semibold text-amber-900">Boost budget per platform (⃃)</p>
                         <div className="grid gap-2 sm:grid-cols-2">
                           {[...platforms, "youtube", "google"]
                             .filter((p, i, arr) => arr.indexOf(p) === i)
@@ -635,7 +636,7 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
                               </label>
                             ))}
                         </div>
-                        <p className="mt-2 text-xs text-amber-900">Total: AED {totalBudget.toLocaleString("en-GB")}</p>
+                        <p className="mt-2 text-xs text-amber-900">Total: {sharedFormatMoney(totalBudget)}</p>
                       </div>
                     )}
                   </section>

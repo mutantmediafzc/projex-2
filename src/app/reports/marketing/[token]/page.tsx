@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { useParams } from "next/navigation";
 import { supabaseClient } from "@/lib/supabaseClient";
+import { formatMoney as sharedFormatMoney } from "@/lib/money";
 
 type ReportData = {
   metrics: { totalSpend: number; totalLeads: number; totalClicks: number; totalImpressions: number; totalRevenue: number; cpl: number; cpc: number; ctr: number; roas: number; conversionRate: number; };
@@ -36,7 +37,7 @@ export default function PublicMarketingReportPage() {
     setLoading(false);
   }
 
-  const formatMoney = (value: number) => new Intl.NumberFormat("en-AE", { style: "currency", currency: "AED", maximumFractionDigits: 0 }).format(value);
+  const formatMoney = (value: number) => sharedFormatMoney(Math.round(value), "AED", 0);
   const getChannelLabel = (channel: string) => CHANNELS[channel] || channel;
 
   if (loading) return <div className="min-h-screen flex items-center justify-center bg-slate-50"><div className="h-10 w-10 animate-spin rounded-full border-4 border-emerald-500 border-t-transparent" /></div>;

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { supabaseClient } from "@/lib/supabaseClient";
+import { formatMoney as sharedFormatMoney } from "@/lib/money";
 
 type InvoiceRow = {
   id: string;
@@ -78,11 +79,7 @@ function formatShortDate(iso: string | null | undefined): string {
 
 function formatMoneyAed(value: number | null): string {
   if (value == null) return "—";
-  return new Intl.NumberFormat(undefined, {
-    style: "currency",
-    currency: "AED",
-    maximumFractionDigits: 0,
-  }).format(value);
+  return sharedFormatMoney(Math.round(value), "AED", 0);
 }
 
 export default function ProjectAdminCockpit({

@@ -32,6 +32,12 @@ type Company = {
   industry: string | null;
 };
 
+/** A company with open invoices but no signed MOA: Corinne creates the MOA from the company page. */
+type MissingMoa = { companyId: string; name: string; openCount: number; openTotal: number; moaSent: boolean };
+
+/** Open invoices from this far back count as a current client who should have an MOA. */
+const OPEN_INVOICE_DAYS = 90;
+
 type Project = {
   id: string;
   name: string;
@@ -63,6 +69,10 @@ function formatContractType(type: string | null): string {
 
 export default function AccountsPage() {
   const [clients, setClients] = useState<AccountClient[]>([]);
+  // Company id -> date the MOA was signed (Companies > Documents).
+  const [signedMoa, setSignedMoa] = useState<Map<string, string>>(new Map());
+  const [missingMoa, setMissingMoa] = useState<MissingMoa[]>([]);
+  const [companyNames, setCompanyNames] = useState<Map<string, string>>(new Map());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
@@ -78,10 +88,48 @@ export default function AccountsPage() {
       setLoading(true);
       setError(null);
 
-      const { data, error: loadError } = await supabaseClient
-        .from("account_clients")
-        .select("*")
-        .order("created_at", { ascending: false });
+      const since = new Date(Date.now() - OPEN_INVOICE_DAYS * 86_400_000).toISOString().slice(0, 10);
+      const [{ data, error: loadError }, { data: moas }, { data: openInvoices }, { data: deletions }, { data: companyRows }] = await Promise.all([
+        supabaseClient.from("account_clients").select("*").order("created_at", { ascending: false }),
+        supabaseClient.from("company_documents").select("company_id, status, client_signed_at, created_at").eq("doc_type", "moa"),
+        supabaseClient
+          .from("invoices")
+          .select("id, client_name, total, issue_date, project:projects(company_id)")
+          .eq("invoice_type", "invoice")
+          .in("status", ["active", "sent", "overdue", "partially_paid"])
+          .gte("issue_date", since),
+        supabaseClient.from("invoice_deletions").select("invoice_id"),
+        supabaseClient.from("companies").select("id, name"),
+      ]);
+
+      // MOAs: signed ones put the client on this page; unsigned ones are "sent, awaiting signature".
+      const signed = new Map<string, string>();
+      const sent = new Set<string>();
+      ((moas ?? []) as { company_id: string; status: string; client_signed_at: string | null; created_at: string }[]).forEach((moa) => {
+        if (moa.status === "signed") signed.set(moa.company_id, moa.client_signed_at || moa.created_at);
+        else sent.add(moa.company_id);
+      });
+      setSignedMoa(signed);
+
+      // Current clients (open invoices in the last 90 days) without a signed MOA.
+      const companies = (companyRows ?? []) as { id: string; name: string }[];
+      const companyName = new Map(companies.map((company) => [company.id, company.name]));
+      setCompanyNames(companyName);
+      const companyByName = new Map(companies.map((company) => [company.name.trim().toLowerCase(), company.id]));
+      const deleted = new Set(((deletions ?? []) as { invoice_id: string }[]).map((row) => row.invoice_id));
+      const missing = new Map<string, MissingMoa>();
+      ((openInvoices ?? []) as unknown as { id: string; client_name: string; total: number; project: { company_id: string | null } | null }[]).forEach((invoice) => {
+        if (deleted.has(invoice.id)) return;
+        const companyId = invoice.project?.company_id || companyByName.get((invoice.client_name || "").trim().toLowerCase());
+        if (!companyId || signed.has(companyId)) return;
+        const name = companyName.get(companyId) || invoice.client_name;
+        if (/^mutant( media)?$/i.test(name.trim())) return; // Our own internal invoices.
+        const row = missing.get(companyId) ?? { companyId, name, openCount: 0, openTotal: 0, moaSent: sent.has(companyId) };
+        row.openCount += 1;
+        row.openTotal += Number(invoice.total) || 0;
+        missing.set(companyId, row);
+      });
+      setMissingMoa([...missing.values()].sort((a, b) => a.name.localeCompare(b.name)));
 
       if (loadError) {
         setError(loadError.message);
@@ -103,8 +151,17 @@ export default function AccountsPage() {
     }
   }
 
+  // Accounts lists only clients whose MOA is signed.
+  const moaClients = useMemo(() => clients.filter((client) => client.company_id && signedMoa.has(client.company_id)), [clients, signedMoa]);
+
+  // Signed MOA but no client set up here yet.
+  const signedNoAccount = useMemo(
+    () => [...signedMoa.keys()].filter((companyId) => !clients.some((client) => client.company_id === companyId)).map((companyId) => ({ companyId, name: companyNames.get(companyId) ?? "Unknown company" })),
+    [signedMoa, clients, companyNames],
+  );
+
   const { filteredClients, totalFees } = useMemo(() => {
-    let result = clients;
+    let result = moaClients;
 
     if (categoryFilter) {
       result = result.filter((c) => c.client_category === categoryFilter);
@@ -127,7 +184,7 @@ export default function AccountsPage() {
       filteredClients: result,
       totalFees: total,
     };
-  }, [clients, search, categoryFilter]);
+  }, [moaClients, search, categoryFilter]);
 
   function handleClientCreated(client: AccountClient) {
     setClients((prev) => [client, ...prev]);
@@ -141,7 +198,7 @@ export default function AccountsPage() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold text-slate-900">Accounts</h1>
-          <p className="mt-1 text-sm text-slate-500">Client contracts, services signed and monthly fees.</p>
+          <p className="mt-1 text-sm text-slate-500">Clients with a signed MOA: contracts, services signed and monthly fees.</p>
         </div>
         <button
           type="button"
@@ -158,22 +215,55 @@ export default function AccountsPage() {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
         <div className="rounded-2xl border border-slate-200 bg-white p-4">
           <p className="text-xs font-medium text-slate-500">Clients</p>
-          <p className="mt-1 text-xl font-semibold text-slate-900">{clients.length}</p>
+          <p className="mt-1 text-xl font-semibold text-slate-900">{moaClients.length}</p>
           <p className="mt-0.5 text-xs text-slate-500">
-            {clients.filter((c) => c.client_category === "active_retainer").length} retainers • {clients.filter((c) => c.client_category === "project_based").length} project based
+            {moaClients.filter((c) => c.client_category === "active_retainer").length} retainers • {moaClients.filter((c) => c.client_category === "project_based").length} project based
           </p>
         </div>
         <div className="rounded-2xl border border-slate-200 bg-white p-4">
           <p className="text-xs font-medium text-slate-500">Paying clients</p>
-          <p className="mt-1 text-xl font-semibold text-slate-900">{clients.filter((c) => c.retainer_fee + c.service_based_fee > 0).length}</p>
+          <p className="mt-1 text-xl font-semibold text-slate-900">{moaClients.filter((c) => c.retainer_fee + c.service_based_fee > 0).length}</p>
           <p className="mt-0.5 text-xs text-slate-500">With a monthly fee set</p>
         </div>
         <div className="rounded-2xl border border-slate-200 bg-white p-4">
           <p className="text-xs font-medium text-slate-500">Monthly fees</p>
-          <p className="mt-1 text-xl font-semibold text-brand-olive">{formatCurrency(clients.reduce((sum, c) => sum + c.retainer_fee + c.service_based_fee, 0))}</p>
+          <p className="mt-1 text-xl font-semibold text-brand-olive">{formatCurrency(moaClients.reduce((sum, c) => sum + c.retainer_fee + c.service_based_fee, 0))}</p>
           <p className="mt-0.5 text-xs text-slate-500">Retainer and service fees</p>
         </div>
       </div>
+
+      {!loading && signedNoAccount.length > 0 && (
+        <section className="rounded-2xl border border-slate-200 bg-white p-4">
+          <h2 className="text-sm font-semibold text-slate-900">MOA signed, not set up here yet ({signedNoAccount.length})</h2>
+          <p className="mt-0.5 text-xs text-slate-500">Add them with + New client to track their contract and monthly fee.</p>
+          <p className="mt-2 text-sm text-slate-700">{signedNoAccount.map((row) => row.name).join(", ")}</p>
+        </section>
+      )}
+
+      {!loading && missingMoa.length > 0 && (
+        <section className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-sm font-semibold text-slate-900">Needs a signed MOA ({missingMoa.length})</h2>
+            <p className="text-xs text-slate-600">Clients with open invoices from the last {OPEN_INVOICE_DAYS} days. Create the MOA in the company&apos;s Documents; they show here once it&apos;s signed.</p>
+          </div>
+          <ul className="mt-3 divide-y divide-amber-100">
+            {missingMoa.map((row) => (
+              <li key={row.companyId} className="flex flex-wrap items-center gap-3 py-2">
+                <span className="min-w-0 flex-1 truncate text-sm font-medium text-slate-900">{row.name}</span>
+                <span className="text-xs text-slate-600">{row.openCount} open {row.openCount === 1 ? "invoice" : "invoices"} · {formatCurrency(row.openTotal)}</span>
+                {row.moaSent ? (
+                  <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-600 ring-1 ring-slate-200">MOA sent, not signed</span>
+                ) : (
+                  <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">No MOA</span>
+                )}
+                <Link href={`/companies/${row.companyId}`} className="rounded-full border border-slate-300 bg-white px-3 py-1 text-xs font-semibold text-slate-800 hover:bg-slate-50">
+                  {row.moaSent ? "Open company" : "Create MOA"}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {/* New Client Form */}
       {showForm && <NewClientForm onCreated={handleClientCreated} onCancel={() => setShowForm(false)} />}
@@ -199,7 +289,7 @@ export default function AccountsPage() {
             </button>
           ))}
         </div>
-        <span className="ml-auto text-xs text-slate-500">{filteredClients.length} of {clients.length} clients</span>
+        <span className="ml-auto text-xs text-slate-500">{filteredClients.length} of {moaClients.length} clients</span>
       </div>
 
       {/* Content */}
@@ -209,8 +299,8 @@ export default function AccountsPage() {
         <div className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</div>
       ) : filteredClients.length === 0 ? (
         <div className="flex h-40 flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white text-center">
-          <p className="text-sm font-semibold text-slate-800">No clients found</p>
-          <p className="mt-1 text-xs text-slate-500">{search || categoryFilter ? "Try another search or filter." : "Use + New client to add the first one."}</p>
+          <p className="text-sm font-semibold text-slate-800">{search || categoryFilter ? "No clients found" : "No clients with a signed MOA yet"}</p>
+          <p className="mt-1 text-xs text-slate-500">{search || categoryFilter ? "Try another search or filter." : "Clients show here once their MOA is signed in the company's Documents."}</p>
         </div>
       ) : (
         <ClientTable clients={filteredClients} totalFees={totalFees} />

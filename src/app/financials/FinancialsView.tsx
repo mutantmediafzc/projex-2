@@ -117,7 +117,6 @@ const invoiceStatusOptions = [
   { value: "active", label: "Active" },
   { value: "sent", label: "Sent" },
   { value: "paid", label: "Paid" },
-  { value: "unpaid", label: "Unpaid" },
   { value: "partially_paid", label: "Partially paid" },
   { value: "overdue", label: "Overdue" },
   { value: "accepted", label: "Accepted" },
@@ -136,7 +135,6 @@ const invoiceOnlyStatusOptions = [
   { value: "draft", label: "Draft" },
   { value: "active", label: "Active" },
   { value: "sent", label: "Sent" },
-  { value: "unpaid", label: "Unpaid" },
   { value: "partially_paid", label: "Partially paid" },
   { value: "paid", label: "Paid" },
   { value: "overdue", label: "Overdue" },
@@ -511,6 +509,19 @@ function isPaymentDue(invoice: Invoice, paid: number) {
   return Boolean(due) && due <= dubaiToday();
 }
 
+/**
+ * Invoices are Active until their due date, then Overdue automatically (Unpaid is no longer used).
+ * Moving the due date later puts an Overdue invoice back to Active. The daily 08:00 job saves the same rule.
+ */
+function effectiveStatus(invoice: Invoice, paid: number) {
+  if (invoice.invoice_type !== "invoice") return invoice.status;
+  const status = invoice.status === "unpaid" ? "active" : invoice.status;
+  const due = isPaymentDue({ ...invoice, status }, paid);
+  if (due && ["active", "sent", "partially_paid"].includes(status)) return "overdue";
+  if (!due && status === "overdue") return paid > 0.01 ? "partially_paid" : "active";
+  return status;
+}
+
 function StatusBadge({ status }: { status: string }) {
   const label = status.replace(/_/g, " ");
   return (
@@ -769,7 +780,6 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
       ]);
       if (invoicesRes.error) { setError(invoicesRes.error.message); setLoading(false); return; }
       const invoiceList = (invoicesRes.data as unknown as Invoice[]) || [];
-      setInvoices(invoiceList);
       setExpenses((expensesRes.data as unknown as FinancialExpense[]) || []);
       setProjects((projectsRes.data as unknown as Project[]) || []);
       setCompanies((companiesRes.data as Company[]) || []);
@@ -799,6 +809,9 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
           map[p.invoice_id].push(p);
         }
         setPaymentsMap(map);
+        setInvoices(invoiceList.map((inv) => ({ ...inv, status: effectiveStatus(inv, (map[inv.id] || []).reduce((sum, payment) => sum + Number(payment.amount || 0), 0)) })));
+      } else {
+        setInvoices(invoiceList);
       }
 
       setLoading(false);
@@ -867,7 +880,7 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
       project_id: quote.project_id,
       invoice_number: invoiceNumber,
       invoice_type: "invoice",
-      status: "unpaid",
+      status: "active",
       client_name: quote.client_name,
       contact_name: quote.contact_name ?? null,
       client_email: quote.client_email,
@@ -991,9 +1004,10 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
       if (inv.invoice_type === "invoice" && inv.status !== "cancelled") {
         totalInvoiced += inv.total;
         const invoicePayments = paymentsMap[inv.id] || [];
-        totalPaid += invoicePayments.reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
+        const paidOnInvoice = invoicePayments.reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
+        totalPaid += paidOnInvoice;
         paymentCount += invoicePayments.length;
-        if (inv.status === "overdue") totalOverdue += inv.total;
+        if (inv.status === "overdue") totalOverdue += Math.max(0, inv.total - paidOnInvoice);
       }
     }
     for (const expense of filteredExpenses) {

@@ -238,7 +238,7 @@ export default function InvoiceManagement({ projectId, projectName, clientName }
         project_id: projectId,
         invoice_number: invoiceNumber,
         invoice_type: "invoice",
-        status: "unpaid",
+        status: "active",
         client_name: quote.client_name,
         contact_name: quote.contact_name ?? null,
       client_email: quote.client_email,

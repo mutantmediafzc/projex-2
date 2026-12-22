@@ -582,7 +582,7 @@ async function recalculateImportedInvoiceStatuses(invoiceIdMap: Map<string, stri
           ? "partially_paid"
           : dueDate && new Date(dueDate) < new Date()
             ? "overdue"
-            : "unpaid";
+            : "active";
 
     const { error } = await supabaseAdmin
       .from("invoices")
@@ -602,7 +602,7 @@ function mapInvoiceStatus(status: string, dueDate: string | null): string {
   if (normalized === "sent") return "sent";
   if (normalized === "overdue") return "overdue";
   if (dueDate && new Date(dueDate) < new Date()) return "overdue";
-  return "unpaid";
+  return "active";
 }
 
 function mapPaymentMethod(value: string): string {

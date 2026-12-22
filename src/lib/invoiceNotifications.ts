@@ -96,7 +96,45 @@ async function alreadySentToday(name: string, link: string, today: string) {
   return (count ?? 0) > 0;
 }
 
-/** Morning run: invoices due today, and invoices to send tomorrow. */
+/**
+ * Morning run, step 1: invoices are Active until their due date (or invoice date when there is none),
+ * then Overdue. Moving the due date later puts them back to Active. Unpaid is no longer used.
+ */
+export async function syncOverdueStatuses(today: string) {
+  const { data: rows } = await supabaseAdmin
+    .from("invoices")
+    .select("id, status, total, due_date, issue_date")
+    .eq("invoice_type", "invoice")
+    .in("status", ["active", "sent", "unpaid", "partially_paid", "overdue"]);
+  const invoices = rows ?? [];
+  if (!invoices.length) return { overdue: 0, active: 0 };
+
+  const paid = new Map<string, number>();
+  const ids = invoices.map((invoice) => invoice.id as string);
+  for (let index = 0; index < ids.length; index += 200) {
+    const { data: payments } = await supabaseAdmin.from("invoice_payments").select("invoice_id, amount").in("invoice_id", ids.slice(index, index + 200));
+    (payments ?? []).forEach((payment) => paid.set(payment.invoice_id as string, (paid.get(payment.invoice_id as string) ?? 0) + (Number(payment.amount) || 0)));
+  }
+
+  const changes = new Map<string, string[]>();
+  for (const invoice of invoices) {
+    const status = invoice.status === "unpaid" ? "active" : (invoice.status as string);
+    const paidSoFar = paid.get(invoice.id as string) ?? 0;
+    const balance = Number(invoice.total) - paidSoFar;
+    const date = ((invoice.due_date as string | null) || (invoice.issue_date as string | null) || "").slice(0, 10);
+    const due = balance > 0.01 && Boolean(date) && date <= today;
+    let next = status;
+    if (due && status !== "overdue") next = "overdue";
+    if (!due && status === "overdue") next = paidSoFar > 0.01 ? "partially_paid" : "active";
+    if (next !== invoice.status) changes.set(next, [...(changes.get(next) ?? []), invoice.id as string]);
+  }
+  for (const [status, changedIds] of changes) {
+    await supabaseAdmin.from("invoices").update({ status, updated_at: new Date().toISOString() }).in("id", changedIds);
+  }
+  return { overdue: changes.get("overdue")?.length ?? 0, active: changes.get("active")?.length ?? 0 };
+}
+
+/** Morning run, step 2: invoices due today, and invoices to send tomorrow. */
 export async function sendDailyInvoiceReminders(today: string, tomorrow: string) {
   const { data: rows } = await supabaseAdmin
     .from("invoices")
@@ -137,7 +175,7 @@ export async function sendDailyInvoiceReminders(today: string, tomorrow: string)
       });
     }
 
-    if (date === tomorrow && ["draft", "active", "unpaid"].includes(invoice.status)) {
+    if (date === tomorrow && ["draft", "active"].includes(invoice.status)) {
       if (await alreadySentToday("Send invoice tomorrow", link, today)) continue;
       const recipients = await recipientsFor("invoice.send_reminder", invoice);
       sendTomorrow += await notifyUsers(recipients, {

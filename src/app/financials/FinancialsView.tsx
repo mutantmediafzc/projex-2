@@ -820,10 +820,13 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
       setLoading(false);
 
       const linkedId = linkParams?.get("quote") || linkParams?.get("invoice");
-      if (linkedId && !openedFromLink.current) {
+      const editId = linkParams?.get("edit");
+      if ((linkedId || editId) && !openedFromLink.current) {
         openedFromLink.current = true;
-        const record = invoiceList.find((inv) => inv.id === linkedId);
-        if (record) void handleViewPdf(record, (companiesRes.data as Company[]) || []);
+        // ?edit= opens the record in Edit (e.g. from the Revenue Tracker); ?invoice= / ?quote= open its preview.
+        const record = invoiceList.find((inv) => inv.id === (editId || linkedId));
+        if (record && editId) setEditTarget(record);
+        else if (record) void handleViewPdf(record, (companiesRes.data as Company[]) || []);
       }
     } catch {
       setError("Failed to load financial data.");
@@ -1579,8 +1582,8 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
       <InvoiceEditModal
         invoice={editTarget}
         settings={settings}
-        onClose={() => setEditTarget(null)}
-        onSaved={() => { void loadAll(); setEditTarget(null); }}
+        onClose={() => { setEditTarget(null); if (linkParams?.get("from") === "revenue") window.location.assign("/financials/revenue"); }}
+        onSaved={() => { setEditTarget(null); if (linkParams?.get("from") === "revenue") window.location.assign("/financials/revenue"); else void loadAll(); }}
       />
     )}
     {showPaymentModal && paymentInvoice && (

@@ -12,7 +12,7 @@ import type { Invoice as ManagedInvoice, InvoiceSettings } from "@/app/projects/
 
 /**
  * Finance > Revenue Tracker (replaces the Revenue Breakdown sheet). Super Admins only, as it holds salaries.
- * Revenue comes from Cream invoices, broken down by each line item's service; amounts are before VAT and an
+ * Revenue comes from Cream invoices, broken down by each line item's service; amounts include VAT (VAT is a cost) and an
  * invoice counts in the month of its invoice date. Costs (one list for the whole company) and the month's
  * target are entered here.
  */
@@ -53,6 +53,9 @@ const PAY_TYPES = [
   { key: "salary", label: "Salary" },
   { key: "commission", label: "Commission" },
 ] as const;
+
+/** Revenue includes VAT, so the month's target is compared with VAT added (+5%). */
+const withVat = (target: number) => Math.round(target * 1.05 * 100) / 100;
 
 const money = (value: number) => formatMoney(value, "AED", "auto");
 const monthKey = (value: string) => `${value.slice(0, 7)}-01`;
@@ -107,7 +110,7 @@ async function fetchAll() {
     return { status: base, due: false };
   };
 
-  // Revenue lines: each invoice item before VAT, less its share of any discount.
+  // Revenue lines: each invoice item's share of the invoice total, so VAT and discounts are included.
   const deleted = new Set(deletions.map((row) => row.invoice_id));
   const live = invoices.filter((invoice) => invoice.issue_date && !deleted.has(invoice.id));
   const firstMonth = new Map<string, string>();
@@ -118,12 +121,14 @@ async function fetchAll() {
   });
   const byId = new Map(live.map((invoice) => [invoice.id, invoice]));
   const revenue: RevenueItem[] = [];
+  const itemsTotal = new Map<string, number>();
+  items.forEach((item) => itemsTotal.set(item.invoice_id, (itemsTotal.get(item.invoice_id) ?? 0) + (Number(item.amount) || 0)));
   items.forEach((item) => {
     const invoice = byId.get(item.invoice_id);
     const amount = Number(item.amount) || 0;
     if (!invoice || !amount) return;
-    const subtotal = Number(invoice.subtotal) || 0;
-    const ratio = subtotal > 0 ? Math.max(0, subtotal - (Number(invoice.discount_amount) || 0)) / subtotal : 1;
+    const linesTotal = itemsTotal.get(invoice.id) || 0;
+    const ratio = linesTotal > 0 ? (Number(invoice.total) || 0) / linesTotal : 1;
     const month = monthKey(invoice.issue_date!);
     revenue.push({
       id: item.id,
@@ -210,7 +215,7 @@ function summarise(costs: CostLine[], revenue: RevenueItem[], target: number) {
     };
   }).sort((a, b) => b.amount - a.amount);
   return {
-    total: { teamCost, externalCost, cost: teamCost + externalCost, revenue: income - newBusiness, newBusiness, income, profit: income - (teamCost + externalCost), toGo: target - income },
+    total: { teamCost, externalCost, cost: teamCost + externalCost, revenue: income - newBusiness, newBusiness, income, profit: income - (teamCost + externalCost), toGo: withVat(target) - income },
     byService,
     unassigned: revenue.filter((item) => !item.service),
     // Costs by what they're for (Office cost, each service, or not set yet), largest first.
@@ -482,7 +487,7 @@ export default function RevenueTracker() {
         <>
           {tab === "overview" && (
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <StatCard label="Revenue" value={money(summary.total.income)} sub={`${new Set(countedRevenue.map((item) => item.invoiceId)).size} invoices, before VAT`} />
+            <StatCard label="Revenue" value={money(summary.total.income)} sub={`${new Set(countedRevenue.map((item) => item.invoiceId)).size} invoices, incl. VAT`} />
             <StatCard label="Costs" value={money(summary.total.cost)} sub={`${money(summary.total.teamCost)} team · ${money(summary.total.externalCost)} operations`} />
             <StatCard
               label="Profit"
@@ -505,11 +510,13 @@ export default function RevenueTracker() {
                 />
               </div>
               <p className={`mt-1 text-xs ${summary.total.toGo > 0 ? "text-slate-500" : "text-brand-olive"}`}>
-                {target <= 0 ? "Set a target" : summary.total.toGo > 0 ? `${money(summary.total.toGo)} to go` : `Reached, ${money(-summary.total.toGo)} over`}
+                {target <= 0
+                  ? "Set a target"
+                  : `${money(withVat(target))} with 5% VAT · ${summary.total.toGo > 0 ? `${money(summary.total.toGo)} to go` : `reached, ${money(-summary.total.toGo)} over`}`}
               </p>
               {target > 0 && (
                 <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100">
-                  <div className="h-full rounded-full bg-brand-olive" style={{ width: `${Math.min(100, (summary.total.income / target) * 100)}%` }} />
+                  <div className="h-full rounded-full bg-brand-olive" style={{ width: `${Math.min(100, (summary.total.income / withVat(target)) * 100)}%` }} />
                 </div>
               )}
             </div>
@@ -683,7 +690,7 @@ export default function RevenueTracker() {
                   <div className="mb-3 flex items-baseline justify-between gap-3">
                     <div>
                       <h2 className="text-sm font-semibold text-slate-900">Revenue for {monthLabel(month)}</h2>
-                      <p className="text-xs text-slate-500">From invoices dated this month, before VAT</p>
+                      <p className="text-xs text-slate-500">From invoices dated this month, incl. VAT</p>
                     </div>
                     <span className="text-sm font-semibold tabular-nums text-brand-olive">{money(subtotal)}</span>
                   </div>
@@ -721,7 +728,7 @@ export default function RevenueTracker() {
                 <th className="px-4 py-2.5 text-right">Revenue</th>
                 <th className="px-4 py-2.5 text-right">Costs</th>
                 <th className="px-4 py-2.5 text-right">Profit</th>
-                <th className="px-4 py-2.5 text-right">Target</th>
+                <th className="px-4 py-2.5 text-right">Target incl. VAT</th>
                 <th className="px-5 py-2.5 text-right">Of target</th>
               </tr>
             </thead>
@@ -732,8 +739,8 @@ export default function RevenueTracker() {
                   <td className="px-4 py-2.5 text-right tabular-nums">{money(row.income)}</td>
                   <td className="px-4 py-2.5 text-right tabular-nums">{row.cost ? money(row.cost) : "-"}</td>
                   <td className={`px-4 py-2.5 text-right tabular-nums ${row.profit < 0 ? "text-rose-600" : "text-brand-olive"}`}>{row.cost ? money(row.profit) : "-"}</td>
-                  <td className="px-4 py-2.5 text-right tabular-nums">{row.target ? money(row.target) : "-"}</td>
-                  <td className="px-5 py-2.5 text-right tabular-nums">{row.target ? `${Math.round((row.income / row.target) * 100)}%` : "-"}</td>
+                  <td className="px-4 py-2.5 text-right tabular-nums">{row.target ? money(withVat(row.target)) : "-"}</td>
+                  <td className="px-5 py-2.5 text-right tabular-nums">{row.target ? `${Math.round((row.income / withVat(row.target)) * 100)}%` : "-"}</td>
                 </tr>
               ))}
             </tbody>

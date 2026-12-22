@@ -582,8 +582,8 @@ export default function RevenueTracker() {
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard
               label="Revenue"
-              value={money(summary.total.income)}
-              sub={`Incl. VAT · ${money(summary.total.incomeExVat)} before VAT · ${new Set(countedRevenue.map((item) => item.invoiceId)).size} invoices${carriedCount ? `, ${carriedCount} carried over` : ""}`}
+              value={money(summary.total.incomeExVat)}
+              sub={`Before VAT · ${money(summary.total.income)} incl. VAT · ${new Set(countedRevenue.map((item) => item.invoiceId)).size} invoices${carriedCount ? `, ${carriedCount} carried over` : ""}`}
             />
             <StatCard label="Costs" value={money(summary.total.cost)} sub={`${money(summary.total.teamCost)} team · ${money(summary.total.externalCost)} operations`} />
             <StatCard

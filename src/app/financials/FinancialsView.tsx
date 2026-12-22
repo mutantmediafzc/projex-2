@@ -13,6 +13,7 @@ import InvoiceEditModal from "@/app/projects/[id]/InvoiceEditModal";
 import PaymentModal, { type Payment } from "@/app/projects/[id]/PaymentModal";
 import ReceiptModal from "@/app/projects/[id]/ReceiptModal";
 import { serviceLabel } from "@/lib/invoiceServices";
+import { EXPENSE_STATUSES, EXPENSE_TYPES, type ExpenseStatus } from "@/lib/expenses";
 import type { InvoiceType, InvoiceSettings, InvoiceItem, InvoicePaymentBreakdown, Invoice as MgmtInvoice } from "@/app/projects/[id]/InvoiceManagement";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
 import { formatMoney as sharedFormatMoney } from "@/lib/money";
@@ -74,7 +75,7 @@ type Company = {
   trn: string | null;
 };
 
-type FinancialExpenseStatus = "pending" | "requested" | "paid" | "rejected";
+type FinancialExpenseStatus = ExpenseStatus;
 
 type FinancialExpense = {
   id: string;
@@ -104,16 +105,9 @@ type ImportStats = {
   errors: string[];
 };
 
-const expenseTypes = [
-  "Visa Expenses",
-  "Office Grocery",
-  "Office Equipment",
-  "Commission",
-  "Office Utilities",
-  "Others",
-] as const;
+const expenseTypes = EXPENSE_TYPES;
 
-const expenseStatuses: FinancialExpenseStatus[] = ["pending", "requested", "paid", "rejected"];
+const expenseStatuses: FinancialExpenseStatus[] = EXPENSE_STATUSES.map((status) => status.key);
 const invoiceStatusOptions = [
   { value: "draft", label: "Draft" },
   { value: "active", label: "Active" },
@@ -142,12 +136,7 @@ const invoiceOnlyStatusOptions = [
   { value: "overdue", label: "Overdue" },
   { value: "cancelled", label: "Cancelled" },
 ];
-const expenseStatusOptions = [
-  { value: "pending", label: "Pending" },
-  { value: "requested", label: "Requested" },
-  { value: "paid", label: "Paid" },
-  { value: "rejected", label: "Rejected" },
-];
+const expenseStatusOptions = EXPENSE_STATUSES.map((status) => ({ value: status.key, label: status.label }));
 const RECORDS_PER_PAGE = 25;
 const PAYMENT_QUERY_BATCH_SIZE = 200;
 
@@ -306,7 +295,7 @@ function ExpenseCreateModal({
   const [price, setPrice] = useState(expense ? String(Number(expense.price) || "") : "");
   const [includesVat, setIncludesVat] = useState(expense?.includes_vat ?? false);
   const [date, setDate] = useState(expense?.expense_date?.slice(0, 10) ?? today);
-  const [status, setStatus] = useState<FinancialExpenseStatus>(expense?.status ?? "pending");
+  const [status, setStatus] = useState<FinancialExpenseStatus>(expense?.status ?? "approved");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const isEditing = Boolean(expense);
@@ -1151,7 +1140,7 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
   const expenseStats = useMemo(() => {
     const monthKey = new Date().toISOString().slice(0, 7);
     const live = filteredExpenses.filter((expense) => expense.status !== "rejected");
-    const pending = live.filter((expense) => expense.status === "pending" || expense.status === "requested");
+    const pending = live.filter((expense) => expense.status === "requested");
     return {
       thisMonth: live.filter((expense) => expense.expense_date?.slice(0, 7) === monthKey).reduce((sum, expense) => sum + (Number(expense.total) || 0), 0),
       pendingCount: pending.length,

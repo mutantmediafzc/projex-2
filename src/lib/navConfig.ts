@@ -77,7 +77,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { href: "/financials/quotations", label: "Quotations", icon: "quote", adminOnly: true },
       { href: "/financials/invoices", label: "Invoices", icon: "invoice", adminOnly: true },
-      { href: "/financials/expenses", label: "Expenses", icon: "expense", adminOnly: true, expenseAccessOnly: true },
+      { href: "/financials/expenses", label: "Expenses", icon: "expense" },
       { href: "/financials", label: "Reports", icon: "reports", exact: true, adminOnly: true },
       { href: "/financials/revenue", label: "Revenue Tracker", icon: "revenue", superAdminOnly: true },
       { href: "/accounts", label: "Accounts", icon: "accounts", adminOnly: true },

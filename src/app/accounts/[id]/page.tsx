@@ -337,21 +337,21 @@ function EditClientModal({ client, onClose, onSave }: { client: AccountClient; o
   }
 
   return (
-    <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/50 p-4">
-      <div className="relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
+    <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/30 p-4">
+      <div className="relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
         <button onClick={onClose} className="absolute right-4 top-4 text-slate-400 hover:text-slate-600">
           <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <path d="M18 6 6 18M6 6l12 12" />
           </svg>
         </button>
 
-        <h2 className="text-lg font-semibold text-slate-900 mb-4">Edit Client: {client.client_name}</h2>
+        <h2 className="mb-4 text-xl font-semibold text-slate-900">Edit {client.client_name}</h2>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="block text-[12px] font-semibold text-slate-700 mb-1">Industry</label>
-              <select name="industry" defaultValue={client.industry || ""} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] text-black">
+              <label className="mb-1.5 block text-sm font-semibold text-slate-900">Industry</label>
+              <select name="industry" defaultValue={client.industry || ""} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none">
                 <option value="">Select industry</option>
                 <option value="Medical">Medical</option>
                 <option value="F&B">F&B</option>
@@ -365,8 +365,8 @@ function EditClientModal({ client, onClose, onSave }: { client: AccountClient; o
               </select>
             </div>
             <div>
-              <label className="block text-[12px] font-semibold text-slate-700 mb-1">Client Type</label>
-              <select name="client_type" defaultValue={client.client_type || ""} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] text-black">
+              <label className="mb-1.5 block text-sm font-semibold text-slate-900">Client type</label>
+              <select name="client_type" defaultValue={client.client_type || ""} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none">
                 <option value="">Select type</option>
                 <option value="high_maintenance">High Maintenance</option>
                 <option value="mid_maintenance">Mid Maintenance</option>
@@ -375,15 +375,15 @@ function EditClientModal({ client, onClose, onSave }: { client: AccountClient; o
               </select>
             </div>
             <div>
-              <label className="block text-[12px] font-semibold text-slate-700 mb-1">Category</label>
-              <select name="client_category" defaultValue={client.client_category || "active_retainer"} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] text-black">
+              <label className="mb-1.5 block text-sm font-semibold text-slate-900">Category</label>
+              <select name="client_category" defaultValue={client.client_category || "active_retainer"} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none">
                 <option value="active_retainer">Active Retainer</option>
                 <option value="project_based">Project Based</option>
               </select>
             </div>
             <div>
-              <label className="block text-[12px] font-semibold text-slate-700 mb-1">Contract Type</label>
-              <select name="contract_type" defaultValue={client.contract_type || ""} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] text-black">
+              <label className="mb-1.5 block text-sm font-semibold text-slate-900">Contract type</label>
+              <select name="contract_type" defaultValue={client.contract_type || ""} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none">
                 <option value="">Select contract</option>
                 <option value="service_based">Service-Based</option>
                 <option value="3_month">3-Month Contract</option>
@@ -393,30 +393,30 @@ function EditClientModal({ client, onClose, onSave }: { client: AccountClient; o
               </select>
             </div>
             <div>
-              <label className="block text-[12px] font-semibold text-slate-700 mb-1">Client Since</label>
-              <input name="client_since" type="date" defaultValue={client.client_since || ""} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] text-black" />
+              <label className="mb-1.5 block text-sm font-semibold text-slate-900">Client since</label>
+              <input name="client_since" type="date" defaultValue={client.client_since || ""} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
             </div>
             <div>
-              <label className="block text-[12px] font-semibold text-slate-700 mb-1">End Date</label>
-              <input name="end_date" type="date" defaultValue={client.end_date || ""} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] text-black" />
+              <label className="mb-1.5 block text-sm font-semibold text-slate-900">End date</label>
+              <input name="end_date" type="date" defaultValue={client.end_date || ""} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
             </div>
             <div>
-              <label className="block text-[12px] font-semibold text-slate-700 mb-1">Invoice Due Every</label>
-              <input name="invoice_due_day" type="text" defaultValue={client.invoice_due_day || ""} placeholder="e.g., 1st, 15th, Annual" className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] text-black placeholder:text-slate-400" />
+              <label className="mb-1.5 block text-sm font-semibold text-slate-900">Invoice due every</label>
+              <input name="invoice_due_day" type="text" defaultValue={client.invoice_due_day || ""} placeholder="e.g., 1st, 15th, Annual" className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
             </div>
             <div>
-              <label className="block text-[12px] font-semibold text-slate-700 mb-1">Retainer Fee (AED)</label>
-              <input name="retainer_fee" type="number" step="0.01" defaultValue={client.retainer_fee || 0} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] text-black" />
+              <label className="mb-1.5 block text-sm font-semibold text-slate-900">Retainer Fee (AED)</label>
+              <input name="retainer_fee" type="number" step="0.01" defaultValue={client.retainer_fee || 0} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
             </div>
             <div>
-              <label className="block text-[12px] font-semibold text-slate-700 mb-1">Service-Based Fee (AED)</label>
-              <input name="service_based_fee" type="number" step="0.01" defaultValue={client.service_based_fee || 0} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] text-black" />
+              <label className="mb-1.5 block text-sm font-semibold text-slate-900">Service-Based Fee (AED)</label>
+              <input name="service_based_fee" type="number" step="0.01" defaultValue={client.service_based_fee || 0} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
             </div>
           </div>
 
           {/* Services */}
           <div>
-            <label className="block text-[12px] font-semibold text-slate-700 mb-1">Services Signed</label>
+            <label className="mb-1.5 block text-sm font-semibold text-slate-900">Services signed</label>
             <div className="flex flex-wrap gap-2 mb-2">
               {services.map((service) => (
                 <span key={service} className="inline-flex items-center gap-1 rounded-full bg-brand-olive-tint px-3 py-1 text-[11px] font-semibold text-brand-olive">
@@ -428,7 +428,7 @@ function EditClientModal({ client, onClose, onSave }: { client: AccountClient; o
               ))}
             </div>
             <div className="flex gap-2">
-              <select value={serviceInput} onChange={(e) => setServiceInput(e.target.value)} className="flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] text-black">
+              <select value={serviceInput} onChange={(e) => setServiceInput(e.target.value)} className="h-9 flex-1 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-brand-olive focus:outline-none">
                 <option value="">Select a service...</option>
                 {serviceOptions.filter((s) => !services.includes(s)).map((service) => (
                   <option key={service} value={service}>{service}</option>
@@ -440,16 +440,16 @@ function EditClientModal({ client, onClose, onSave }: { client: AccountClient; o
 
           {/* Notes */}
           <div>
-            <label className="block text-[12px] font-semibold text-slate-700 mb-1">Notes</label>
-            <textarea name="notes" rows={3} defaultValue={client.notes || ""} placeholder="Additional notes..." className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] text-black placeholder:text-slate-400" />
+            <label className="mb-1.5 block text-sm font-semibold text-slate-900">Notes</label>
+            <textarea name="notes" rows={3} defaultValue={client.notes || ""} placeholder="Additional notes..." className="w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none py-2" />
           </div>
 
-          {error && <p className="text-[12px] text-red-600">{error}</p>}
+          {error && <p className="text-sm text-rose-700">{error}</p>}
 
           <div className="flex justify-end gap-3 pt-2">
-            <button type="button" onClick={onClose} className="px-4 py-2 text-[13px] text-slate-600 hover:bg-slate-100 rounded-lg">Cancel</button>
+            <button type="button" onClick={onClose} className="rounded-full border border-slate-300 bg-white px-5 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50">Cancel</button>
             <button type="submit" disabled={saving} className="rounded-full bg-brand-brown px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50">
-              {saving ? "Saving..." : "Save Changes"}
+              {saving ? "Saving..." : "Save changes"}
             </button>
           </div>
         </form>
@@ -665,15 +665,15 @@ function OverviewTab({ client, associatedProjects, onRefresh }: { client: Accoun
             <h3 className="text-base font-semibold text-slate-900 mb-3">Dates</h3>
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-[13px] text-slate-500">Client Since</span>
+                <span className="text-[13px] text-slate-500">Client since</span>
                 <span className="text-[13px] font-medium text-slate-900">{formatDate(client.client_since)}</span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-[13px] text-slate-500">End Date</span>
+                <span className="text-[13px] text-slate-500">End date</span>
                 <span className="text-[13px] font-medium text-slate-900">{formatDate(client.end_date)}</span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-[13px] text-slate-500">Invoice Due Every</span>
+                <span className="text-[13px] text-slate-500">Invoice due every</span>
                 <span className="text-[13px] font-medium text-slate-900">{client.invoice_due_day || "—"}</span>
               </div>
             </div>
@@ -683,7 +683,7 @@ function OverviewTab({ client, associatedProjects, onRefresh }: { client: Accoun
             <h3 className="text-base font-semibold text-slate-900 mb-3">Contract</h3>
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-[13px] text-slate-500">Contract Type</span>
+                <span className="text-[13px] text-slate-500">Contract type</span>
                 {client.contract_type ? (
                   <span className="rounded-full bg-brand-olive-tint px-2.5 py-0.5 text-[11px] font-semibold text-brand-olive">
                     {CONTRACT_LABELS[client.contract_type] || client.contract_type}
@@ -815,7 +815,7 @@ function DocumentsTab({ clientId, documents, associatedProjects, onRefresh }: { 
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
-          <h3 className="text-[15px] font-semibold text-slate-700">Document Repository</h3>
+          <h3 className="text-base font-semibold text-slate-900">Document repository</h3>
           {/* Project Filter */}
           <select
             value={filterProjectId}
@@ -838,7 +838,7 @@ function DocumentsTab({ clientId, documents, associatedProjects, onRefresh }: { 
             <polyline points="17 8 12 3 7 8" />
             <line x1="12" y1="3" x2="12" y2="15" />
           </svg>
-          Upload Document
+          Upload document
         </button>
       </div>
 
@@ -846,12 +846,12 @@ function DocumentsTab({ clientId, documents, associatedProjects, onRefresh }: { 
         <form onSubmit={handleUpload} className="space-y-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div>
-              <label className="block text-[12px] font-semibold text-slate-700 mb-1.5">Project *</label>
+              <label className="mb-1.5 block text-sm font-semibold text-slate-900">Project *</label>
               <select 
                 value={selectedProjectId} 
                 onChange={(e) => setSelectedProjectId(e.target.value)}
                 required
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] text-black"
+                className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none"
               >
                 <option value="">Select project...</option>
                 {associatedProjects.map((p) => (
@@ -860,8 +860,8 @@ function DocumentsTab({ clientId, documents, associatedProjects, onRefresh }: { 
               </select>
             </div>
             <div>
-              <label className="block text-[12px] font-semibold text-slate-700 mb-1.5">Document Type</label>
-              <select name="document_type" required className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] text-black">
+              <label className="mb-1.5 block text-sm font-semibold text-slate-900">Document type</label>
+              <select name="document_type" required className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none">
                 <option value="">Select type...</option>
                 <option value="moa">MOA</option>
                 <option value="sow">SOW</option>
@@ -871,16 +871,16 @@ function DocumentsTab({ clientId, documents, associatedProjects, onRefresh }: { 
               </select>
             </div>
             <div>
-              <label className="block text-[12px] font-semibold text-slate-700 mb-1.5">Title</label>
-              <input name="title" type="text" required placeholder="Document title" className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] text-black placeholder:text-slate-400" />
+              <label className="mb-1.5 block text-sm font-semibold text-slate-900">Title</label>
+              <input name="title" type="text" required placeholder="Document title" className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
             </div>
             <div>
-              <label className="block text-[12px] font-semibold text-slate-700 mb-1.5">File</label>
+              <label className="mb-1.5 block text-sm font-semibold text-slate-900">File</label>
               <input name="file" type="file" required className="w-full text-[13px] text-black" />
             </div>
           </div>
           <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setShowUpload(false)} className="px-4 py-2 text-[13px] text-slate-600 hover:bg-slate-100 rounded-lg">Cancel</button>
+            <button type="button" onClick={() => setShowUpload(false)} className="rounded-full border border-slate-300 bg-white px-5 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50">Cancel</button>
             <button type="submit" disabled={uploading || !selectedProjectId} className="rounded-full bg-brand-brown px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50">
               {uploading ? "Uploading..." : "Upload"}
             </button>
@@ -1189,7 +1189,7 @@ function SOATab({ client, company, adhocItems }: { client: AccountClient; compan
     <div className="space-y-6">
       {/* Export Actions */}
       <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-        <h3 className="text-[15px] font-semibold text-slate-700">Statement of Account</h3>
+        <h3 className="text-base font-semibold text-slate-900">Statement of account</h3>
         <div className="flex flex-wrap items-end gap-2">
           <div
             className="relative"
@@ -1259,35 +1259,35 @@ function SOATab({ client, company, adhocItems }: { client: AccountClient; compan
         </div>
       </div>
 
-      {invalidExportRange && <p role="alert" className="text-[12px] text-red-600">From date must be on or before To date.</p>}
+      {invalidExportRange && <p role="alert" className="text-sm text-rose-700">From date must be on or before To date.</p>}
       {(exportFrom || exportTo) && !invalidExportRange && (
-        <p role="status" className="text-[12px] text-slate-500">Showing {exportInvoices.length} invoices for {exportPeriod}.</p>
+        <p role="status" className="text-xs text-slate-500">Showing {exportInvoices.length} invoices for {exportPeriod}.</p>
       )}
 
       {/* Invoice Ledger */}
       <div className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-4">
           <div className="rounded-xl border border-slate-200 bg-white p-4">
-            <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">Invoices</p>
+            <p className="text-xs font-medium text-slate-500">Invoices</p>
             <p className="mt-1 text-xl font-bold text-slate-900">{exportInvoices.length}</p>
           </div>
           <div className="rounded-xl border border-violet-200 bg-violet-50 p-4">
-            <p className="text-[11px] font-medium uppercase tracking-wide text-violet-600">Total Invoiced</p>
+            <p className="text-xs font-medium text-slate-500">Total invoiced</p>
             <p className="mt-1 text-xl font-bold text-violet-700">{formatCurrency(invoicedTotal, client.currency)}</p>
           </div>
           <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
-            <p className="text-[11px] font-medium uppercase tracking-wide text-emerald-600">Paid</p>
+            <p className="text-xs font-medium text-slate-500">Paid</p>
             <p className="mt-1 text-xl font-bold text-emerald-700">{formatCurrency(paidTotal, client.currency)}</p>
           </div>
           <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
-            <p className="text-[11px] font-medium uppercase tracking-wide text-amber-600">Outstanding</p>
+            <p className="text-xs font-medium text-slate-500">Outstanding</p>
             <p className="mt-1 text-xl font-bold text-amber-700">{formatCurrency(outstandingTotal, client.currency)}</p>
           </div>
         </div>
 
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
           <div className="border-b border-slate-100 bg-slate-50 px-4 py-3">
-            <h4 className="text-[13px] font-semibold text-slate-700">Company Invoice Ledger</h4>
+            <h4 className="text-sm font-semibold text-slate-900">Company invoice ledger</h4>
           </div>
           {invoicesLoading ? (
             <p className="px-4 py-8 text-center text-[13px] text-slate-400">Loading company invoices...</p>
@@ -1305,7 +1305,7 @@ function SOATab({ client, company, adhocItems }: { client: AccountClient; compan
                     <th className="px-4 py-3 text-left font-semibold text-slate-600">Description</th>
                     <th className="px-4 py-3 text-right font-semibold text-slate-600">Amount</th>
                     <th className="px-4 py-3 text-right font-semibold text-slate-600">Payment</th>
-                    <th className="px-4 py-3 text-right font-semibold text-slate-600">Amount Due</th>
+                    <th className="px-4 py-3 text-right font-semibold text-slate-600">Amount due</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">

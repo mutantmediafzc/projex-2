@@ -106,43 +106,43 @@ export default function PaymentModal({ invoice, payments, onClose, onSaved }: Pr
 
   return (
     <div className="fixed inset-0 z-[99999] flex items-center justify-center px-4 py-6">
-      <button type="button" className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative z-10 w-full max-w-lg rounded-2xl bg-white shadow-2xl">
+      <button type="button" className="absolute inset-0 bg-black/30" onClick={onClose} />
+      <div className="relative z-10 w-full max-w-lg rounded-2xl bg-white shadow-xl">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+        <div className="flex items-center justify-between rounded-t-2xl bg-brand-olive-tint px-6 py-5">
           <div>
-            <h3 className="text-base font-bold text-slate-900">Record Payment</h3>
-            <p className="text-[12px] text-slate-500">{invoice.invoice_number} · {invoice.client_name}</p>
+            <h3 className="text-xl font-semibold text-slate-900">Record payment</h3>
+            <p className="text-xs text-slate-500">{invoice.invoice_number} · {invoice.client_name}</p>
           </div>
-          <button type="button" onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-500 hover:bg-slate-200">×</button>
+          <button type="button" onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-full text-slate-600 hover:bg-white/60">×</button>
         </div>
 
         <div className="p-6 space-y-5">
           {/* Balance summary */}
           <div className="grid grid-cols-3 gap-3">
-            <div className="rounded-xl bg-slate-50 p-3 text-center">
-              <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Invoice Total</p>
-              <p className="mt-1 text-[13px] font-bold text-slate-900">{formatMoney(invoice.total, invoice.currency)}</p>
+            <div className="rounded-xl border border-slate-200 p-3 text-center">
+              <p className="text-xs font-medium text-slate-500">Invoice total</p>
+              <p className="mt-1 text-sm font-semibold text-slate-900">{formatMoney(invoice.total, invoice.currency)}</p>
             </div>
-            <div className="rounded-xl bg-emerald-50 p-3 text-center">
-              <p className="text-[10px] font-semibold uppercase tracking-wide text-emerald-500">Paid</p>
-              <p className="mt-1 text-[13px] font-bold text-emerald-700">{formatMoney(totalPaid, invoice.currency)}</p>
+            <div className="rounded-xl border border-slate-200 p-3 text-center">
+              <p className="text-xs font-medium text-slate-500">Paid</p>
+              <p className="mt-1 text-sm font-semibold text-brand-olive">{formatMoney(totalPaid, invoice.currency)}</p>
             </div>
-            <div className="rounded-xl bg-amber-50 p-3 text-center">
-              <p className="text-[10px] font-semibold uppercase tracking-wide text-amber-500">Balance</p>
-              <p className="mt-1 text-[13px] font-bold text-amber-700">{formatMoney(balance, invoice.currency)}</p>
+            <div className="rounded-xl border border-slate-200 p-3 text-center">
+              <p className="text-xs font-medium text-slate-500">Balance</p>
+              <p className="mt-1 text-sm font-semibold text-amber-700">{formatMoney(balance, invoice.currency)}</p>
             </div>
           </div>
 
           {/* Past payments */}
           {payments.length > 0 && (
             <div className="rounded-xl border border-slate-200 overflow-hidden">
-              <p className="bg-slate-50 px-3 py-2 text-[10px] font-bold uppercase tracking-wide text-slate-500">Payment History</p>
+              <p className="bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-600">Payment history</p>
               <div className="divide-y divide-slate-100">
                 {payments.map(p => (
                   <div key={p.id} className="flex items-center justify-between px-3 py-2">
                     <div>
-                      <p className="text-[12px] font-semibold text-slate-800">{formatMoney(p.amount, invoice.currency)}</p>
+                      <p className="text-sm font-semibold text-slate-800">{formatMoney(p.amount, invoice.currency)}</p>
                       <p className="text-[10px] text-slate-400">{formatDate(p.payment_date)} · {p.payment_method}{p.reference ? ` · Ref: ${p.reference}` : ""}</p>
                     </div>
                   </div>
@@ -154,36 +154,36 @@ export default function PaymentModal({ invoice, payments, onClose, onSaved }: Pr
           {balance > 0.01 ? (
             <>
               {/* Amount */}
-              <div className="space-y-1">
-                <label className="block text-[11px] font-semibold text-slate-700">Payment Amount ({invoice.currency})</label>
+              <div>
+                <label className="mb-1.5 block text-sm font-semibold text-slate-900">Payment amount ({invoice.currency})</label>
                 <input
                   type="number"
                   min="0.01"
                   step="0.01"
                   value={amount}
                   onChange={e => setAmount(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[13px] text-black focus:border-violet-400 focus:outline-none"
+                  className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none"
                 />
               </div>
 
               {/* Date */}
-              <div className="space-y-1">
-                <label className="block text-[11px] font-semibold text-slate-700">Payment Date</label>
+              <div>
+                <label className="mb-1.5 block text-sm font-semibold text-slate-900">Payment date</label>
                 <input
                   type="date"
                   value={date}
                   onChange={e => setDate(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[13px] text-black focus:border-violet-400 focus:outline-none"
+                  className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none"
                 />
               </div>
 
               {/* Method */}
-              <div className="space-y-1">
-                <label className="block text-[11px] font-semibold text-slate-700">Payment Method</label>
+              <div>
+                <label className="mb-1.5 block text-sm font-semibold text-slate-900">Payment method</label>
                 <select
                   value={method}
                   onChange={e => setMethod(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[13px] text-black focus:border-violet-400 focus:outline-none"
+                  className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none"
                 >
                   <option>Bank Transfer</option>
                   <option>Cash</option>
@@ -195,29 +195,29 @@ export default function PaymentModal({ invoice, payments, onClose, onSaved }: Pr
               </div>
 
               {/* Reference */}
-              <div className="space-y-1">
-                <label className="block text-[11px] font-semibold text-slate-700">Reference / Transaction ID <span className="font-normal text-slate-400">(optional)</span></label>
+              <div>
+                <label className="mb-1.5 block text-sm font-semibold text-slate-900">Reference / transaction ID <span className="font-normal text-slate-400">(optional)</span></label>
                 <input
                   type="text"
                   value={reference}
                   onChange={e => setReference(e.target.value)}
                   placeholder="e.g. TXN-12345"
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[13px] text-black placeholder:text-slate-400 focus:border-violet-400 focus:outline-none"
+                  className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none"
                 />
               </div>
 
               {/* Notes */}
-              <div className="space-y-1">
-                <label className="block text-[11px] font-semibold text-slate-700">Notes <span className="font-normal text-slate-400">(optional)</span></label>
+              <div>
+                <label className="mb-1.5 block text-sm font-semibold text-slate-900">Notes <span className="font-normal text-slate-400">(optional)</span></label>
                 <textarea
                   value={notes}
                   onChange={e => setNotes(e.target.value)}
                   rows={2}
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[13px] text-black placeholder:text-slate-400 focus:border-violet-400 focus:outline-none resize-none"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none py-2 resize-none"
                 />
               </div>
 
-              {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-[12px] text-red-600">{error}</p>}
+              {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
             </>
           ) : (
             <div className="rounded-xl bg-emerald-50 px-4 py-3 text-center">
@@ -228,9 +228,9 @@ export default function PaymentModal({ invoice, payments, onClose, onSaved }: Pr
 
         {balance > 0.01 && (
           <div className="flex items-center justify-end gap-3 border-t border-slate-100 px-6 py-4">
-            <button type="button" onClick={onClose} className="rounded-xl border border-slate-200 px-4 py-2 text-[12px] font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
-            <button type="button" onClick={handleSubmit} disabled={saving} className="rounded-xl bg-violet-600 px-5 py-2 text-[12px] font-semibold text-white shadow-lg hover:bg-violet-700 disabled:opacity-50">
-              {saving ? "Saving…" : "Record Payment"}
+            <button type="button" onClick={onClose} className="rounded-full border border-slate-300 bg-white px-5 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50">Cancel</button>
+            <button type="button" onClick={handleSubmit} disabled={saving} className="rounded-full bg-brand-brown px-5 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50">
+              {saving ? "Saving…" : "Record payment"}
             </button>
           </div>
         )}

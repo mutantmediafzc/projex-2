@@ -80,76 +80,76 @@ export default function InvoiceSettingsModal({ settings, onClose, onSaved }: Pro
 
   return (
     <div className="fixed inset-0 z-[99999] flex items-center justify-center px-4 py-6">
-      <button type="button" className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative z-10 w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white shadow-2xl">
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white px-6 py-4">
-          <h3 className="text-lg font-bold text-slate-900">Invoice Settings</h3>
-          <button type="button" onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-500 hover:bg-slate-200">×</button>
+      <button type="button" className="absolute inset-0 bg-black/30" onClick={onClose} />
+      <div className="relative z-10 w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white shadow-xl">
+        <div className="sticky top-0 z-10 flex items-center justify-between bg-brand-olive-tint px-6 py-5">
+          <h3 className="text-xl font-semibold text-slate-900">Invoice settings</h3>
+          <button type="button" onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-full text-slate-600 hover:bg-white/60">×</button>
         </div>
 
         <div className="p-6 space-y-6">
           <div>
-            <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-3">Company Details</h4>
+            <h4 className="mb-3 text-base font-semibold text-slate-900">Company details</h4>
             <div className="space-y-4">
               <div>
-                <label className="block text-[11px] font-semibold text-slate-700 mb-1">Company Name</label>
-                <input type="text" value={companyName} onChange={(e) => setCompanyName(e.target.value)} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] text-slate-900 focus:border-violet-400 focus:outline-none" />
+                <label className="mb-1.5 block text-sm font-semibold text-slate-900">Company name</label>
+                <input type="text" value={companyName} onChange={(e) => setCompanyName(e.target.value)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-slate-700 mb-1">Logo URL</label>
-                <input type="text" value={companyLogoUrl} onChange={(e) => setCompanyLogoUrl(e.target.value)} placeholder="https://..." className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] text-slate-900 focus:border-violet-400 focus:outline-none" />
+                <label className="mb-1.5 block text-sm font-semibold text-slate-900">Logo URL</label>
+                <input type="text" value={companyLogoUrl} onChange={(e) => setCompanyLogoUrl(e.target.value)} placeholder="https://..." className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-slate-700 mb-1">Address</label>
-                <textarea value={companyAddress} onChange={(e) => setCompanyAddress(e.target.value)} rows={2} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] text-slate-900 focus:border-violet-400 focus:outline-none" />
+                <label className="mb-1.5 block text-sm font-semibold text-slate-900">Address</label>
+                <textarea value={companyAddress} onChange={(e) => setCompanyAddress(e.target.value)} rows={2} className="w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none py-2" />
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">Phone</label>
-                  <input type="text" value={companyPhone} onChange={(e) => setCompanyPhone(e.target.value)} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] text-slate-900 focus:border-violet-400 focus:outline-none" />
+                  <label className="mb-1.5 block text-sm font-semibold text-slate-900">Phone</label>
+                  <input type="text" value={companyPhone} onChange={(e) => setCompanyPhone(e.target.value)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">Email</label>
-                  <input type="email" value={companyEmail} onChange={(e) => setCompanyEmail(e.target.value)} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] text-slate-900 focus:border-violet-400 focus:outline-none" />
+                  <label className="mb-1.5 block text-sm font-semibold text-slate-900">Email</label>
+                  <input type="email" value={companyEmail} onChange={(e) => setCompanyEmail(e.target.value)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
                 </div>
               </div>
             </div>
           </div>
 
           <div>
-            <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-3">Bank Details</h4>
+            <h4 className="mb-3 text-base font-semibold text-slate-900">Bank details</h4>
             <div className="space-y-4">
               <div>
-                <label className="block text-[11px] font-semibold text-slate-700 mb-1">Bank Name</label>
-                <input type="text" value={bankName} onChange={(e) => setBankName(e.target.value)} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] text-slate-900 focus:border-violet-400 focus:outline-none" />
+                <label className="mb-1.5 block text-sm font-semibold text-slate-900">Bank name</label>
+                <input type="text" value={bankName} onChange={(e) => setBankName(e.target.value)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">Account Number</label>
-                  <input type="text" value={bankAccountNumber} onChange={(e) => setBankAccountNumber(e.target.value)} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] text-slate-900 focus:border-violet-400 focus:outline-none" />
+                  <label className="mb-1.5 block text-sm font-semibold text-slate-900">Account number</label>
+                  <input type="text" value={bankAccountNumber} onChange={(e) => setBankAccountNumber(e.target.value)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">IBAN</label>
-                  <input type="text" value={bankIban} onChange={(e) => setBankIban(e.target.value)} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] text-slate-900 focus:border-violet-400 focus:outline-none" />
+                  <label className="mb-1.5 block text-sm font-semibold text-slate-900">IBAN</label>
+                  <input type="text" value={bankIban} onChange={(e) => setBankIban(e.target.value)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
                 </div>
               </div>
             </div>
           </div>
 
           <div>
-            <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-3">Defaults</h4>
+            <h4 className="mb-3 text-base font-semibold text-slate-900">Defaults</h4>
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-[11px] font-semibold text-slate-700 mb-1">Invoice Prefix</label>
-                <input type="text" value={invoicePrefix} onChange={(e) => setInvoicePrefix(e.target.value)} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] text-black focus:border-violet-400 focus:outline-none" />
+                <label className="mb-1.5 block text-sm font-semibold text-slate-900">Invoice prefix</label>
+                <input type="text" value={invoicePrefix} onChange={(e) => setInvoicePrefix(e.target.value)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-slate-700 mb-1">Quote Prefix</label>
-                <input type="text" value={quotePrefix} onChange={(e) => setQuotePrefix(e.target.value)} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] text-black focus:border-violet-400 focus:outline-none" />
+                <label className="mb-1.5 block text-sm font-semibold text-slate-900">Quote prefix</label>
+                <input type="text" value={quotePrefix} onChange={(e) => setQuotePrefix(e.target.value)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-slate-700 mb-1">Currency</label>
-                <select value={currency} onChange={(e) => setCurrency(e.target.value)} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] text-black focus:border-violet-400 focus:outline-none">
+                <label className="mb-1.5 block text-sm font-semibold text-slate-900">Currency</label>
+                <select value={currency} onChange={(e) => setCurrency(e.target.value)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none">
                   <option value="AED">AED</option>
                   <option value="USD">USD</option>
                   <option value="EUR">EUR</option>
@@ -157,38 +157,38 @@ export default function InvoiceSettingsModal({ settings, onClose, onSaved }: Pro
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-slate-700 mb-1">Tax Rate (%)</label>
-                <input type="number" value={taxRate} onChange={(e) => setTaxRate(parseFloat(e.target.value) || 0)} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] text-black focus:border-violet-400 focus:outline-none" />
+                <label className="mb-1.5 block text-sm font-semibold text-slate-900">Tax Rate (%)</label>
+                <input type="number" value={taxRate} onChange={(e) => setTaxRate(parseFloat(e.target.value) || 0)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
               </div>
             </div>
           </div>
 
           {/* PDF Layout Settings */}
           <div>
-            <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-3">PDF Layout Settings</h4>
+            <h4 className="mb-3 text-base font-semibold text-slate-900">PDF layout settings</h4>
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">Page Padding (px)</label>
-                  <input type="number" min="20" max="80" value={pdfPagePadding} onChange={(e) => setPdfPagePadding(parseInt(e.target.value) || 40)} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] text-black focus:border-violet-400 focus:outline-none" />
+                  <label className="mb-1.5 block text-sm font-semibold text-slate-900">Page Padding (px)</label>
+                  <input type="number" min="20" max="80" value={pdfPagePadding} onChange={(e) => setPdfPagePadding(parseInt(e.target.value) || 40)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">Base Font Size (pt)</label>
-                  <input type="number" min="8" max="14" value={pdfFontSize} onChange={(e) => setPdfFontSize(parseInt(e.target.value) || 10)} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] text-black focus:border-violet-400 focus:outline-none" />
+                  <label className="mb-1.5 block text-sm font-semibold text-slate-900">Base Font Size (pt)</label>
+                  <input type="number" min="8" max="14" value={pdfFontSize} onChange={(e) => setPdfFontSize(parseInt(e.target.value) || 10)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">Header Margin Bottom (px)</label>
-                  <input type="number" min="10" max="50" value={pdfHeaderMargin} onChange={(e) => setPdfHeaderMargin(parseInt(e.target.value) || 24)} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] text-black focus:border-violet-400 focus:outline-none" />
+                  <label className="mb-1.5 block text-sm font-semibold text-slate-900">Header Margin Bottom (px)</label>
+                  <input type="number" min="10" max="50" value={pdfHeaderMargin} onChange={(e) => setPdfHeaderMargin(parseInt(e.target.value) || 24)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">Footer Margin Top (px)</label>
-                  <input type="number" min="20" max="60" value={pdfFooterMargin} onChange={(e) => setPdfFooterMargin(parseInt(e.target.value) || 30)} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] text-black focus:border-violet-400 focus:outline-none" />
+                  <label className="mb-1.5 block text-sm font-semibold text-slate-900">Footer Margin Top (px)</label>
+                  <input type="number" min="20" max="60" value={pdfFooterMargin} onChange={(e) => setPdfFooterMargin(parseInt(e.target.value) || 30)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
                 </div>
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-slate-700 mb-1">Logo Size</label>
+                <label className="mb-1.5 block text-sm font-semibold text-slate-900">Logo size</label>
                 <div className="flex gap-2">
                   {(["small", "medium", "large"] as const).map((size) => (
                     <button
@@ -207,7 +207,7 @@ export default function InvoiceSettingsModal({ settings, onClose, onSaved }: Pro
                 </div>
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-slate-700 mb-1">Header Style</label>
+                <label className="mb-1.5 block text-sm font-semibold text-slate-900">Header style</label>
                 <div className="flex gap-2">
                   {(["compact", "standard", "detailed"] as const).map((style) => (
                     <button
@@ -235,9 +235,9 @@ export default function InvoiceSettingsModal({ settings, onClose, onSaved }: Pro
         </div>
 
         <div className="sticky bottom-0 flex items-center justify-end gap-3 border-t border-slate-200 bg-white px-6 py-4">
-          <button type="button" onClick={onClose} className="rounded-xl border border-slate-200 px-4 py-2.5 text-[12px] font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
-          <button type="button" onClick={handleSave} disabled={saving} className="rounded-xl bg-violet-600 px-4 py-2.5 text-[12px] font-semibold text-white shadow-lg hover:bg-violet-700 disabled:opacity-50">
-            {saving ? "Saving..." : "Save Settings"}
+          <button type="button" onClick={onClose} className="rounded-full border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50">Cancel</button>
+          <button type="button" onClick={handleSave} disabled={saving} className="rounded-full bg-brand-brown px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50">
+            {saving ? "Saving..." : "Save settings"}
           </button>
         </div>
       </div>

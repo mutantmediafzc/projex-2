@@ -52,6 +52,9 @@ export type Expense = {
   other_type: string | null;
   payee: string | null;
   notes: string | null;
+  receipt_number: string | null;
+  receipt_path: string | null;
+  receipt_name: string | null;
   cost_for: string | null;
   price: number;
   includes_vat: boolean;

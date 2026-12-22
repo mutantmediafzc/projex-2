@@ -11,9 +11,10 @@ import LeaveCalendar from "./LeaveCalendar";
 import EmployeeLeaveTable from "./EmployeeLeaveTable";
 import MaternityEligibilitySettings from "./MaternityEligibilitySettings";
 import WorkforceOverview from "./WorkforceOverview";
+import PublicHolidays from "./PublicHolidays";
 import { hasLeaveCalendarAccess } from "@/lib/leaveCalendarAccess";
 
-type LeaveTab = "overview" | "file" | "workforce" | "calendar" | "employees" | "settings" | "approvals";
+type LeaveTab = "overview" | "file" | "workforce" | "calendar" | "holidays" | "employees" | "settings" | "approvals";
 
 function LeaveSettings() {
   const { hasHrAccess, loading: roleLoading } = useUserRole();
@@ -158,6 +159,7 @@ const TAB_ICONS: Record<Exclude<LeaveTab, "file">, string[]> = {
   overview: ["M8 6h13", "M8 12h13", "M8 18h13", "M3 6h.01", "M3 12h.01", "M3 18h.01"],
   workforce: ["M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2", "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z", "M22 21v-2a4 4 0 0 0-3-3.87", "M16 3.13a4 4 0 0 1 0 7.75"],
   calendar: ["M5 4h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z", "M16 2v4", "M8 2v4", "M3 10h18"],
+  holidays: ["M5 4h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z", "M16 2v4", "M8 2v4", "M3 10h18", "m9 16 2 2 4-4"],
   approvals: ["m9 11 3 3L22 4", "M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"],
   employees: ["M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2", "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z", "M19 8v6", "M16 11h6"],
   settings: ["M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z", "M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"],
@@ -167,7 +169,7 @@ function LeavesPageContent() {
   const searchParams = useSearchParams();
   const requestedTab = searchParams.get("tab");
   const [activeTab, setActiveTab] = useState<Exclude<LeaveTab, "file">>(() => {
-    const validTabs: LeaveTab[] = ["overview", "workforce", "calendar", "employees", "settings", "approvals"];
+    const validTabs: LeaveTab[] = ["overview", "workforce", "calendar", "holidays", "employees", "settings", "approvals"];
     return requestedTab && validTabs.includes(requestedTab as LeaveTab) ? (requestedTab as Exclude<LeaveTab, "file">) : "overview";
   });
   // Old links to ?tab=file open the form straight away.
@@ -175,12 +177,14 @@ function LeavesPageContent() {
   const { hasHrAccess, role, userId } = useUserRole();
   const canManageLeaves = hasHrAccess;
   const canViewCalendar = role === "admin" || hasHrAccess || hasLeaveCalendarAccess(userId);
-  const visibleTab = activeTab === "calendar" && !canViewCalendar ? "overview" : activeTab;
+  const canManageHolidays = role === "admin";
+  const visibleTab = (activeTab === "calendar" && !canViewCalendar) || (activeTab === "holidays" && !canManageHolidays) ? "overview" : activeTab;
 
   const tabs: { key: Exclude<LeaveTab, "file">; label: string; show: boolean }[] = [
     { key: "overview", label: "My leaves", show: true },
     { key: "workforce", label: "Workforce", show: true },
     { key: "calendar", label: "Calendar", show: canViewCalendar },
+    { key: "holidays", label: "Public holidays", show: canManageHolidays },
     { key: "approvals", label: "Approvals", show: canManageLeaves },
     { key: "employees", label: "Employee leaves", show: canManageLeaves },
     { key: "settings", label: "Settings", show: canManageLeaves },
@@ -229,6 +233,8 @@ function LeavesPageContent() {
 
       {visibleTab === "calendar" ? (
         <LeaveCalendar />
+      ) : visibleTab === "holidays" && canManageHolidays ? (
+        <PublicHolidays />
       ) : visibleTab === "workforce" ? (
         <WorkforceOverview />
       ) : visibleTab === "employees" && canManageLeaves ? (

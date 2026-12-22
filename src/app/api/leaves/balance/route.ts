@@ -69,8 +69,9 @@ export async function GET(request: NextRequest) {
       sickLeaveTotal = excalibur ? policy.excalibur_sick_total : policy.standard_sick_total;
     }
 
-    const annualLeaveUsed = baseAnnualLeaveUsed + lieuLeaveUsed;
-    const annualLeaveTotal = baseAnnualLeaveTotal + lieuLeaveTotal;
+    // Lieu leave has its own balance, separate from annual leave.
+    const annualLeaveUsed = baseAnnualLeaveUsed;
+    const annualLeaveTotal = baseAnnualLeaveTotal;
 
     return NextResponse.json({
       balance: {

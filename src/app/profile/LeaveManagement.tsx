@@ -70,6 +70,9 @@ export default function LeaveManagement({
   const [userId, setUserId] = useState<string | null>(null);
   const [canBackdate, setCanBackdate] = useState(false);
   const [employees, setEmployees] = useState<EmployeeOption[]>([]);
+  const [lieuForm, setLieuForm] = useState<{ userId: string; days: string } | null>(null);
+  const [lieuSaving, setLieuSaving] = useState(false);
+  const [lieuMessage, setLieuMessage] = useState<string | null>(null);
   const [requestUserId, setRequestUserId] = useState("");
   const [balance, setBalance] = useState<LeaveBalance | null>(null);
   const [leaves, setLeaves] = useState<LeaveRequest[]>([]);
@@ -150,6 +153,35 @@ export default function LeaveManagement({
     void loadEmployees();
   }, [hasHrAccess]);
 
+  async function addLieuDays(event: React.FormEvent) {
+    event.preventDefault();
+    if (!lieuForm) return;
+    setLieuSaving(true);
+    setLieuMessage(null);
+    try {
+      const { data } = await supabaseClient.auth.getSession();
+      const response = await fetch("/api/leaves/lieu", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${data.session?.access_token ?? ""}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: lieuForm.userId, days: Number(lieuForm.days) }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Failed to add lieu days.");
+      const days = Number(lieuForm.days);
+      const person = employees.find((employee) => employee.id === lieuForm.userId);
+      setEmployees((current) => current.map((employee) => employee.id === lieuForm.userId ? { ...employee, lieu_leave_total: result.lieuLeaveTotal } : employee));
+      if (lieuForm.userId === userId) {
+        setBalance((current) => current ? { ...current, lieuLeaveTotal: current.lieuLeaveTotal + days, lieuLeaveRemaining: current.lieuLeaveRemaining + days } : current);
+      }
+      setLieuMessage(`Added ${days} lieu day${days === 1 ? "" : "s"} for ${person?.full_name || person?.email || "them"}.`);
+      setLieuForm({ userId: "", days: "1" });
+    } catch (lieuError) {
+      setLieuMessage(lieuError instanceof Error ? lieuError.message : "Failed to add lieu days.");
+    } finally {
+      setLieuSaving(false);
+    }
+  }
+
   useEffect(() => {
     if (!showForm) return;
     const onKey = (event: KeyboardEvent) => {
@@ -225,7 +257,7 @@ export default function LeaveManagement({
   const formatDay = (value: string) => new Date(`${value.slice(0, 10)}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
   const pct = (part: number, whole: number) => (whole > 0 ? Math.min(100, Math.max(0, (part / whole) * 100)) : 0);
 
-  const stats: { label: string; value: string; unit: string; foot: [string, string]; progress: number; bar: string }[] = [
+  const stats: { label: string; value: string; unit: string; foot: [string, string]; progress: number; bar: string; addLieu?: boolean }[] = [
     {
       label: "Annual leave",
       value: String(balance?.annualLeaveRemaining ?? 30),
@@ -241,6 +273,15 @@ export default function LeaveManagement({
       foot: [`${balance?.sickLeaveUsed ?? 0} used`, `${balance?.sickLeaveTotal ?? 90} a year`],
       progress: pct(balance?.sickLeaveUsed ?? 0, balance?.sickLeaveTotal ?? 90),
       bar: "bg-rose-500",
+    },
+    {
+      label: "Lieu leave",
+      value: String(balance?.lieuLeaveRemaining ?? 0),
+      unit: "days left",
+      foot: [`${balance?.lieuLeaveUsed ?? 0} used`, `${balance?.lieuLeaveTotal ?? 0} given`],
+      progress: pct(balance?.lieuLeaveUsed ?? 0, balance?.lieuLeaveTotal ?? 0),
+      bar: "bg-amber-500",
+      addLieu: hasHrAccess,
     },
     ...(balance?.maternityLeaveEligible
       ? [
@@ -258,7 +299,7 @@ export default function LeaveManagement({
       label: "Used this year",
       value: String(usedLeaveDays),
       unit: usedLeaveDays === 1 ? "day" : "days",
-      foot: [`${approvedAnnualLeaves.length} approved request${approvedAnnualLeaves.length === 1 ? "" : "s"}`, `${balance?.lieuLeaveTotal ?? 0} lieu days`],
+      foot: [`${approvedAnnualLeaves.length} approved request${approvedAnnualLeaves.length === 1 ? "" : "s"}`, ""],
       progress: pct(usedLeaveDays, usedLeaveAllowance),
       bar: "bg-brand-olive",
     },
@@ -379,7 +420,7 @@ export default function LeaveManagement({
   return (
     <div className="space-y-4">
       {/* Balances */}
-      <div className={`grid gap-3 sm:grid-cols-2 ${stats.length > 4 ? "xl:grid-cols-5" : "xl:grid-cols-4"}`}>
+      <div className={`grid gap-3 sm:grid-cols-2 ${stats.length > 5 ? "xl:grid-cols-3" : stats.length > 4 ? "xl:grid-cols-5" : "xl:grid-cols-4"}`}>
         {stats.map((stat) => (
           <div key={stat.label} className="rounded-2xl border border-slate-200 bg-white p-5">
             <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{stat.label}</p>
@@ -393,6 +434,26 @@ export default function LeaveManagement({
               <span>{stat.foot[0]}</span>
               <span>{stat.foot[1]}</span>
             </div>
+            {stat.addLieu && (
+              lieuForm ? (
+                <form onSubmit={addLieuDays} className="mt-3 space-y-2 border-t border-slate-100 pt-3">
+                  <select value={lieuForm.userId} onChange={(event) => setLieuForm({ ...lieuForm, userId: event.target.value })} required className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2 text-xs">
+                    <option value="">Choose staff</option>
+                    {employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.full_name || employee.email}</option>)}
+                  </select>
+                  <div className="flex gap-2">
+                    <input type="number" min={0.5} max={60} step={0.5} value={lieuForm.days} onChange={(event) => setLieuForm({ ...lieuForm, days: event.target.value })} required aria-label="Lieu days" className="h-9 w-16 shrink-0 rounded-lg border border-slate-300 px-2 text-xs" />
+                    <button type="submit" disabled={lieuSaving} className="h-9 flex-1 whitespace-nowrap rounded-full bg-brand-brown px-3 text-xs font-semibold text-white disabled:opacity-50">{lieuSaving ? "Adding..." : "Add days"}</button>
+                    <button type="button" onClick={() => setLieuForm(null)} className="shrink-0 rounded-full px-1 text-xs text-slate-500 hover:text-slate-800">Cancel</button>
+                  </div>
+                  {lieuMessage && <p className="text-xs text-slate-500">{lieuMessage}</p>}
+                </form>
+              ) : (
+                <button type="button" onClick={() => { setLieuForm({ userId: "", days: "1" }); setLieuMessage(null); }} className="mt-3 text-xs font-semibold text-brand-olive hover:underline">
+                  + Add lieu days
+                </button>
+              )
+            )}
           </div>
         ))}
       </div>

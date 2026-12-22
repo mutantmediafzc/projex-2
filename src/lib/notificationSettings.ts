@@ -134,7 +134,7 @@ export const NOTIFICATION_DEFINITIONS: NotificationDefinition[] = [
     group: "Holiday Tracker",
     label: "New leave request",
     description: "Someone filed a leave.",
-    audienceOptions: [{ key: "leave_approvers", label: "Leave approvers", help: "Staff with HR access or the HR role" }],
+    audienceOptions: [{ key: "leave_approvers", label: "Leave approvers", help: "Admins and Super Admins" }],
     people: true,
     defaults: { enabled: true, roles: [], audiences: ["leave_approvers"] },
   },

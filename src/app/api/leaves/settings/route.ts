@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { isLeaveAdmin } from "@/lib/leaveAdminAccess";
 
 const supabaseAdmin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -12,7 +13,7 @@ async function authorize(request: NextRequest) {
   if (!token) return null;
   const { data } = await supabaseAdmin.auth.getUser(token);
   if (!data.user) return null;
-  return data.user.app_metadata?.hr_access === true || data.user.user_metadata?.role === "hr"
+  return (await isLeaveAdmin(supabaseAdmin, data.user))
     ? data.user
     : null;
 }

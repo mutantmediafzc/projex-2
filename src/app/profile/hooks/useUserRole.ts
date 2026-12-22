@@ -47,11 +47,11 @@ export function useUserRole(): UseUserRoleResult {
         if (rawMetaRole === "super_admin") setIsSuperAdmin(true);
         const metaRole = rawMetaRole === "super_admin" ? "admin" : rawMetaRole;
         const expenseAccess = meta["expense_access"] === true || metaRole === "expense";
-        const hrAccess = user.app_metadata?.["hr_access"] === true || metaRole === "hr";
         setHasExpenseAccess(expenseAccess);
-        setHasHrAccess(hrAccess);
+        // Holiday Tracker management (what HR access used to give) belongs to Admins and Super Admins.
+        setHasHrAccess(metaRole === "admin");
 
-        if (metaRole === "admin" || metaRole === "hr" || metaRole === "expense") {
+        if (metaRole === "admin" || metaRole === "expense") {
           // Legacy expense roles were created by replacing admin. Treat them as
           // admins while expense_access remains an additional permission.
           setRole(metaRole === "expense" ? "admin" : metaRole as UserRole);
@@ -59,15 +59,15 @@ export function useUserRole(): UseUserRoleResult {
           // Fallback: check users table for role
           const { data: dbUser } = await supabaseClient
             .from("users")
-            .select("role, hr_access")
+            .select("role")
             .eq("id", user.id)
             .single();
 
           const rawDbRole = (dbUser?.role as string)?.toLowerCase();
           if (rawDbRole === "super_admin") setIsSuperAdmin(true);
           const dbRole = rawDbRole === "super_admin" ? "admin" : rawDbRole;
-          if (dbUser?.hr_access === true) setHasHrAccess(true);
-          if (dbRole === "admin" || dbRole === "hr" || dbRole === "expense") {
+          if (dbRole === "admin") setHasHrAccess(true);
+          if (dbRole === "admin" || dbRole === "expense") {
             setRole(dbRole === "expense" ? "admin" : dbRole as UserRole);
             if (dbRole === "expense") setHasExpenseAccess(true);
           } else {

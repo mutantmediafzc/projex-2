@@ -120,6 +120,10 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    if (!["annual", "sick", "unpaid", "maternity", "lieu"].includes(leaveType)) {
+      return NextResponse.json({ error: "Invalid leave type" }, { status: 400 });
+    }
+
     const currentUser = await verifySession(request);
     if (!currentUser) {
       return NextResponse.json({ error: "You must be signed in." }, { status: 401 });
@@ -186,6 +190,14 @@ export async function POST(request: NextRequest) {
       if (daysCount > available) {
         return NextResponse.json(
           { error: `Insufficient sick leave balance. Available: ${available} days` },
+          { status: 400 }
+        );
+      }
+    } else if (leaveType === "lieu") {
+      const available = (userData.lieu_leave_total || 0) - (userData.lieu_leave_used || 0);
+      if (daysCount > available) {
+        return NextResponse.json(
+          { error: `Insufficient lieu leave balance. Available: ${available} days` },
           { status: 400 }
         );
       }
@@ -404,7 +416,7 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({
       deletedLeave: leaveData,
       balanceRestored: leaveData.status === "approved"
-        && ["annual", "sick", "maternity"].includes(leaveData.leave_type),
+        && ["annual", "sick", "maternity", "lieu"].includes(leaveData.leave_type),
     });
   } catch {
     return NextResponse.json({ error: "Failed to delete leave request" }, { status: 500 });

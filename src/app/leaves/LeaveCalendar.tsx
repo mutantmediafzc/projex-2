@@ -6,7 +6,7 @@ import { supabaseClient } from "@/lib/supabaseClient";
 type CalendarLeave = {
   id: string;
   user_id: string;
-  leave_type: "annual" | "sick" | "unpaid" | "maternity";
+  leave_type: "annual" | "sick" | "unpaid" | "maternity" | "lieu";
   start_date: string;
   end_date: string;
   days_count: number;
@@ -32,6 +32,7 @@ const typeStyles: Record<string, string> = {
   sick: "bg-rose-100 text-rose-700",
   unpaid: "bg-slate-200 text-slate-700",
   maternity: "bg-violet-100 text-violet-700",
+  lieu: "bg-amber-100 text-amber-700",
 };
 
 function formatDate(value: string) {

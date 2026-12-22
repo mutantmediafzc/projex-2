@@ -26,7 +26,7 @@ interface LeaveBalance {
 
 interface LeaveRequest {
   id: string;
-  leave_type: "annual" | "sick" | "unpaid" | "maternity";
+  leave_type: "annual" | "sick" | "unpaid" | "maternity" | "lieu";
   start_date: string;
   end_date: string;
   days_count: number;
@@ -56,6 +56,8 @@ interface EmployeeOption {
   full_name: string | null;
   email: string | null;
   maternity_leave_eligible: boolean;
+  lieu_leave_used?: number;
+  lieu_leave_total?: number;
 }
 
 export default function LeaveManagement({
@@ -84,7 +86,7 @@ export default function LeaveManagement({
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [formData, setFormData] = useState({
-    leaveType: "annual" as "annual" | "sick" | "unpaid" | "maternity",
+    leaveType: "annual" as "annual" | "sick" | "unpaid" | "maternity" | "lieu",
     startDate: "",
     endDate: "",
     reason: "",
@@ -211,9 +213,15 @@ export default function LeaveManagement({
   const canRequestMaternityLeave = requestUserId
     ? selectedEmployee?.maternity_leave_eligible === true
     : balance?.maternityLeaveEligible === true;
+  const lieuRemaining = requestUserId
+    ? Number(selectedEmployee?.lieu_leave_total ?? 0) - Number(selectedEmployee?.lieu_leave_used ?? 0)
+    : balance?.lieuLeaveRemaining ?? 0;
+  const canRequestLieuLeave = requestUserId
+    ? Number(selectedEmployee?.lieu_leave_total ?? 0) > 0
+    : (balance?.lieuLeaveTotal ?? 0) > 0;
 
-  const leaveTypeLabel: Record<LeaveRequest["leave_type"], string> = { annual: "Annual", sick: "Sick", unpaid: "Unpaid", maternity: "Maternity" };
-  const leaveTypeDot: Record<LeaveRequest["leave_type"], string> = { annual: "bg-sky-500", sick: "bg-rose-500", unpaid: "bg-slate-400", maternity: "bg-fuchsia-500" };
+  const leaveTypeLabel: Record<LeaveRequest["leave_type"], string> = { annual: "Annual", sick: "Sick", unpaid: "Unpaid", maternity: "Maternity", lieu: "Lieu" };
+  const leaveTypeDot: Record<LeaveRequest["leave_type"], string> = { annual: "bg-sky-500", sick: "bg-rose-500", unpaid: "bg-slate-400", maternity: "bg-fuchsia-500", lieu: "bg-amber-500" };
   const formatDay = (value: string) => new Date(`${value.slice(0, 10)}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
   const pct = (part: number, whole: number) => (whole > 0 ? Math.min(100, Math.max(0, (part / whole) * 100)) : 0);
 
@@ -303,9 +311,10 @@ export default function LeaveManagement({
                 )}
                 <label className="block">
                   <span className={label}>Leave type</span>
-                  <select value={formData.leaveType} onChange={(e) => setFormData({ ...formData, leaveType: e.target.value as "annual" | "sick" | "unpaid" | "maternity" })} className={field}>
+                  <select value={formData.leaveType} onChange={(e) => setFormData({ ...formData, leaveType: e.target.value as "annual" | "sick" | "unpaid" | "maternity" | "lieu" })} className={field}>
                     <option value="annual">Annual leave ({balance?.annualLeaveRemaining ?? 30} days left)</option>
                     <option value="sick">Sick leave ({balance?.sickLeaveRemaining ?? 90} days left)</option>
+                    {canRequestLieuLeave && <option value="lieu">Lieu leave ({lieuRemaining} days left)</option>}
                     <option value="unpaid">Unpaid leave</option>
                     {canRequestMaternityLeave && <option value="maternity">Maternity leave (90 days)</option>}
                   </select>

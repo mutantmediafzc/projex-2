@@ -54,7 +54,7 @@ export async function PATCH(
   try {
     const { id } = await context.params;
     const body = await request.json();
-    const { firstName, lastName, role, designation, jobTitle, is_active, avatar_url, lineManagerId } = body;
+    const { firstName, lastName, role, designation, jobTitle, is_active, avatar_url, lineManagerId, office } = body;
 
     // Role changes: Admins can set Staff or Admin; only Super Admins can set or change a Super Admin.
     if (role !== undefined) {
@@ -100,6 +100,8 @@ export async function PATCH(
     if (avatar_url !== undefined) dbUpdate.avatar_url = avatar_url;
     // Line manager: approves this person's leave first.
     if (lineManagerId !== undefined) dbUpdate.line_manager_id = lineManagerId || null;
+    // Office: Dubai Office or Remote (Revenue Tracker groups team costs by it).
+    if (office === "dubai" || office === "remote") dbUpdate.office = office;
     if (firstName !== undefined || lastName !== undefined) {
       const fullName = [firstName, lastName].filter(Boolean).join(" ");
       dbUpdate.full_name = fullName || null;

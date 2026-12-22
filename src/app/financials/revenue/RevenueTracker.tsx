@@ -6,6 +6,9 @@ import { supabaseClient } from "@/lib/supabaseClient";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
 import { formatMoney } from "@/lib/money";
 import { INVOICE_SERVICES, serviceLabel, type RevenueTeam } from "@/lib/invoiceServices";
+import InvoicePdfModal from "@/app/projects/[id]/InvoicePdfModal";
+import InvoiceEditModal from "@/app/projects/[id]/InvoiceEditModal";
+import type { Invoice as ManagedInvoice, InvoiceSettings } from "@/app/projects/[id]/InvoiceManagement";
 
 /**
  * Finance > Revenue Tracker (replaces the Revenue Breakdown sheet). Super Admins only, as it holds salaries.
@@ -15,9 +18,11 @@ import { INVOICE_SERVICES, serviceLabel, type RevenueTeam } from "@/lib/invoiceS
  */
 
 type CostKind = "team_cost" | "external_cost";
-type CostLine = { key: string; kind: CostKind; label: string; amount: number; service: string | null };
+type CostLine = { key: string; kind: CostKind; label: string; amount: number; service: string | null; userId: string | null };
+/** Staff from User Management: team costs are per person, grouped by their office. */
+type Person = { id: string; name: string; avatar: string | null; office: "dubai" | "remote"; active: boolean };
 type MonthRow = { id: string; month: string; target: number };
-type StoredLine = { id: string; month_id: string; team: RevenueTeam | null; kind: CostKind; label: string; amount: number; sort_order: number; service: string | null };
+type StoredLine = { id: string; month_id: string; team: RevenueTeam | null; kind: CostKind; label: string; amount: number; sort_order: number; service: string | null; user_id: string | null };
 type InvoiceRow = { id: string; invoice_number: string; client_name: string; issue_date: string | null; subtotal: number; discount_amount: number | null; status: string };
 type ItemRow = { id: string; invoice_id: string; description: string | null; amount: number; service: string | null };
 type RevenueItem = {
@@ -66,14 +71,17 @@ async function readAll<T>(build: (from: number, to: number) => PromiseLike<{ dat
 }
 
 async function fetchAll() {
-  const [months, lines, invoices, deletions, items] = await Promise.all([
+  const [months, lines, invoices, deletions, items, users] = await Promise.all([
     readAll<MonthRow>((from, to) => supabaseClient.from("revenue_months").select("id, month, target").order("month").range(from, to)),
-    readAll<StoredLine>((from, to) => supabaseClient.from("revenue_lines").select("id, month_id, team, kind, label, amount, sort_order, service").order("sort_order").range(from, to)),
+    readAll<StoredLine>((from, to) => supabaseClient.from("revenue_lines").select("id, month_id, team, kind, label, amount, sort_order, service, user_id").order("sort_order").range(from, to)),
     readAll<InvoiceRow>((from, to) =>
       supabaseClient.from("invoices").select("id, invoice_number, client_name, issue_date, subtotal, discount_amount, status").eq("invoice_type", "invoice").not("status", "in", "(cancelled,draft)").order("issue_date").range(from, to),
     ),
     readAll<{ invoice_id: string }>((from, to) => supabaseClient.from("invoice_deletions").select("invoice_id").range(from, to)),
     readAll<ItemRow>((from, to) => supabaseClient.from("invoice_items").select("id, invoice_id, description, amount, service").order("id").range(from, to)),
+    readAll<{ id: string; full_name: string | null; avatar_url: string | null; office: string | null; is_active: boolean | null }>((from, to) =>
+      supabaseClient.from("users").select("id, full_name, avatar_url, office, is_active").order("full_name").range(from, to),
+    ),
   ]);
 
   // Revenue lines: each invoice item before VAT, less its share of any discount.
@@ -111,23 +119,45 @@ async function fetchAll() {
     months: months.map((row) => ({ ...row, month: monthKey(row.month), target: Number(row.target) || 0 })),
     lines: lines.map((line) => ({ ...line, amount: Number(line.amount) || 0 })),
     revenue,
+    people: users
+      .filter((user) => user.full_name)
+      .map((user) => ({ id: user.id, name: user.full_name as string, avatar: user.avatar_url, office: user.office === "remote" ? "remote" : "dubai", active: user.is_active !== false }) as Person),
   };
+}
+
+/** Links an old sheet name ("Raven (70%)", "Roniel") to a staff profile when only one person fits. */
+function matchPerson(label: string, people: Person[]): string | null {
+  const name = label.replace(/\(.*?\)/g, "").trim().toLowerCase();
+  if (!name) return null;
+  const exact = people.find((person) => person.name.toLowerCase() === name);
+  if (exact) return exact.id;
+  const first = name.split(/\s+/)[0];
+  const byFirst = people.filter((person) => person.name.toLowerCase().split(/\s+/)[0] === first);
+  if (byFirst.length === 1) return byFirst[0].id;
+  if (first.length >= 3) {
+    const byStart = people.filter((person) => person.name.toLowerCase().startsWith(first.slice(0, 3)));
+    if (byStart.length === 1) return byStart[0].id;
+  }
+  return null;
 }
 
 /**
  * Cost lines for one month. Months before January 2027 were split by team in the old sheet, so the same line
  * (e.g. "Office Rent") appears once per team: those are added together into one company-wide line.
  */
-function monthCosts(stored: StoredLine[], monthId: string | null, freshKeys = false): CostLine[] {
+function monthCosts(stored: StoredLine[], monthId: string | null, people: Person[], freshKeys = false): CostLine[] {
   const merged = new Map<string, CostLine>();
+  const nameOf = new Map(people.map((person) => [person.id, person.name]));
   stored
     .filter((line) => line.month_id === monthId)
     .sort((a, b) => a.sort_order - b.sort_order)
     .forEach((line) => {
-      const key = `${line.kind}|${line.label.trim().toLowerCase()}`;
+      // Team costs are per person: shares like "Raven (70%)" and "Raven (30%)" become one line for Raven.
+      const userId = line.kind === "team_cost" ? line.user_id ?? matchPerson(line.label, people) : null;
+      const key = userId ? `${line.kind}|user:${userId}` : `${line.kind}|${(line.kind === "team_cost" ? line.label.replace(/\(.*?\)/g, "") : line.label).trim().toLowerCase()}`;
       const existing = merged.get(key);
       if (existing) existing.amount = Math.round((existing.amount + line.amount) * 100) / 100;
-      else merged.set(key, { key: freshKeys ? newKey() : line.id, kind: line.kind, label: line.label, amount: line.amount, service: line.service ?? null });
+      else merged.set(key, { key: freshKeys ? newKey() : line.id, kind: line.kind, label: userId ? nameOf.get(userId) ?? line.label : line.label, amount: line.amount, service: line.service ?? null, userId });
     });
   return [...merged.values()];
 }
@@ -174,6 +204,12 @@ export default function RevenueTracker() {
   const [months, setMonths] = useState<MonthRow[]>([]);
   const [allLines, setAllLines] = useState<StoredLine[]>([]);
   const [revenue, setRevenue] = useState<RevenueItem[]>([]);
+  const [people, setPeople] = useState<Person[]>([]);
+  // View / Edit an invoice in place (same popups as the Invoices page).
+  const [viewInvoice, setViewInvoice] = useState<ManagedInvoice | null>(null);
+  const [editInvoice, setEditInvoice] = useState<ManagedInvoice | null>(null);
+  const [invoiceSettings, setInvoiceSettings] = useState<InvoiceSettings | null>(null);
+  const [openingInvoice, setOpeningInvoice] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [month, setMonth] = useState(currentMonth);
@@ -186,6 +222,7 @@ export default function RevenueTracker() {
     setMonths(result.months);
     setAllLines(result.lines);
     setRevenue(result.revenue);
+    setPeople(result.people);
   }
 
   useEffect(() => {
@@ -198,6 +235,7 @@ export default function RevenueTracker() {
         setMonths(result.months);
         setAllLines(result.lines);
         setRevenue(result.revenue);
+        setPeople(result.people);
       } catch (loadError) {
         if (alive) setError(loadError instanceof Error ? `Couldn't load: ${loadError.message}` : "Couldn't load.");
       } finally {
@@ -210,7 +248,7 @@ export default function RevenueTracker() {
   }, [isSuperAdmin]);
 
   const savedMonth = months.find((row) => row.month === month) ?? null;
-  const savedLines = useMemo<CostLine[]>(() => (savedMonth ? monthCosts(allLines, savedMonth.id) : []), [allLines, savedMonth]);
+  const savedLines = useMemo<CostLine[]>(() => (savedMonth ? monthCosts(allLines, savedMonth.id, people) : []), [allLines, savedMonth, people]);
   const editing = draft && draft.month === month ? draft : null;
   const lines = editing ? editing.lines : savedLines;
   const target = editing ? editing.target : savedMonth?.target ?? 0;
@@ -224,12 +262,12 @@ export default function RevenueTracker() {
     setDraft({ month, target: next.target ?? target, lines: next.lines ?? lines });
   }
   const updateLine = (key: string, change: Partial<CostLine>) => startDraft({ lines: lines.map((line) => (line.key === key ? { ...line, ...change } : line)) });
-  const addLine = (kind: CostKind) => startDraft({ lines: [...lines, { key: newKey(), kind, label: "", amount: 0, service: null }] });
+  const addLine = (kind: CostKind) => startDraft({ lines: [...lines, { key: newKey(), kind, label: "", amount: 0, service: null, userId: null }] });
   const removeLine = (key: string) => startDraft({ lines: lines.filter((line) => line.key !== key) });
   function copyFrom(source: MonthRow) {
     startDraft({
       target: source.target,
-      lines: monthCosts(allLines, source.id, true),
+      lines: monthCosts(allLines, source.id, people, true),
     });
   }
   function goTo(next: string) {
@@ -252,8 +290,17 @@ export default function RevenueTracker() {
       if (monthError || !monthRow) throw monthError ?? new Error("Couldn't save the month.");
       const oldIds = allLines.filter((line) => line.month_id === monthRow.id).map((line) => line.id);
       const rows = editing.lines
-        .filter((line) => line.label.trim() || Number(line.amount))
-        .map((line, index) => ({ month_id: monthRow.id, team: null, kind: line.kind, label: line.label.trim(), amount: Number(line.amount) || 0, service: line.service || null, sort_order: index + 1 }));
+        .filter((line) => line.userId || line.label.trim() || Number(line.amount))
+        .map((line, index) => ({
+          month_id: monthRow.id,
+          team: null,
+          kind: line.kind,
+          label: (line.userId ? people.find((person) => person.id === line.userId)?.name ?? line.label : line.label).trim(),
+          user_id: line.kind === "team_cost" ? line.userId : null,
+          amount: Number(line.amount) || 0,
+          service: line.service || null,
+          sort_order: index + 1,
+        }));
       // Add the new lines first, then remove the old ones, so a failed save never leaves the month empty.
       if (rows.length) {
         const { error: insertError } = await supabaseClient.from("revenue_lines").insert(rows);
@@ -284,6 +331,46 @@ export default function RevenueTracker() {
     setRevenue((current) => current.map((row) => (row.id === item.id ? { ...row, service } : row)));
   }
 
+  async function openInvoice(invoiceId: string, mode: "view" | "edit") {
+    setOpeningInvoice(invoiceId);
+    setError(null);
+    try {
+      const [{ data: invoice }, { data: items }, { data: breakdowns }, { data: source }, settingsRow] = await Promise.all([
+        supabaseClient.from("invoices").select("*").eq("id", invoiceId).single(),
+        supabaseClient.from("invoice_items").select("*").eq("invoice_id", invoiceId).order("sort_order"),
+        supabaseClient.from("invoice_payment_breakdowns").select("id, description, amount, due_date, status, sort_order").eq("invoice_id", invoiceId).order("sort_order"),
+        supabaseClient.from("invoice_payment_breakdowns").select("invoice_id").eq("generated_invoice_id", invoiceId).maybeSingle(),
+        invoiceSettings
+          ? Promise.resolve(invoiceSettings)
+          : supabaseClient.auth.getUser().then(async ({ data }) =>
+              data.user ? (((await supabaseClient.from("invoice_settings").select("*").eq("user_id", data.user.id).maybeSingle()).data as InvoiceSettings | null) ?? null) : null,
+            ),
+      ]);
+      if (!invoice) throw new Error("Invoice not found.");
+      setInvoiceSettings(settingsRow);
+      if (mode === "edit") {
+        setEditInvoice(invoice as ManagedInvoice);
+        return;
+      }
+      // Instalment invoices show their parent's payment schedule, as on the Invoices page.
+      let schedule = breakdowns ?? [];
+      let parentNumber: string | undefined;
+      if (source?.invoice_id) {
+        const [{ data: parent }, { data: parentBreakdowns }] = await Promise.all([
+          supabaseClient.from("invoices").select("invoice_number").eq("id", source.invoice_id).single(),
+          supabaseClient.from("invoice_payment_breakdowns").select("id, description, amount, due_date, status, sort_order").eq("invoice_id", source.invoice_id).order("sort_order"),
+        ]);
+        parentNumber = parent?.invoice_number;
+        schedule = parentBreakdowns ?? [];
+      }
+      setViewInvoice({ ...(invoice as ManagedInvoice), items: items ?? [], payment_breakdowns: schedule, payment_breakdown_parent_invoice_number: parentNumber, is_payment_breakdown_invoice: Boolean(source) } as ManagedInvoice);
+    } catch (openError) {
+      setError(openError instanceof Error ? `Couldn't open the invoice: ${openError.message}` : "Couldn't open the invoice.");
+    } finally {
+      setOpeningInvoice(null);
+    }
+  }
+
   const trend = useMemo(() => {
     const keys = new Set(months.map((row) => row.month));
     const earliest = months[0]?.month ?? shiftMonth(currentMonth(), -5);
@@ -292,10 +379,10 @@ export default function RevenueTracker() {
     });
     return [...keys].sort().reverse().map((key) => {
       const row = months.find((item) => item.month === key);
-      const costLines = row ? monthCosts(allLines, row.id) : [];
+      const costLines = row ? monthCosts(allLines, row.id, people) : [];
       return { month: key, target: row?.target ?? 0, ...summarise(costLines, revenue.filter((item) => item.month === key), row?.target ?? 0).total };
     });
-  }, [months, allLines, revenue]);
+  }, [months, allLines, revenue, people]);
 
   if (roleLoading) return <div className="h-40 animate-pulse rounded-2xl bg-white" />;
   if (!isSuperAdmin) {
@@ -409,7 +496,7 @@ export default function RevenueTracker() {
                       </p>
                     </div>
                     <span className="text-sm font-semibold tabular-nums text-slate-900">{money(item.amount)}</span>
-                    <InvoiceActions invoiceId={item.invoiceId} invoiceNumber={item.invoiceNumber} />
+                    <InvoiceActions invoiceNumber={item.invoiceNumber} busy={openingInvoice === item.invoiceId} onView={() => void openInvoice(item.invoiceId, "view")} onEdit={() => void openInvoice(item.invoiceId, "edit")} />
                     <select defaultValue="" onChange={(e) => void setService(item, e.target.value)} aria-label={`Service for ${item.invoiceNumber}`} className="h-9 rounded-lg border border-amber-300 bg-white px-2 text-sm text-slate-900 focus:border-brand-olive focus:outline-none">
                       <option value="">Choose a service</option>
                       {INVOICE_SERVICES.map((service) => <option key={service.key} value={service.key}>{service.label}</option>)}
@@ -495,7 +582,21 @@ export default function RevenueTracker() {
           )}
 
           <div className="grid gap-4">
-            {COST_KINDS.filter((kind) => kind.key === tab).map((kind) => {
+            {tab === "team_cost" && (
+              <TeamCosts
+                lines={lines.filter((line) => line.kind === "team_cost")}
+                people={people}
+                monthName={monthLabel(month)}
+                onChange={updateLine}
+                onRemove={removeLine}
+                onAdd={(personId) => {
+                  const person = people.find((item) => item.id === personId);
+                  if (person) startDraft({ lines: [...lines, { key: newKey(), kind: "team_cost", label: person.name, amount: 0, service: null, userId: person.id }] });
+                }}
+              />
+            )}
+
+            {COST_KINDS.filter((kind) => kind.key === tab && kind.key !== "team_cost").map((kind) => {
               const kindLines = lines.filter((line) => line.kind === kind.key);
               const subtotal = kindLines.reduce((total, line) => total + (Number(line.amount) || 0), 0);
               return (
@@ -558,7 +659,7 @@ export default function RevenueTracker() {
                           <p className="truncate text-xs text-slate-500">{item.invoiceNumber} · {serviceLabel(item.service)}</p>
                         </div>
                         <span className="shrink-0 text-sm font-semibold tabular-nums text-slate-900">{money(item.amount)}</span>
-                        <InvoiceActions invoiceId={item.invoiceId} invoiceNumber={item.invoiceNumber} />
+                        <InvoiceActions invoiceNumber={item.invoiceNumber} busy={openingInvoice === item.invoiceId} onView={() => void openInvoice(item.invoiceId, "view")} onEdit={() => void openInvoice(item.invoiceId, "edit")} />
                       </div>
                     ))}
                     {rows.length === 0 && <p className="py-1 text-xs text-slate-400">No invoices yet.</p>}
@@ -599,21 +700,152 @@ export default function RevenueTracker() {
           </table>
         </section>
       )}
+      {viewInvoice && <InvoicePdfModal invoice={viewInvoice} settings={invoiceSettings} onClose={() => setViewInvoice(null)} />}
+      {editInvoice && (
+        <InvoiceEditModal
+          invoice={editInvoice}
+          settings={invoiceSettings}
+          onClose={() => setEditInvoice(null)}
+          onSaved={() => {
+            setEditInvoice(null);
+            void fetchAll().then(apply);
+          }}
+        />
+      )}
     </div>
   );
 }
 
-/** View (preview) or edit an invoice on the Invoices page; it opens straight into that invoice. */
-function InvoiceActions({ invoiceId, invoiceNumber }: { invoiceId: string; invoiceNumber: string }) {
-  const button = "flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-300 bg-white text-slate-600 hover:border-brand-olive hover:text-brand-olive";
+function StaffAvatar({ person, name }: { person?: Person; name: string }) {
+  return (
+    <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand-olive-tint text-xs font-semibold text-brand-olive">
+      {person?.avatar ? <img src={person.avatar} alt="" className="h-full w-full object-cover" /> : (name.trim().charAt(0) || "?").toUpperCase()}
+    </span>
+  );
+}
+
+/** Team costs: one line per staff member, grouped by their office (User Management > Office). */
+function TeamCosts({
+  lines,
+  people,
+  monthName,
+  onChange,
+  onRemove,
+  onAdd,
+}: {
+  lines: CostLine[];
+  people: Person[];
+  monthName: string;
+  onChange: (key: string, change: Partial<CostLine>) => void;
+  onRemove: (key: string) => void;
+  onAdd: (personId: string) => void;
+}) {
+  const byId = new Map(people.map((person) => [person.id, person]));
+  const listed = new Set(lines.map((line) => line.userId).filter(Boolean));
+  const total = lines.reduce((sum, line) => sum + (Number(line.amount) || 0), 0);
+  const groups: { key: string; title: string; rows: CostLine[]; office: "dubai" | "remote" | null }[] = [
+    { key: "dubai", title: "Dubai Office", office: "dubai", rows: lines.filter((line) => line.userId && byId.get(line.userId)?.office === "dubai") },
+    { key: "remote", title: "Remote Office", office: "remote", rows: lines.filter((line) => line.userId && byId.get(line.userId)?.office === "remote") },
+    { key: "unlinked", title: "Not linked to a staff profile", office: null, rows: lines.filter((line) => !line.userId || !byId.has(line.userId)) },
+  ];
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <div>
+          <h2 className="text-sm font-semibold text-slate-900">Team cost for {monthName}</h2>
+          <p className="text-xs text-slate-500">Salaries per staff member. Their office comes from User Management.</p>
+        </div>
+        <span className="text-sm font-semibold tabular-nums text-slate-900">{money(total)}</span>
+      </div>
+      {groups.map((group) => {
+        if (!group.office && group.rows.length === 0) return null;
+        const subtotal = group.rows.reduce((sum, line) => sum + (Number(line.amount) || 0), 0);
+        const addable = group.office ? people.filter((person) => person.active && person.office === group.office && !listed.has(person.id)) : [];
+        return (
+          <section key={group.key} className={`rounded-2xl border bg-white p-5 ${group.office ? "border-slate-200" : "border-amber-200 bg-amber-50/40"}`}>
+            <div className="mb-3 flex items-baseline justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-semibold text-slate-900">{group.title}</h3>
+                <p className="text-xs text-slate-500">
+                  {group.office ? `${group.rows.length} ${group.rows.length === 1 ? "person" : "people"}` : "Names from the old sheet that don't match a profile. Pick the person, or remove the line."}
+                </p>
+              </div>
+              <span className="text-sm font-semibold tabular-nums text-slate-900">{money(subtotal)}</span>
+            </div>
+            <div className="space-y-2">
+              {group.rows.map((line) => {
+                const person = line.userId ? byId.get(line.userId) : undefined;
+                return (
+                  <div key={line.key} className="flex items-center gap-2">
+                    <StaffAvatar person={person} name={person?.name ?? line.label} />
+                    <select
+                      value={person ? person.id : ""}
+                      onChange={(e) => {
+                        const next = byId.get(e.target.value);
+                        onChange(line.key, { userId: next?.id ?? null, label: next?.name ?? line.label });
+                      }}
+                      aria-label="Staff member"
+                      className={`${field} min-w-0 flex-1`}
+                    >
+                      {!person && <option value="">{line.label ? `${line.label} (pick the person)` : "Pick the person"}</option>}
+                      {people
+                        .filter((item) => item.active || item.id === person?.id)
+                        .map((item) => <option key={item.id} value={item.id}>{item.name}{item.office === "remote" ? " (Remote)" : ""}</option>)}
+                    </select>
+                    <select
+                      value={line.service ?? ""}
+                      onChange={(e) => onChange(line.key, { service: e.target.value || null })}
+                      aria-label={`What ${person?.name ?? "this cost"} is for`}
+                      className={`${field} w-56 shrink-0 ${line.service ? "" : "text-slate-400"}`}
+                    >
+                      <option value="">What is it for?</option>
+                      {COST_FOR.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}
+                    </select>
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={line.amount === 0 ? "" : line.amount}
+                      onChange={(e) => onChange(line.key, { amount: Number(e.target.value) || 0 })}
+                      placeholder="0"
+                      aria-label="Amount"
+                      className={`${field} w-32 shrink-0 text-right tabular-nums`}
+                    />
+                    <button type="button" onClick={() => onRemove(line.key)} aria-label={`Remove ${person?.name ?? line.label}`} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-rose-200 text-rose-600 hover:bg-rose-50">×</button>
+                  </div>
+                );
+              })}
+              {group.rows.length === 0 && <p className="text-xs text-slate-400">Nobody yet.</p>}
+            </div>
+            {group.office && addable.length > 0 && (
+              <select
+                value=""
+                onChange={(e) => e.target.value && onAdd(e.target.value)}
+                aria-label={`Add someone from ${group.title}`}
+                className="mt-3 h-9 rounded-full border border-slate-300 bg-white px-3 text-sm font-semibold text-brand-olive focus:border-brand-olive focus:outline-none"
+              >
+                <option value="">+ Add staff</option>
+                {addable.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
+              </select>
+            )}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+/** View or edit an invoice in a popup, without leaving the Revenue Tracker. */
+function InvoiceActions({ invoiceNumber, busy, onView, onEdit }: { invoiceNumber: string; busy: boolean; onView: () => void; onEdit: () => void }) {
+  const button = "flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-300 bg-white text-slate-600 hover:border-brand-olive hover:text-brand-olive disabled:opacity-50";
   return (
     <span className="flex shrink-0 items-center gap-1">
-      <Link href={`/financials/invoices?invoice=${invoiceId}`} title={`View ${invoiceNumber}`} aria-label={`View ${invoiceNumber}`} className={button}>
+      <button type="button" onClick={onView} disabled={busy} title={`View ${invoiceNumber}`} aria-label={`View ${invoiceNumber}`} className={button}>
         <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg>
-      </Link>
-      <Link href={`/financials/invoices?edit=${invoiceId}&from=revenue`} title={`Edit ${invoiceNumber}`} aria-label={`Edit ${invoiceNumber}`} className={button}>
+      </button>
+      <button type="button" onClick={onEdit} disabled={busy} title={`Edit ${invoiceNumber}`} aria-label={`Edit ${invoiceNumber}`} className={button}>
         <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></svg>
-      </Link>
+      </button>
     </span>
   );
 }

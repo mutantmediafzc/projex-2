@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { callerWithRole, roleChangeError } from "@/lib/userRoleAccess";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -54,6 +55,19 @@ export async function PATCH(
     const { id } = await context.params;
     const body = await request.json();
     const { firstName, lastName, role, designation, jobTitle, is_active, avatar_url, lineManagerId } = body;
+
+    // Role changes: Admins can set Staff or Admin; only Super Admins can set or change a Super Admin.
+    if (role !== undefined) {
+      const { data: target } = await supabaseAdmin.from("users").select("role").eq("id", id).maybeSingle();
+      const { data: targetAuth } = await supabaseAdmin.auth.admin.getUserById(id);
+      const currentRole = (target?.role as string | null) === "super_admin" || targetAuth.user?.user_metadata?.role === "super_admin" ? "super_admin" : (target?.role as string | null);
+      if (role !== currentRole) {
+        const caller = await callerWithRole(request);
+        if (!caller) return NextResponse.json({ error: "Please sign in again." }, { status: 401 });
+        const problem = roleChangeError(caller.role, String(role), currentRole);
+        if (problem) return NextResponse.json({ error: problem }, { status: 403 });
+      }
+    }
 
     if (lineManagerId !== undefined && lineManagerId !== null && (typeof lineManagerId !== "string" || lineManagerId === id)) {
       return NextResponse.json({ error: "Someone cannot be their own line manager." }, { status: 400 });

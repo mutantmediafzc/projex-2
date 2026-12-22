@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { callerWithRole, roleChangeError } from "@/lib/userRoleAccess";
 
 export async function POST(request: Request) {
   try {
@@ -12,6 +13,12 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
+
+    // Admins can add Staff or Admins; only Super Admins can add a Super Admin.
+    const caller = await callerWithRole(request);
+    if (!caller) return NextResponse.json({ error: "Please sign in again." }, { status: 401 });
+    const problem = roleChangeError(caller.role, String(role));
+    if (problem) return NextResponse.json({ error: problem }, { status: 403 });
 
     const { data, error } = await supabaseAdmin.auth.admin.createUser({
       email,

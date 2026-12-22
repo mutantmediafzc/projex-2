@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { supabaseClient } from "@/lib/supabaseClient";
+import { useUserRole } from "@/app/profile/hooks/useUserRole";
 
 type UserRow = {
   id: string;
@@ -33,6 +34,9 @@ export default function EditUserModal({ user, onClose }: Props) {
   const [designation, setDesignation] = useState(user.designation || "");
   const [mounted, setMounted] = useState(false);
   const [role, setRole] = useState(user.role || "staff");
+  const { isSuperAdmin } = useUserRole();
+  // Admins can set Staff or Admin; only Super Admins can make or change a Super Admin.
+  const roleLocked = !isSuperAdmin && user.role === "super_admin";
   const [isActive, setIsActive] = useState(user.is_active !== false);
   const [lineManagerId, setLineManagerId] = useState("");
   const [managerOptions, setManagerOptions] = useState<{ id: string; full_name: string | null }[]>([]);
@@ -250,9 +254,10 @@ export default function EditUserModal({ user, onClose }: Props) {
     setSuccess(null);
 
     try {
+      const { data: sessionData } = await supabaseClient.auth.getSession();
       const response = await fetch(`/api/users/${user.id}`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${sessionData.session?.access_token ?? ""}` },
         body: JSON.stringify({
           firstName: firstName.trim(),
           lastName: lastName.trim(),
@@ -381,11 +386,12 @@ export default function EditUserModal({ user, onClose }: Props) {
             </label>
             <label className="block">
               <span className={label}>Role</span>
-              <select value={role} onChange={(e) => setRole(e.target.value)} required className={field}>
+              <select value={role} onChange={(e) => setRole(e.target.value)} required disabled={roleLocked} className={`${field} disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500`}>
                 <option value="staff">Staff</option>
                 <option value="admin">Admin</option>
-                <option value="super_admin">Super Admin</option>
+                {(isSuperAdmin || role === "super_admin") && <option value="super_admin">Super Admin</option>}
               </select>
+              {roleLocked && <span className="mt-1 block text-xs text-slate-500">Only a Super Admin can change a Super Admin&apos;s role.</span>}
             </label>
             <label className="block">
               <span className={label}>Line manager</span>

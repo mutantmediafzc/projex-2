@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { notifyUsers } from "@/lib/notify";
+import { getNotificationSetting } from "@/lib/notificationSettingsServer";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
 const CORS_HEADERS = {
@@ -147,22 +148,22 @@ export async function POST(request: NextRequest) {
     return json({ error: "Unable to save submission" }, 500);
   }
 
-  // The link the client used can carry ?ref=<username> of the teammate who sent it: tell that person.
-  const ref = (str(record(body.metadata)?.ref) || str(body.ref) || "").toLowerCase().replace(/[^a-z0-9._-]/g, "");
-  if (ref) {
-    const { data: requester } = await supabaseAdmin.from("users").select("id").eq("username", ref).maybeSingle();
-    if (requester?.id) {
-      const who = str(contact.fullName) || [firstName, lastName].filter(Boolean).join(" ") || email;
-      const company = str(body.company);
-      await notifyUsers([requester.id as string], {
-        name: "Brand briefing form submitted",
-        content: `${who}${company ? ` (${company})` : ""} submitted the brand briefing form you sent.`,
-        source: "brand_briefing",
-        link: `/brand-briefing-form?id=${data.id}`,
-        createdByName: who,
-        priority: "high",
-      });
+  // Who: Settings > Notification settings > Brand briefing form submitted. By default the teammate whose link the client
+  // used (the link can carry ?ref=<username>), plus anyone added there.
+  const setting = await getNotificationSetting("brand_briefing.submitted");
+  if (setting.enabled) {
+    const ref = (str(record(body.metadata)?.ref) || str(body.ref) || "").toLowerCase().replace(/[^a-z0-9._-]/g, "");
+    let linkOwner: string | null = null;
+    if (ref && setting.audiences.includes("link_owner")) {
+      const { data: requester } = await supabaseAdmin.from("users").select("id").eq("username", ref).maybeSingle();
+      linkOwner = (requester?.id as string | undefined) ?? null;
     }
+    const others = setting.user_ids.filter((id) => id !== linkOwner);
+    const who = str(contact.fullName) || [firstName, lastName].filter(Boolean).join(" ") || email;
+    const company = str(body.company);
+    const base = { name: "Brand briefing form submitted", source: "brand_briefing" as const, link: `/brand-briefing-form?id=${data.id}`, createdByName: who, priority: "high" as const };
+    if (linkOwner) await notifyUsers([linkOwner], { ...base, content: `${who}${company ? ` (${company})` : ""} submitted the brand briefing form you sent.` });
+    if (others.length) await notifyUsers(others, { ...base, content: `${who}${company ? ` (${company})` : ""} submitted the brand briefing form.` });
   }
 
   return json({ ok: true, id: data.id, createdAt: data.created_at }, 201);

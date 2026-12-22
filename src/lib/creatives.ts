@@ -41,7 +41,6 @@ export const CREATIVE_TYPES: { value: CreativeType; kind: CreativeKind; label: s
 export const CREATIVE_PROJECT_TYPES = CREATIVE_TYPES.map((type) => type.projectType);
 
 /** Who is notified when a new creative request is added (Raven Peralta, Content Production & Traffic Coordinator). */
-export const CREATIVE_REQUEST_NOTIFY_EMAILS = ["ravenperalta@mutant.ae"];
 
 export const REQUEST_TABLE: Record<Exclude<CreativeKind, "social">, "ad_creatives" | "branding_requests"> = { ad: "ad_creatives", branding: "branding_requests" };
 

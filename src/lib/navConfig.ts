@@ -7,6 +7,8 @@ export type NavLink = {
   /** Only active on an exact path match (used for section index pages). */
   exact?: boolean;
   adminOnly?: boolean;
+  /** Only Super Admins (role super_admin). */
+  superAdminOnly?: boolean;
   qaAdminOnly?: boolean;
   /** Also needs the expense_access permission (same rule as the Expenses tab had). */
   expenseAccessOnly?: boolean;
@@ -85,6 +87,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { href: "/profile", label: "Profile", icon: "profile" },
       { href: "/users", label: "User Management", icon: "users", adminOnly: true },
+      { href: "/notification-settings", label: "Notification settings", icon: "bell", superAdminOnly: true },
     ],
   },
 ];

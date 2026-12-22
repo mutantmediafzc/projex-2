@@ -2,14 +2,22 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { findShareLink } from "@/lib/shareCalendar";
 import { SERVICE_LABEL, SERVICE_PATH, clientTeam, notifyUsers, type ClientService } from "@/lib/notify";
+import { getNotificationSetting } from "@/lib/notificationSettingsServer";
 
-/** Tells the channel owner and the content approvers that the client replied. */
+/** Tells the people chosen in Notification settings (by default the channel owner and the content approvers) that the client replied. */
 async function notifyReply(clientId: string, kind: ClientService, itemId: string, title: string, action: string, name: string, comment: string) {
+  const setting = await getNotificationSetting("client.feedback");
+  if (!setting.enabled) return;
   const team = await clientTeam(clientId);
   if (!team) return;
+  const recipients = [
+    ...(setting.audiences.includes("channel_owner") ? team.owners : []),
+    ...(setting.audiences.includes("content_approvers") ? team.approvers : []),
+    ...setting.user_ids,
+  ];
   const approved = action === "approved";
   const noun = kind === "seo" ? "article" : kind === "email" ? "campaign" : "post";
-  await notifyUsers([...team.owners, ...team.approvers], {
+  await notifyUsers(recipients, {
     name: `${SERVICE_LABEL[kind]}: Client ${approved ? "approved" : "asked for changes"}`,
     content: `${name} (${team.name}) ${approved ? "approved" : "asked for changes on"} the ${noun} "${title || "Untitled"}".${!approved && comment ? ` "${comment.slice(0, 300)}"` : ""}`,
     source: "client_feedback",

@@ -1,19 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { resend, FROM_EMAIL, APP_URL } from "@/lib/resend";
+import { getNotificationSetting, onlyActive } from "@/lib/notificationSettingsServer";
 
 const supabaseAdmin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
   process.env.SUPABASE_SERVICE_ROLE_KEY!
 );
-
-type WorkflowStatus = "production" | "creatives_approval" | "creative_approval" | "captions" | "final_approval" | "for_publishing" | "published";
-
-type NotificationRule = {
-  roles: string[];
-  specificUserNames?: string[]; // Names of specific users to notify (looked up dynamically)
-  condition?: (post: any) => boolean;
-};
 
 // Content types that require Production (shoots): Reels and Long-form
 const PRODUCTION_CONTENT_TYPES = ["Reel (9:16)", "Long-Form Video (16:9)"];
@@ -21,101 +14,9 @@ const PRODUCTION_CONTENT_TYPES = ["Reel (9:16)", "Long-Form Video (16:9)"];
 // Content types handled by Performance Marketer instead of Integrated Marketing
 const PERFORMANCE_MARKETER_CONTENT_TYPES = ["Long-Form Video (16:9)", "Ad Creatives (Check dimensions on notes)"];
 
-// Notification rules based on workflow requirements
-const NOTIFICATION_RULES: Record<WorkflowStatus, NotificationRule[]> = {
-  production: [
-    {
-      // Only for Reels and Long-form: Notify Content Creator and Videographer
-      roles: ["content_creator_ids", "videographer_ids"],
-      condition: (post) => PRODUCTION_CONTENT_TYPES.includes(post.content_type),
-    },
-  ],
-  creatives_approval: [
-    {
-      // Creative Development: Notify Creative users
-      roles: ["creative_ids"],
-    },
-  ],
-  creative_approval: [
-    {
-      // Creative Approval: Notify the Creative Team Lead and the client's Content Approval people (set on the Team tab)
-      roles: ["creative_team_lead_ids", "content_approver_ids"],
-    },
-  ],
-  captions: [
-    {
-      // Copywriting: Notify Integrated Marketing (except Long-form and Ad Creatives)
-      roles: ["social_media_specialist_ids"],
-      condition: (post) => !PERFORMANCE_MARKETER_CONTENT_TYPES.includes(post.content_type),
-    },
-    {
-      // Copywriting: Notify Performance Marketer for Long-form and Ad Creatives
-      roles: ["performance_marketer_ids"],
-      condition: (post) => PERFORMANCE_MARKETER_CONTENT_TYPES.includes(post.content_type),
-    },
-  ],
-  final_approval: [
-    {
-      // Final Approval: Notify Jeano Pangan
-      roles: [],
-      specificUserNames: ["Jeano Pangan"],
-    },
-  ],
-  for_publishing: [
-    {
-      // Scheduled: Notify Integrated Marketing (except Long-form and Ad Creatives)
-      roles: ["social_media_specialist_ids"],
-      condition: (post) => !PERFORMANCE_MARKETER_CONTENT_TYPES.includes(post.content_type),
-    },
-    {
-      // Scheduled: Notify Performance Marketer for Long-form and Ad Creatives
-      roles: ["performance_marketer_ids"],
-      condition: (post) => PERFORMANCE_MARKETER_CONTENT_TYPES.includes(post.content_type),
-    },
-  ],
-  published: [
-    {
-      // Live: Notify Jeano Pangan and Carlo Nickson
-      roles: [],
-      specificUserNames: ["Jeano Pangan", "Carlo Nickson"],
-    },
-  ],
-};
-
-// Helper function to find user IDs by name
-async function findUsersByName(names: string[]): Promise<string[]> {
-  if (!names || names.length === 0) return [];
-  
-  const userIds: string[] = [];
-  
-  for (const name of names) {
-    const searchName = name.toLowerCase().trim();
-    
-    // Query users table for matching full_name
-    const { data: users, error } = await supabaseAdmin
-      .from("users")
-      .select("id, full_name")
-      .ilike("full_name", `%${searchName}%`);
-    
-    if (error) {
-      console.error("Error finding user by name:", error);
-      continue;
-    }
-    
-    if (users) {
-      for (const user of users) {
-        const userFullName = (user.full_name || "").toLowerCase().trim();
-        // Check if the full name matches (case-insensitive)
-        if (userFullName.includes(searchName) || searchName.includes(userFullName)) {
-          userIds.push(user.id);
-        }
-      }
-    }
-  }
-  
-  console.log(`findUsersByName: Looking for ${names.join(", ")} - Found ${userIds.length} users`);
-  return userIds;
-}
+// Who gets each stage: Settings > Notification settings (key "social.<status>"), read per request.
+// Fixed rules kept from before: Production only for Reels and Long-form; the Social Media role only for posts that
+// aren't Long-form or Ad Creatives, and the Performance Marketing role only for those.
 
 export async function POST(request: NextRequest) {
   try {
@@ -158,42 +59,24 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Get the notification rules for this status
-    const rules = NOTIFICATION_RULES[newStatus as WorkflowStatus] || [];
+    const setting = await getNotificationSetting(`social.${newStatus}`);
     const usersToNotify = new Set<string>();
+    const contentType = String(postData?.content_type ?? "");
+    const isPerformanceContent = PERFORMANCE_MARKETER_CONTENT_TYPES.includes(contentType);
+    const applies = setting.enabled && (newStatus !== "production" || PRODUCTION_CONTENT_TYPES.includes(contentType));
 
-    console.log(`[Notify-Workflow] Processing status: ${newStatus}, rules count: ${rules.length}`);
-
-    // Apply each rule
-    for (const rule of rules) {
-      // Check condition if exists
-      if (rule.condition && !rule.condition(postData || {})) {
-        console.log(`[Notify-Workflow] Rule condition not met, skipping`);
-        continue;
-      }
-
-      // Add users from roles (now arrays)
-      for (const roleKey of rule.roles) {
-        const userIds = project[roleKey as keyof typeof project];
-        console.log(`[Notify-Workflow] Role ${roleKey}: ${JSON.stringify(userIds)}`);
+    if (applies) {
+      for (const roleKey of setting.roles) {
+        if (roleKey === "social_media_specialist_ids" && isPerformanceContent) continue;
+        if (roleKey === "performance_marketer_ids" && !isPerformanceContent) continue;
+        const userIds = (project as Record<string, unknown>)[roleKey];
         if (Array.isArray(userIds)) {
           for (const userId of userIds) {
-            if (userId && typeof userId === "string") {
-              usersToNotify.add(userId);
-            }
+            if (userId && typeof userId === "string") usersToNotify.add(userId);
           }
         }
       }
-
-      // Add specific users by name lookup
-      if (rule.specificUserNames && rule.specificUserNames.length > 0) {
-        console.log(`[Notify-Workflow] Looking up specific users: ${rule.specificUserNames.join(", ")}`);
-        const specificUserIds = await findUsersByName(rule.specificUserNames);
-        console.log(`[Notify-Workflow] Found user IDs: ${specificUserIds.join(", ") || "none"}`);
-        for (const userId of specificUserIds) {
-          usersToNotify.add(userId);
-        }
-      }
+      for (const userId of await onlyActive(setting.user_ids)) usersToNotify.add(userId);
     }
 
     console.log(`[Notify-Workflow] Total users to notify: ${usersToNotify.size}`);

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isDocumentType } from "@/lib/documentRequests";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { getNotificationSetting, onlyActive } from "@/lib/notificationSettingsServer";
 
 async function getCurrentUser(request: NextRequest) {
   const authorization = request.headers.get("authorization");
@@ -128,12 +129,12 @@ export async function POST(request: NextRequest) {
   }
 
 
+  // Who: Settings > Notification settings > New document request (Shenna and Ralf by default).
+  const setting = await getNotificationSetting("document_request.new");
+  const recipientIds = setting.enabled ? await onlyActive(setting.user_ids) : [];
   const [{ data: requester }, { data: approvers }] = await Promise.all([
     supabaseAdmin.from("users").select("full_name").eq("id", user.id).maybeSingle(),
-    supabaseAdmin
-      .from("users")
-      .select("id, full_name")
-      .or(`id.eq.${SHENNA_USER_ID},email.ilike.ralf@mutant.ae,full_name.ilike.Ralf Jovenal`),
+    recipientIds.length ? supabaseAdmin.from("users").select("id, full_name").in("id", recipientIds) : Promise.resolve({ data: [] as { id: string; full_name: string | null }[] }),
   ]);
   await createDocumentNotifications(approvers || [], {
     name: "New document request",
@@ -222,11 +223,25 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
-  const [{ data: employee }, { data: approver }] = await Promise.all([
+  // Who: Settings > Notification settings > Document request approved, ready or denied (the person who asked by default).
+  const outcomeSetting = await getNotificationSetting("document_request.outcome");
+  const outcomeExtra = outcomeSetting.enabled ? await onlyActive(outcomeSetting.user_ids) : [];
+  const [{ data: employee }, { data: approver }, { data: outcomePeople }] = await Promise.all([
     supabaseAdmin.from("users").select("id, full_name").eq("id", documentRequest.user_id).single(),
     supabaseAdmin.from("users").select("full_name").eq("id", user.id).maybeSingle(),
+    outcomeExtra.length ? supabaseAdmin.from("users").select("id, full_name").in("id", outcomeExtra) : Promise.resolve({ data: [] as { id: string; full_name: string | null }[] }),
   ]);
-  if (employee) {
+  const outcomeOthers = (outcomePeople ?? []).filter((person) => person.id !== documentRequest.user_id);
+  if (outcomeOthers.length) {
+    const verb = action === "approve" ? "was approved" : action === "upload" ? "is ready" : "was denied";
+    await createDocumentNotifications(outcomeOthers, {
+      name: action === "approve" ? "Document request approved" : action === "upload" ? "Document ready" : "Document request denied",
+      content: `${employee?.full_name ?? "An employee"}'s ${documentRequest.document_type} request ${verb}.`,
+      createdById: user.id,
+      createdByName: approver?.full_name || user.email || "Employee Services",
+    });
+  }
+  if (employee && outcomeSetting.enabled && outcomeSetting.audiences.includes("requester")) {
     await createDocumentNotifications([employee], {
       name: action === "approve" ? "Document request approved" : action === "upload" ? "Document ready" : "Document request denied",
       content: action === "approve"

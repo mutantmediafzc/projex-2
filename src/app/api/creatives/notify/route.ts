@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { notifyUsers } from "@/lib/notify";
-import { CREATIVE_REQUEST_NOTIFY_EMAILS, formatCreativeDate } from "@/lib/creatives";
+import { formatCreativeDate } from "@/lib/creatives";
+import { getNotificationSetting, onlyActive } from "@/lib/notificationSettingsServer";
 
 type Kind = "social" | "ad" | "branding";
 const KIND_LABEL: Record<Kind, string> = { social: "Social Media", ad: "Performance Marketing", branding: "Branding" };
@@ -54,14 +55,14 @@ export async function POST(request: NextRequest) {
   }
   if (!link && companyId) link = `/creatives/${companyId}`;
 
-  const [recipientsRes, meRes] = await Promise.all([
-    supabaseAdmin.from("users").select("id").in("email", CREATIVE_REQUEST_NOTIFY_EMAILS).or("is_active.is.null,is_active.eq.true"),
-    supabaseAdmin.from("users").select("full_name").eq("id", user.id).maybeSingle(),
-  ]);
+  // Who: Settings > Notification settings > New creative request (Raven by default).
+  const setting = await getNotificationSetting("creative.request");
+  if (!setting.enabled) return NextResponse.json({ sent: 0 });
+  const [recipients, meRes] = await Promise.all([onlyActive(setting.user_ids), supabaseAdmin.from("users").select("full_name").eq("id", user.id).maybeSingle()]);
   const by = (meRes.data?.full_name as string | null) ?? null;
 
   const sent = await notifyUsers(
-    (recipientsRes.data ?? []).map((row) => row.id as string),
+    recipients,
     {
       name: `New creative request: ${title}`,
       content: `${by ?? "Someone"} added a ${KIND_LABEL[kind]} request for ${companyName}.${due ? ` Due ${formatCreativeDate(due)}.` : ""}`,

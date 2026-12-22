@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { DOCUMENT_FULL_FIELDS, docReference, docTypeMeta } from "@/lib/documents";
 import { notifyUsers } from "@/lib/notify";
+import { getNotificationSetting } from "@/lib/notificationSettingsServer";
 
 async function findDocument(token: string) {
   if (!/^[a-f0-9]{20,64}$/.test(token)) return null;
@@ -51,7 +52,16 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   const company = (Array.isArray(doc.company) ? doc.company[0] : doc.company) as { name?: string } | null;
   const reference = docReference({ doc_type: doc.doc_type as "sow", doc_no: doc.doc_no as number, created_at: doc.created_at as string, ref_year: doc.ref_year as number | null, ref_no: doc.ref_no as number | null });
-  await notifyUsers([doc.requested_by_id as string | null, doc.mutant_signatory_id as string | null], {
+  // Who: Settings > Notification settings > Client signed a document (creator and signatory by default).
+  const setting = await getNotificationSetting("document.signed");
+  const recipients = setting.enabled
+    ? [
+        ...(setting.audiences.includes("creator") ? [doc.requested_by_id as string | null] : []),
+        ...(setting.audiences.includes("signatory") ? [doc.mutant_signatory_id as string | null] : []),
+        ...setting.user_ids,
+      ]
+    : [];
+  await notifyUsers(recipients, {
     name: `${docTypeMeta(doc.doc_type as string).title} signed`,
     content: `${doc.client_signatory_name} (${company?.name ?? "the client"}) signed ${reference}, ${docTypeMeta(doc.doc_type as string).title}.`,
     source: "document",

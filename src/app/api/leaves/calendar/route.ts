@@ -64,7 +64,7 @@ export async function GET(request: NextRequest) {
 
   let usersQuery = supabaseAdmin
     .from("users")
-    .select("id, full_name, email")
+    .select("id, full_name, email, annual_leave_used, sick_leave_used, lieu_leave_used")
     .eq("is_active", true);
 
   if (scopedUserIds) {

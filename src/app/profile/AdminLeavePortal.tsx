@@ -18,7 +18,8 @@ interface LeaveRequest {
   user?: { id: string; full_name: string; email: string; avatar_url: string | null };
 }
 
-export default function AdminLeavePortal() {
+/** canDelete: Admins and Super Admins only; line managers approve or reject. */
+export default function AdminLeavePortal({ canDelete = true }: { canDelete?: boolean } = {}) {
   const [userId, setUserId] = useState<string | null>(null);
   const [leaves, setLeaves] = useState<LeaveRequest[]>([]);
   const [loading, setLoading] = useState(true);
@@ -211,6 +212,7 @@ export default function AdminLeavePortal() {
                       </button>
                       </>
                     )}
+                    {canDelete && (
                     <button
                       type="button"
                       onClick={() => { setDeletingLeave(leave); setError(null); }}
@@ -220,6 +222,7 @@ export default function AdminLeavePortal() {
                       <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v5M14 11v5" /></svg>
                       Delete
                     </button>
+                    )}
                   </div>
                 </div>
               </div>

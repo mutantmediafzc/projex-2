@@ -34,6 +34,8 @@ export default function EditUserModal({ user, onClose }: Props) {
   const [mounted, setMounted] = useState(false);
   const [role, setRole] = useState(user.role || "staff");
   const [isActive, setIsActive] = useState(user.is_active !== false);
+  const [lineManagerId, setLineManagerId] = useState("");
+  const [managerOptions, setManagerOptions] = useState<{ id: string; full_name: string | null }[]>([]);
 
   // Password reset state
   const [resettingPassword, setResettingPassword] = useState(false);
@@ -64,8 +66,13 @@ export default function EditUserModal({ user, onClose }: Props) {
         }
         
         // Job title: users.job_title, the one job title used across Cream.
-        const { data: row } = await supabaseClient.from("users").select("job_title").eq("id", user.id).maybeSingle();
+        const { data: row } = await supabaseClient.from("users").select("job_title, line_manager_id").eq("id", user.id).maybeSingle();
         setDesignation((row?.job_title as string | null) ?? "");
+        setLineManagerId((row?.line_manager_id as string | null) ?? "");
+
+        // Line manager options: active team members, A to Z, not this person.
+        const { data: people } = await supabaseClient.from("users").select("id, full_name").eq("is_active", true).order("full_name");
+        setManagerOptions(((people ?? []) as { id: string; full_name: string | null }[]).filter((person) => person.id !== user.id && person.full_name));
 
         // Load current user's role
         const { data: { user: currentUser } } = await supabaseClient.auth.getUser();
@@ -253,6 +260,7 @@ export default function EditUserModal({ user, onClose }: Props) {
           jobTitle: designation.trim(),
           role,
           is_active: isActive,
+          lineManagerId: lineManagerId || null,
         }),
       });
 
@@ -378,6 +386,16 @@ export default function EditUserModal({ user, onClose }: Props) {
                 <option value="admin">Admin</option>
                 <option value="super_admin">Super Admin</option>
               </select>
+            </label>
+            <label className="block">
+              <span className={label}>Line manager</span>
+              <select value={lineManagerId} onChange={(e) => setLineManagerId(e.target.value)} className={field}>
+                <option value="">No line manager</option>
+                {managerOptions.map((person) => (
+                  <option key={person.id} value={person.id}>{person.full_name}</option>
+                ))}
+              </select>
+              <span className="mt-1.5 block text-xs text-slate-500">Approves their leave first. With no line manager, Admins approve.</span>
             </label>
 
             {/* Account */}

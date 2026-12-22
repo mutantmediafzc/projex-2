@@ -18,6 +18,7 @@ type UserRow = {
   work_status: WorkStatus | null;
   is_active?: boolean;
   avatar_url?: string | null;
+  lineManagerName?: string | null;
 };
 
 async function getUsers(): Promise<UserRow[]> {
@@ -35,10 +36,11 @@ async function getUsers(): Promise<UserRow[]> {
   const userIds = data.users.map(u => u.id);
   const { data: statusData } = await supabaseAdmin
     .from("users")
-    .select("id, work_status, is_active, avatar_url, job_title")
+    .select("id, work_status, is_active, avatar_url, job_title, line_manager_id, full_name")
     .in("id", userIds);
 
-  const statusMap = new Map<string, { work_status: WorkStatus; is_active: boolean; avatar_url: string | null; job_title: string | null }>();
+  const statusMap = new Map<string, { work_status: WorkStatus; is_active: boolean; avatar_url: string | null; job_title: string | null; line_manager_id: string | null }>();
+  const nameById = new Map<string, string>((statusData ?? []).map((row: any) => [row.id as string, (row.full_name as string) ?? ""]));
   if (statusData) {
     statusData.forEach((row: any) => {
       statusMap.set(row.id, {
@@ -46,6 +48,7 @@ async function getUsers(): Promise<UserRow[]> {
         is_active: row.is_active !== false,
         avatar_url: row.avatar_url || null,
         job_title: row.job_title || null,
+        line_manager_id: row.line_manager_id || null,
       });
     });
   }
@@ -66,6 +69,7 @@ async function getUsers(): Promise<UserRow[]> {
       work_status: dbData?.work_status || "available",
       is_active: dbData?.is_active !== false,
       avatar_url: dbData?.avatar_url || null,
+      lineManagerName: dbData?.line_manager_id ? nameById.get(dbData.line_manager_id) || null : null,
     };
   });
 }

@@ -53,7 +53,11 @@ export async function PATCH(
   try {
     const { id } = await context.params;
     const body = await request.json();
-    const { firstName, lastName, role, designation, jobTitle, is_active, avatar_url } = body;
+    const { firstName, lastName, role, designation, jobTitle, is_active, avatar_url, lineManagerId } = body;
+
+    if (lineManagerId !== undefined && lineManagerId !== null && (typeof lineManagerId !== "string" || lineManagerId === id)) {
+      return NextResponse.json({ error: "Someone cannot be their own line manager." }, { status: 400 });
+    }
 
     // Update auth user metadata
     const updateData: Record<string, unknown> = {};
@@ -80,6 +84,8 @@ export async function PATCH(
     if (jobTitle !== undefined) dbUpdate.job_title = jobTitle || null;
     if (is_active !== undefined) dbUpdate.is_active = is_active;
     if (avatar_url !== undefined) dbUpdate.avatar_url = avatar_url;
+    // Line manager: approves this person's leave first.
+    if (lineManagerId !== undefined) dbUpdate.line_manager_id = lineManagerId || null;
     if (firstName !== undefined || lastName !== undefined) {
       const fullName = [firstName, lastName].filter(Boolean).join(" ");
       dbUpdate.full_name = fullName || null;

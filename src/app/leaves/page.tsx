@@ -176,6 +176,24 @@ function LeavesPageContent() {
   const [filing, setFiling] = useState(requestedTab === "file");
   const { hasHrAccess, role, userId } = useUserRole();
   const canManageLeaves = hasHrAccess;
+  // Line managers approve their direct reports' leave, so they get the Approvals tab too.
+  const [isLineManager, setIsLineManager] = useState(false);
+  useEffect(() => {
+    if (!userId || hasHrAccess) return;
+    let cancelled = false;
+    supabaseClient
+      .from("users")
+      .select("id", { count: "exact", head: true })
+      .eq("line_manager_id", userId)
+      .eq("is_active", true)
+      .then(({ count }) => {
+        if (!cancelled) setIsLineManager((count ?? 0) > 0);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [userId, hasHrAccess]);
+  const canApproveLeaves = canManageLeaves || isLineManager;
   const canViewCalendar = role === "admin" || hasHrAccess || hasLeaveCalendarAccess(userId);
   const canManageHolidays = role === "admin";
   const visibleTab = (activeTab === "calendar" && !canViewCalendar) || (activeTab === "holidays" && !canManageHolidays) ? "overview" : activeTab;
@@ -185,7 +203,7 @@ function LeavesPageContent() {
     { key: "workforce", label: "Workforce", show: true },
     { key: "calendar", label: "Calendar", show: canViewCalendar },
     { key: "holidays", label: "Public holidays", show: canManageHolidays },
-    { key: "approvals", label: "Approvals", show: canManageLeaves },
+    { key: "approvals", label: "Approvals", show: canApproveLeaves },
     { key: "employees", label: "Employee leaves", show: canManageLeaves },
     { key: "settings", label: "Settings", show: canManageLeaves },
   ];
@@ -239,8 +257,8 @@ function LeavesPageContent() {
         <WorkforceOverview />
       ) : visibleTab === "employees" && canManageLeaves ? (
         <EmployeeLeaveTable />
-      ) : visibleTab === "approvals" && canManageLeaves ? (
-        <AdminLeavePortal />
+      ) : visibleTab === "approvals" && canApproveLeaves ? (
+        <AdminLeavePortal canDelete={canManageLeaves} />
       ) : visibleTab === "settings" && canManageLeaves ? (
         <LeaveSettings />
       ) : (

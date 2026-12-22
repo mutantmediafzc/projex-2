@@ -40,6 +40,27 @@ async function isHR(userId: string) {
   return isLeaveAdmin(supabaseAdmin, data.user);
 }
 
+/** Active team members whose line manager is this person. */
+async function directReportIds(managerId: string) {
+  const { data } = await supabaseAdmin.from("users").select("id").eq("line_manager_id", managerId).eq("is_active", true);
+  return (data ?? []).map((row) => row.id as string);
+}
+
+/** Who approves this person's leave: their line manager, or the Admins and Super Admins when they have none. */
+async function leaveApproversFor(userId: string) {
+  const { data: person } = await supabaseAdmin.from("users").select("line_manager_id").eq("id", userId).maybeSingle();
+  if (person?.line_manager_id) {
+    const { data: manager } = await supabaseAdmin
+      .from("users")
+      .select("id, full_name")
+      .eq("id", person.line_manager_id)
+      .eq("is_active", true)
+      .maybeSingle();
+    if (manager) return { data: [manager], error: null };
+  }
+  return supabaseAdmin.from("users").select("id, full_name").in("role", ["admin", "super_admin"]).eq("is_active", true);
+}
+
 async function createLeaveNotifications(
   recipients: Array<{ id: string; full_name?: string | null }>,
   notification: { name: string; content: string; createdById?: string; createdByName?: string | null },
@@ -74,10 +95,18 @@ export async function GET(request: NextRequest) {
     const status = searchParams.get("status");
     const all = searchParams.get("all") === "true";
 
+    // Admins and Super Admins see every request; a line manager sees their direct reports' requests.
+    let reportIds: string[] | null = null;
     if (all) {
       const currentUser = await verifySession(request);
-      if (!currentUser || !(await isHR(currentUser.id))) {
-        return NextResponse.json({ error: "HR access required." }, { status: 403 });
+      if (!currentUser) {
+        return NextResponse.json({ error: "You must be signed in." }, { status: 401 });
+      }
+      if (!(await isHR(currentUser.id))) {
+        reportIds = await directReportIds(currentUser.id);
+        if (reportIds.length === 0) {
+          return NextResponse.json({ error: "Leave approval access required." }, { status: 403 });
+        }
       }
     }
 
@@ -89,6 +118,9 @@ export async function GET(request: NextRequest) {
 
     if (!all && userId) {
       query = query.eq("user_id", userId);
+    }
+    if (all && reportIds) {
+      query = query.in("user_id", reportIds);
     }
 
     if (status) {
@@ -247,12 +279,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    // Who: Settings > Notification settings > New leave request (leave approvers by default).
+    // Who: Settings > Notification settings > New leave request (the line manager by default, or Admins when there is none).
     const setting = await getNotificationSetting("leave.request");
     const [{ data: applicant }, { data: approvers, error: approversError }] = await Promise.all([
       supabaseAdmin.from("users").select("id, full_name").eq("id", userId).single(),
       setting.audiences.includes("leave_approvers")
-        ? supabaseAdmin.from("users").select("id, full_name").in("role", ["admin", "super_admin"]).eq("is_active", true)
+        ? leaveApproversFor(userId)
         : Promise.resolve({ data: [] as { id: string; full_name: string | null }[], error: null }),
     ]);
     const extra = await onlyActive(setting.user_ids);
@@ -276,7 +308,7 @@ export async function POST(request: NextRequest) {
   }
 }
 
-// PATCH - Update leave status (approve/reject) - ADMIN ONLY
+// PATCH - Update leave status (approve/reject) - line manager, Admin or Super Admin
 export async function PATCH(request: NextRequest) {
   try {
     const body = await request.json();
@@ -286,16 +318,6 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json(
         { error: "Missing required fields" },
         { status: 400 }
-      );
-    }
-
-    // Security: the reviewer must be the signed-in admin/HR user.
-    const currentUser = await verifySession(request);
-    const canReview = currentUser && currentUser.id === reviewedBy && await isHR(currentUser.id);
-    if (!canReview) {
-      return NextResponse.json(
-        { error: "Unauthorized. Only admin/hr can approve or reject leave requests." },
-        { status: 403 }
       );
     }
 
@@ -322,6 +344,20 @@ export async function PATCH(request: NextRequest) {
 
     if (leaveError || !leaveData) {
       return NextResponse.json({ error: "Leave request not found" }, { status: 404 });
+    }
+
+    // Security: the reviewer must be the signed-in person, and either the requester's line manager or an Admin / Super Admin.
+    const currentUser = await verifySession(request);
+    let canReview = !!currentUser && currentUser.id === reviewedBy;
+    if (canReview && currentUser) {
+      const { data: requester } = await supabaseAdmin.from("users").select("line_manager_id").eq("id", leaveData.user_id).maybeSingle();
+      canReview = requester?.line_manager_id === currentUser.id || await isHR(currentUser.id);
+    }
+    if (!canReview) {
+      return NextResponse.json(
+        { error: "Only the line manager, an Admin or a Super Admin can approve or reject this leave request." },
+        { status: 403 }
+      );
     }
 
     if (leaveData.status !== "pending") {

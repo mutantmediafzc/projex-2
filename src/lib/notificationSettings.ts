@@ -134,7 +134,7 @@ export const NOTIFICATION_DEFINITIONS: NotificationDefinition[] = [
     group: "Holiday Tracker",
     label: "New leave request",
     description: "Someone filed a leave.",
-    audienceOptions: [{ key: "leave_approvers", label: "Leave approvers", help: "Admins and Super Admins" }],
+    audienceOptions: [{ key: "leave_approvers", label: "Line manager", help: "Admins and Super Admins when there is no line manager" }],
     people: true,
     defaults: { enabled: true, roles: [], audiences: ["leave_approvers"] },
   },
@@ -146,6 +146,7 @@ export const NOTIFICATION_DEFINITIONS: NotificationDefinition[] = [
     audienceOptions: [{ key: "requester", label: "The person who asked" }],
     people: true,
     defaults: { enabled: true, roles: [], audiences: ["requester"] },
+    defaultPeopleNames: ["Jihan Nurul"],
   },
   {
     key: "document_request.new",
@@ -164,6 +165,7 @@ export const NOTIFICATION_DEFINITIONS: NotificationDefinition[] = [
     audienceOptions: [{ key: "requester", label: "The person who asked" }],
     people: true,
     defaults: { enabled: true, roles: [], audiences: ["requester"] },
+    defaultPeopleNames: ["Jihan Nurul"],
   },
   {
     key: "document.signed",

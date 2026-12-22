@@ -19,6 +19,7 @@ type UserRow = {
   work_status: WorkStatus | null;
   is_active?: boolean;
   avatar_url?: string | null;
+  lineManagerName?: string | null;
 };
 
 const ROLE_COLORS: Record<string, string> = {
@@ -215,6 +216,9 @@ export default function UsersPageClient({ users }: Props) {
                       </div>
                       <p className="text-[11px] text-slate-500 truncate">
                         {user.email || "No email"} {user.designation ? `• ${user.designation}` : ""}
+                      </p>
+                      <p className={`text-[11px] truncate ${user.lineManagerName ? "text-slate-500" : "text-amber-600"}`}>
+                        {user.lineManagerName ? `Line manager: ${user.lineManagerName}` : "No line manager"}
                       </p>
                     </div>
                     

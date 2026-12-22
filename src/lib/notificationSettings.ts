@@ -1,0 +1,193 @@
+/* Notification settings: which notifications are on and who gets them (Settings > Notification settings, Super Admins only).
+   Stored in public.notification_settings, one row per notification key. A missing row means "use the default below". */
+
+export type RecipientOption = { key: string; label: string; help?: string };
+
+export type NotificationSetting = {
+  enabled: boolean;
+  /** Team roles on the client's calendar (social_projects *_ids columns). */
+  roles: string[];
+  /** Built-in recipients, e.g. the person who asked, the leave approvers. */
+  audiences: string[];
+  /** Specific staff, by users.id. */
+  user_ids: string[];
+};
+
+export type NotificationDefinition = {
+  key: string;
+  group: string;
+  label: string;
+  description: string;
+  roleOptions?: RecipientOption[];
+  audienceOptions?: RecipientOption[];
+  /** Specific people can be added. */
+  people: boolean;
+  defaults: Omit<NotificationSetting, "user_ids">;
+  /** Default specific people, matched by full name when there is no saved setting yet. */
+  defaultPeopleNames?: string[];
+  note?: string;
+};
+
+const SOCIAL_ROLES: RecipientOption[] = [
+  { key: "account_manager_ids", label: "Account Management" },
+  { key: "content_approver_ids", label: "Content Approval" },
+  { key: "creative_team_lead_ids", label: "Creative Team Lead" },
+  { key: "creative_ids", label: "Creative" },
+  { key: "content_creator_ids", label: "Content Creation" },
+  { key: "videographer_ids", label: "Photography/Videography" },
+  { key: "social_media_specialist_ids", label: "Social Media", help: "Except Long-form videos and Ad Creatives" },
+  { key: "performance_marketer_ids", label: "Performance Marketing", help: "Long-form videos and Ad Creatives only" },
+];
+
+const SOCIAL_NOTE = "Roles come from each client's team in Team Management. The person who moved the post is never notified.";
+
+export const NOTIFICATION_DEFINITIONS: NotificationDefinition[] = [
+  {
+    key: "social.production",
+    group: "Social media posts",
+    label: "Post moved to Production",
+    description: "Only for Reels and Long-form videos (they need a shoot).",
+    roleOptions: SOCIAL_ROLES,
+    people: true,
+    defaults: { enabled: true, roles: ["content_creator_ids", "videographer_ids"], audiences: [] },
+    note: SOCIAL_NOTE,
+  },
+  {
+    key: "social.creatives_approval",
+    group: "Social media posts",
+    label: "Post moved to Creative Development",
+    description: "The post needs its creative made.",
+    roleOptions: SOCIAL_ROLES,
+    people: true,
+    defaults: { enabled: true, roles: ["creative_ids"], audiences: [] },
+  },
+  {
+    key: "social.creative_approval",
+    group: "Social media posts",
+    label: "Post moved to Creative Approval",
+    description: "The creative is ready to be checked.",
+    roleOptions: SOCIAL_ROLES,
+    people: true,
+    defaults: { enabled: true, roles: ["creative_team_lead_ids", "content_approver_ids"], audiences: [] },
+  },
+  {
+    key: "social.captions",
+    group: "Social media posts",
+    label: "Post moved to Copywriting",
+    description: "The caption needs writing.",
+    roleOptions: SOCIAL_ROLES,
+    people: true,
+    defaults: { enabled: true, roles: ["social_media_specialist_ids", "performance_marketer_ids"], audiences: [] },
+  },
+  {
+    key: "social.final_approval",
+    group: "Social media posts",
+    label: "Post moved to Final Approval",
+    description: "The post is ready for the final sign-off.",
+    roleOptions: SOCIAL_ROLES,
+    people: true,
+    defaults: { enabled: true, roles: [], audiences: [] },
+    defaultPeopleNames: ["Jeano Pangan"],
+  },
+  {
+    key: "social.for_publishing",
+    group: "Social media posts",
+    label: "Post moved to Scheduled",
+    description: "The post is approved and waiting to go out.",
+    roleOptions: SOCIAL_ROLES,
+    people: true,
+    defaults: { enabled: true, roles: ["social_media_specialist_ids", "performance_marketer_ids"], audiences: [] },
+  },
+  {
+    key: "social.published",
+    group: "Social media posts",
+    label: "Post made Live",
+    description: "The post has been published.",
+    roleOptions: SOCIAL_ROLES,
+    people: true,
+    defaults: { enabled: true, roles: [], audiences: [] },
+    defaultPeopleNames: ["Jeano Pangan", "Carlo Nickson"],
+  },
+  {
+    key: "client.feedback",
+    group: "Client replies",
+    label: "Client replied on a shared calendar",
+    description: "Approve, changes or a comment on a Social Media, SEO & GEO or Email & WhatsApp share link.",
+    audienceOptions: [
+      { key: "channel_owner", label: "Channel owner", help: "Social Media, Technical SEO & GEO, or Email & WhatsApp on that client's team" },
+      { key: "content_approvers", label: "Content Approval on that client's team" },
+    ],
+    people: true,
+    defaults: { enabled: true, roles: [], audiences: ["channel_owner", "content_approvers"] },
+  },
+  {
+    key: "creative.request",
+    group: "Creatives",
+    label: "New creative request",
+    description: "Someone used + Add request on Creatives.",
+    people: true,
+    defaults: { enabled: true, roles: [], audiences: [] },
+    defaultPeopleNames: ["Raven Peralta"],
+  },
+  {
+    key: "leave.request",
+    group: "Holiday Tracker",
+    label: "New leave request",
+    description: "Someone filed a leave.",
+    audienceOptions: [{ key: "leave_approvers", label: "Leave approvers", help: "Staff with HR access or the HR role" }],
+    people: true,
+    defaults: { enabled: true, roles: [], audiences: ["leave_approvers"] },
+  },
+  {
+    key: "leave.decision",
+    group: "Holiday Tracker",
+    label: "Leave approved or rejected",
+    description: "The decision on a leave request.",
+    audienceOptions: [{ key: "requester", label: "The person who asked" }],
+    people: true,
+    defaults: { enabled: true, roles: [], audiences: ["requester"] },
+  },
+  {
+    key: "document_request.new",
+    group: "Document requests",
+    label: "New document request",
+    description: "Someone asked for a document (salary certificate, NOC and so on).",
+    people: true,
+    defaults: { enabled: true, roles: [], audiences: [] },
+    defaultPeopleNames: ["Shenna Esguerra", "Ralf Jovenal"],
+  },
+  {
+    key: "document_request.outcome",
+    group: "Document requests",
+    label: "Document request approved, ready or denied",
+    description: "The outcome of a document request.",
+    audienceOptions: [{ key: "requester", label: "The person who asked" }],
+    people: true,
+    defaults: { enabled: true, roles: [], audiences: ["requester"] },
+  },
+  {
+    key: "document.signed",
+    group: "Documents",
+    label: "Client signed a document",
+    description: "A client signed a SOW, MOA, Completion Agreement or Project Documentation.",
+    audienceOptions: [
+      { key: "creator", label: "Whoever created the document" },
+      { key: "signatory", label: "The Mutant Media signatory" },
+    ],
+    people: true,
+    defaults: { enabled: true, roles: [], audiences: ["creator", "signatory"] },
+  },
+  {
+    key: "brand_briefing.submitted",
+    group: "Branding",
+    label: "Brand briefing form submitted",
+    description: "A client filled in the brand briefing form.",
+    audienceOptions: [{ key: "link_owner", label: "The teammate whose link the client used" }],
+    people: true,
+    defaults: { enabled: true, roles: [], audiences: ["link_owner"] },
+  },
+];
+
+export function notificationDefinition(key: string) {
+  return NOTIFICATION_DEFINITIONS.find((definition) => definition.key === key);
+}

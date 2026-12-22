@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { canFilePastLeave, getLeaveToday } from "@/lib/leaveDateAccess";
+import { getNotificationSetting, onlyActive } from "@/lib/notificationSettingsServer";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
@@ -223,15 +224,22 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
+    // Who: Settings > Notification settings > New leave request (leave approvers by default).
+    const setting = await getNotificationSetting("leave.request");
     const [{ data: applicant }, { data: approvers, error: approversError }] = await Promise.all([
       supabaseAdmin.from("users").select("id, full_name").eq("id", userId).single(),
-      supabaseAdmin.from("users").select("id, full_name").or("hr_access.eq.true,role.eq.hr"),
+      setting.audiences.includes("leave_approvers")
+        ? supabaseAdmin.from("users").select("id, full_name").or("hr_access.eq.true,role.eq.hr")
+        : Promise.resolve({ data: [] as { id: string; full_name: string | null }[], error: null }),
     ]);
+    const extra = await onlyActive(setting.user_ids);
+    const { data: extraPeople } = extra.length ? await supabaseAdmin.from("users").select("id, full_name").in("id", extra) : { data: [] };
+    const recipients = [...(approvers ?? []), ...(extraPeople ?? [])].filter((person, index, list) => list.findIndex((other) => other.id === person.id) === index);
 
     if (approversError) {
       console.error("Failed to load leave approvers for notification:", approversError.message);
-    } else {
-      await createLeaveNotifications(approvers ?? [], {
+    } else if (setting.enabled) {
+      await createLeaveNotifications(recipients, {
         name: `New ${leaveType} leave request`,
         content: `${applicant?.full_name ?? "An employee"} requested ${daysCount} day${daysCount === 1 ? "" : "s"} of ${leaveType} leave (${startDate} to ${endDate}).`,
         createdById: userId,
@@ -323,15 +331,30 @@ export async function PATCH(request: NextRequest) {
       supabaseAdmin.from("users").select("id, full_name").eq("id", reviewedBy).single(),
     ]);
 
-    await createLeaveNotifications(
-      [{ id: leaveData.user_id, full_name: applicant?.full_name }],
-      {
-        name: `Leave request ${status}`,
-        content: `Your ${leaveData.leave_type} leave request for ${leaveData.start_date} to ${leaveData.end_date} was ${status}.${status === "rejected" && reviewNotes ? ` Reason: ${String(reviewNotes).trim()}` : ""}`,
-        createdById: reviewedBy,
-        createdByName: reviewer?.full_name,
-      },
-    );
+    // Who: Settings > Notification settings > Leave approved or rejected (the person who asked by default).
+    const decisionSetting = await getNotificationSetting("leave.decision");
+    const decisionExtra = await onlyActive(decisionSetting.user_ids);
+    const { data: decisionPeople } = decisionExtra.length ? await supabaseAdmin.from("users").select("id, full_name").in("id", decisionExtra) : { data: [] };
+    if (decisionSetting.enabled) {
+      const decisionDetails = `${leaveData.leave_type} leave request for ${leaveData.start_date} to ${leaveData.end_date} was ${status}.${status === "rejected" && reviewNotes ? ` Reason: ${String(reviewNotes).trim()}` : ""}`;
+      if (decisionSetting.audiences.includes("requester")) {
+        await createLeaveNotifications([{ id: leaveData.user_id, full_name: applicant?.full_name }], {
+          name: `Leave request ${status}`,
+          content: `Your ${decisionDetails}`,
+          createdById: reviewedBy,
+          createdByName: reviewer?.full_name,
+        });
+      }
+      const others = (decisionPeople ?? []).filter((person) => person.id !== leaveData.user_id);
+      if (others.length) {
+        await createLeaveNotifications(others, {
+          name: `Leave request ${status}`,
+          content: `${applicant?.full_name ?? "An employee"}'s ${decisionDetails}`,
+          createdById: reviewedBy,
+          createdByName: reviewer?.full_name,
+        });
+      }
+    }
 
     return NextResponse.json({ leave: data });
   } catch {

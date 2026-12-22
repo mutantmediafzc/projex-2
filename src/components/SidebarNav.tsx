@@ -31,7 +31,7 @@ function writeCollapsedGroups(ids: string[]) {
 
 /** Groups and links the signed-in user is allowed to see. */
 export function useVisibleNavGroups() {
-  const { role, hasExpenseAccess, loading } = useUserRole();
+  const { role, hasExpenseAccess, isSuperAdmin, loading } = useUserRole();
   const isAdmin = role === "admin";
   const [isQaAdmin, setIsQaAdmin] = useState(false);
 
@@ -49,6 +49,7 @@ export function useVisibleNavGroups() {
     ...group,
     items: group.items.filter((item) => {
       if (item.adminOnly && !isAdmin) return false;
+      if (item.superAdminOnly && !isSuperAdmin) return false;
       if (item.qaAdminOnly && !isQaAdmin) return false;
       if (item.expenseAccessOnly && !hasExpenseAccess) return false;
       return true;

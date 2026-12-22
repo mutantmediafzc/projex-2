@@ -284,7 +284,6 @@ export default function AdminLeavePortal({ canDelete = true }: { canDelete?: boo
           </div>
         </div>
       )}
-      </div>
     </div>
   );
 }

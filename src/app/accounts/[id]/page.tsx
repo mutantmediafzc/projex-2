@@ -187,7 +187,7 @@ export default function ClientProfilePage() {
     return (
       <div className="flex min-h-[60vh] items-center justify-center">
         <div className="flex flex-col items-center gap-3">
-          <div className="h-10 w-10 animate-spin rounded-full border-4 border-teal-200 border-t-teal-500" />
+          <div className="h-10 w-10 animate-spin rounded-full border-4 border-brand-olive-tint border-t-brand-olive" />
           <p className="text-[13px] text-slate-500">Loading client...</p>
         </div>
       </div>
@@ -198,7 +198,7 @@ export default function ClientProfilePage() {
     return (
       <div className="flex min-h-[60vh] flex-col items-center justify-center">
         <p className="text-slate-500">Client not found</p>
-        <Link href="/accounts" className="mt-4 text-teal-600 hover:underline">← Back to Directory</Link>
+        <Link href="/accounts" className="mt-4 text-brand-olive hover:underline">← Back to Directory</Link>
       </div>
     );
   }
@@ -206,57 +206,37 @@ export default function ClientProfilePage() {
   const totalFees = client.retainer_fee + client.service_based_fee + client.adhoc_fee;
 
   return (
-    <div className="space-y-6">
-      {/* Back button */}
-      <Link href="/accounts" className="inline-flex items-center gap-2 text-[13px] text-slate-500 hover:text-teal-600">
-        <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-          <path d="m15 18-6-6 6-6" />
-        </svg>
-        Back to Client Directory
+    <div className="space-y-4">
+      {/* Back */}
+      <Link href="/accounts" className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-brand-olive">
+        <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m15 18-6-6 6-6" /></svg>
+        Accounts
       </Link>
 
-      {/* Header Section */}
-      <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <div className="absolute -right-20 -top-20 h-60 w-60 rounded-full bg-gradient-to-br from-teal-100/50 to-emerald-100/30 blur-3xl" />
-        
-        <div className="relative flex flex-wrap items-start justify-between gap-6">
-          <div className="flex items-center gap-4">
-            <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-500 to-emerald-500 text-2xl font-bold text-white shadow-lg shadow-teal-500/30">
-              {client.client_name.charAt(0).toUpperCase()}
-            </div>
-            <div>
-              <h1 className="text-2xl font-bold text-slate-900">{client.client_name}</h1>
-              <div className="mt-1 flex items-center gap-2">
-                {client.industry && (
-                  <span className="rounded-full bg-gradient-to-r from-pink-500 to-rose-500 px-3 py-0.5 text-[11px] font-semibold text-white">
-                    {client.industry}
-                  </span>
-                )}
-                {client.client_type && (
-                  <span className="rounded-full border border-amber-200 bg-amber-50 px-3 py-0.5 text-[11px] font-semibold text-amber-700">
-                    {client.client_type.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())}
-                  </span>
-                )}
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <button 
-              onClick={() => setShowEditModal(true)}
-              className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-[13px] font-medium text-slate-700 shadow-sm hover:bg-slate-50"
-            >
-              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
-              </svg>
-              Edit
-            </button>
+      {/* Header */}
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-brand-olive-tint text-lg font-semibold text-brand-olive">
+            {client.client_name.charAt(0).toUpperCase()}
+          </span>
+          <div>
+            <h1 className="text-2xl font-semibold text-slate-900">{client.client_name}</h1>
+            <p className="mt-0.5 text-sm text-slate-500">
+              {[client.industry, client.client_category === "project_based" ? "Project based" : "Retainer"].filter(Boolean).join(" • ")}
+            </p>
           </div>
         </div>
+        <button
+          type="button"
+          onClick={() => setShowEditModal(true)}
+          className="rounded-full border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+        >
+          Edit
+        </button>
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-1 rounded-xl border border-slate-200 bg-white p-1">
+      <div className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-slate-200 scrollbar-hide">
         {[
           { key: "overview", label: "Overview" },
           { key: "documents", label: "Documents" },
@@ -264,11 +244,10 @@ export default function ClientProfilePage() {
         ].map((tab) => (
           <button
             key={tab.key}
+            type="button"
             onClick={() => setActiveTab(tab.key as typeof activeTab)}
-            className={`flex-1 rounded-lg px-4 py-2.5 text-[13px] font-medium transition-all ${
-              activeTab === tab.key
-                ? "bg-teal-500 text-white shadow-sm"
-                : "text-slate-600 hover:bg-slate-50"
+            className={`-mb-px shrink-0 whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-medium transition-colors ${
+              activeTab === tab.key ? "border-brand-olive text-brand-olive" : "border-transparent text-slate-500 hover:text-slate-800"
             }`}
           >
             {tab.label}
@@ -440,9 +419,9 @@ function EditClientModal({ client, onClose, onSave }: { client: AccountClient; o
             <label className="block text-[12px] font-semibold text-slate-700 mb-1">Services Signed</label>
             <div className="flex flex-wrap gap-2 mb-2">
               {services.map((service) => (
-                <span key={service} className="inline-flex items-center gap-1 rounded-full bg-teal-50 px-3 py-1 text-[11px] font-medium text-teal-700 border border-teal-200">
+                <span key={service} className="inline-flex items-center gap-1 rounded-full bg-brand-olive-tint px-3 py-1 text-[11px] font-semibold text-brand-olive">
                   {service}
-                  <button type="button" onClick={() => removeService(service)} className="text-teal-500 hover:text-teal-700">
+                  <button type="button" onClick={() => removeService(service)} className="text-brand-olive hover:opacity-70">
                     <svg className="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M18 6 6 18M6 6l12 12" /></svg>
                   </button>
                 </span>
@@ -455,7 +434,7 @@ function EditClientModal({ client, onClose, onSave }: { client: AccountClient; o
                   <option key={service} value={service}>{service}</option>
                 ))}
               </select>
-              <button type="button" onClick={() => addService(serviceInput)} disabled={!serviceInput} className="px-3 py-2 bg-teal-500 text-white text-[12px] rounded-lg disabled:opacity-50">Add</button>
+              <button type="button" onClick={() => addService(serviceInput)} disabled={!serviceInput} className="rounded-full bg-brand-olive px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-50">Add</button>
             </div>
           </div>
 
@@ -469,7 +448,7 @@ function EditClientModal({ client, onClose, onSave }: { client: AccountClient; o
 
           <div className="flex justify-end gap-3 pt-2">
             <button type="button" onClick={onClose} className="px-4 py-2 text-[13px] text-slate-600 hover:bg-slate-100 rounded-lg">Cancel</button>
-            <button type="submit" disabled={saving} className="px-4 py-2 bg-teal-500 text-white text-[13px] font-medium rounded-lg disabled:opacity-50">
+            <button type="submit" disabled={saving} className="rounded-full bg-brand-brown px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50">
               {saving ? "Saving..." : "Save Changes"}
             </button>
           </div>
@@ -564,16 +543,16 @@ function OverviewTab({ client, associatedProjects, onRefresh }: { client: Accoun
   const associatedProjectIds = associatedProjects.map(p => p.id);
 
   return (
-    <div className="grid gap-6 lg:grid-cols-3">
+    <div className="grid gap-4 lg:grid-cols-3">
       {/* Left Column - Key Metadata */}
-      <div className="lg:col-span-2 space-y-6">
+      <div className="lg:col-span-2 space-y-4">
         {/* Associated Projects */}
-        <div className="rounded-xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-teal-50 p-5">
+        <div className="rounded-2xl border border-slate-200 bg-white p-5">
           <div className="flex items-center justify-between mb-4">
-            <h3 className="text-[14px] font-semibold text-emerald-700">Associated Projects</h3>
+            <h3 className="text-base font-semibold text-slate-900">Projects</h3>
             <button
               onClick={() => setShowProjectManager(!showProjectManager)}
-              className="text-[11px] font-medium text-emerald-600 hover:text-emerald-700 flex items-center gap-1"
+              className="flex items-center gap-1 text-xs font-semibold text-brand-olive hover:underline"
             >
               <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                 {showProjectManager ? <path d="M18 6 6 18M6 6l12 12" /> : <><path d="M12 5v14" /><path d="M5 12h14" /></>}
@@ -666,14 +645,11 @@ function OverviewTab({ client, associatedProjects, onRefresh }: { client: Accoun
 
         {/* Services */}
         <div className="rounded-xl border border-slate-200 bg-white p-5">
-          <h3 className="text-[14px] font-semibold text-slate-700 mb-4">Services from Mutant</h3>
+          <h3 className="text-base font-semibold text-slate-900 mb-3">Services</h3>
           <div className="flex flex-wrap gap-2">
             {client.services_signed.length > 0 ? (
               client.services_signed.map((service, i) => (
-                <span key={i} className="inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-3 py-1.5 text-[12px] font-medium text-sky-700 border border-sky-200">
-                  <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <polyline points="20 6 9 17 4 12" />
-                  </svg>
+                <span key={i} className="inline-flex items-center rounded-full bg-brand-olive-tint px-3 py-1 text-xs font-semibold text-brand-olive">
                   {service}
                 </span>
               ))
@@ -686,7 +662,7 @@ function OverviewTab({ client, associatedProjects, onRefresh }: { client: Accoun
         {/* Dates & Contract */}
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="rounded-xl border border-slate-200 bg-white p-5">
-            <h3 className="text-[14px] font-semibold text-slate-700 mb-4">Dates</h3>
+            <h3 className="text-base font-semibold text-slate-900 mb-3">Dates</h3>
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-[13px] text-slate-500">Client Since</span>
@@ -704,12 +680,12 @@ function OverviewTab({ client, associatedProjects, onRefresh }: { client: Accoun
           </div>
 
           <div className="rounded-xl border border-slate-200 bg-white p-5">
-            <h3 className="text-[14px] font-semibold text-slate-700 mb-4">Contract Details</h3>
+            <h3 className="text-base font-semibold text-slate-900 mb-3">Contract</h3>
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-[13px] text-slate-500">Contract Type</span>
                 {client.contract_type ? (
-                  <span className="rounded-full bg-gradient-to-r from-violet-500 to-purple-500 px-3 py-0.5 text-[11px] font-semibold text-white">
+                  <span className="rounded-full bg-brand-olive-tint px-2.5 py-0.5 text-[11px] font-semibold text-brand-olive">
                     {CONTRACT_LABELS[client.contract_type] || client.contract_type}
                   </span>
                 ) : (
@@ -719,7 +695,7 @@ function OverviewTab({ client, associatedProjects, onRefresh }: { client: Accoun
               <div className="flex items-center justify-between">
                 <span className="text-[13px] text-slate-500">Category</span>
                 <span className="text-[13px] font-medium text-slate-900">
-                  {client.client_category === "active_retainer" ? "Active Retainer" : "Project Based"}
+                  {client.client_category === "active_retainer" ? "Retainer" : "Project based"}
                 </span>
               </div>
             </div>
@@ -729,33 +705,31 @@ function OverviewTab({ client, associatedProjects, onRefresh }: { client: Accoun
         {/* Notes */}
         {client.notes && (
           <div className="rounded-xl border border-slate-200 bg-white p-5">
-            <h3 className="text-[14px] font-semibold text-slate-700 mb-3">Notes</h3>
+            <h3 className="text-base font-semibold text-slate-900 mb-2">Notes</h3>
             <p className="text-[13px] text-slate-600 whitespace-pre-wrap">{client.notes}</p>
           </div>
         )}
       </div>
 
-      {/* Right Column - Financial Overview */}
-      <div className="space-y-4">
-        <div className="rounded-xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-teal-50 p-5">
-          <h3 className="text-[14px] font-semibold text-emerald-700 mb-4">Financial Overview</h3>
-          <div className="space-y-4">
-            <div className="rounded-lg bg-white/80 p-3 border border-emerald-100">
-              <p className="text-[11px] font-medium text-emerald-600 uppercase tracking-wide">Retainer Fees</p>
-              <p className="mt-1 text-xl font-bold text-emerald-700">{formatCurrency(client.retainer_fee, client.currency)}</p>
-            </div>
-            <div className="rounded-lg bg-white/80 p-3 border border-emerald-100">
-              <p className="text-[11px] font-medium text-sky-600 uppercase tracking-wide">Service Based Fees</p>
-              <p className="mt-1 text-xl font-bold text-sky-700">{formatCurrency(client.service_based_fee, client.currency)}</p>
-            </div>
-            <div className="rounded-lg bg-white/80 p-3 border border-emerald-100">
-              <p className="text-[11px] font-medium text-amber-600 uppercase tracking-wide">Ad-Hoc Fees</p>
-              <p className="mt-1 text-xl font-bold text-amber-700">{formatCurrency(client.adhoc_fee, client.currency)}</p>
-            </div>
-            <div className="border-t border-emerald-200 pt-3">
-              <p className="text-[11px] font-medium text-slate-500 uppercase tracking-wide">Total Monthly</p>
-              <p className="mt-1 text-2xl font-bold text-slate-900">{formatCurrency(totalFees, client.currency)}</p>
-            </div>
+      {/* Right Column - Fees */}
+      <div>
+        <div className="rounded-2xl border border-slate-200 bg-white p-5">
+          <h3 className="text-base font-semibold text-slate-900">Monthly fees</h3>
+          <dl className="mt-3 space-y-2 text-sm">
+            {[
+              ["Retainer", client.retainer_fee],
+              ["Service based", client.service_based_fee],
+              ["Ad hoc", client.adhoc_fee],
+            ].map(([label, amount]) => (
+              <div key={label as string} className="flex items-center justify-between">
+                <dt className="text-slate-500">{label}</dt>
+                <dd className={Number(amount) > 0 ? "font-medium text-slate-900" : "text-slate-400"}>{Number(amount) > 0 ? formatCurrency(Number(amount), client.currency) : "—"}</dd>
+              </div>
+            ))}
+          </dl>
+          <div className="mt-3 flex items-center justify-between border-t border-slate-200 pt-3">
+            <span className="text-sm font-semibold text-slate-900">Total</span>
+            <span className="text-lg font-semibold text-brand-olive">{formatCurrency(totalFees, client.currency)}</span>
           </div>
         </div>
       </div>
@@ -772,7 +746,7 @@ function DocumentsTab({ clientId, documents, associatedProjects, onRefresh }: { 
   const docTypes = [
     { key: "moa", label: "MOA", icon: "📜", color: "from-violet-500 to-purple-500" },
     { key: "sow", label: "SOWs", icon: "📋", color: "from-sky-500 to-cyan-500" },
-    { key: "invoice", label: "Invoices", icon: "📄", color: "from-emerald-500 to-teal-500" },
+    { key: "invoice", label: "Invoices", icon: "📄", color: "from-emerald-500 to-emerald-500" },
     { key: "roadmap", label: "Roadmaps", icon: "🗺️", color: "from-amber-500 to-orange-500" },
   ];
 
@@ -857,7 +831,7 @@ function DocumentsTab({ clientId, documents, associatedProjects, onRefresh }: { 
         </div>
         <button
           onClick={() => setShowUpload(!showUpload)}
-          className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-teal-500 to-emerald-500 px-4 py-2 text-[13px] font-medium text-white shadow-lg shadow-teal-500/25"
+          className="inline-flex items-center gap-2 rounded-full bg-brand-brown px-4 py-2 text-sm font-semibold text-white hover:opacity-90"
         >
           <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
@@ -869,7 +843,7 @@ function DocumentsTab({ clientId, documents, associatedProjects, onRefresh }: { 
       </div>
 
       {showUpload && (
-        <form onSubmit={handleUpload} className="rounded-xl border border-teal-200 bg-teal-50/50 p-4 space-y-4">
+        <form onSubmit={handleUpload} className="space-y-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div>
               <label className="block text-[12px] font-semibold text-slate-700 mb-1.5">Project *</label>
@@ -907,7 +881,7 @@ function DocumentsTab({ clientId, documents, associatedProjects, onRefresh }: { 
           </div>
           <div className="flex justify-end gap-2">
             <button type="button" onClick={() => setShowUpload(false)} className="px-4 py-2 text-[13px] text-slate-600 hover:bg-slate-100 rounded-lg">Cancel</button>
-            <button type="submit" disabled={uploading || !selectedProjectId} className="px-4 py-2 text-[13px] bg-teal-500 text-white rounded-lg disabled:opacity-50">
+            <button type="submit" disabled={uploading || !selectedProjectId} className="rounded-full bg-brand-brown px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50">
               {uploading ? "Uploading..." : "Upload"}
             </button>
           </div>
@@ -921,7 +895,7 @@ function DocumentsTab({ clientId, documents, associatedProjects, onRefresh }: { 
             const projectDocs = documentsByProject[project.id] || [];
             return (
               <div key={project.id} className="rounded-xl border border-slate-200 bg-white overflow-hidden">
-                <div className="flex items-center gap-3 border-b border-slate-100 bg-gradient-to-r from-emerald-50 to-teal-50 px-4 py-3">
+                <div className="flex items-center gap-3 border-b border-slate-100 bg-slate-50 px-4 py-3">
                   <svg className="h-5 w-5 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                     <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
                   </svg>
@@ -1018,7 +992,7 @@ function DocumentsTab({ clientId, documents, associatedProjects, onRefresh }: { 
                   </td>
                   <td className="px-4 py-3 text-slate-600">{formatDate(doc.created_at)}</td>
                   <td className="px-4 py-3 text-right">
-                    <a href={doc.file_url} target="_blank" rel="noopener noreferrer" className="text-teal-600 hover:underline">Download</a>
+                    <a href={doc.file_url} target="_blank" rel="noopener noreferrer" className="text-brand-olive hover:underline">Download</a>
                   </td>
                 </tr>
               ))}
@@ -1261,7 +1235,7 @@ function SOATab({ client, company, adhocItems }: { client: AccountClient; compan
                 </div>
                 <div className="mt-3 flex items-center justify-between">
                   <button type="button" onClick={() => { setExportFrom(""); setExportTo(""); setExportRangeOpen(false); }} className="text-[12px] font-medium text-slate-500 hover:text-slate-700">Clear dates</button>
-                  <button type="button" disabled={invalidExportRange} onClick={() => setExportRangeOpen(false)} className="rounded-lg bg-teal-500 px-3 py-1.5 text-[12px] font-medium text-white hover:bg-teal-600 disabled:opacity-50">Done</button>
+                  <button type="button" disabled={invalidExportRange} onClick={() => setExportRangeOpen(false)} className="rounded-full bg-brand-olive px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-50">Done</button>
                 </div>
               </div>
             )}

@@ -112,9 +112,28 @@ const invoiceStatusOptions = [
   { value: "sent", label: "Sent" },
   { value: "paid", label: "Paid" },
   { value: "unpaid", label: "Unpaid" },
+  { value: "partially_paid", label: "Partially paid" },
   { value: "overdue", label: "Overdue" },
   { value: "accepted", label: "Accepted" },
   { value: "rejected", label: "Rejected" },
+  { value: "cancelled", label: "Cancelled" },
+];
+// Statuses each record type can have, so filters only offer ones that apply.
+const quoteStatusOptions = [
+  { value: "draft", label: "Draft" },
+  { value: "sent", label: "Sent" },
+  { value: "accepted", label: "Accepted" },
+  { value: "rejected", label: "Rejected" },
+  { value: "cancelled", label: "Cancelled" },
+];
+const invoiceOnlyStatusOptions = [
+  { value: "draft", label: "Draft" },
+  { value: "active", label: "Active" },
+  { value: "sent", label: "Sent" },
+  { value: "unpaid", label: "Unpaid" },
+  { value: "partially_paid", label: "Partially paid" },
+  { value: "paid", label: "Paid" },
+  { value: "overdue", label: "Overdue" },
   { value: "cancelled", label: "Cancelled" },
 ];
 const expenseStatusOptions = [
@@ -127,7 +146,8 @@ const RECORDS_PER_PAGE = 25;
 const PAYMENT_QUERY_BATCH_SIZE = 200;
 
 function formatMoney(amount: number, currency = "AED"): string {
-  return new Intl.NumberFormat("en-AE", { style: "currency", currency, minimumFractionDigits: 0 }).format(amount);
+  const hasFils = Math.round(amount * 100) % 100 !== 0;
+  return new Intl.NumberFormat("en-AE", { style: "currency", currency, minimumFractionDigits: hasFils ? 2 : 0, maximumFractionDigits: 2 }).format(amount);
 }
 
 function formatDate(iso: string | null | undefined): string {
@@ -139,7 +159,7 @@ function formatDate(iso: string | null | undefined): string {
 
 const statusColors: Record<string, string> = {
   draft: "bg-slate-100 text-slate-700",
-  active: "bg-violet-100 text-violet-700",
+  active: "bg-brand-olive-tint text-brand-olive",
   sent: "bg-blue-100 text-blue-700",
   paid: "bg-emerald-100 text-emerald-700",
   unpaid: "bg-amber-100 text-amber-700",
@@ -413,6 +433,15 @@ function ExpenseCreateModal({
 }
 
 // ── Searchable dropdown ──────────────────────────────────────────────────────
+function StatusBadge({ status }: { status: string }) {
+  const label = status.replace(/_/g, " ");
+  return (
+    <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${statusColors[status] || "bg-slate-100 text-slate-600"}`}>
+      {label.charAt(0).toUpperCase() + label.slice(1)}
+    </span>
+  );
+}
+
 function SearchableDropdown({
   value, onChange, options, placeholder, label,
 }: {
@@ -442,15 +471,15 @@ function SearchableDropdown({
       <button
         type="button"
         onClick={() => { setOpen(!open); setQuery(""); }}
-        className={`flex h-9 min-w-[155px] items-center gap-2 rounded-xl border px-3 text-[12px] font-medium shadow-sm transition-all ${
-          value !== "all" ? "border-indigo-300 bg-indigo-50 text-indigo-700" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+        className={`flex h-9 min-w-[155px] items-center gap-2 rounded-full border px-3 text-sm transition-colors ${
+          value !== "all" ? "border-brand-olive bg-brand-olive-tint text-brand-olive" : "border-slate-300 bg-white text-slate-800 hover:bg-slate-50"
         }`}
       >
         <span className="flex-1 truncate text-left">{selected ? selected.label : label}</span>
         <svg className={`h-3.5 w-3.5 shrink-0 transition-transform ${open ? "rotate-180" : ""}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="m6 9 6 6 6-6" /></svg>
       </button>
       {open && (
-        <div className="absolute left-0 top-full z-[9999] mt-1 w-64 rounded-xl border border-slate-200 bg-white shadow-2xl">
+        <div className="absolute left-0 top-full z-[9999] mt-1 w-64 rounded-xl border border-slate-200 bg-white shadow-lg">
           <div className="p-2 border-b border-slate-100">
             <div className="relative">
               <svg className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
@@ -460,7 +489,7 @@ function SearchableDropdown({
                 value={query}
                 onChange={e => setQuery(e.target.value)}
                 placeholder={`Search ${placeholder}...`}
-                className="h-8 w-full rounded-lg border border-slate-200 bg-slate-50 pl-8 pr-3 text-[12px] text-black placeholder:text-slate-400 focus:border-indigo-400 focus:outline-none"
+                className="h-8 w-full rounded-lg border border-slate-300 bg-white pl-8 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none"
               />
             </div>
           </div>
@@ -592,7 +621,7 @@ function ProjectPickerModal({
 export type FinancialsViewMode = "all" | "quote" | "invoice" | "expense";
 
 const VIEW_COPY: Record<FinancialsViewMode, { title: string; subtitle: string }> = {
-  all: { title: "Financial Reports", subtitle: "Overview of all projects, companies, quotes, invoices, and expenses" },
+  all: { title: "Reports", subtitle: "Quotes, invoices, payments and expenses in one place" },
   quote: { title: "Quotations", subtitle: "Create, send and track quotations" },
   invoice: { title: "Invoices", subtitle: "Create invoices, record payments and follow up on overdue amounts" },
   expense: { title: "Expenses", subtitle: "Log and track company expenses" },
@@ -861,14 +890,37 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
     return { totalQuoted, totalInvoiced, totalPaid, totalOverdue, totalExpenses, paymentCount };
   }, [filteredInvoices, filteredExpenses, paymentsMap]);
 
-  const projectSummary = useMemo(() => {
-    let totalValue = 0;
-    for (const proj of projects) { if (proj.value) totalValue += proj.value; }
-    return { totalValue, totalCount: projects.length };
-  }, [projects]);
+  const quoteStats = useMemo(() => {
+    const quotes = filteredInvoices.filter((inv) => inv.invoice_type === "quote" && inv.status !== "cancelled");
+    const accepted = quotes.filter((inv) => inv.status === "accepted");
+    const sent = quotes.filter((inv) => inv.status === "sent");
+    return {
+      count: quotes.length,
+      acceptedCount: accepted.length,
+      acceptedTotal: accepted.reduce((sum, inv) => sum + inv.total, 0),
+      sentCount: sent.length,
+      sentTotal: sent.reduce((sum, inv) => sum + inv.total, 0),
+    };
+  }, [filteredInvoices]);
+
+  const expenseStats = useMemo(() => {
+    const monthKey = new Date().toISOString().slice(0, 7);
+    const live = filteredExpenses.filter((expense) => expense.status !== "rejected");
+    const pending = live.filter((expense) => expense.status === "pending" || expense.status === "requested");
+    return {
+      thisMonth: live.filter((expense) => expense.expense_date?.slice(0, 7) === monthKey).reduce((sum, expense) => sum + (Number(expense.total) || 0), 0),
+      pendingCount: pending.length,
+      pendingTotal: pending.reduce((sum, expense) => sum + (Number(expense.total) || 0), 0),
+    };
+  }, [filteredExpenses]);
+
+  const invoiceCount = filteredInvoices.filter((inv) => inv.invoice_type === "invoice" && inv.status !== "cancelled").length;
+  const overdueCount = filteredInvoices.filter((inv) => inv.invoice_type === "invoice" && inv.status === "overdue").length;
+  const outstanding = Math.max(0, summary.totalInvoiced - summary.totalPaid);
+  const collectionRate = summary.totalInvoiced > 0 ? Math.round((summary.totalPaid / summary.totalInvoiced) * 100) : 0;
 
   function clearFilters() {
-    setDateFromFilter(""); setDateToFilter(""); setTypeFilter("all"); setStatusFilter("all"); setCompanyFilter("all"); setProjectFilter("all");
+    setDateFromFilter(""); setDateToFilter(""); setTypeFilter(view); setStatusFilter("all"); setCompanyFilter("all"); setProjectFilter("all");
   }
 
   async function exportFilteredRecords() {
@@ -924,12 +976,14 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
     XLSX.writeFile(workbook, `financials-export-${today}.xlsx`);
   }
 
-  const hasActiveFilters = dateFromFilter || dateToFilter || typeFilter !== "all" || statusFilter !== "all" || companyFilter !== "all" || projectFilter !== "all";
+  const hasActiveFilters = dateFromFilter || dateToFilter || typeFilter !== view || statusFilter !== "all" || companyFilter !== "all" || projectFilter !== "all";
 
   const companyOptions = companies.map(c => ({ id: c.id, label: c.name }));
-  const statusOptions = typeFilter === "expense" ? expenseStatusOptions : invoiceStatusOptions;
+  const statusOptionsFor = (type: FinancialsViewMode) =>
+    type === "expense" ? expenseStatusOptions : type === "quote" ? quoteStatusOptions : type === "invoice" ? invoiceOnlyStatusOptions : invoiceStatusOptions;
+  const statusOptions = statusOptionsFor(typeFilter);
   function handleTypeFilterChange(nextType: typeof typeFilter) {
-    const nextStatusOptions = nextType === "expense" ? expenseStatusOptions : invoiceStatusOptions;
+    const nextStatusOptions = statusOptionsFor(nextType);
     if (statusFilter !== "all" && !nextStatusOptions.some(option => option.value === statusFilter)) {
       setStatusFilter("all");
     }
@@ -953,399 +1007,283 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
     );
   }
 
+  const isExpenseView = view === "expense";
+  const statCards: { label: string; value: string; sub: string; tone?: "warn" | "good" }[] =
+    view === "quote"
+      ? [
+          { label: "Quoted", value: formatMoney(summary.totalQuoted), sub: `${quoteStats.count} quotes` },
+          { label: "Accepted", value: formatMoney(quoteStats.acceptedTotal), sub: `${quoteStats.acceptedCount} accepted`, tone: "good" },
+          { label: "Awaiting reply", value: formatMoney(quoteStats.sentTotal), sub: `${quoteStats.sentCount} sent` },
+        ]
+      : view === "invoice"
+        ? [
+            { label: "Invoiced", value: formatMoney(summary.totalInvoiced), sub: `${invoiceCount} invoices` },
+            { label: "Collected", value: formatMoney(summary.totalPaid), sub: `${collectionRate}% collected`, tone: "good" },
+            { label: "Outstanding", value: formatMoney(outstanding), sub: "Invoiced, not yet paid" },
+            { label: "Overdue", value: formatMoney(summary.totalOverdue), sub: `${overdueCount} overdue`, tone: summary.totalOverdue > 0 ? "warn" : undefined },
+          ]
+        : view === "expense"
+          ? [
+              { label: "Total spent", value: formatMoney(summary.totalExpenses), sub: `${filteredExpenses.length} expenses` },
+              { label: "This month", value: formatMoney(expenseStats.thisMonth), sub: new Date().toLocaleDateString("en-GB", { month: "long", year: "numeric" }) },
+              { label: "Waiting for payment", value: formatMoney(expenseStats.pendingTotal), sub: `${expenseStats.pendingCount} pending or requested` },
+            ]
+          : [
+              { label: "Quoted", value: formatMoney(summary.totalQuoted), sub: `${quoteStats.count} quotes` },
+              { label: "Invoiced", value: formatMoney(summary.totalInvoiced), sub: `${invoiceCount} invoices` },
+              { label: "Collected", value: formatMoney(summary.totalPaid), sub: `${collectionRate}% collected`, tone: "good" },
+              { label: "Outstanding", value: formatMoney(outstanding), sub: `${formatMoney(summary.totalOverdue)} overdue`, tone: summary.totalOverdue > 0 ? "warn" : undefined },
+              ...(hasExpenseAccess ? [{ label: "Expenses", value: formatMoney(summary.totalExpenses), sub: `${filteredExpenses.length} expenses` }] : []),
+            ];
+
+  const PILL = "h-8 rounded-full px-3 text-xs font-semibold transition-colors";
+  const PILL_PRIMARY = `${PILL} bg-brand-olive text-white hover:opacity-90`;
+  const PILL_OUTLINE = `${PILL} border border-slate-300 bg-white text-slate-800 hover:bg-slate-50`;
+  const PILL_DANGER = `${PILL} border border-rose-200 bg-white text-rose-600 hover:bg-rose-50`;
+  const ICON_BUTTON = "flex h-8 w-8 items-center justify-center rounded-full border border-slate-300 bg-white text-slate-600 hover:bg-slate-50";
+  const FILTER_FIELD = "h-9 rounded-full border border-slate-300 bg-white px-3 text-sm text-slate-800 focus:border-brand-olive focus:outline-none";
+  const recordNoun = view === "quote" ? "quotes" : view === "invoice" ? "invoices" : view === "expense" ? "expenses" : "records";
+
   return (
     <RequireAdmin allowExpenseRole>
-    <div className="space-y-5">
+    <div className="space-y-4">
 
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-slate-900">{VIEW_COPY[view].title}</h1>
-          <p className="mt-0.5 text-sm text-slate-500">{VIEW_COPY[view].subtitle}</p>
+          <h1 className="text-2xl font-semibold text-slate-900">{VIEW_COPY[view].title}</h1>
+          <p className="mt-1 text-sm text-slate-500">{VIEW_COPY[view].subtitle}</p>
         </div>
-        <div className="flex items-center gap-2">
-          {isReportView && <button
-            type="button"
-            onClick={() => setShowImportModal(true)}
-            className="inline-flex items-center gap-2 rounded-xl border border-violet-200 bg-white px-4 py-2.5 text-[12px] font-semibold text-violet-700 shadow-sm hover:bg-violet-50 transition-colors"
-          >
-            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
-            Import
-          </button>}
-          {hasExpenseAccess && (isReportView || view === "expense") && <button
-            type="button"
-            onClick={() => setShowExpenseModal(true)}
-            className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-[12px] font-semibold text-white shadow-lg hover:bg-emerald-700 transition-colors"
-          >
-            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 5v14m-7-7h14"/></svg>
-            New Expense
-          </button>}
-          {(isReportView || view === "quote") && <button
-            type="button"
-            onClick={() => { setCreateType("quote"); setShowCreateModal(true); }}
-            className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-[12px] font-semibold text-white shadow-lg hover:bg-blue-700 transition-colors"
-          >
-            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 5v14m-7-7h14"/></svg>
-            New Quote
-          </button>}
-          {(isReportView || view === "invoice") && <button
-            type="button"
-            onClick={() => { setCreateType("invoice"); setShowCreateModal(true); }}
-            className="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-4 py-2.5 text-[12px] font-semibold text-white shadow-lg hover:bg-violet-700 transition-colors"
-          >
-            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 5v14m-7-7h14"/></svg>
-            New Invoice
-          </button>}
-          {view !== "expense" && <button
-            type="button"
-            onClick={() => setShowSettingsModal(true)}
-            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-[12px] font-semibold text-slate-700 shadow-sm hover:bg-slate-50 transition-colors"
-          >
-            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
-            Settings
-          </button>}
+        <div className="flex flex-wrap items-center gap-2">
+          {isReportView && (
+            <button type="button" onClick={() => setShowImportModal(true)} className="rounded-full border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50">
+              Import
+            </button>
+          )}
+          {(view === "quote" || view === "invoice") && (
+            <button type="button" onClick={() => setShowSettingsModal(true)} className="rounded-full border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50">
+              Settings
+            </button>
+          )}
+          {hasExpenseAccess && isExpenseView && (
+            <button type="button" onClick={() => setShowExpenseModal(true)} className="rounded-full bg-brand-brown px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90">
+              + New expense
+            </button>
+          )}
+          {view === "quote" && (
+            <button type="button" onClick={() => { setCreateType("quote"); setShowCreateModal(true); }} className="rounded-full bg-brand-brown px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90">
+              + New quote
+            </button>
+          )}
+          {view === "invoice" && (
+            <button type="button" onClick={() => { setCreateType("invoice"); setShowCreateModal(true); }} className="rounded-full bg-brand-brown px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90">
+              + New invoice
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Summary Cards */}
-      <div className={`grid grid-cols-2 gap-4 ${hasExpenseAccess ? "lg:grid-cols-3 xl:grid-cols-5" : "lg:grid-cols-4"}`}>
-        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 p-5 text-white shadow-xl">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-white/70">Total Quoted</p>
-          <p className="mt-2 text-2xl font-bold">{formatMoney(summary.totalQuoted)}</p>
-          <p className="mt-1 text-[11px] text-white/60">{filteredInvoices.filter(i => i.invoice_type === "quote").length} quotes</p>
-        </div>
-        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-violet-500 to-purple-600 p-5 text-white shadow-xl">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-white/70">Total Invoiced</p>
-          <p className="mt-2 text-2xl font-bold">{formatMoney(summary.totalInvoiced)}</p>
-          <p className="mt-1 text-[11px] text-white/60">{filteredInvoices.filter(i => i.invoice_type === "invoice").length} invoices</p>
-        </div>
-        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 p-5 text-white shadow-xl">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-white/70">Paid</p>
-          <p className="mt-2 text-2xl font-bold">{formatMoney(summary.totalPaid)}</p>
-          <p className="mt-1 text-[11px] text-white/60">{summary.paymentCount} payments</p>
-        </div>
-        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-red-500 to-rose-600 p-5 text-white shadow-xl">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-white/70">Overdue</p>
-          <p className="mt-2 text-2xl font-bold">{formatMoney(summary.totalOverdue)}</p>
-          <p className="mt-1 text-[11px] text-white/60">{filteredInvoices.filter(i => i.status === "overdue").length} overdue</p>
-        </div>
-        {hasExpenseAccess && <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-orange-500 to-amber-600 p-5 text-white shadow-xl">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-white/70">Total Expense</p>
-          <p className="mt-2 text-2xl font-bold">{formatMoney(summary.totalExpenses)}</p>
-          <p className="mt-1 text-[11px] text-white/60">{filteredExpenses.length} expenses</p>
-        </div>}
-      </div>
-
-      {/* Secondary Stats */}
-      <div className={`grid gap-4 md:grid-cols-2 ${hasExpenseAccess ? "xl:grid-cols-4" : "xl:grid-cols-3"}`}>
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-amber-100 to-orange-100 text-amber-600">
-              <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
-            </div>
-            <div><p className="text-[11px] font-medium text-slate-500">Projects</p><p className="text-lg font-bold text-slate-900">{projectSummary.totalCount}</p></div>
+      {/* Summary: only the figures for this page */}
+      <div className={`grid grid-cols-2 gap-3 ${statCards.length >= 5 ? "lg:grid-cols-5" : statCards.length === 4 ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
+        {statCards.map((card) => (
+          <div key={card.label} className="rounded-2xl border border-slate-200 bg-white p-4">
+            <p className="text-xs font-medium text-slate-500">{card.label}</p>
+            <p className={`mt-1 text-xl font-semibold ${card.tone === "warn" ? "text-rose-600" : card.tone === "good" ? "text-brand-olive" : "text-slate-900"}`}>{card.value}</p>
+            <p className="mt-0.5 text-xs text-slate-500">{card.sub}</p>
           </div>
-          <p className="mt-2 text-[11px] text-slate-500">Total value: {formatMoney(projectSummary.totalValue)}</p>
-        </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-sky-100 to-blue-100 text-sky-600">
-              <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 21h18M3 10h18M3 7l9-4 9 4M4 10h16v11H4z"/></svg>
-            </div>
-            <div><p className="text-[11px] font-medium text-slate-500">Companies</p><p className="text-lg font-bold text-slate-900">{companies.length}</p></div>
-          </div>
-        </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-100 to-teal-100 text-emerald-600">
-              <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
-            </div>
-            <div><p className="text-[11px] font-medium text-slate-500">Collection Rate</p><p className="text-lg font-bold text-slate-900">{summary.totalInvoiced > 0 ? Math.round((summary.totalPaid / summary.totalInvoiced) * 100) : 0}%</p></div>
-          </div>
-        </div>
-        {hasExpenseAccess && <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-rose-100 to-red-100 text-rose-600">
-              <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
-            </div>
-            <div><p className="text-[11px] font-medium text-slate-500">Expenses</p><p className="text-lg font-bold text-slate-900">{formatMoney(summary.totalExpenses)}</p></div>
-          </div>
-          <p className="mt-2 text-[11px] text-slate-500">{expenses.length} expense records</p>
-        </div>}
+        ))}
       </div>
 
       {/* Filters */}
-      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200/60 bg-gradient-to-r from-slate-50/80 to-white/80 p-3 shadow-sm">
-
-        {/* Type toggle pills */}
-        {isReportView && <div className="flex rounded-xl border border-slate-200 bg-white p-0.5 shadow-sm">
-          {(["all", "quote", "invoice", ...(hasExpenseAccess ? ["expense" as const] : [])] as const).map(t => (
-            <button
-              key={t}
-              type="button"
-              onClick={() => handleTypeFilterChange(t)}
-              className={`rounded-[10px] px-3 py-1.5 text-[11px] font-semibold transition-all ${
-                typeFilter === t
-                  ? t === "quote" ? "bg-blue-600 text-white shadow-sm"
-                    : t === "invoice" ? "bg-violet-600 text-white shadow-sm"
-                    : t === "expense" ? "bg-emerald-600 text-white shadow-sm"
-                    : "bg-slate-800 text-white shadow-sm"
-                  : "text-slate-500 hover:text-slate-700"
-              }`}
-            >
-              {t === "all" ? "All" : t === "quote" ? "Quotes" : t === "invoice" ? "Invoices" : "Expenses"}
-            </button>
-          ))}
-        </div>}
-
-        {/* Status */}
-        <select
-          value={statusFilter}
-          onChange={e => setStatusFilter(e.target.value)}
-          className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-[12px] text-black shadow-sm focus:border-indigo-400 focus:outline-none"
-        >
-          <option value="all">All Status</option>
-          {statusOptions.map(option => (
+      <div className="flex flex-wrap items-center gap-2">
+        {isReportView && (
+          <div className="flex flex-wrap gap-1.5">
+            {(["all", "quote", "invoice", ...(hasExpenseAccess ? ["expense" as const] : [])] as const).map((t) => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => handleTypeFilterChange(t)}
+                className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${typeFilter === t ? "border-brand-olive bg-brand-olive text-white" : "border-slate-300 bg-white text-slate-700 hover:border-slate-400"}`}
+              >
+                {t === "all" ? "All" : t === "quote" ? "Quotes" : t === "invoice" ? "Invoices" : "Expenses"}
+              </button>
+            ))}
+          </div>
+        )}
+        <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={FILTER_FIELD}>
+          <option value="all">All statuses</option>
+          {statusOptions.map((option) => (
             <option key={option.value} value={option.value}>{option.label}</option>
           ))}
         </select>
-
-        {/* Searchable company dropdown */}
-        <SearchableDropdown
-          value={companyFilter}
-          onChange={v => { setCompanyFilter(v); setProjectFilter("all"); }}
-          options={companyOptions}
-          placeholder="Companies"
-          label="All Companies"
-        />
-
-        {/* Searchable project dropdown */}
-        <SearchableDropdown
-          value={projectFilter}
-          onChange={setProjectFilter}
-          options={projectOptions}
-          placeholder="Projects"
-          label="All Projects"
-        />
-
-        {/* Date range */}
-        <input type="date" value={dateFromFilter} onChange={e => setDateFromFilter(e.target.value)} className="h-9 rounded-xl border border-slate-200 bg-white px-2 text-[11px] shadow-sm focus:border-indigo-400 focus:outline-none" />
-        <span className="text-[10px] text-slate-400">to</span>
-        <input type="date" value={dateToFilter} onChange={e => setDateToFilter(e.target.value)} className="h-9 rounded-xl border border-slate-200 bg-white px-2 text-[11px] shadow-sm focus:border-indigo-400 focus:outline-none" />
-
+        {!isExpenseView && typeFilter !== "expense" && (
+          <>
+            <SearchableDropdown value={companyFilter} onChange={(v) => { setCompanyFilter(v); setProjectFilter("all"); }} options={companyOptions} placeholder="companies" label="All companies" />
+            <SearchableDropdown value={projectFilter} onChange={setProjectFilter} options={projectOptions} placeholder="projects" label="All projects" />
+          </>
+        )}
+        <input type="date" value={dateFromFilter} onChange={(e) => setDateFromFilter(e.target.value)} aria-label="From date" className={FILTER_FIELD} />
+        <span className="text-xs text-slate-500">to</span>
+        <input type="date" value={dateToFilter} onChange={(e) => setDateToFilter(e.target.value)} aria-label="To date" className={FILTER_FIELD} />
         {hasActiveFilters && (
-          <button type="button" onClick={clearFilters} className="inline-flex items-center gap-1 rounded-xl bg-red-50 px-2.5 py-1.5 text-[11px] font-semibold text-red-600 hover:bg-red-100">
-            <svg className="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M18 6 6 18M6 6l12 12"/></svg>
-            Clear
+          <button type="button" onClick={clearFilters} className="rounded-full px-2 py-1 text-xs font-semibold text-brand-olive hover:underline">
+            Clear filters
           </button>
         )}
         <div className="ml-auto flex items-center gap-3">
-          <span className="text-[11px] text-slate-400">{filteredRecords.length} records</span>
+          <span className="text-xs text-slate-500">{filteredRecords.length} {recordNoun}</span>
           <button
             type="button"
             onClick={() => void exportFilteredRecords()}
             disabled={filteredRecords.length === 0}
-            className="inline-flex h-9 items-center gap-2 rounded-xl border border-emerald-200 bg-white px-3 text-[11px] font-semibold text-emerald-700 shadow-sm transition-colors hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded-full border border-slate-300 bg-white px-4 py-1.5 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M5 21h14a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2"/></svg>
             Export to Excel
           </button>
         </div>
       </div>
 
-      {/* Content */}
+      {/* Records */}
       {loading ? (
-        <div className="flex items-center justify-center py-16"><div className="h-10 w-10 animate-spin rounded-full border-4 border-indigo-200 border-t-indigo-500" /></div>
+        <div className="flex h-40 items-center justify-center rounded-2xl border border-slate-200 bg-white text-sm text-slate-500">Loading...</div>
       ) : error ? (
-        <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-600">{error}</div>
+        <div className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</div>
       ) : filteredRecords.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-indigo-200 bg-gradient-to-br from-indigo-50/50 to-violet-50/30 py-16">
-          <p className="text-sm font-semibold text-slate-700">No records found</p>
-          <p className="mt-1 text-xs text-slate-400">Try adjusting your filters or create a new financial record</p>
+        <div className="flex h-40 flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white text-center">
+          <p className="text-sm font-semibold text-slate-800">No {recordNoun} found</p>
+          <p className="mt-1 text-xs text-slate-500">{hasActiveFilters ? "Try clearing the filters." : "Nothing here yet."}</p>
         </div>
       ) : (
-        <div className="rounded-2xl border border-slate-200/80 bg-white/90 shadow-xl overflow-hidden">
+        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
           <div className="divide-y divide-slate-100">
             {paginatedRecords.map((record) => {
               if (record.kind === "expense") {
                 const expense = record.data;
                 const displayType = expense.type === "Others" && expense.other_type ? expense.other_type : expense.type;
                 return (
-                  <div key={`expense-${expense.id}`} className="flex items-center justify-between p-4 hover:bg-slate-50/80 transition-colors">
-                    <div className="flex items-center gap-4">
-                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-600">
+                  <div key={`expense-${expense.id}`} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 hover:bg-slate-50/60">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-olive-tint text-brand-olive">
                         <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
-                      </div>
-                      <div>
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <p className="text-[13px] font-semibold text-slate-900">{expense.title}</p>
-                          <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${statusColors[expense.status] || "bg-slate-100 text-slate-600"}`}>{expense.status}</span>
-                          <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-600">Expense</span>
+                      </span>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="text-sm font-semibold text-slate-900">{expense.title}</p>
+                          <StatusBadge status={expense.status} />
+                          {isReportView && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">Expense</span>}
                         </div>
-                        <p className="text-[12px] text-slate-500">{displayType}</p>
-                        <div className="mt-0.5 flex items-center gap-3 text-[10px] text-slate-400">
-                          <span>{formatDate(expense.expense_date)}</span>
-                          {expense.includes_vat && <span>VAT: {formatMoney(Number(expense.vat_amount) || 0)}</span>}
-                        </div>
+                        <p className="mt-0.5 text-xs text-slate-500">
+                          {displayType} • {formatDate(expense.expense_date)}
+                          {expense.includes_vat ? ` • VAT ${formatMoney(Number(expense.vat_amount) || 0)}` : ""}
+                        </p>
                       </div>
                     </div>
-                    <div className="flex items-center gap-3 shrink-0">
-                      <div className="text-right">
-                        <p className="text-[15px] font-bold text-slate-900">{formatMoney(Number(expense.total) || 0)}</p>
-                        <p className="mt-0.5 text-[10px] font-medium text-slate-400">Base: {formatMoney(Number(expense.price) || 0)}</p>
-                      </div>
-                      {hasExpenseAccess && <button
-                        type="button"
-                        onClick={() => setExpenseEditTarget(expense)}
-                        title="Edit"
-                        className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50"
-                      >
-                        <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-                      </button>}
+                    <div className="flex shrink-0 items-center gap-3">
+                      <p className="text-sm font-semibold text-slate-900">{formatMoney(Number(expense.total) || 0)}</p>
+                      {hasExpenseAccess && (
+                        <button type="button" onClick={() => setExpenseEditTarget(expense)} title="Edit" aria-label="Edit expense" className={ICON_BUTTON}>
+                          <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                        </button>
+                      )}
                     </div>
                   </div>
                 );
               }
 
               const inv = record.data;
+              const invoicePayments = paymentsMap[inv.id] || [];
+              const paidSoFar = invoicePayments.reduce((s, p) => s + p.amount, 0);
+              const balance = inv.total - paidSoFar;
               return (
-              <div key={inv.id} className="flex items-center justify-between p-4 hover:bg-slate-50/80 transition-colors">
-                <div className="flex items-center gap-4">
-                  <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${inv.invoice_type === "quote" ? "bg-blue-100 text-blue-600" : "bg-violet-100 text-violet-600"}`}>
-                    <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <p className="text-[13px] font-semibold text-slate-900">{inv.invoice_number}</p>
-                      <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${statusColors[inv.status] || "bg-slate-100 text-slate-600"}`}>{inv.status}</span>
-                      <span className={`rounded-full px-2 py-0.5 text-[10px] font-medium capitalize ${inv.invoice_type === "quote" ? "bg-blue-50 text-blue-600" : "bg-violet-50 text-violet-600"}`}>{inv.invoice_type}</span>
+                <div key={inv.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 hover:bg-slate-50/60">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-olive-tint text-brand-olive">
+                      <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                    </span>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-sm font-semibold text-slate-900">{inv.client_name}</p>
+                        <StatusBadge status={inv.status} />
+                        {isReportView && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium capitalize text-slate-600">{inv.invoice_type}</span>}
+                      </div>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        {inv.invoice_number} • {formatDate(inv.issue_date)}
+                        {inv.project && (
+                          <>
+                            {" • "}
+                            <Link href={`/projects/${inv.project.id}`} className="text-brand-olive hover:underline">{inv.project.name}</Link>
+                          </>
+                        )}
+                      </p>
                     </div>
-                    <p className="text-[12px] text-slate-500">{inv.client_name}</p>
-                    <div className="mt-0.5 flex items-center gap-3 text-[10px] text-slate-400">
-                      <span>{formatDate(inv.issue_date)}</span>
-                      {inv.project && (
-                        <Link href={`/projects/${inv.project.id}`} className="text-indigo-600 hover:underline">
-                          {inv.project.name}
-                        </Link>
+                  </div>
+                  <div className="flex shrink-0 flex-wrap items-center justify-end gap-3">
+                    <div className="text-right">
+                      <p className="text-sm font-semibold text-slate-900">{formatMoney(inv.total, inv.currency)}</p>
+                      {inv.invoice_type === "invoice" && invoicePayments.length > 0 && (
+                        <p className="text-[11px] text-slate-500">
+                          Paid {formatMoney(paidSoFar, inv.currency)}{balance > 0.01 ? ` • ${formatMoney(balance, inv.currency)} due` : ""}
+                        </p>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button type="button" onClick={() => handleViewPdf(inv)} title="View PDF" aria-label="View PDF" className={ICON_BUTTON}>
+                        <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                      </button>
+                      <button type="button" onClick={() => setEditTarget(inv)} title="Edit" aria-label="Edit" className={ICON_BUTTON}>
+                        <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                      </button>
+                      {(inv.status === "draft" || inv.status === "active") && (
+                        <button type="button" onClick={() => handleUpdateStatus(inv, "sent")} className={PILL_PRIMARY}>Mark sent</button>
+                      )}
+                      {inv.invoice_type === "quote" && inv.status === "sent" && (
+                        <>
+                          <button type="button" onClick={() => handleUpdateStatus(inv, "accepted")} className={PILL_PRIMARY}>Accepted</button>
+                          <button type="button" onClick={() => handleUpdateStatus(inv, "rejected")} className={PILL_DANGER}>Rejected</button>
+                        </>
+                      )}
+                      {inv.invoice_type === "quote" && inv.status === "accepted" && (
+                        <button type="button" onClick={() => handleCreateInvoiceFromQuote(inv)} className={PILL_PRIMARY}>Create invoice</button>
+                      )}
+                      {inv.invoice_type === "invoice" && inv.status !== "paid" && inv.status !== "cancelled" && (
+                        <button type="button" onClick={() => { setPaymentInvoice(inv); setShowPaymentModal(true); }} className={PILL_PRIMARY}>
+                          {invoicePayments.length > 0 ? "+ Payment" : "Record payment"}
+                        </button>
+                      )}
+                      {inv.invoice_type === "invoice" && invoicePayments.map((p, idx) => (
+                        <button
+                          key={p.id}
+                          type="button"
+                          title={`Receipt for payment ${idx + 1}`}
+                          onClick={() => { setReceiptInvoice(inv); setReceiptPayment(p); setShowReceiptModal(true); }}
+                          className={PILL_OUTLINE}
+                        >
+                          {invoicePayments.length > 1 ? `Receipt ${idx + 1}` : "Receipt"}
+                        </button>
+                      ))}
+                      {inv.status !== "paid" && inv.status !== "cancelled" && inv.status !== "rejected" && (
+                        <button type="button" onClick={() => setCancelTarget(inv)} className={PILL_DANGER}>Cancel</button>
+                      )}
+                      {deleteAllowed && inv.invoice_type === "invoice" && (
+                        <button type="button" onClick={() => { setDeleteError(null); setDeleteTarget(inv); }} className={PILL_DANGER}>Delete</button>
                       )}
                     </div>
                   </div>
                 </div>
-                <div className="flex items-center gap-3 shrink-0">
-                  <div className="text-right">
-                    <p className="text-[15px] font-bold text-slate-900">{formatMoney(inv.total, inv.currency)}</p>
-                    {inv.invoice_type === "invoice" && (paymentsMap[inv.id] || []).length > 0 && (() => {
-                      const totalPaid = (paymentsMap[inv.id] || []).reduce((s, p) => s + p.amount, 0);
-                      const balance = inv.total - totalPaid;
-                      return (
-                        <div className="flex items-center gap-2 text-[10px] mt-0.5">
-                          <span className="text-emerald-600 font-medium">Paid: {formatMoney(totalPaid, inv.currency)}</span>
-                          {balance > 0.01 && <span className="text-amber-600 font-medium">Balance: {formatMoney(balance, inv.currency)}</span>}
-                        </div>
-                      );
-                    })()}
-                  </div>
-                  {/* Actions */}
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => handleViewPdf(inv)}
-                      title="View PDF"
-                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50"
-                    >
-                      <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setEditTarget(inv)}
-                      title="Edit"
-                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50"
-                    >
-                      <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-                    </button>
-                    {(inv.status === "draft" || inv.status === "active") && (
-                      <button type="button" onClick={() => handleUpdateStatus(inv, "sent")} className="h-8 rounded-lg bg-blue-50 px-2.5 text-[11px] font-semibold text-blue-700 hover:bg-blue-100">Send</button>
-                    )}
-                    {inv.invoice_type === "quote" && inv.status === "sent" && (
-                      <>
-                        <button type="button" onClick={() => handleUpdateStatus(inv, "accepted")} className="h-8 rounded-lg bg-emerald-50 px-2.5 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100">Accept</button>
-                        <button type="button" onClick={() => handleUpdateStatus(inv, "rejected")} className="h-8 rounded-lg bg-red-50 px-2.5 text-[11px] font-semibold text-red-700 hover:bg-red-100">Reject</button>
-                      </>
-                    )}
-                    {inv.invoice_type === "quote" && inv.status === "accepted" && (
-                      <button type="button" onClick={() => handleCreateInvoiceFromQuote(inv)} className="h-8 rounded-lg bg-violet-50 px-2.5 text-[11px] font-semibold text-violet-700 hover:bg-violet-100">→ Invoice</button>
-                    )}
-                    {/* Payment recording for invoices */}
-                    {inv.invoice_type === "invoice" && inv.status !== "paid" && inv.status !== "cancelled" && (
-                      <button
-                        type="button"
-                        onClick={() => { setPaymentInvoice(inv); setShowPaymentModal(true); }}
-                        className="h-8 rounded-lg bg-emerald-50 px-2.5 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100"
-                      >
-                        {(paymentsMap[inv.id] || []).length > 0 ? "+ Payment" : "Record Payment"}
-                      </button>
-                    )}
-                    {/* Receipt buttons for each payment */}
-                    {inv.invoice_type === "invoice" && (paymentsMap[inv.id] || []).length > 0 && (
-                      <div className="flex items-center gap-1">
-                        {(paymentsMap[inv.id] || []).map((p, idx) => (
-                          <button
-                            key={p.id}
-                            type="button"
-                            title={`Receipt for payment ${idx + 1}`}
-                            onClick={() => { setReceiptInvoice(inv); setReceiptPayment(p); setShowReceiptModal(true); }}
-                            className="inline-flex h-8 items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2 text-[10px] font-semibold text-emerald-700 hover:bg-emerald-100"
-                          >
-                            <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M9 14l6-6m-5.5.5h.01m4.99 5h.01M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l3.5-2 3.5 2 3.5-2 3.5 2z"/></svg>
-                            {(paymentsMap[inv.id] || []).length > 1 ? `R${idx + 1}` : "Receipt"}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                    {inv.status !== "paid" && inv.status !== "cancelled" && inv.status !== "rejected" && (
-                      <button
-                        type="button"
-                        onClick={() => setCancelTarget(inv)}
-                        className="h-8 rounded-lg bg-red-50 px-2.5 text-[11px] font-semibold text-red-600 hover:bg-red-100"
-                        title="Cancel"
-                      >
-                        Cancel
-                      </button>
-                    )}
-                    {deleteAllowed && inv.invoice_type === "invoice" && (
-                      <button type="button" onClick={() => { setDeleteError(null); setDeleteTarget(inv); }} className="h-8 rounded-lg bg-red-50 px-2.5 text-[11px] font-semibold text-red-600 hover:bg-red-100">
-                        Delete Invoice
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </div>
               );
             })}
           </div>
           {totalPages > 1 && (
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-slate-50/70 px-4 py-3">
-              <p className="text-[11px] text-slate-500">
-                Showing {(currentPage - 1) * RECORDS_PER_PAGE + 1}–{Math.min(currentPage * RECORDS_PER_PAGE, filteredRecords.length)} of {filteredRecords.length}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-4 py-3">
+              <p className="text-xs text-slate-500">
+                {(currentPage - 1) * RECORDS_PER_PAGE + 1} to {Math.min(currentPage * RECORDS_PER_PAGE, filteredRecords.length)} of {filteredRecords.length}
               </p>
               <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
-                  disabled={currentPage === 1}
-                  className="h-8 rounded-lg border border-slate-200 bg-white px-3 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
-                >
+                <button type="button" onClick={() => setCurrentPage((page) => Math.max(1, page - 1))} disabled={currentPage === 1} className="rounded-full border border-slate-300 bg-white px-4 py-1.5 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40">
                   Previous
                 </button>
-                <span className="min-w-20 text-center text-[11px] font-medium text-slate-600">
-                  Page {currentPage} of {totalPages}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setCurrentPage((page) => Math.min(totalPages, page + 1))}
-                  disabled={currentPage === totalPages}
-                  className="h-8 rounded-lg border border-slate-200 bg-white px-3 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
-                >
+                <span className="text-xs text-slate-500">Page {currentPage} of {totalPages}</span>
+                <button type="button" onClick={() => setCurrentPage((page) => Math.min(totalPages, page + 1))} disabled={currentPage === totalPages} className="rounded-full border border-slate-300 bg-white px-4 py-1.5 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40">
                   Next
                 </button>
               </div>

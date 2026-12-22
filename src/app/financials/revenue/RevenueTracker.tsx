@@ -6,7 +6,7 @@ import { supabaseClient } from "@/lib/supabaseClient";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
 import { formatMoney } from "@/lib/money";
 import { INVOICE_SERVICES, serviceLabel, type RevenueTeam } from "@/lib/invoiceServices";
-import { COUNTED_EXPENSE_STATUSES, expenseStatusLabel } from "@/lib/expenses";
+import { COUNTED_EXPENSE_STATUSES, EXPENSE_STATUS_STYLE, expenseStatusLabel } from "@/lib/expenses";
 import InvoicePdfModal from "@/app/projects/[id]/InvoicePdfModal";
 import InvoiceEditModal from "@/app/projects/[id]/InvoiceEditModal";
 import type { Invoice as ManagedInvoice, InvoiceSettings } from "@/app/projects/[id]/InvoiceManagement";
@@ -752,9 +752,12 @@ export default function RevenueTracker() {
                   {[...monthOperationCosts].sort((a, b) => b.amount - a.amount).map((line) => (
                     <div key={line.key} className="flex items-center gap-3 py-2">
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm text-slate-900">{line.label}</p>
+                        <p className="flex min-w-0 items-center gap-2">
+                          <span className="truncate text-sm text-slate-900">{line.label}</span>
+                          <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${EXPENSE_STATUS_STYLE[line.status] ?? "bg-slate-100 text-slate-600"}`}>{expenseStatusLabel(line.status)}</span>
+                        </p>
                         <p className="truncate text-xs text-slate-500">
-                          {line.type} · {costForLabel(line.service)}{line.payee ? ` · ${line.payee}` : ""} · {expenseStatusLabel(line.status)}
+                          {line.type} · {costForLabel(line.service)}{line.payee ? ` · ${line.payee}` : ""}
                         </p>
                       </div>
                       <span className="shrink-0 text-sm font-semibold tabular-nums text-slate-900">{money(line.amount)}</span>

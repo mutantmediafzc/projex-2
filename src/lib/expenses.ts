@@ -32,6 +32,13 @@ export const EXPENSE_STATUSES = [
 ] as const;
 export type ExpenseStatus = (typeof EXPENSE_STATUSES)[number]["key"];
 export const COUNTED_EXPENSE_STATUSES: ExpenseStatus[] = ["approved", "paid"];
+/** Status pill colours, the same on Expenses and the Revenue Tracker. */
+export const EXPENSE_STATUS_STYLE: Record<string, string> = {
+  requested: "bg-amber-100 text-amber-800",
+  approved: "bg-blue-100 text-blue-700",
+  paid: "bg-brand-olive-tint text-brand-olive",
+  rejected: "bg-rose-100 text-rose-700",
+};
 export const expenseStatusLabel = (status: string) => EXPENSE_STATUSES.find((item) => item.key === status)?.label ?? status;
 
 /** What a cost is for: the office, or one of the services (the Revenue Tracker groups costs by this). */

@@ -8,6 +8,7 @@ import {
   COST_FOR,
   COUNTED_EXPENSE_STATUSES,
   EXPENSE_STATUSES,
+  EXPENSE_STATUS_STYLE,
   EXPENSE_TYPES,
   costForLabel,
   expenseStatusLabel,
@@ -24,13 +25,6 @@ const LABEL = "mb-1.5 block text-sm font-semibold text-slate-900";
 const FIELD = "h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none";
 const FILTER = "h-9 rounded-full border border-slate-300 bg-white px-3 text-sm text-slate-800 focus:border-brand-olive focus:outline-none";
 const PILL = "rounded-full px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-50";
-
-const STATUS_STYLE: Record<ExpenseStatus, string> = {
-  requested: "bg-amber-100 text-amber-800",
-  approved: "bg-blue-100 text-blue-700",
-  paid: "bg-brand-olive-tint text-brand-olive",
-  rejected: "bg-rose-100 text-rose-700",
-};
 
 const money = (value: number) => formatMoney(value, "AED", "auto");
 const dubaiToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dubai", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
@@ -54,7 +48,7 @@ async function api(path: string, init?: RequestInit) {
 }
 
 function StatusBadge({ status }: { status: ExpenseStatus }) {
-  return <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${STATUS_STYLE[status] ?? "bg-slate-100 text-slate-600"}`}>{expenseStatusLabel(status)}</span>;
+  return <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${EXPENSE_STATUS_STYLE[status] ?? "bg-slate-100 text-slate-600"}`}>{expenseStatusLabel(status)}</span>;
 }
 
 function StatCard({ label, value, sub }: { label: string; value: string; sub: string }) {

@@ -284,16 +284,6 @@ export default function AdminLeavePortal({ canDelete = true }: { canDelete?: boo
           </div>
         </div>
       )}
-
-      {/* Team Calendar Summary */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-5">
-        <h3 className="text-sm font-semibold text-slate-900">Team Availability Overview</h3>
-        <p className="mt-1 text-xs text-slate-500">Quick view of approved leaves for this month</p>
-        <div className="mt-4 rounded-lg bg-slate-50 p-4 text-center text-sm text-slate-500">
-          <svg className="mx-auto h-8 w-8 text-slate-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><rect x="3" y="4" width="18" height="18" rx="2" ry="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></svg>
-          <p className="mt-2">Team calendar integration coming soon</p>
-        </div>
-      </div>
     </div>
   );
 }

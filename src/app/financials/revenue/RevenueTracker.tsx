@@ -23,7 +23,7 @@ type CostLine = { key: string; kind: CostKind; label: string; amount: number; se
 type Person = { id: string; name: string; avatar: string | null; office: "dubai" | "remote"; active: boolean };
 type MonthRow = { id: string; month: string; target: number };
 type StoredLine = { id: string; month_id: string; team: RevenueTeam | null; kind: CostKind; label: string; amount: number; sort_order: number; service: string | null; user_id: string | null };
-type InvoiceRow = { id: string; invoice_number: string; client_name: string; issue_date: string | null; subtotal: number; discount_amount: number | null; status: string };
+type InvoiceRow = { id: string; invoice_number: string; client_name: string; issue_date: string | null; due_date: string | null; subtotal: number; total: number; discount_amount: number | null; status: string };
 type ItemRow = { id: string; invoice_id: string; description: string | null; amount: number; service: string | null };
 type RevenueItem = {
   id: string;
@@ -35,6 +35,9 @@ type RevenueItem = {
   service: string | null;
   amount: number;
   newBusiness: boolean;
+  /** As on the Invoices tab: Active until due, then Overdue (with the red dot), Paid once payments cover it. */
+  status: string;
+  due: boolean;
 };
 
 const COST_KINDS: { key: CostKind; label: string; hint: string; placeholder: string }[] = [
@@ -76,18 +79,33 @@ async function readAll<T>(build: (from: number, to: number) => PromiseLike<{ dat
 }
 
 async function fetchAll() {
-  const [months, lines, invoices, deletions, items, users] = await Promise.all([
+  const [months, lines, invoices, deletions, items, users, payments] = await Promise.all([
     readAll<MonthRow>((from, to) => supabaseClient.from("revenue_months").select("id, month, target").order("month").range(from, to)),
     readAll<StoredLine>((from, to) => supabaseClient.from("revenue_lines").select("id, month_id, team, kind, label, amount, sort_order, service, user_id").order("sort_order").range(from, to)),
     readAll<InvoiceRow>((from, to) =>
-      supabaseClient.from("invoices").select("id, invoice_number, client_name, issue_date, subtotal, discount_amount, status").eq("invoice_type", "invoice").not("status", "in", "(cancelled,draft)").order("issue_date").range(from, to),
+      supabaseClient.from("invoices").select("id, invoice_number, client_name, issue_date, due_date, subtotal, total, discount_amount, status").eq("invoice_type", "invoice").not("status", "in", "(cancelled,draft)").order("issue_date").range(from, to),
     ),
     readAll<{ invoice_id: string }>((from, to) => supabaseClient.from("invoice_deletions").select("invoice_id").range(from, to)),
     readAll<ItemRow>((from, to) => supabaseClient.from("invoice_items").select("id, invoice_id, description, amount, service").order("id").range(from, to)),
     readAll<{ id: string; full_name: string | null; avatar_url: string | null; office: string | null; is_active: boolean | null }>((from, to) =>
       supabaseClient.from("users").select("id, full_name, avatar_url, office, is_active").order("full_name").range(from, to),
     ),
+    readAll<{ invoice_id: string; amount: number }>((from, to) => supabaseClient.from("invoice_payments").select("invoice_id, amount").order("id").range(from, to)),
   ]);
+  const paidSoFar = new Map<string, number>();
+  payments.forEach((payment) => paidSoFar.set(payment.invoice_id, (paidSoFar.get(payment.invoice_id) ?? 0) + (Number(payment.amount) || 0)));
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dubai", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  const statusOf = (invoice: InvoiceRow) => {
+    const paid = paidSoFar.get(invoice.id) ?? 0;
+    const owed = (Number(invoice.total) || 0) - paid > 0.01;
+    const base = invoice.status === "unpaid" ? "active" : invoice.status;
+    if (!owed && paid > 0) return { status: "paid", due: false };
+    const date = (invoice.due_date || invoice.issue_date || "").slice(0, 10);
+    const due = owed && base !== "paid" && Boolean(date) && date <= today;
+    if (due) return { status: "overdue", due: true };
+    if (base === "overdue") return { status: paid > 0.01 ? "partially_paid" : "active", due: false };
+    return { status: base, due: false };
+  };
 
   // Revenue lines: each invoice item before VAT, less its share of any discount.
   const deleted = new Set(deletions.map((row) => row.invoice_id));
@@ -117,6 +135,7 @@ async function fetchAll() {
       service: item.service,
       amount: Math.round(amount * ratio * 100) / 100,
       newBusiness: firstMonth.get(clientKey(invoice.client_name || "")) === month,
+      ...statusOf(invoice),
     });
   });
 
@@ -672,7 +691,11 @@ export default function RevenueTracker() {
                     {rows.map((item) => (
                       <div key={item.id} className="flex items-center gap-3 py-2">
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm text-slate-900">{item.client}</p>
+                          <p className="flex min-w-0 items-center gap-2">
+                            <span className="truncate text-sm text-slate-900">{item.client}</span>
+                            <StatusBadge status={item.status} />
+                            {item.due && <span className="h-2 w-2 shrink-0 rounded-full bg-rose-500" title="Payment due" aria-label="Payment due" />}
+                          </p>
                           <p className="truncate text-xs text-slate-500">{item.invoiceNumber} · {serviceLabel(item.service)}</p>
                         </div>
                         <span className="shrink-0 text-sm font-semibold tabular-nums text-slate-900">{money(item.amount)}</span>
@@ -862,6 +885,23 @@ function InvoiceActions({ invoiceNumber, busy, onView, onEdit }: { invoiceNumber
       <button type="button" onClick={onEdit} disabled={busy} title={`Edit ${invoiceNumber}`} aria-label={`Edit ${invoiceNumber}`} className={button}>
         <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></svg>
       </button>
+    </span>
+  );
+}
+
+const STATUS_COLOURS: Record<string, string> = {
+  active: "bg-brand-olive-tint text-brand-olive",
+  sent: "bg-blue-100 text-blue-700",
+  paid: "bg-emerald-100 text-emerald-700",
+  overdue: "bg-red-100 text-red-700",
+  partially_paid: "bg-blue-100 text-blue-700",
+};
+
+function StatusBadge({ status }: { status: string }) {
+  const label = status.replace(/_/g, " ");
+  return (
+    <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${STATUS_COLOURS[status] || "bg-slate-100 text-slate-600"}`}>
+      {label.charAt(0).toUpperCase() + label.slice(1)}
     </span>
   );
 }

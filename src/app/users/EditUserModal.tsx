@@ -39,6 +39,7 @@ export default function EditUserModal({ user, onClose }: Props) {
   const roleLocked = !isSuperAdmin && user.role === "super_admin";
   const [isActive, setIsActive] = useState(user.is_active !== false);
   const [lineManagerId, setLineManagerId] = useState("");
+  const [office, setOffice] = useState<"dubai" | "remote">("dubai");
   const [managerOptions, setManagerOptions] = useState<{ id: string; full_name: string | null }[]>([]);
 
   // Password reset state
@@ -70,9 +71,10 @@ export default function EditUserModal({ user, onClose }: Props) {
         }
         
         // Job title: users.job_title, the one job title used across Cream.
-        const { data: row } = await supabaseClient.from("users").select("job_title, line_manager_id").eq("id", user.id).maybeSingle();
+        const { data: row } = await supabaseClient.from("users").select("job_title, line_manager_id, office").eq("id", user.id).maybeSingle();
         setDesignation((row?.job_title as string | null) ?? "");
         setLineManagerId((row?.line_manager_id as string | null) ?? "");
+        setOffice((row?.office as string | null) === "remote" ? "remote" : "dubai");
 
         // Line manager options: active team members, A to Z, not this person.
         const { data: people } = await supabaseClient.from("users").select("id, full_name").eq("is_active", true).order("full_name");
@@ -266,6 +268,7 @@ export default function EditUserModal({ user, onClose }: Props) {
           role,
           is_active: isActive,
           lineManagerId: lineManagerId || null,
+          office,
         }),
       });
 
@@ -392,6 +395,13 @@ export default function EditUserModal({ user, onClose }: Props) {
                 {(isSuperAdmin || role === "super_admin") && <option value="super_admin">Super Admin</option>}
               </select>
               {roleLocked && <span className="mt-1 block text-xs text-slate-500">Only a Super Admin can change a Super Admin&apos;s role.</span>}
+            </label>
+            <label className="block">
+              <span className={label}>Office</span>
+              <select value={office} onChange={(e) => setOffice(e.target.value === "remote" ? "remote" : "dubai")} className={field}>
+                <option value="dubai">Dubai Office</option>
+                <option value="remote">Remote</option>
+              </select>
             </label>
             <label className="block">
               <span className={label}>Line manager</span>

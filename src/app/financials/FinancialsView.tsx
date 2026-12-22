@@ -747,8 +747,9 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
   const [expenseEditTarget, setExpenseEditTarget] = useState<FinancialExpense | null>(null);
 
   // Links from notifications: ?quote= or ?invoice= opens that record; ?createInvoice= asks to turn a quotation into an invoice.
-  const [linkParams] = useState(() => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search)));
-  const [convertId, setConvertId] = useState<string | null>(() => linkParams?.get("createInvoice") ?? null);
+  // Read when the data has loaded: on an in-app link the address bar is only updated after the first render.
+  const [linkParams, setLinkParams] = useState<URLSearchParams | null>(null);
+  const [convertId, setConvertId] = useState<string | null>(null);
   const [converting, setConverting] = useState(false);
   const openedFromLink = useRef(false);
 
@@ -819,10 +820,16 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
 
       setLoading(false);
 
-      const linkedId = linkParams?.get("quote") || linkParams?.get("invoice");
-      const editId = linkParams?.get("edit");
-      if ((linkedId || editId) && !openedFromLink.current) {
+      const params = new URLSearchParams(window.location.search);
+      const linkedId = params.get("quote") || params.get("invoice");
+      const editId = params.get("edit");
+      const firstLoad = !openedFromLink.current;
+      if (firstLoad) {
         openedFromLink.current = true;
+        setLinkParams(params);
+        if (params.get("createInvoice")) setConvertId(params.get("createInvoice"));
+      }
+      if ((linkedId || editId) && firstLoad) {
         // ?edit= opens the record in Edit (e.g. from the Revenue Tracker); ?invoice= / ?quote= open its preview.
         const record = invoiceList.find((inv) => inv.id === (editId || linkedId));
         if (record && editId) setEditTarget(record);

@@ -149,7 +149,8 @@ export default function TeamChat() {
       if (document.visibilityState !== "visible") return;
       const at = new Date().toISOString();
       setPresence((current) => ({ ...current, [me]: at }));
-      void supabaseClient.from("team_chat_presence").upsert({ user_id: me, last_seen_at: at });
+      // Supabase only sends a query once it is awaited or .then() is called.
+      void supabaseClient.from("team_chat_presence").upsert({ user_id: me, last_seen_at: at }).then(() => undefined);
     };
     beat();
     void supabaseClient

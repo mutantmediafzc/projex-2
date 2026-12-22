@@ -186,7 +186,7 @@ export default function InvoiceCreateModal({ projectId, projectName, clientName,
       return;
     }
     if (formItems.some((item) => item.description.trim() && !item.service)) {
-      setFormError("Choose a service for every line item. It decides which team the revenue counts towards.");
+      setFormError("Choose a service for every line item. It feeds the revenue breakdown in the Revenue Tracker.");
       return;
     }
     try {

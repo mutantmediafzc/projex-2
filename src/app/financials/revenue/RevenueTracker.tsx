@@ -5,18 +5,19 @@ import Link from "next/link";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
 import { formatMoney } from "@/lib/money";
-import { INVOICE_SERVICES, REVENUE_TEAMS, serviceLabel, serviceTeam, type RevenueTeam } from "@/lib/invoiceServices";
+import { INVOICE_SERVICES, serviceLabel, type RevenueTeam } from "@/lib/invoiceServices";
 
 /**
  * Finance > Revenue Tracker (replaces the Revenue Breakdown sheet). Super Admins only, as it holds salaries.
- * Revenue comes from Cream invoices: each line item's service decides the team, amounts are before VAT,
- * and an invoice counts in the month of its invoice date. Costs and the month's target are entered here.
+ * Revenue comes from Cream invoices, broken down by each line item's service; amounts are before VAT and an
+ * invoice counts in the month of its invoice date. Costs (one list for the whole company) and the month's
+ * target are entered here.
  */
 
 type CostKind = "team_cost" | "external_cost";
-type CostLine = { key: string; team: RevenueTeam; kind: CostKind; label: string; amount: number };
+type CostLine = { key: string; kind: CostKind; label: string; amount: number };
 type MonthRow = { id: string; month: string; target: number };
-type StoredLine = { id: string; month_id: string; team: RevenueTeam; kind: CostKind; label: string; amount: number; sort_order: number };
+type StoredLine = { id: string; month_id: string; team: RevenueTeam | null; kind: CostKind; label: string; amount: number; sort_order: number };
 type InvoiceRow = { id: string; invoice_number: string; client_name: string; issue_date: string | null; subtotal: number; discount_amount: number | null; status: string };
 type ItemRow = { id: string; invoice_id: string; description: string | null; amount: number; service: string | null };
 type RevenueItem = {
@@ -27,7 +28,6 @@ type RevenueItem = {
   month: string;
   description: string;
   service: string | null;
-  team: RevenueTeam | null;
   amount: number;
   newBusiness: boolean;
 };
@@ -98,7 +98,6 @@ async function fetchAll() {
       month,
       description: (item.description || "").split("\n")[0].trim(),
       service: item.service,
-      team: serviceTeam(item.service),
       amount: Math.round(amount * ratio * 100) / 100,
       newBusiness: firstMonth.get(clientKey(invoice.client_name || "")) === month,
     });
@@ -111,35 +110,49 @@ async function fetchAll() {
   };
 }
 
+/**
+ * Cost lines for one month. Months before January 2027 were split by team in the old sheet, so the same line
+ * (e.g. "Office Rent") appears once per team: those are added together into one company-wide line.
+ */
+function monthCosts(stored: StoredLine[], monthId: string | null, freshKeys = false): CostLine[] {
+  const merged = new Map<string, CostLine>();
+  stored
+    .filter((line) => line.month_id === monthId)
+    .sort((a, b) => a.sort_order - b.sort_order)
+    .forEach((line) => {
+      const key = `${line.kind}|${line.label.trim().toLowerCase()}`;
+      const existing = merged.get(key);
+      if (existing) existing.amount = Math.round((existing.amount + line.amount) * 100) / 100;
+      else merged.set(key, { key: freshKeys ? newKey() : line.id, kind: line.kind, label: line.label, amount: line.amount });
+    });
+  return [...merged.values()];
+}
+
 function summarise(costs: CostLine[], revenue: RevenueItem[], target: number) {
-  const cost = (team: RevenueTeam | null, kind: CostKind | null) =>
-    costs.filter((line) => (team === null || line.team === team) && (kind === null || line.kind === kind)).reduce((total, line) => total + (Number(line.amount) || 0), 0);
-  const income = (team: RevenueTeam | null, isNew: boolean | null) =>
-    revenue.filter((item) => item.team && (team === null || item.team === team) && (isNew === null || item.newBusiness === isNew)).reduce((total, item) => total + item.amount, 0);
-  const totalCost = cost(null, null);
-  const build = (team: RevenueTeam | null, teamTarget: number) => {
-    const teamCost = cost(team, "team_cost");
-    const externalCost = cost(team, "external_cost");
-    const totalRevenue = income(team, null);
+  const sumCost = (kind: CostKind) => costs.filter((line) => line.kind === kind).reduce((total, line) => total + (Number(line.amount) || 0), 0);
+  const counted = revenue.filter((item) => item.service);
+  const teamCost = sumCost("team_cost");
+  const externalCost = sumCost("external_cost");
+  const income = counted.reduce((total, item) => total + item.amount, 0);
+  const newBusiness = counted.filter((item) => item.newBusiness).reduce((total, item) => total + item.amount, 0);
+  // Revenue by product/service (the Service picked on each invoice line), largest first.
+  const byService = INVOICE_SERVICES.map((service) => {
+    const rows = counted.filter((item) => item.service === service.key);
+    const amount = rows.reduce((total, item) => total + item.amount, 0);
     return {
-      teamCost,
-      externalCost,
-      cost: teamCost + externalCost,
-      revenue: income(team, false),
-      newBusiness: income(team, true),
-      income: totalRevenue,
-      profit: totalRevenue - (teamCost + externalCost),
-      share: team === null ? (totalCost > 0 ? 1 : 0) : totalCost > 0 ? (teamCost + externalCost) / totalCost : 0,
-      salesTarget: teamTarget,
-      toGo: teamTarget - totalRevenue,
+      key: service.key,
+      label: service.label,
+      amount,
+      newBusiness: rows.filter((item) => item.newBusiness).reduce((total, item) => total + item.amount, 0),
+      clients: new Set(rows.map((item) => item.client.trim().toLowerCase())).size,
+      share: income > 0 ? amount / income : 0,
     };
+  }).sort((a, b) => b.amount - a.amount);
+  return {
+    total: { teamCost, externalCost, cost: teamCost + externalCost, revenue: income - newBusiness, newBusiness, income, profit: income - (teamCost + externalCost), toGo: target - income },
+    byService,
+    unassigned: revenue.filter((item) => !item.service),
   };
-  // Each team's slice of the month's target follows its share of the costs (as in the sheet).
-  const teams = REVENUE_TEAMS.map((team) => {
-    const share = totalCost > 0 ? cost(team.key, null) / totalCost : 0;
-    return { ...team, ...build(team.key, target * share) };
-  });
-  return { teams, total: build(null, target), unassigned: revenue.filter((item) => !item.team) };
 }
 
 const field = "h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none";
@@ -153,7 +166,7 @@ export default function RevenueTracker() {
   const [error, setError] = useState<string | null>(null);
   const [month, setMonth] = useState(currentMonth);
   const [draft, setDraft] = useState<{ month: string; target: number; lines: CostLine[] } | null>(null);
-  const [team, setTeam] = useState<RevenueTeam>("integrated");
+  const [tab, setTab] = useState<"overview" | "revenue" | CostKind>("overview");
   const [saving, setSaving] = useState(false);
   const [savedAt, setSavedAt] = useState<string | null>(null);
 
@@ -185,10 +198,7 @@ export default function RevenueTracker() {
   }, [isSuperAdmin]);
 
   const savedMonth = months.find((row) => row.month === month) ?? null;
-  const savedLines = useMemo<CostLine[]>(
-    () => (savedMonth ? allLines.filter((line) => line.month_id === savedMonth.id).map((line) => ({ key: line.id, team: line.team, kind: line.kind, label: line.label, amount: line.amount })) : []),
-    [allLines, savedMonth],
-  );
+  const savedLines = useMemo<CostLine[]>(() => (savedMonth ? monthCosts(allLines, savedMonth.id) : []), [allLines, savedMonth]);
   const editing = draft && draft.month === month ? draft : null;
   const lines = editing ? editing.lines : savedLines;
   const target = editing ? editing.target : savedMonth?.target ?? 0;
@@ -202,12 +212,12 @@ export default function RevenueTracker() {
     setDraft({ month, target: next.target ?? target, lines: next.lines ?? lines });
   }
   const updateLine = (key: string, change: Partial<CostLine>) => startDraft({ lines: lines.map((line) => (line.key === key ? { ...line, ...change } : line)) });
-  const addLine = (kind: CostKind) => startDraft({ lines: [...lines, { key: newKey(), team, kind, label: "", amount: 0 }] });
+  const addLine = (kind: CostKind) => startDraft({ lines: [...lines, { key: newKey(), kind, label: "", amount: 0 }] });
   const removeLine = (key: string) => startDraft({ lines: lines.filter((line) => line.key !== key) });
   function copyFrom(source: MonthRow) {
     startDraft({
       target: source.target,
-      lines: allLines.filter((line) => line.month_id === source.id).map((line) => ({ key: newKey(), team: line.team, kind: line.kind, label: line.label, amount: line.amount })),
+      lines: monthCosts(allLines, source.id, true),
     });
   }
   function goTo(next: string) {
@@ -231,7 +241,7 @@ export default function RevenueTracker() {
       const oldIds = allLines.filter((line) => line.month_id === monthRow.id).map((line) => line.id);
       const rows = editing.lines
         .filter((line) => line.label.trim() || Number(line.amount))
-        .map((line, index) => ({ month_id: monthRow.id, team: line.team, kind: line.kind, label: line.label.trim(), amount: Number(line.amount) || 0, sort_order: index + 1 }));
+        .map((line, index) => ({ month_id: monthRow.id, team: null, kind: line.kind, label: line.label.trim(), amount: Number(line.amount) || 0, sort_order: index + 1 }));
       // Add the new lines first, then remove the old ones, so a failed save never leaves the month empty.
       if (rows.length) {
         const { error: insertError } = await supabaseClient.from("revenue_lines").insert(rows);
@@ -259,7 +269,7 @@ export default function RevenueTracker() {
       setError(`Couldn't set the service: ${updateError.message}`);
       return;
     }
-    setRevenue((current) => current.map((row) => (row.id === item.id ? { ...row, service, team: serviceTeam(service) } : row)));
+    setRevenue((current) => current.map((row) => (row.id === item.id ? { ...row, service } : row)));
   }
 
   const trend = useMemo(() => {
@@ -270,7 +280,7 @@ export default function RevenueTracker() {
     });
     return [...keys].sort().reverse().map((key) => {
       const row = months.find((item) => item.month === key);
-      const costLines = row ? allLines.filter((line) => line.month_id === row.id).map((line) => ({ key: line.id, team: line.team, kind: line.kind, label: line.label, amount: line.amount })) : [];
+      const costLines = row ? monthCosts(allLines, row.id) : [];
       return { month: key, target: row?.target ?? 0, ...summarise(costLines, revenue.filter((item) => item.month === key), row?.target ?? 0).total };
     });
   }, [months, allLines, revenue]);
@@ -285,15 +295,14 @@ export default function RevenueTracker() {
     );
   }
 
-  const teamSummary = summary.teams.find((item) => item.key === team)!;
-  const teamRevenue = monthRevenue.filter((item) => item.team === team);
+  const countedRevenue = monthRevenue.filter((item) => item.service).sort((a, b) => b.amount - a.amount);
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold text-slate-900">Revenue Tracker</h1>
-          <p className="mt-1 text-sm text-slate-500">Revenue from invoices, costs and targets by team, month by month</p>
+          <p className="mt-1 text-sm text-slate-500">Revenue by service from invoices, costs and targets, month by month</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center rounded-full border border-slate-300 bg-white">
@@ -315,10 +324,29 @@ export default function RevenueTracker() {
       {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
       {savedAt && !dirty && <p className="text-xs text-slate-500">Saved at {savedAt}.</p>}
 
+      <div className="flex flex-wrap gap-1 border-b border-slate-200">
+        {([
+          ["overview", "Overview"],
+          ["revenue", "Revenue"],
+          ["team_cost", "Team costs"],
+          ["external_cost", "External costs"],
+        ] as const).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setTab(key)}
+            className={`-mb-px border-b-2 px-3 py-2.5 text-sm font-medium ${tab === key ? "border-brand-olive text-brand-olive" : "border-transparent text-slate-500 hover:text-slate-800"}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
       {loading ? (
         <div className="h-64 animate-pulse rounded-2xl bg-white" />
       ) : (
         <>
+          {tab === "overview" && (
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard label="Revenue" value={money(summary.total.income)} sub={`${money(summary.total.revenue)} existing · ${money(summary.total.newBusiness)} new, before VAT`} />
             <StatCard label="Costs" value={money(summary.total.cost)} sub={`${money(summary.total.teamCost)} team · ${money(summary.total.externalCost)} external`} />
@@ -353,10 +381,12 @@ export default function RevenueTracker() {
             </div>
           </div>
 
-          {summary.unassigned.length > 0 && (
+          )}
+
+          {(tab === "overview" || tab === "revenue") && summary.unassigned.length > 0 && (
             <section className="rounded-2xl border border-amber-200 bg-amber-50/60 p-5">
               <h2 className="text-sm font-semibold text-slate-900">Needs a service ({summary.unassigned.length})</h2>
-              <p className="mt-0.5 text-xs text-slate-600">These invoice lines aren&apos;t counted in any team yet. Pick the service and they move to the right team.</p>
+              <p className="mt-0.5 text-xs text-slate-600">These invoice lines aren&apos;t counted yet. Pick the service and they&apos;re added to the revenue.</p>
               <div className="mt-3 divide-y divide-amber-100">
                 {summary.unassigned.map((item) => (
                   <div key={item.id} className="flex flex-wrap items-center gap-3 py-2">
@@ -378,143 +408,122 @@ export default function RevenueTracker() {
             </section>
           )}
 
-          <section className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
-            <table className="w-full min-w-[720px] text-sm">
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-semibold text-slate-600">
-                  <th className="px-5 py-3">By team</th>
-                  {summary.teams.map((item) => <th key={item.key} className="px-4 py-3 text-right">{item.label}</th>)}
-                  <th className="px-5 py-3 text-right">Total</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {([
-                  ["Team cost", "teamCost"],
-                  ["External cost", "externalCost"],
-                  ["Total cost", "cost", "strong"],
-                  ["Share of cost", "share", "percent"],
-                  ["Revenue", "revenue"],
-                  ["New business", "newBusiness"],
-                  ["Total revenue", "income", "strong"],
-                  ["Profit", "profit", "signed"],
-                  ["Sales target", "salesTarget"],
-                  ["To go", "toGo", "togo"],
-                ] as const).map(([label, key, style]) => (
-                  <tr key={key} className={style === "strong" ? "bg-slate-50/60 font-semibold" : ""}>
-                    <td className="px-5 py-2.5 text-slate-700">{label}</td>
-                    {[...summary.teams, { key: "total", ...summary.total }].map((item) => {
-                      const value = item[key];
-                      const text = style === "percent" ? `${Math.round(value * 100)}%` : style === "togo" && value <= 0 ? `Reached (${money(-value)} over)` : money(value);
-                      const colour = style === "signed" ? (value < 0 ? "text-rose-600" : "text-brand-olive") : style === "togo" && value <= 0 ? "text-brand-olive" : "text-slate-900";
-                      return <td key={item.key} className={`py-2.5 text-right tabular-nums ${colour} ${item.key === "total" ? "px-5 font-semibold" : "px-4"}`}>{text}</td>;
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </section>
-
-          <section className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap gap-2">
-                {REVENUE_TEAMS.map((item) => (
-                  <button
-                    key={item.key}
-                    type="button"
-                    onClick={() => setTeam(item.key)}
-                    className={`rounded-full border px-3 py-1 text-xs font-semibold ${team === item.key ? "border-brand-olive bg-brand-olive text-white" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"}`}
-                  >
-                    {item.label}
-                  </button>
-                ))}
-              </div>
-              <p className="text-xs text-slate-500">
-                {teamSummary.label}: {money(teamSummary.income)} revenue, {money(teamSummary.cost)} cost,{" "}
-                <span className={teamSummary.profit < 0 ? "text-rose-600" : "text-brand-olive"}>{money(teamSummary.profit)} profit</span>
-              </p>
+          {tab === "overview" && (
+          <section className="rounded-2xl border border-slate-200 bg-white p-5">
+            <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="text-sm font-semibold text-slate-900">Revenue by service</h2>
+              <p className="text-xs text-slate-500">Share of {money(summary.total.income)}, from the Service on each invoice line</p>
             </div>
-
-            {lines.length === 0 && !dirty && previousMonth && (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-4">
-                <p className="text-sm text-slate-600">No costs entered for {monthLabel(month)} yet.</p>
-                <button type="button" onClick={() => copyFrom(previousMonth)} className="rounded-full bg-brand-brown px-4 py-2 text-sm font-semibold text-white hover:opacity-90">
-                  Copy costs and target from {monthLabel(previousMonth.month)}
-                </button>
+            {summary.total.income <= 0 ? (
+              <p className="text-sm text-slate-500">No invoiced revenue this month yet.</p>
+            ) : (
+              <div className="space-y-3">
+                {summary.byService.filter((service) => service.amount > 0).map((service) => (
+                  <div key={service.key}>
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
+                      <span className="font-medium text-slate-900">{service.label}</span>
+                      <span className="tabular-nums text-slate-900">
+                        <span className="font-semibold">{money(service.amount)}</span>
+                        <span className="ml-2 inline-block w-10 text-right text-slate-500">{Math.round(service.share * 100)}%</span>
+                      </span>
+                    </div>
+                    <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-100">
+                      <div className="h-full rounded-full bg-brand-olive" style={{ width: `${Math.max(1, service.share * 100)}%` }} />
+                    </div>
+                    <p className="mt-1 text-xs text-slate-500">
+                      {service.clients} {service.clients === 1 ? "client" : "clients"}
+                      {service.newBusiness > 0 ? ` · ${money(service.newBusiness)} new business` : ""}
+                    </p>
+                  </div>
+                ))}
+                {summary.byService.some((service) => service.amount <= 0) && (
+                  <p className="pt-1 text-xs text-slate-400">
+                    Nothing this month: {summary.byService.filter((service) => service.amount <= 0).map((service) => service.label).join(", ")}
+                  </p>
+                )}
               </div>
             )}
-
-            <div className="grid gap-4 lg:grid-cols-2">
-              {COST_KINDS.map((kind) => {
-                const kindLines = lines.filter((line) => line.team === team && line.kind === kind.key);
-                const subtotal = kindLines.reduce((total, line) => total + (Number(line.amount) || 0), 0);
-                return (
-                  <div key={kind.key} className="rounded-2xl border border-slate-200 bg-white p-5">
-                    <div className="mb-3 flex items-baseline justify-between gap-3">
-                      <div>
-                        <h2 className="text-sm font-semibold text-slate-900">{kind.label}</h2>
-                        <p className="text-xs text-slate-500">{kind.hint}</p>
-                      </div>
-                      <span className="text-sm font-semibold tabular-nums text-slate-900">{money(subtotal)}</span>
-                    </div>
-                    <div className="space-y-2">
-                      {kindLines.map((line) => (
-                        <div key={line.key} className="flex items-center gap-2">
-                          <input value={line.label} onChange={(e) => updateLine(line.key, { label: e.target.value })} placeholder={kind.placeholder} aria-label="Description" className={`${field} min-w-0 flex-1`} />
-                          <input
-                            type="number"
-                            step="0.01"
-                            value={line.amount === 0 ? "" : line.amount}
-                            onChange={(e) => updateLine(line.key, { amount: Number(e.target.value) || 0 })}
-                            placeholder="0"
-                            aria-label="Amount"
-                            className={`${field} w-32 shrink-0 text-right tabular-nums`}
-                          />
-                          <button type="button" onClick={() => removeLine(line.key)} aria-label={`Remove ${line.label || "line"}`} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-rose-200 text-rose-600 hover:bg-rose-50">×</button>
-                        </div>
-                      ))}
-                      {kindLines.length === 0 && <p className="text-xs text-slate-400">Nothing yet.</p>}
-                    </div>
-                    <button type="button" onClick={() => addLine(kind.key)} className="mt-3 text-sm font-semibold text-brand-olive hover:underline">+ Add line</button>
-                  </div>
-                );
-              })}
-
-              {([false, true] as const).map((isNew) => {
-                const rows = teamRevenue.filter((item) => item.newBusiness === isNew);
-                const subtotal = rows.reduce((total, item) => total + item.amount, 0);
-                return (
-                  <div key={String(isNew)} className="rounded-2xl border border-slate-200 bg-white p-5">
-                    <div className="mb-3 flex items-baseline justify-between gap-3">
-                      <div>
-                        <h2 className="text-sm font-semibold text-slate-900">{isNew ? "New business" : "Revenue"}</h2>
-                        <p className="text-xs text-slate-500">{isNew ? "Clients invoiced for the first time this month" : "From invoices dated this month, before VAT"}</p>
-                      </div>
-                      <span className="text-sm font-semibold tabular-nums text-brand-olive">{money(subtotal)}</span>
-                    </div>
-                    <div className="divide-y divide-slate-100">
-                      {rows.map((item) => (
-                        <div key={item.id} className="flex items-center gap-3 py-2">
-                          <div className="min-w-0 flex-1">
-                            <p className="truncate text-sm text-slate-900">{item.client}</p>
-                            <p className="truncate text-xs text-slate-500">
-                              <Link href={`/financials/invoices?invoice=${item.invoiceId}`} className="hover:underline">{item.invoiceNumber}</Link> · {serviceLabel(item.service)}
-                            </p>
-                          </div>
-                          <span className="shrink-0 text-sm font-semibold tabular-nums text-slate-900">{money(item.amount)}</span>
-                          <InvoiceActions invoiceId={item.invoiceId} invoiceNumber={item.invoiceNumber} />
-                        </div>
-                      ))}
-                      {rows.length === 0 && <p className="py-1 text-xs text-slate-400">No invoices yet.</p>}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
           </section>
+          )}
+
+          {(tab === "team_cost" || tab === "external_cost") && lines.length === 0 && !dirty && previousMonth && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-4">
+              <p className="text-sm text-slate-600">No costs entered for {monthLabel(month)} yet.</p>
+              <button type="button" onClick={() => copyFrom(previousMonth)} className="rounded-full bg-brand-brown px-4 py-2 text-sm font-semibold text-white hover:opacity-90">
+                Copy costs and target from {monthLabel(previousMonth.month)}
+              </button>
+            </div>
+          )}
+
+          <div className={`grid gap-4 ${tab === "revenue" ? "lg:grid-cols-2" : ""}`}>
+            {COST_KINDS.filter((kind) => kind.key === tab).map((kind) => {
+              const kindLines = lines.filter((line) => line.kind === kind.key);
+              const subtotal = kindLines.reduce((total, line) => total + (Number(line.amount) || 0), 0);
+              return (
+                <div key={kind.key} className="rounded-2xl border border-slate-200 bg-white p-5">
+                  <div className="mb-3 flex items-baseline justify-between gap-3">
+                    <div>
+                      <h2 className="text-sm font-semibold text-slate-900">{kind.label}</h2>
+                      <p className="text-xs text-slate-500">{kind.hint}</p>
+                    </div>
+                    <span className="text-sm font-semibold tabular-nums text-slate-900">{money(subtotal)}</span>
+                  </div>
+                  <div className="space-y-2">
+                    {kindLines.map((line) => (
+                      <div key={line.key} className="flex items-center gap-2">
+                        <input value={line.label} onChange={(e) => updateLine(line.key, { label: e.target.value })} placeholder={kind.placeholder} aria-label="Description" className={`${field} min-w-0 flex-1`} />
+                        <input
+                          type="number"
+                          step="0.01"
+                          value={line.amount === 0 ? "" : line.amount}
+                          onChange={(e) => updateLine(line.key, { amount: Number(e.target.value) || 0 })}
+                          placeholder="0"
+                          aria-label="Amount"
+                          className={`${field} w-32 shrink-0 text-right tabular-nums`}
+                        />
+                        <button type="button" onClick={() => removeLine(line.key)} aria-label={`Remove ${line.label || "line"}`} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-rose-200 text-rose-600 hover:bg-rose-50">×</button>
+                      </div>
+                    ))}
+                    {kindLines.length === 0 && <p className="text-xs text-slate-400">Nothing yet.</p>}
+                  </div>
+                  <button type="button" onClick={() => addLine(kind.key)} className="mt-3 text-sm font-semibold text-brand-olive hover:underline">+ Add line</button>
+                </div>
+              );
+            })}
+
+            {tab === "revenue" && ([false, true] as const).map((isNew) => {
+              const rows = countedRevenue.filter((item) => item.newBusiness === isNew);
+              const subtotal = rows.reduce((total, item) => total + item.amount, 0);
+              return (
+                <div key={String(isNew)} className="rounded-2xl border border-slate-200 bg-white p-5">
+                  <div className="mb-3 flex items-baseline justify-between gap-3">
+                    <div>
+                      <h2 className="text-sm font-semibold text-slate-900">{isNew ? "New business" : "Revenue"}</h2>
+                      <p className="text-xs text-slate-500">{isNew ? "Clients invoiced for the first time this month" : "Existing clients, from invoices dated this month, before VAT"}</p>
+                    </div>
+                    <span className="text-sm font-semibold tabular-nums text-brand-olive">{money(subtotal)}</span>
+                  </div>
+                  <div className="divide-y divide-slate-100">
+                    {rows.map((item) => (
+                      <div key={item.id} className="flex items-center gap-3 py-2">
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm text-slate-900">{item.client}</p>
+                          <p className="truncate text-xs text-slate-500">{item.invoiceNumber} · {serviceLabel(item.service)}</p>
+                        </div>
+                        <span className="shrink-0 text-sm font-semibold tabular-nums text-slate-900">{money(item.amount)}</span>
+                        <InvoiceActions invoiceId={item.invoiceId} invoiceNumber={item.invoiceNumber} />
+                      </div>
+                    ))}
+                    {rows.length === 0 && <p className="py-1 text-xs text-slate-400">No invoices yet.</p>}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </>
       )}
 
-      {trend.length > 0 && (
+      {tab === "overview" && trend.length > 0 && (
         <section className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
           <h2 className="border-b border-slate-200 bg-slate-50 px-5 py-3 text-sm font-semibold text-slate-900">Month by month</h2>
           <table className="w-full min-w-[640px] text-sm">

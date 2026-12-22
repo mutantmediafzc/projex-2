@@ -1,4 +1,4 @@
-/** The service each quote/invoice line item is for. It decides which team the revenue counts towards in Finance > Revenue Tracker. */
+/** The service each quote/invoice line item is for: Finance > Revenue Tracker breaks revenue down by it. */
 
 export type RevenueTeam = "integrated" | "growth" | "digital";
 

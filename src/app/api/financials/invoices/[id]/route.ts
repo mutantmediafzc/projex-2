@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { canDeleteInvoice } from "@/lib/invoiceDeleteAccess";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { callerWithRole } from "@/lib/userRoleAccess";
 
 export async function DELETE(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   const authorization = request.headers.get("authorization");
@@ -9,7 +10,10 @@ export async function DELETE(request: NextRequest, context: { params: Promise<{ 
 
   const { data, error: authError } = await supabaseAdmin.auth.getUser(token);
   if (authError || !data.user) return NextResponse.json({ error: "Invalid session" }, { status: 401 });
-  if (!canDeleteInvoice(data.user)) return NextResponse.json({ error: "Invoice deletion is not permitted" }, { status: 403 });
+  const caller = await callerWithRole(request);
+  if (!canDeleteInvoice(data.user) && caller?.role !== "super_admin") {
+    return NextResponse.json({ error: "Only Super Admins can delete invoices and quotes." }, { status: 403 });
+  }
 
   const { id } = await context.params;
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
@@ -18,7 +22,7 @@ export async function DELETE(request: NextRequest, context: { params: Promise<{ 
   const { data: invoice, error: lookupError } = await supabaseAdmin
     .from("invoices").select("id, invoice_type").eq("id", id).maybeSingle();
   if (lookupError) return NextResponse.json({ error: "Unable to load invoice" }, { status: 500 });
-  if (!invoice || invoice.invoice_type !== "invoice") {
+  if (!invoice || (invoice.invoice_type !== "invoice" && invoice.invoice_type !== "quote")) {
     return NextResponse.json({ error: "Invoice not found" }, { status: 404 });
   }
 

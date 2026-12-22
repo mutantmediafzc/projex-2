@@ -8,6 +8,7 @@ import { useTasksNotifications } from "@/components/TasksNotificationsContext";
 import {
   NOTIFICATION_SELECT,
   normaliseNotification,
+  notificationAction,
   notificationHref,
   relativeTime,
   type NotificationItem,
@@ -87,7 +88,7 @@ export default function HeaderNotificationsButton() {
     };
   }, [open]);
 
-  async function openItem(item: NotificationItem) {
+  async function openItem(item: NotificationItem, href = notificationHref(item)) {
     setOpen(false);
     if (!item.assigned_read_at) {
       setOpenTasksCountOptimistic((previous) => previous - 1);
@@ -96,7 +97,7 @@ export default function HeaderNotificationsButton() {
         .update({ assigned_read_at: new Date().toISOString() })
         .eq("id", item.id);
     }
-    router.push(notificationHref(item));
+    router.push(href);
   }
 
   async function markAllRead() {
@@ -251,8 +252,9 @@ export default function HeaderNotificationsButton() {
               <ul className="divide-y divide-slate-100">
                 {items.map((item) => {
                   const unread = !item.assigned_read_at;
+                  const action = notificationAction(item);
                   return (
-                    <li key={item.id}>
+                    <li key={item.id} className={action && unread ? "bg-brand-olive-tint/40" : undefined}>
                       <button
                         type="button"
                         onClick={() => void openItem(item)}
@@ -282,6 +284,17 @@ export default function HeaderNotificationsButton() {
                           </span>
                         </span>
                       </button>
+                      {action && (
+                        <div className="-mt-1 pb-3 pl-9 pr-4">
+                          <button
+                            type="button"
+                            onClick={() => void openItem(item, action.href)}
+                            className="rounded-full bg-brand-brown px-3 py-1 text-xs font-semibold text-white hover:opacity-90"
+                          >
+                            {action.label}
+                          </button>
+                        </div>
+                      )}
                     </li>
                   );
                 })}

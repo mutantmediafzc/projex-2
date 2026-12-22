@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { useTasksNotifications } from "@/components/TasksNotificationsContext";
-import { NOTIFICATION_SELECT, SOURCE_LABELS, normaliseNotification, notificationHref, relativeTime, type NotificationItem } from "@/lib/notifications";
+import { NOTIFICATION_SELECT, SOURCE_LABELS, normaliseNotification, notificationAction, notificationHref, relativeTime, type NotificationItem } from "@/lib/notifications";
 
 type ReadFilter = "all" | "unread" | "read";
 type StateFilter = "all" | "open" | "done";
@@ -273,6 +273,15 @@ export default function NotificationsPage() {
                           <span>· from {item.created_by_name || "Cream"}</span>
                         </span>
                       </Link>
+                      {notificationAction(item) && (
+                        <Link
+                          href={notificationAction(item)!.href}
+                          onClick={() => void markRead(item)}
+                          className="shrink-0 self-center rounded-full bg-brand-brown px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90"
+                        >
+                          {notificationAction(item)!.label}
+                        </Link>
+                      )}
                       <div className="flex shrink-0 items-center gap-1 opacity-100 sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100 sm:focus-within:opacity-100">
                         {unread && (
                           <button type="button" onClick={() => void markRead(item)} className="rounded-full px-2.5 py-1 text-xs font-semibold text-brand-olive hover:bg-brand-olive-tint">

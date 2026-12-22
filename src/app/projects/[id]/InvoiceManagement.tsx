@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { supabaseClient } from "@/lib/supabaseClient";
+import { notifyInvoiceCreated } from "@/lib/invoiceNotifyClient";
 import InvoiceCreateModal from "./InvoiceCreateModal";
 import InvoiceSettingsModal from "./InvoiceSettingsModal";
 import InvoicePdfModal from "./InvoicePdfModal";
@@ -260,9 +261,11 @@ export default function InvoiceManagement({ projectId, projectName, clientName }
         bank_account_number: quote.bank_account_number,
         bank_iban: quote.bank_iban,
         created_by: authData.user.id,
+        source_quote_id: quote.id,
       }).select().single();
 
       if (error || !invoice) return;
+      void notifyInvoiceCreated(invoice.id);
 
       // Copy items to new invoice
       if (items && items.length > 0) {

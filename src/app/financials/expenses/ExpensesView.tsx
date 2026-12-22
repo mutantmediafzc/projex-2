@@ -35,7 +35,6 @@ const shiftMonth = (month: string, by: number) => {
   const date = new Date(Date.UTC(year, m - 1 + by, 1));
   return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
 };
-const formatDate = (date: string) => new Date(`${date.slice(0, 10)}T00:00:00`).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
 const typeName = (expense: Expense) => (expense.type === "Others" && expense.other_type ? expense.other_type : expense.type);
 
 async function api(path: string, init?: RequestInit) {
@@ -437,16 +436,14 @@ export default function ExpensesView() {
                 <div key={expense.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 lg:flex-nowrap">
                   <div className="min-w-0 lg:flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <p className="text-sm font-semibold text-slate-900">{expense.title}</p>
+                      <p className="text-sm text-slate-900">{expense.title}</p>
                       <StatusBadge status={expense.status} />
                     </div>
-                    <p className="mt-0.5 text-xs text-slate-500">
-                      {typeName(expense)} · {costForLabel(expense.cost_for)} · {formatDate(expense.expense_date)}
-                      {expense.payee && <> · Payee: {expense.payee}</>}
-                      {tab === "all" && expense.requester?.full_name && <> · Requested by {expense.requester.full_name}</>}
-                      {Number(expense.vat_amount) > 0 && <> · VAT {money(Number(expense.vat_amount))}</>}
+                    <p className="mt-0.5 truncate text-xs text-slate-500" title={expense.notes ?? undefined}>
+                      {typeName(expense)} · {costForLabel(expense.cost_for)}
+                      {expense.payee && <> · {expense.payee}</>}
+                      {tab === "all" && expense.requester?.full_name && expense.requested_by !== userId && <> · Requested by {expense.requester.full_name}</>}
                     </p>
-                    {expense.notes && <p className="mt-0.5 truncate text-xs text-slate-500" title={expense.notes}>{expense.notes}</p>}
                   </div>
                   <div className="flex flex-wrap items-center justify-end gap-2">
                     <span className="text-sm font-semibold tabular-nums text-slate-900">{money(Number(expense.total) || 0)}</span>

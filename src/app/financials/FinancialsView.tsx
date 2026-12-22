@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { supabaseClient } from "@/lib/supabaseClient";
+import { notifyInvoiceCreated } from "@/lib/invoiceNotifyClient";
 import { canDeleteInvoice } from "@/lib/invoiceDeleteAccess";
 import RequireAdmin from "@/components/RequireAdmin";
 import InvoiceCreateModal from "@/app/projects/[id]/InvoiceCreateModal";
@@ -24,6 +25,7 @@ type Invoice = {
   client_name: string;
   client_email: string | null;
   contact_name?: string | null;
+  source_quote_id?: string | null;
   client_phone: string | null;
   client_address: string | null;
   client_trn?: string | null;
@@ -730,6 +732,12 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
   const [editTarget, setEditTarget] = useState<Invoice | null>(null);
   const [expenseEditTarget, setExpenseEditTarget] = useState<FinancialExpense | null>(null);
 
+  // Links from notifications: ?quote= or ?invoice= opens that record; ?createInvoice= asks to turn a quotation into an invoice.
+  const [linkParams] = useState(() => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search)));
+  const [convertId, setConvertId] = useState<string | null>(() => linkParams?.get("createInvoice") ?? null);
+  const [converting, setConverting] = useState(false);
+  const openedFromLink = useRef(false);
+
   // Payments & Receipts
   const [paymentsMap, setPaymentsMap] = useState<Record<string, Payment[]>>({});
   const [showPaymentModal, setShowPaymentModal] = useState(false);
@@ -794,6 +802,13 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
       }
 
       setLoading(false);
+
+      const linkedId = linkParams?.get("quote") || linkParams?.get("invoice");
+      if (linkedId && !openedFromLink.current) {
+        openedFromLink.current = true;
+        const record = invoiceList.find((inv) => inv.id === linkedId);
+        if (record) void handleViewPdf(record, (companiesRes.data as Company[]) || []);
+      }
     } catch {
       setError("Failed to load financial data.");
       setLoading(false);
@@ -815,7 +830,7 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
     void loadSettings();
   }, [role, roleLoading]);
 
-  async function handleViewPdf(inv: Invoice) {
+  async function handleViewPdf(inv: Invoice, companyList: Company[] = companies) {
     const [{ data }, { data: breakdowns }, { data: sourceBreakdown }] = await Promise.all([
       supabaseClient.from("invoice_items").select("*").eq("invoice_id", inv.id).order("sort_order"),
       supabaseClient.from("invoice_payment_breakdowns").select("id, description, amount, due_date, status, sort_order").eq("invoice_id", inv.id).order("sort_order"),
@@ -831,7 +846,7 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
       parentInvoiceNumber = parentInvoice?.invoice_number;
       pdfBreakdowns = (parentBreakdowns as InvoicePaymentBreakdown[]) || [];
     }
-    const billedCompany = companies.find((company) => company.name.localeCompare(inv.client_name, undefined, { sensitivity: "accent" }) === 0);
+    const billedCompany = companyList.find((company) => company.name.localeCompare(inv.client_name, undefined, { sensitivity: "accent" }) === 0);
     setSelectedInvoice({ ...inv, client_trn: billedCompany?.trn ?? inv.project?.company?.trn ?? null, items: (data as InvoiceItem[]) || [], payment_breakdowns: pdfBreakdowns, payment_breakdown_parent_invoice_number: parentInvoiceNumber, is_payment_breakdown_invoice: Boolean(sourceBreakdown) });
     setShowPdfModal(true);
   }
@@ -843,9 +858,9 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
     void loadAll();
   }
 
-  async function handleCreateInvoiceFromQuote(quote: Invoice) {
+  async function handleCreateInvoiceFromQuote(quote: Invoice): Promise<Invoice | null> {
     const { data: authData } = await supabaseClient.auth.getUser();
-    if (!authData?.user) return;
+    if (!authData?.user) return null;
     const { data: items } = await supabaseClient.from("invoice_items").select("*").eq("invoice_id", quote.id).order("sort_order");
     const invoiceNumber = `${settings?.invoice_prefix || "INV"}-${Date.now().toString().slice(-6)}`;
     const { data: invoice, error } = await supabaseClient.from("invoices").insert({
@@ -875,8 +890,10 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
       bank_account_number: quote.bank_account_number,
       bank_iban: quote.bank_iban,
       created_by: authData.user.id,
+      source_quote_id: quote.id,
     }).select().single();
-    if (error || !invoice) return;
+    if (error || !invoice) return null;
+    void notifyInvoiceCreated(invoice.id);
     if (items && items.length > 0) {
       await supabaseClient.from("invoice_items").insert(
         (items as InvoiceItem[]).map(item => ({
@@ -888,6 +905,24 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
     }
     await supabaseClient.from("invoices").update({ status: "accepted", updated_at: new Date().toISOString() }).eq("id", quote.id);
     void loadAll();
+    return invoice as Invoice;
+  }
+
+  const convertTarget = !loading && convertId ? invoices.find((inv) => inv.id === convertId && inv.invoice_type === "quote") ?? null : null;
+  const convertExisting = convertTarget ? invoices.find((inv) => inv.source_quote_id === convertTarget.id) ?? null : null;
+
+  function closeConvert() {
+    setConvertId(null);
+    window.history.replaceState(null, "", window.location.pathname);
+  }
+
+  async function confirmConvert() {
+    if (!convertTarget) return;
+    setConverting(true);
+    const invoice = await handleCreateInvoiceFromQuote(convertTarget);
+    setConverting(false);
+    closeConvert();
+    if (invoice) setEditTarget(invoice);
   }
 
   // Filtered
@@ -1410,6 +1445,44 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
         onSaved={() => { void loadSettings(); setShowSettingsModal(false); }}
       />
     )}
+    {convertId && !loading && (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+        <div role="dialog" aria-modal="true" aria-labelledby="convert-quote-title" className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+          {!convertTarget ? (
+            <>
+              <h3 id="convert-quote-title" className="text-xl font-semibold text-slate-900">Quotation not found</h3>
+              <p className="mt-2 text-sm text-slate-600">This quotation may have been deleted.</p>
+              <div className="mt-5 flex justify-end">
+                <button type="button" onClick={closeConvert} className="rounded-full border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Close</button>
+              </div>
+            </>
+          ) : convertExisting ? (
+            <>
+              <h3 id="convert-quote-title" className="text-xl font-semibold text-slate-900">Already invoiced</h3>
+              <p className="mt-2 text-sm text-slate-600">{convertTarget.invoice_number} for {convertTarget.client_name} already has an invoice: {convertExisting.invoice_number}.</p>
+              <div className="mt-5 flex justify-end gap-2">
+                <button type="button" onClick={closeConvert} className="rounded-full border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Close</button>
+                <Link href="/financials/invoices" className="rounded-full bg-brand-brown px-4 py-2 text-sm font-semibold text-white hover:opacity-90">View invoices</Link>
+              </div>
+            </>
+          ) : (
+            <>
+              <h3 id="convert-quote-title" className="text-xl font-semibold text-slate-900">Create invoice</h3>
+              <p className="mt-2 text-sm text-slate-600">
+                Create an invoice from {convertTarget.invoice_number} for {convertTarget.client_name} ({sharedFormatMoney(convertTarget.total, convertTarget.currency)})? It copies the items, and the quotation is marked accepted.
+              </p>
+              <div className="mt-5 flex justify-end gap-2">
+                <button type="button" disabled={converting} onClick={closeConvert} className="rounded-full border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">Not now</button>
+                <button type="button" disabled={converting} onClick={() => void confirmConvert()} className="rounded-full bg-brand-brown px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50">
+                  {converting ? "Creating..." : "Create invoice"}
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    )}
+
     {deleteTarget && (
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
         <div role="dialog" aria-modal="true" aria-labelledby="delete-invoice-title" className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">

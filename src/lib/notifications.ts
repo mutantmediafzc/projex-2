@@ -40,6 +40,15 @@ export function notificationHref(item: NotificationItem): string {
   return "/todo";
 }
 
+/** A button shown on the notification itself, e.g. "Create invoice" on a new quotation. */
+export function notificationAction(item: NotificationItem): { label: string; href: string } | null {
+  if (item.source === "invoice" && item.name === "New quotation" && item.link) {
+    const quoteId = new URL(item.link, "https://cream.local").searchParams.get("quote");
+    if (quoteId) return { label: "Create invoice", href: `/financials/quotations?createInvoice=${quoteId}` };
+  }
+  return null;
+}
+
 export function relativeTime(value: string): string {
   const date = new Date(value);
   const diff = Date.now() - date.getTime();
@@ -65,6 +74,8 @@ export const SOURCE_LABELS: Record<string, string> = {
   brand_briefing: "Brand briefing",
   document: "Document",
   creative: "Creative request",
+  equipment: "Equipment",
+  invoice: "Quotes & invoices",
 };
 
 let audioContext: AudioContext | null = null;

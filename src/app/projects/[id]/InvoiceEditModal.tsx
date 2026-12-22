@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import { calculateInvoiceTotals } from "@/lib/invoiceTax";
 import { supabaseClient } from "@/lib/supabaseClient";
+import { notifyInvoiceCreated } from "@/lib/invoiceNotifyClient";
 import InvoicePdfModal from "./InvoicePdfModal";
 import type { Invoice as ManagedInvoice, InvoiceSettings, InvoiceItem } from "./InvoiceManagement";
 import { formatMoney as sharedFormatMoney } from "@/lib/money";
@@ -421,6 +422,7 @@ export default function InvoiceEditModal({ invoice, settings, onClose, onSaved }
           bank_account_number: invoice.bank_account_number,
           bank_iban: invoice.bank_iban,
           created_by: authData.user.id,
+          source_quote_id: invoice.invoice_type === "quote" ? invoice.id : null,
         })
         .select("id")
         .single();
@@ -450,6 +452,7 @@ export default function InvoiceEditModal({ invoice, settings, onClose, onSaved }
         .eq("id", breakdown.id)
         .is("generated_invoice_id", null);
       if (linkError) throw linkError;
+      void notifyInvoiceCreated(generatedInvoice.id);
 
       setFormPaymentBreakdowns((items) => items.map((item, itemIndex) => (
         itemIndex === index ? { ...item, generated_invoice_id: generatedInvoice.id, generated_invoice_number: childInvoiceNumber } : item

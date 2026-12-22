@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import { calculateInvoiceTotals } from "@/lib/invoiceTax";
 import { supabaseClient } from "@/lib/supabaseClient";
+import { notifyInvoiceCreated } from "@/lib/invoiceNotifyClient";
 import type { InvoiceType, InvoiceSettings } from "./InvoiceManagement";
 import { formatMoney as sharedFormatMoney } from "@/lib/money";
 
@@ -282,6 +283,7 @@ export default function InvoiceCreateModal({ projectId, projectName, clientName,
         if (breakdownError) throw breakdownError;
       }
 
+      void notifyInvoiceCreated(invoice.id);
       onCreated();
       onClose();
     } catch (err) {

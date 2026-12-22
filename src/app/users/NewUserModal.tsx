@@ -1,7 +1,9 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import { supabaseClient } from "@/lib/supabaseClient";
 import { useRouter } from "next/navigation";
+import { useUserRole } from "@/app/profile/hooks/useUserRole";
 
 interface Props {
   onClose: () => void;
@@ -9,6 +11,7 @@ interface Props {
 
 export default function NewUserModal({ onClose }: Props) {
   const router = useRouter();
+  const { isSuperAdmin } = useUserRole();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -36,10 +39,12 @@ export default function NewUserModal({ onClose }: Props) {
     setSuccess(null);
 
     try {
+      const { data: sessionData } = await supabaseClient.auth.getSession();
       const response = await fetch("/api/users/create", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          Authorization: `Bearer ${sessionData.session?.access_token ?? ""}`,
         },
         body: JSON.stringify({
           email,
@@ -197,7 +202,7 @@ export default function NewUserModal({ onClose }: Props) {
               >
                 <option value="staff">Staff</option>
                 <option value="admin">Admin</option>
-                <option value="super_admin">Super Admin</option>
+                {isSuperAdmin && <option value="super_admin">Super Admin</option>}
               </select>
             </div>
             <div className="space-y-1.5">

@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import { supabaseClient } from "@/lib/supabaseClient";
 import { useRouter } from "next/navigation";
 
 export default function NewUserForm() {
@@ -32,10 +33,12 @@ export default function NewUserForm() {
     setSuccess(null);
 
     try {
+      const { data: sessionData } = await supabaseClient.auth.getSession();
       const response = await fetch("/api/users/create", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          Authorization: `Bearer ${sessionData.session?.access_token ?? ""}`,
         },
         body: JSON.stringify({
           email,

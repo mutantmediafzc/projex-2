@@ -289,6 +289,7 @@ export default function EditUserModal({ user, onClose }: Props) {
         setIsActive(!isActive);
         setSuccess(`User ${!isActive ? "activated" : "deactivated"} successfully!`);
         setTimeout(() => {
+          setSuccess(null);
           router.refresh();
         }, 1000);
       } else {

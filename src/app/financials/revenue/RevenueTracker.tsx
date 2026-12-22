@@ -45,6 +45,11 @@ const COST_KINDS: { key: CostKind; label: string; hint: string; placeholder: str
 /** What a cost is for: one of the services, or general office cost. */
 const COST_FOR: { key: string; label: string }[] = [{ key: "office", label: "Office cost" }, ...INVOICE_SERVICES.map((service) => ({ key: service.key, label: service.label }))];
 const costForLabel = (key: string | null) => COST_FOR.find((option) => option.key === key)?.label ?? "Not set";
+/** Team cost lines are a Salary or a Commission; a person can have one of each. */
+const PAY_TYPES = [
+  { key: "salary", label: "Salary" },
+  { key: "commission", label: "Commission" },
+] as const;
 
 const money = (value: number) => formatMoney(value, "AED", "auto");
 const monthKey = (value: string) => `${value.slice(0, 7)}-01`;
@@ -154,10 +159,13 @@ function monthCosts(stored: StoredLine[], monthId: string | null, people: Person
     .forEach((line) => {
       // Team costs are per person: shares like "Raven (70%)" and "Raven (30%)" become one line for Raven.
       const userId = line.kind === "team_cost" ? line.user_id ?? matchPerson(line.label, people) : null;
-      const key = userId ? `${line.kind}|user:${userId}` : `${line.kind}|${(line.kind === "team_cost" ? line.label.replace(/\(.*?\)/g, "") : line.label).trim().toLowerCase()}`;
+      const service = line.kind === "team_cost" ? (line.service === "commission" || /commission|\bcom\b/i.test(line.label) ? "commission" : "salary") : line.service ?? null;
+      const key = userId
+        ? `${line.kind}|user:${userId}|${service}`
+        : `${line.kind}|${(line.kind === "team_cost" ? line.label.replace(/\(.*?\)/g, "") : line.label).trim().toLowerCase()}|${service ?? ""}`;
       const existing = merged.get(key);
       if (existing) existing.amount = Math.round((existing.amount + line.amount) * 100) / 100;
-      else merged.set(key, { key: freshKeys ? newKey() : line.id, kind: line.kind, label: userId ? nameOf.get(userId) ?? line.label : line.label, amount: line.amount, service: line.service ?? null, userId });
+      else merged.set(key, { key: freshKeys ? newKey() : line.id, kind: line.kind, label: userId ? nameOf.get(userId) ?? line.label : line.label, amount: line.amount, service, userId });
     });
   return [...merged.values()];
 }
@@ -187,11 +195,19 @@ function summarise(costs: CostLine[], revenue: RevenueItem[], target: number) {
     byService,
     unassigned: revenue.filter((item) => !item.service),
     // Costs by what they're for (Office cost, each service, or not set yet), largest first.
-    costsByFor: [...COST_FOR.map((option) => option.key), null]
-      .map((key) => {
-        const amount = costs.filter((line) => (line.service ?? null) === key).reduce((total, line) => total + (Number(line.amount) || 0), 0);
-        return { key, label: costForLabel(key), amount, share: teamCost + externalCost > 0 ? amount / (teamCost + externalCost) : 0 };
-      })
+    costsByFor: [
+      ...PAY_TYPES.map((pay) => ({
+        key: pay.key as string | null,
+        label: pay.key === "salary" ? "Salaries" : "Commissions",
+        amount: costs.filter((line) => line.kind === "team_cost" && (line.service === "commission" ? "commission" : "salary") === pay.key).reduce((total, line) => total + (Number(line.amount) || 0), 0),
+      })),
+      ...[...COST_FOR.map((option) => option.key), null].map((key) => ({
+        key,
+        label: costForLabel(key),
+        amount: costs.filter((line) => line.kind === "external_cost" && (line.service ?? null) === key).reduce((total, line) => total + (Number(line.amount) || 0), 0),
+      })),
+    ]
+      .map((row) => ({ ...row, share: teamCost + externalCost > 0 ? row.amount / (teamCost + externalCost) : 0 }))
       .filter((row) => row.amount > 0)
       .sort((a, b) => b.amount - a.amount),
   };
@@ -548,7 +564,7 @@ export default function RevenueTracker() {
             <section className="rounded-2xl border border-slate-200 bg-white p-5">
               <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
                 <h2 className="text-sm font-semibold text-slate-900">Costs by what they&apos;re for</h2>
-                <p className="text-xs text-slate-500">Share of {money(summary.total.cost)}, team and operation costs together</p>
+                <p className="text-xs text-slate-500">Share of {money(summary.total.cost)}, salaries, commissions and operation costs</p>
               </div>
               <div className="space-y-3">
                 {summary.costsByFor.map((row) => (
@@ -567,7 +583,7 @@ export default function RevenueTracker() {
                 ))}
               </div>
               {summary.costsByFor.some((row) => !row.key) && (
-                <p className="mt-3 text-xs text-slate-500">Pick &quot;What is it for?&quot; on each line in Team costs and Operation costs to fill in &quot;Not set&quot;.</p>
+                <p className="mt-3 text-xs text-slate-500">Pick &quot;What is it for?&quot; on each line in Operation costs to fill in &quot;Not set&quot;.</p>
               )}
             </section>
           )}
@@ -591,7 +607,8 @@ export default function RevenueTracker() {
                 onRemove={removeLine}
                 onAdd={(personId) => {
                   const person = people.find((item) => item.id === personId);
-                  if (person) startDraft({ lines: [...lines, { key: newKey(), kind: "team_cost", label: person.name, amount: 0, service: null, userId: person.id }] });
+                  const hasSalary = lines.some((line) => line.kind === "team_cost" && line.userId === personId && line.service !== "commission");
+                  if (person) startDraft({ lines: [...lines, { key: newKey(), kind: "team_cost", label: person.name, amount: 0, service: hasSalary ? "commission" : "salary", userId: person.id }] });
                 }}
               />
             )}
@@ -741,7 +758,7 @@ function TeamCosts({
   onAdd: (personId: string) => void;
 }) {
   const byId = new Map(people.map((person) => [person.id, person]));
-  const listed = new Set(lines.map((line) => line.userId).filter(Boolean));
+  const salaried = new Set(lines.filter((line) => line.service !== "commission").map((line) => line.userId).filter(Boolean));
   const total = lines.reduce((sum, line) => sum + (Number(line.amount) || 0), 0);
   const groups: { key: string; title: string; rows: CostLine[]; office: "dubai" | "remote" | null }[] = [
     { key: "dubai", title: "Dubai Office", office: "dubai", rows: lines.filter((line) => line.userId && byId.get(line.userId)?.office === "dubai") },
@@ -754,14 +771,14 @@ function TeamCosts({
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div>
           <h2 className="text-sm font-semibold text-slate-900">Team cost for {monthName}</h2>
-          <p className="text-xs text-slate-500">Salaries per staff member. Their office comes from User Management.</p>
+          <p className="text-xs text-slate-500">Salary and commission per staff member. Their office comes from User Management.</p>
         </div>
         <span className="text-sm font-semibold tabular-nums text-slate-900">{money(total)}</span>
       </div>
       {groups.map((group) => {
         if (!group.office && group.rows.length === 0) return null;
         const subtotal = group.rows.reduce((sum, line) => sum + (Number(line.amount) || 0), 0);
-        const addable = group.office ? people.filter((person) => person.active && person.office === group.office && !listed.has(person.id)) : [];
+        const addable = group.office ? people.filter((person) => person.active && person.office === group.office) : [];
         return (
           <section key={group.key} className={`rounded-2xl border bg-white p-5 ${group.office ? "border-slate-200" : "border-amber-200 bg-amber-50/40"}`}>
             <div className="mb-3 flex items-baseline justify-between gap-3">
@@ -794,13 +811,12 @@ function TeamCosts({
                         .map((item) => <option key={item.id} value={item.id}>{item.name}{item.office === "remote" ? " (Remote)" : ""}</option>)}
                     </select>
                     <select
-                      value={line.service ?? ""}
-                      onChange={(e) => onChange(line.key, { service: e.target.value || null })}
-                      aria-label={`What ${person?.name ?? "this cost"} is for`}
-                      className={`${field} w-56 shrink-0 ${line.service ? "" : "text-slate-400"}`}
+                      value={line.service === "commission" ? "commission" : "salary"}
+                      onChange={(e) => onChange(line.key, { service: e.target.value })}
+                      aria-label={`Salary or commission for ${person?.name ?? line.label}`}
+                      className={`${field} w-40 shrink-0`}
                     >
-                      <option value="">What is it for?</option>
-                      {COST_FOR.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}
+                      {PAY_TYPES.map((pay) => <option key={pay.key} value={pay.key}>{pay.label}</option>)}
                     </select>
                     <input
                       type="number"
@@ -825,7 +841,7 @@ function TeamCosts({
                 className="mt-3 h-9 rounded-full border border-slate-300 bg-white px-3 text-sm font-semibold text-brand-olive focus:border-brand-olive focus:outline-none"
               >
                 <option value="">+ Add staff</option>
-                {addable.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
+                {addable.map((person) => <option key={person.id} value={person.id}>{person.name}{salaried.has(person.id) ? " (add commission)" : ""}</option>)}
               </select>
             )}
           </section>

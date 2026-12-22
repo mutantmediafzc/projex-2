@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { countWorkingDays } from "@/lib/leaveDays";
 
@@ -49,6 +49,7 @@ export default function LeaveCalendar() {
   const [leaves, setLeaves] = useState<CalendarLeave[]>([]);
   const [users, setUsers] = useState<CalendarUser[]>([]);
   const [selectedUsers, setSelectedUsers] = useState<Set<string>>(new Set());
+  const selectionInitialised = useRef(false);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -93,7 +94,10 @@ export default function LeaveCalendar() {
       setPublicHolidays(holidaysResponse.ok ? holidaysResult.holidays || [] : []);
       setLeaves(result.leaves || []);
       setUsers(result.users || []);
-      setSelectedUsers((current) => current.size ? current : new Set((result.users || []).map((user: CalendarUser) => user.id)));
+      if (!selectionInitialised.current) {
+        selectionInitialised.current = true;
+        setSelectedUsers(new Set((result.users || []).map((user: CalendarUser) => user.id)));
+      }
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : "Failed to load approved leaves.");
     } finally {
@@ -202,7 +206,30 @@ export default function LeaveCalendar() {
             ))}
           </div>
           <div className="mt-6">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Staff Calendars</p>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Staff Calendars</p>
+              <div className="flex items-center gap-2 text-[11px] font-semibold text-brand-olive">
+                <button
+                  type="button"
+                  onClick={() => setSelectedUsers((current) => new Set([...current, ...visiblePeople.map((person) => person.id)]))}
+                  className="hover:underline"
+                >
+                  Select all
+                </button>
+                <span className="text-slate-300" aria-hidden>|</span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedUsers((current) => {
+                    const next = new Set(current);
+                    visiblePeople.forEach((person) => next.delete(person.id));
+                    return next;
+                  })}
+                  className="hover:underline"
+                >
+                  Unselect all
+                </button>
+              </div>
+            </div>
             <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search staff..." className="mt-3 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-brand-olive" />
             <div className="mt-3 space-y-2">
               {visiblePeople.map((person) => (
@@ -215,7 +242,7 @@ export default function LeaveCalendar() {
                       if (next.has(person.id)) next.delete(person.id); else next.add(person.id);
                       return next;
                     })}
-                    className="rounded border-slate-300"
+                    className="rounded border-slate-300 accent-brand-olive"
                   />
                   <span className={`h-2 w-2 rounded-full ${colorFor(person.id)}`} />
                   <span className="truncate">{person.name}</span>

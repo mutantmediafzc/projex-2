@@ -722,7 +722,7 @@ const VIEW_COPY: Record<FinancialsViewMode, { title: string; subtitle: string }>
 
 export default function FinancialsView({ view = "all" }: { view?: FinancialsViewMode }) {
   const isReportView = view === "all";
-  const { role, hasExpenseAccess, loading: roleLoading } = useUserRole();
+  const { role, hasExpenseAccess, isSuperAdmin, loading: roleLoading } = useUserRole();
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [expenses, setExpenses] = useState<FinancialExpense[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
@@ -744,6 +744,9 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
   const [deleteAllowed, setDeleteAllowed] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [duplicateTarget, setDuplicateTarget] = useState<Invoice | null>(null);
+  const [duplicating, setDuplicating] = useState(false);
+  const [duplicateError, setDuplicateError] = useState<string | null>(null);
   const [editTarget, setEditTarget] = useState<Invoice | null>(null);
   const [expenseEditTarget, setExpenseEditTarget] = useState<FinancialExpense | null>(null);
 
@@ -937,6 +940,61 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
     await supabaseClient.from("invoices").update({ status: "accepted", updated_at: new Date().toISOString() }).eq("id", quote.id);
     void loadAll();
     return invoice as Invoice;
+  }
+
+  /** Copies a quote or invoice: same client, items, amounts and payment schedule, dated today. Payments are not copied. */
+  async function duplicateRecord(source: Invoice) {
+    setDuplicating(true);
+    setDuplicateError(null);
+    try {
+      const { data: authData } = await supabaseClient.auth.getUser();
+      if (!authData?.user) throw new Error("Please sign in again.");
+      const [{ data: full, error: readError }, { data: items }, { data: schedule }] = await Promise.all([
+        supabaseClient.from("invoices").select("*").eq("id", source.id).single(),
+        supabaseClient.from("invoice_items").select("*").eq("invoice_id", source.id).order("sort_order"),
+        supabaseClient.from("invoice_payment_breakdowns").select("description, amount, due_date, sort_order").eq("invoice_id", source.id).order("sort_order"),
+      ]);
+      if (readError || !full) throw new Error("Couldn't read the original.");
+      const today = new Date().toISOString().slice(0, 10);
+      const dayMs = 86_400_000;
+      const shiftBy = Math.round((Date.parse(today) - Date.parse(String(full.issue_date).slice(0, 10))) / dayMs) || 0;
+      const shift = (date: string | null) => (date ? new Date(Date.parse(date.slice(0, 10)) + shiftBy * dayMs).toISOString().slice(0, 10) : null);
+      const prefix = full.invoice_type === "quote" ? (settings?.quote_prefix || "QUO") : (settings?.invoice_prefix || "INV");
+      // Everything that identifies the original, its payment state or its public link starts fresh on the copy.
+      const fresh = ["id", "invoice_number", "status", "paid_date", "created_at", "updated_at", "import_source", "import_external_id", "share_token", "source_quote_id", "created_notified_at", "created_by"];
+      const copyable = Object.fromEntries(Object.entries(full as Record<string, unknown>).filter(([key]) => !fresh.includes(key)));
+      const { data: copy, error: insertError } = await supabaseClient.from("invoices").insert({
+        ...copyable,
+        invoice_number: `${prefix}-${Date.now().toString().slice(-6)}`,
+        status: full.invoice_type === "invoice" ? "active" : "draft",
+        issue_date: today,
+        due_date: shift(full.due_date as string | null),
+        created_by: authData.user.id,
+      }).select("*, project:projects(id, name, company_id, company:companies(trn))").single();
+      if (insertError || !copy) throw new Error(insertError?.message || "Couldn't create the copy.");
+      if (items?.length) {
+        const { error: itemsError } = await supabaseClient.from("invoice_items").insert(
+          (items as InvoiceItem[]).map((item) => ({
+            invoice_id: copy.id, description: item.description, quantity: item.quantity, unit_price: item.unit_price,
+            amount: item.amount, sort_order: item.sort_order, tax_rate: item.tax_rate ?? null, service: item.service ?? null,
+          })),
+        );
+        if (itemsError) throw new Error(itemsError.message);
+      }
+      if (schedule?.length) {
+        await supabaseClient.from("invoice_payment_breakdowns").insert(
+          schedule.map((row) => ({ invoice_id: copy.id, description: row.description, amount: row.amount, due_date: shift(row.due_date), status: "pending", sort_order: row.sort_order })),
+        );
+      }
+      void notifyInvoiceCreated(copy.id);
+      setDuplicateTarget(null);
+      await loadAll();
+      setEditTarget(copy as Invoice);
+    } catch (error) {
+      setDuplicateError(error instanceof Error ? error.message : "Couldn't duplicate it.");
+    } finally {
+      setDuplicating(false);
+    }
   }
 
   const convertTarget = !loading && convertId ? invoices.find((inv) => inv.id === convertId && inv.invoice_type === "quote") ?? null : null;
@@ -1409,6 +1467,9 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
                       <button type="button" onClick={() => setEditTarget(inv)} title="Edit" aria-label="Edit" className={ICON_BUTTON}>
                         <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
                       </button>
+                      <button type="button" onClick={() => { setDuplicateError(null); setDuplicateTarget(inv); }} title="Duplicate" aria-label="Duplicate" className={ICON_BUTTON}>
+                        <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+                      </button>
                       {(inv.status === "draft" || inv.status === "active") && (
                         <button type="button" onClick={() => handleUpdateStatus(inv, "sent")} className={PILL_PRIMARY}>Mark sent</button>
                       )}
@@ -1440,8 +1501,10 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
                       {inv.status !== "paid" && inv.status !== "cancelled" && inv.status !== "rejected" && (
                         <button type="button" onClick={() => setCancelTarget(inv)} className={PILL_DANGER}>Cancel</button>
                       )}
-                      {deleteAllowed && inv.invoice_type === "invoice" && (
-                        <button type="button" onClick={() => { setDeleteError(null); setDeleteTarget(inv); }} className={PILL_DANGER}>Delete</button>
+                      {(deleteAllowed || isSuperAdmin) && (
+                        <button type="button" onClick={() => { setDeleteError(null); setDeleteTarget(inv); }} title="Delete" aria-label="Delete" className={`${ICON_BUTTON} hover:border-rose-300 hover:text-rose-600`}>
+                          <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6"/><path d="M10 11v6M14 11v6"/></svg>
+                        </button>
                       )}
                     </div>
                   </div>
@@ -1543,17 +1606,36 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
       </div>
     )}
 
+    {duplicateTarget && (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+        <div role="dialog" aria-modal="true" aria-labelledby="duplicate-invoice-title" className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
+          <h3 id="duplicate-invoice-title" className="text-xl font-semibold text-slate-900">Duplicate this {duplicateTarget.invoice_type === "quote" ? "quote" : "invoice"}?</h3>
+          <p className="mt-2 text-sm text-slate-600">
+            {duplicateTarget.invoice_number} · {duplicateTarget.client_name}, {sharedFormatMoney(duplicateTarget.total, duplicateTarget.currency)}.<br />
+            The copy gets a new number, the same items, amounts and payment schedule, and today's date. Payments are not copied. It opens for editing straight after.
+          </p>
+          {duplicateError && <p role="alert" className="mt-3 text-sm text-red-600">{duplicateError}</p>}
+          <div className="mt-5 flex justify-end gap-2">
+            <button type="button" disabled={duplicating} onClick={() => setDuplicateTarget(null)} className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50">Cancel</button>
+            <button type="button" disabled={duplicating} onClick={() => void duplicateRecord(duplicateTarget)} className="rounded-full bg-brand-olive px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50">
+              {duplicating ? "Duplicating…" : "Duplicate"}
+            </button>
+          </div>
+        </div>
+      </div>
+    )}
     {deleteTarget && (
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
         <div role="dialog" aria-modal="true" aria-labelledby="delete-invoice-title" className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
-          <h3 id="delete-invoice-title" className="text-xl font-semibold text-slate-900">Delete Invoice?</h3>
+          <h3 id="delete-invoice-title" className="text-xl font-semibold text-slate-900">Delete this {deleteTarget.invoice_type === "quote" ? "quote" : "invoice"}?</h3>
           <p className="mt-2 text-sm text-slate-600">
-            {deleteTarget.invoice_number} will be removed from invoice lists and financial totals. The invoice and payment records will be retained for your records.
+            {deleteTarget.invoice_number} · {deleteTarget.client_name}, {sharedFormatMoney(deleteTarget.total, deleteTarget.currency)}.<br />
+            It will be removed from all lists, totals and the Revenue Tracker. Its records are kept in the database.
           </p>
           {deleteError && <p role="alert" className="mt-3 text-sm text-red-600">{deleteError}</p>}
           <div className="mt-5 flex justify-end gap-2">
-            <button type="button" disabled={deleting} onClick={() => setDeleteTarget(null)} className="rounded-lg border border-slate-200 px-4 py-2 text-sm disabled:opacity-50">Keep Invoice</button>
-            <button type="button" disabled={deleting} className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50" onClick={async () => {
+            <button type="button" disabled={deleting} onClick={() => setDeleteTarget(null)} className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50">Keep it</button>
+            <button type="button" disabled={deleting} className="rounded-full bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-50" onClick={async () => {
               setDeleting(true);
               setDeleteError(null);
               try {
@@ -1574,7 +1656,7 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
               } finally {
                 setDeleting(false);
               }
-            }}>{deleting ? "Deleting…" : "Delete Invoice"}</button>
+            }}>{deleting ? "Deleting…" : "Delete"}</button>
           </div>
         </div>
       </div>

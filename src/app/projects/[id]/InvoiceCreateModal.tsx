@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import { calculateInvoiceTotals } from "@/lib/invoiceTax";
 import { supabaseClient } from "@/lib/supabaseClient";
+import { INVOICE_SERVICES } from "@/lib/invoiceServices";
 import { notifyInvoiceCreated } from "@/lib/invoiceNotifyClient";
 import type { InvoiceType, InvoiceSettings } from "./InvoiceManagement";
 import { formatMoney as sharedFormatMoney } from "@/lib/money";
@@ -63,7 +64,7 @@ export default function InvoiceCreateModal({ projectId, projectName, clientName,
   const [formIssueDate, setFormIssueDate] = useState(new Date().toISOString().split("T")[0]);
   const [formDueDate, setFormDueDate] = useState("");
   const [formNotes, setFormNotes] = useState("");
-  const [formItems, setFormItems] = useState<{ description: string; quantity: number; unit_price: number; tax_rate: number | null }[]>([{ description: "", quantity: 1, unit_price: 0, tax_rate: 5 }]);
+  const [formItems, setFormItems] = useState<{ description: string; quantity: number; unit_price: number; tax_rate: number | null; service?: string | null }[]>([{ description: "", quantity: 1, unit_price: 0, tax_rate: 5, service: null }]);
   const formTaxRate = 5;
   const [formDiscount, setFormDiscount] = useState(0);
   const [formPaymentBreakdowns, setFormPaymentBreakdowns] = useState<PaymentBreakdownForm[]>([]);
@@ -150,7 +151,7 @@ export default function InvoiceCreateModal({ projectId, projectName, clientName,
     : null;
 
   function addItem() {
-    setFormItems([...formItems, { description: "", quantity: 1, unit_price: 0, tax_rate: 5 }]);
+    setFormItems([...formItems, { description: "", quantity: 1, unit_price: 0, tax_rate: 5, service: null }]);
   }
 
   function removeItem(index: number) {
@@ -182,6 +183,10 @@ export default function InvoiceCreateModal({ projectId, projectName, clientName,
     if (!formClientName.trim()) return;
     if (paymentBreakdownError) {
       setFormError(paymentBreakdownError);
+      return;
+    }
+    if (formItems.some((item) => item.description.trim() && !item.service)) {
+      setFormError("Choose a service for every line item. It decides which team the revenue counts towards.");
       return;
     }
     try {
@@ -232,6 +237,7 @@ export default function InvoiceCreateModal({ projectId, projectName, clientName,
         unit_price: item.unit_price,
         amount: item.quantity * item.unit_price,
         tax_rate: item.tax_rate,
+        service: item.service || null,
         sort_order: index,
       }));
 
@@ -381,15 +387,15 @@ export default function InvoiceCreateModal({ projectId, projectName, clientName,
               {formItems.map((item, index) => (
                 <div key={index} className="rounded-xl border border-slate-200 bg-slate-50/50 p-4">
                   <div className="mb-2 flex items-center justify-between gap-3">
-                    <label className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-                      <input
-                        type="checkbox"
-                        checked={(item.tax_rate ?? formTaxRate) > 0}
-                        onChange={(event) => updateItem(index, "tax_rate", event.target.checked ? 5 : 0)}
-                        className="h-4 w-4 rounded border-slate-300 accent-brand-olive"
-                      />
-                      5% VAT
-                    </label>
+                    <select
+                      value={item.service ?? ""}
+                      onChange={(event) => updateItem(index, "service", event.target.value)}
+                      aria-label={`Service for item ${index + 1}`}
+                      className={`h-9 min-w-0 flex-1 rounded-lg border bg-white px-2 text-sm focus:border-brand-olive focus:outline-none sm:max-w-xs ${item.service ? "border-slate-300 text-slate-900" : "border-amber-300 text-slate-500"}`}
+                    >
+                      <option value="">Choose a service</option>
+                      {INVOICE_SERVICES.map((service) => <option key={service.key} value={service.key}>{service.label}</option>)}
+                    </select>
                     {formItems.length > 1 && (
                       <button type="button" onClick={() => removeItem(index)} aria-label={`Remove item ${index + 1}`} className="flex h-8 w-8 items-center justify-center rounded-full border border-rose-200 bg-white text-rose-600 hover:bg-rose-50">×</button>
                     )}
@@ -422,7 +428,7 @@ export default function InvoiceCreateModal({ projectId, projectName, clientName,
           </div>
 
           <div className="grid grid-cols-2 gap-4">
-            <p className="text-xs text-slate-500">VAT is calculated per item. Uncheck 5% VAT to exempt an item. Discounts are shared proportionally.</p>
+            <p className="text-xs text-slate-500">5% VAT is added to the total. Discounts are shared across the items.</p>
             <div>
               <label className="mb-1.5 block text-sm font-semibold text-slate-900">Discount</label>
               <input type="number" value={formDiscount} onChange={(e) => setFormDiscount(parseFloat(e.target.value) || 0)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />

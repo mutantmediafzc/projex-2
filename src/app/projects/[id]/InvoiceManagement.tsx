@@ -24,6 +24,8 @@ export type InvoiceItem = {
   amount: number;
   sort_order: number;
   tax_rate?: number | null;
+  /** Which service the line is for (Finance > Revenue Tracker). */
+  service?: string | null;
 };
 
 export type InvoicePaymentBreakdown = {
@@ -276,6 +278,7 @@ export default function InvoiceManagement({ projectId, projectName, clientName }
           unit_price: item.unit_price,
           amount: item.amount,
           tax_rate: item.tax_rate ?? null,
+          service: item.service ?? null,
           sort_order: item.sort_order,
         }));
         await supabaseClient.from("invoice_items").insert(newItems);

@@ -99,7 +99,7 @@ export default function AccountsPage() {
           .in("status", ["active", "sent", "overdue", "partially_paid"])
           .gte("issue_date", since),
         supabaseClient.from("invoice_deletions").select("invoice_id"),
-        supabaseClient.from("companies").select("id, name"),
+        supabaseClient.from("companies").select("id, name, legal_name"),
       ]);
 
       // MOAs: signed ones put the client on this page; unsigned ones are "sent, awaiting signature".
@@ -112,10 +112,11 @@ export default function AccountsPage() {
       setSignedMoa(signed);
 
       // Current clients (open invoices in the last 90 days) without a signed MOA.
-      const companies = (companyRows ?? []) as { id: string; name: string }[];
+      const companies = (companyRows ?? []) as { id: string; name: string; legal_name: string | null }[];
       const companyName = new Map(companies.map((company) => [company.id, company.name]));
       setCompanyNames(companyName);
-      const companyByName = new Map(companies.map((company) => [company.name.trim().toLowerCase(), company.id]));
+      // Invoices carry the legal name (older ones the company name).
+      const companyByName = new Map(companies.flatMap((company) => [[company.name.trim().toLowerCase(), company.id], ...(company.legal_name ? [[company.legal_name.trim().toLowerCase(), company.id]] : [])] as [string, string][]));
       const deleted = new Set(((deletions ?? []) as { invoice_id: string }[]).map((row) => row.invoice_id));
       const missing = new Map<string, MissingMoa>();
       ((openInvoices ?? []) as unknown as { id: string; client_name: string; total: number; project: { company_id: string | null } | null }[]).forEach((invoice) => {

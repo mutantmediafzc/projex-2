@@ -12,6 +12,8 @@ import { formatMoney as sharedFormatMoney } from "@/lib/money";
 type Company = {
   id: string;
   name: string;
+  /** Legal name: what goes on quotes and invoices (falls back to the name). */
+  legal_name: string | null;
   email: string | null;
   phone: string | null;
   street_address: string | null;
@@ -79,6 +81,7 @@ export default function InvoiceEditModal({ invoice, settings, onClose, onSaved }
 
   // Form state - pre-filled from invoice
   const [formInvoiceNumber, setFormInvoiceNumber] = useState(invoice.invoice_number);
+  const [legalNameMissing, setLegalNameMissing] = useState(false);
   const [formClientName, setFormClientName] = useState(invoice.client_name || "");
   const [formContactName, setFormContactName] = useState(invoice.contact_name || "");
   const [companyContacts, setCompanyContacts] = useState<{ name: string; email: string | null; phone: string | null }[]>([]);
@@ -106,13 +109,17 @@ export default function InvoiceEditModal({ invoice, settings, onClose, onSaved }
     async function loadCompanies() {
       const { data } = await supabaseClient
         .from("companies")
-        .select("id, name, email, phone, street_address, town, country")
+        .select("id, name, legal_name, email, phone, street_address, town, country")
         .order("name");
       if (data) {
         setCompanies(data as Company[]);
         // Offer the existing company's contacts in the Contact name field.
-        const current = (data as Company[]).find((company) => company.name.trim().toLowerCase() === (invoice.client_name || "").trim().toLowerCase());
+        const billed = (invoice.client_name || "").trim().toLowerCase();
+        const current = (data as Company[]).find((company) => company.name.trim().toLowerCase() === billed || (company.legal_name || "").trim().toLowerCase() === billed);
         if (current) {
+          // Quotes and invoices carry the company's legal name.
+          if (current.legal_name?.trim()) setFormClientName(current.legal_name.trim());
+          setLegalNameMissing(!current.legal_name?.trim());
           const { data: contacts } = await supabaseClient
             .from("contacts")
             .select("first_name, last_name, email, phone, is_primary")
@@ -191,7 +198,8 @@ export default function InvoiceEditModal({ invoice, settings, onClose, onSaved }
 
   // Select company and auto-fill: company as client, primary contact as the person
   async function handleSelectCompany(company: Company) {
-    setFormClientName(company.name);
+    setFormClientName(company.legal_name?.trim() || company.name);
+    setLegalNameMissing(!company.legal_name?.trim());
     setCompanySearch(company.name);
     setShowCompanyDropdown(false);
     const addressParts = [company.street_address, company.town, company.country].filter(Boolean);
@@ -670,9 +678,13 @@ export default function InvoiceEditModal({ invoice, settings, onClose, onSaved }
 
 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="mb-1.5 block text-sm font-semibold text-slate-900">Client name</label>
+                    <label className="mb-1.5 block text-sm font-semibold text-slate-900">Legal name</label>
                     <input type="text" value={formClientName} readOnly tabIndex={-1} title="Comes from the company you choose above" className="h-11 w-full cursor-not-allowed rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm text-slate-500 focus:outline-none" />
-                    <p className="mt-1 text-xs text-slate-500">From the company above.</p>
+                    {legalNameMissing ? (
+                    <p className="mt-1 text-xs text-amber-700">No legal name saved for this company, so its name is used. Add the legal name in Companies.</p>
+                  ) : (
+                    <p className="mt-1 text-xs text-slate-500">The company&apos;s legal name, from Companies.</p>
+                  )}
                   </div>
                   <div>
                     <label className="mb-1.5 block text-sm font-semibold text-slate-900">Contact name</label>

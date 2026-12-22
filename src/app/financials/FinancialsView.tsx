@@ -69,6 +69,7 @@ type Project = {
 type Company = {
   id: string;
   name: string;
+  legal_name?: string | null;
   trn: string | null;
 };
 
@@ -780,7 +781,7 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
           ? supabaseClient.from("financial_expenses").select("*").order("expense_date", { ascending: false }).order("created_at", { ascending: false })
           : Promise.resolve({ data: [], error: null }),
         supabaseClient.from("projects").select("id, company_id, name, value, status, company:companies(id, name)").eq("is_archived", false),
-        supabaseClient.from("companies").select("id, name, trn").order("name"),
+        supabaseClient.from("companies").select("id, name, legal_name, trn").order("name"),
       ]);
       if (invoicesRes.error) { setError(invoicesRes.error.message); setLoading(false); return; }
       const invoiceList = (invoicesRes.data as unknown as Invoice[]) || [];
@@ -872,7 +873,9 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
       parentInvoiceNumber = parentInvoice?.invoice_number;
       pdfBreakdowns = (parentBreakdowns as InvoicePaymentBreakdown[]) || [];
     }
-    const billedCompany = companyList.find((company) => company.name.localeCompare(inv.client_name, undefined, { sensitivity: "accent" }) === 0);
+    // Invoices carry the legal name; older ones the company name.
+    const sameName = (value: string | null | undefined) => Boolean(value) && (value as string).localeCompare(inv.client_name, undefined, { sensitivity: "accent" }) === 0;
+    const billedCompany = companyList.find((company) => sameName(company.legal_name) || sameName(company.name));
     setSelectedInvoice({ ...inv, client_trn: billedCompany?.trn ?? inv.project?.company?.trn ?? null, items: (data as InvoiceItem[]) || [], payment_breakdowns: pdfBreakdowns, payment_breakdown_parent_invoice_number: parentInvoiceNumber, is_payment_breakdown_invoice: Boolean(sourceBreakdown) });
     setShowPdfModal(true);
   }

@@ -1017,11 +1017,26 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
   // Filtered
   const searchTerms = useMemo(() => search.toLowerCase().replace(/,/g, "").split(/\s+/).filter(Boolean), [search]);
 
+  /** The company an invoice belongs to: its project's company, or (with no project) the company whose name or legal name it's billed to. */
+  const companyOfInvoice = useMemo(() => {
+    const projectCompany = new Map(projects.map((p) => [p.id, p.company_id]));
+    const byName = new Map<string, Company>();
+    const key = (value: string | null | undefined) => (value || "").trim().toLowerCase().replace(/\s+/g, " ");
+    companies.forEach((c) => {
+      if (c.legal_name) byName.set(key(c.legal_name), c);
+      byName.set(key(c.name), c);
+    });
+    const byId = new Map(companies.map((c) => [c.id, c]));
+    return (inv: Invoice): Company | undefined => {
+      const fromProject = inv.project_id ? projectCompany.get(inv.project_id) : undefined;
+      return (fromProject ? byId.get(fromProject) : undefined) ?? byName.get(key(inv.client_name));
+    };
+  }, [projects, companies]);
+
   const filteredInvoices = useMemo(() => {
     return invoices.filter((inv) => {
       if (searchTerms.length) {
-        const proj = projects.find((p) => p.id === inv.project_id);
-        const company = proj ? companies.find((c) => c.id === proj.company_id) : undefined;
+        const company = companyOfInvoice(inv);
         const haystack = [inv.client_name, inv.invoice_number, inv.contact_name, inv.project?.name, company?.name, company?.legal_name, String(inv.total), inv.total?.toFixed(2)]
           .filter(Boolean).join(" ").toLowerCase();
         if (!searchTerms.every((t) => haystack.includes(t))) return false;
@@ -1030,8 +1045,7 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
       if (statusFilter !== "all" && inv.status !== statusFilter) return false;
       if (projectFilter !== "all" && inv.project_id !== projectFilter) return false;
       if (companyFilter !== "all") {
-        const proj = projects.find((p) => p.id === inv.project_id);
-        if (!proj || proj.company_id !== companyFilter) return false;
+        if (companyOfInvoice(inv)?.id !== companyFilter) return false;
       }
       if (dateFromFilter || dateToFilter) {
         const ymd = inv.issue_date?.slice(0, 10);
@@ -1040,7 +1054,7 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
       }
       return true;
     });
-  }, [invoices, typeFilter, statusFilter, projectFilter, companyFilter, dateFromFilter, dateToFilter, projects, companies, searchTerms]);
+  }, [invoices, typeFilter, statusFilter, projectFilter, companyFilter, dateFromFilter, dateToFilter, companyOfInvoice, searchTerms]);
 
   const filteredExpenses = useMemo(() => {
     return expenses.filter((expense) => {
@@ -1163,7 +1177,7 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
 
       const invoice = record.data;
       const project = projects.find((item) => item.id === invoice.project_id);
-      const company = companies.find((item) => item.id === project?.company_id);
+      const company = companyOfInvoice(invoice);
       return {
         "Record Type": invoice.invoice_type === "quote" ? "Quote" : "Invoice",
         Reference: invoice.invoice_number,
@@ -1612,7 +1626,7 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
           <h3 id="duplicate-invoice-title" className="text-xl font-semibold text-slate-900">Duplicate this {duplicateTarget.invoice_type === "quote" ? "quote" : "invoice"}?</h3>
           <p className="mt-2 text-sm text-slate-600">
             {duplicateTarget.invoice_number} · {duplicateTarget.client_name}, {sharedFormatMoney(duplicateTarget.total, duplicateTarget.currency)}.<br />
-            The copy gets a new number, the same items, amounts and payment schedule, and today's date. Payments are not copied. It opens for editing straight after.
+            The copy gets a new number, the same items, amounts and payment schedule, and today&apos;s date. Payments are not copied. It opens for editing straight after.
           </p>
           {duplicateError && <p role="alert" className="mt-3 text-sm text-red-600">{duplicateError}</p>}
           <div className="mt-5 flex justify-end gap-2">

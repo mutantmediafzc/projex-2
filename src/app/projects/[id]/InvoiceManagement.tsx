@@ -41,6 +41,7 @@ export type Invoice = {
   status: InvoiceStatus;
   client_name: string;
   client_email: string | null;
+  contact_name?: string | null;
   client_phone: string | null;
   client_address: string | null;
   client_trn?: string | null;
@@ -237,7 +238,8 @@ export default function InvoiceManagement({ projectId, projectName, clientName }
         invoice_type: "invoice",
         status: "unpaid",
         client_name: quote.client_name,
-        client_email: quote.client_email,
+        contact_name: quote.contact_name ?? null,
+      client_email: quote.client_email,
         client_phone: quote.client_phone,
         client_address: quote.client_address,
         issue_date: new Date().toISOString().split("T")[0],

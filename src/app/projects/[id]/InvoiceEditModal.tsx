@@ -24,6 +24,7 @@ type Invoice = {
   status: string;
   client_name: string;
   client_email: string | null;
+  contact_name?: string | null;
   client_phone: string | null;
   client_address: string | null;
   issue_date: string;
@@ -76,6 +77,8 @@ export default function InvoiceEditModal({ invoice, settings, onClose, onSaved }
   // Form state - pre-filled from invoice
   const [formInvoiceNumber, setFormInvoiceNumber] = useState(invoice.invoice_number);
   const [formClientName, setFormClientName] = useState(invoice.client_name || "");
+  const [formContactName, setFormContactName] = useState(invoice.contact_name || "");
+  const [companyContacts, setCompanyContacts] = useState<{ name: string; email: string | null; phone: string | null }[]>([]);
   const [formClientEmail, setFormClientEmail] = useState(invoice.client_email || "");
   const [formClientPhone, setFormClientPhone] = useState(invoice.client_phone || "");
   const [formClientAddress, setFormClientAddress] = useState(invoice.client_address || "");
@@ -102,9 +105,26 @@ export default function InvoiceEditModal({ invoice, settings, onClose, onSaved }
         .from("companies")
         .select("id, name, email, phone, street_address, town, country")
         .order("name");
-      if (data) setCompanies(data as Company[]);
+      if (data) {
+        setCompanies(data as Company[]);
+        // Offer the existing company's contacts in the Contact name field.
+        const current = (data as Company[]).find((company) => company.name.trim().toLowerCase() === (invoice.client_name || "").trim().toLowerCase());
+        if (current) {
+          const { data: contacts } = await supabaseClient
+            .from("contacts")
+            .select("first_name, last_name, email, phone, is_primary")
+            .eq("company_id", current.id)
+            .order("is_primary", { ascending: false });
+          setCompanyContacts(
+            ((contacts ?? []) as { first_name: string | null; last_name: string | null; email: string | null; phone: string | null }[])
+              .map((contact) => ({ name: [contact.first_name, contact.last_name].filter(Boolean).join(" ").trim(), email: contact.email, phone: contact.phone }))
+              .filter((contact) => contact.name),
+          );
+        }
+      }
     }
     loadCompanies();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, for the invoice this modal opened with
   }, []);
 
   // Load invoice items
@@ -165,15 +185,41 @@ export default function InvoiceEditModal({ invoice, settings, onClose, onSaved }
     return () => document.removeEventListener("mousedown", handleClick);
   }, []);
 
-  // Select company and auto-fill
-  function handleSelectCompany(company: Company) {
+  // Select company and auto-fill: company as client, primary contact as the person
+  async function handleSelectCompany(company: Company) {
     setFormClientName(company.name);
     setCompanySearch(company.name);
     setShowCompanyDropdown(false);
     const addressParts = [company.street_address, company.town, company.country].filter(Boolean);
     setFormClientAddress(addressParts.join(", "));
-    if (company.email) setFormClientEmail(company.email);
-    if (company.phone) setFormClientPhone(company.phone);
+    const contacts = await loadCompanyContacts(company.id);
+    const primary = contacts[0];
+    setFormContactName(primary?.name ?? "");
+    setFormClientEmail(primary?.email || company.email || "");
+    setFormClientPhone(primary?.phone || company.phone || "");
+  }
+
+  // Contacts at the chosen company: picking one fills the contact name, email and phone.
+  async function loadCompanyContacts(companyId: string) {
+    const { data } = await supabaseClient
+      .from("contacts")
+      .select("first_name, last_name, email, phone, is_primary")
+      .eq("company_id", companyId)
+      .order("is_primary", { ascending: false });
+    const list = ((data ?? []) as { first_name: string | null; last_name: string | null; email: string | null; phone: string | null }[])
+      .map((contact) => ({ name: [contact.first_name, contact.last_name].filter(Boolean).join(" ").trim(), email: contact.email, phone: contact.phone }))
+      .filter((contact) => contact.name);
+    setCompanyContacts(list);
+    return list;
+  }
+
+  function handleContactNameChange(value: string) {
+    setFormContactName(value);
+    const match = companyContacts.find((contact) => contact.name.toLowerCase() === value.trim().toLowerCase());
+    if (match) {
+      if (match.email) setFormClientEmail(match.email);
+      if (match.phone) setFormClientPhone(match.phone);
+    }
   }
 
   const filteredCompanies = companies.filter(c =>
@@ -188,7 +234,7 @@ export default function InvoiceEditModal({ invoice, settings, onClose, onSaved }
     .reduce((sum, item) => sum + Math.max(0, item.amount), 0);
   const paymentBalance = Math.max(0, total - paidBreakdownTotal);
   const paymentBreakdownError = paymentBreakdownTotal > total + 0.01
-    ? `Payment breakdowns exceed the invoice total by ${(paymentBreakdownTotal - total).toFixed(2)} ${formCurrency}.`
+    ? `The payment schedule is more than the total by ${(paymentBreakdownTotal - total).toFixed(2)} ${formCurrency}.`
     : null;
 
   function addItem() {
@@ -270,6 +316,7 @@ export default function InvoiceEditModal({ invoice, settings, onClose, onSaved }
         invoice_type: "invoice",
         status: formStatus,
         client_name: formClientName,
+        contact_name: formContactName.trim() || null,
         client_email: formClientEmail || null,
         client_phone: formClientPhone || null,
         client_address: formClientAddress || null,
@@ -350,6 +397,7 @@ export default function InvoiceEditModal({ invoice, settings, onClose, onSaved }
           invoice_type: "invoice",
           status: formStatus,
           client_name: formClientName,
+          contact_name: formContactName.trim() || null,
           client_email: formClientEmail || null,
           client_phone: formClientPhone || null,
           client_address: formClientAddress || null,
@@ -431,6 +479,7 @@ export default function InvoiceEditModal({ invoice, settings, onClose, onSaved }
         invoice_number: formInvoiceNumber,
         status: formStatus,
         client_name: formClientName,
+        contact_name: formContactName.trim() || null,
         client_email: formClientEmail || null,
         client_phone: formClientPhone || null,
         client_address: formClientAddress || null,
@@ -606,10 +655,25 @@ export default function InvoiceEditModal({ invoice, settings, onClose, onSaved }
                   )}
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
+<div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="mb-1.5 block text-sm font-semibold text-slate-900">Client name <span className="font-normal text-slate-500">(required)</span></label>
-                    <input type="text" value={formClientName} onChange={(e) => setFormClientName(e.target.value)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
+                    <label className="mb-1.5 block text-sm font-semibold text-slate-900">Client name</label>
+                    <input type="text" value={formClientName} readOnly tabIndex={-1} title="Comes from the company you choose above" className="h-11 w-full cursor-not-allowed rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm text-slate-500 focus:outline-none" />
+                    <p className="mt-1 text-xs text-slate-500">From the company above.</p>
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block text-sm font-semibold text-slate-900">Contact name</label>
+                    <input
+                      type="text"
+                      list="invoice-company-contacts"
+                      value={formContactName}
+                      onChange={(e) => handleContactNameChange(e.target.value)}
+                      placeholder="Person this is addressed to"
+                      className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none"
+                    />
+                    <datalist id="invoice-company-contacts">
+                      {companyContacts.map((contact) => <option key={contact.name} value={contact.name} />)}
+                    </datalist>
                   </div>
                   <div>
                     <label className="mb-1.5 block text-sm font-semibold text-slate-900">Email</label>
@@ -619,7 +683,7 @@ export default function InvoiceEditModal({ invoice, settings, onClose, onSaved }
                     <label className="mb-1.5 block text-sm font-semibold text-slate-900">Phone</label>
                     <input type="text" value={formClientPhone} onChange={(e) => setFormClientPhone(e.target.value)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
                   </div>
-                  <div>
+                  <div className="col-span-2">
                     <label className="mb-1.5 block text-sm font-semibold text-slate-900">Address</label>
                     <input type="text" value={formClientAddress} onChange={(e) => setFormClientAddress(e.target.value)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
                   </div>
@@ -726,12 +790,6 @@ export default function InvoiceEditModal({ invoice, settings, onClose, onSaved }
               </div>
             </div>
 
-            {/* Notes */}
-            <div>
-              <label className="mb-1.5 block text-sm font-semibold text-slate-900">Notes</label>
-              <textarea value={formNotes} onChange={(e) => setFormNotes(e.target.value)} rows={3} className="w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none py-2" />
-            </div>
-
             {/* Summary */}
             <div className="rounded-xl bg-slate-50 p-4 space-y-2">
               <div className="flex justify-between text-sm"><span className="text-slate-700">Subtotal</span><span className="font-semibold text-slate-900">{subtotal.toFixed(2)}</span></div>
@@ -748,12 +806,12 @@ export default function InvoiceEditModal({ invoice, settings, onClose, onSaved }
               )}
             </div>
 
-            {/* Payment Breakdowns */}
+            {/* Payment schedule */}
             <div>
               <div className="mb-3 flex items-center justify-between">
                 <div>
-                  <h4 className="text-base font-semibold text-slate-900">Payment breakdowns</h4>
-                  <p className="mt-1 text-xs text-slate-500">Add installments or payment portions. Their combined amount cannot exceed the total.</p>
+                  <h4 className="text-base font-semibold text-slate-900">Payment schedule</h4>
+                  <p className="mt-1 text-xs text-slate-500">Split the total into instalments with due dates. Together they cannot exceed the total.</p>
                 </div>
                 <button type="button" onClick={addPaymentBreakdown} className="inline-flex items-center gap-1 text-sm font-semibold text-brand-olive hover:underline">
                   <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 5v14m-7-7h14" /></svg>
@@ -762,7 +820,7 @@ export default function InvoiceEditModal({ invoice, settings, onClose, onSaved }
               </div>
 
               {formPaymentBreakdowns.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-slate-300 px-4 py-5 text-center text-[12px] text-slate-500">No payment breakdowns added.</div>
+                <div className="rounded-xl border border-dashed border-slate-300 px-4 py-5 text-center text-[12px] text-slate-500">No payment schedule yet. Use Add payment to split the total.</div>
               ) : (
                 <div className="space-y-3">
                   {formPaymentBreakdowns.map((item, index) => (
@@ -810,11 +868,17 @@ export default function InvoiceEditModal({ invoice, settings, onClose, onSaved }
 
               {(paymentBreakdownError || formError) && <p className="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{paymentBreakdownError || formError}</p>}
               <div className="mt-4 rounded-xl border border-slate-200 bg-white p-4 space-y-2">
-                <div className="flex justify-between text-sm"><span className="text-slate-600">Breakdowns total</span><span className="font-semibold text-slate-900">{formCurrency} {paymentBreakdownTotal.toFixed(2)}</span></div>
-                <div className="flex justify-between text-sm"><span className="text-slate-600">Paid breakdowns</span><span className="font-semibold text-emerald-700">{formCurrency} {paidBreakdownTotal.toFixed(2)}</span></div>
-                <div className="flex justify-between border-t border-slate-100 pt-2 text-[14px] font-bold"><span className="text-slate-900">Invoice balance</span><span className={paymentBalance > 0.01 ? "text-amber-700" : "text-emerald-700"}>{formCurrency} {paymentBalance.toFixed(2)}</span></div>
-                {paidBreakdownTotal > 0 && <p className="text-xs text-slate-500">Balance reflects payment breakdowns marked as paid.</p>}
+                <div className="flex justify-between text-sm"><span className="text-slate-600">Scheduled total</span><span className="font-semibold text-slate-900">{formCurrency} {paymentBreakdownTotal.toFixed(2)}</span></div>
+                <div className="flex justify-between text-sm"><span className="text-slate-600">Paid so far</span><span className="font-semibold text-emerald-700">{formCurrency} {paidBreakdownTotal.toFixed(2)}</span></div>
+                <div className="flex justify-between border-t border-slate-100 pt-2 text-[14px] font-bold"><span className="text-slate-900">Balance</span><span className={paymentBalance > 0.01 ? "text-amber-700" : "text-emerald-700"}>{formCurrency} {paymentBalance.toFixed(2)}</span></div>
+                {paidBreakdownTotal > 0 && <p className="text-xs text-slate-500">Balance counts the instalments marked as paid.</p>}
               </div>
+            </div>
+
+            {/* Notes */}
+            <div>
+              <label className="mb-1.5 block text-sm font-semibold text-slate-900">Notes</label>
+              <textarea value={formNotes} onChange={(e) => setFormNotes(e.target.value)} rows={3} className="w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none py-2" />
             </div>
           </div>
         )}

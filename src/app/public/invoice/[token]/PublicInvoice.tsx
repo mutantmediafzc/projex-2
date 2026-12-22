@@ -107,6 +107,7 @@ export default function PublicInvoice({ invoice, settings, paid }: { invoice: In
             <div>
               <p className="text-xs font-medium text-slate-500">{isQuote ? "Prepared for" : "Bill to"}</p>
               <p className="mt-1 font-semibold text-slate-900">{invoice.client_name}</p>
+              {invoice.contact_name && <p className="text-sm text-slate-700">Attn: {invoice.contact_name}</p>}
               <div className="mt-0.5 space-y-0.5 text-sm text-slate-600">
                 {invoice.client_address && <p className="whitespace-pre-line">{invoice.client_address}</p>}
                 {invoice.client_email && <p>{invoice.client_email}</p>}
@@ -179,11 +180,11 @@ export default function PublicInvoice({ invoice, settings, paid }: { invoice: In
             </dl>
           </section>
 
-          {/* Payment plan */}
+          {/* Payment schedule */}
           {(invoice.payment_breakdowns?.length ?? 0) > 0 && (
             <section className="border-t border-slate-200 py-6">
               <h2 className="text-sm font-semibold text-slate-900">
-                Payment plan{invoice.payment_breakdown_parent_invoice_number ? ` for ${invoice.payment_breakdown_parent_invoice_number}` : ""}
+                Payment schedule{invoice.payment_breakdown_parent_invoice_number ? ` for ${invoice.payment_breakdown_parent_invoice_number}` : ""}
               </h2>
               <ul className="mt-3 divide-y divide-slate-100 text-sm">
                 {invoice.payment_breakdowns!.map((part) => (

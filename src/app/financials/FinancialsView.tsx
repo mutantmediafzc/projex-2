@@ -22,6 +22,7 @@ type Invoice = {
   status: string;
   client_name: string;
   client_email: string | null;
+  contact_name?: string | null;
   client_phone: string | null;
   client_address: string | null;
   client_trn?: string | null;
@@ -454,7 +455,8 @@ function ShareMenu({ invoice }: { invoice: Invoice }) {
   const url = `${window.location.origin}/public/invoice/${invoice.share_token}`;
   const noun = invoice.invoice_type === "quote" ? "quote" : "invoice";
   const sender = invoice.company_name || "Mutant Media";
-  const message = `Hi ${invoice.client_name}, here is your ${noun} ${invoice.invoice_number} from ${sender}: ${url}`;
+  const greeting = invoice.contact_name?.trim().split(/\s+/)[0] || invoice.client_name;
+  const message = `Hi ${greeting}, here is your ${noun} ${invoice.invoice_number} from ${sender}: ${url}`;
   const phone = (invoice.client_phone || "").replace(/[^0-9]/g, "");
   const item = "block w-full px-3 py-2 text-left text-sm text-slate-800 hover:bg-brand-olive-tint";
 
@@ -838,6 +840,7 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
       invoice_type: "invoice",
       status: "unpaid",
       client_name: quote.client_name,
+      contact_name: quote.contact_name ?? null,
       client_email: quote.client_email,
       client_phone: quote.client_phone,
       client_address: quote.client_address,

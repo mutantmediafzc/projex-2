@@ -199,6 +199,7 @@ function InvoiceDocument({ invoice, settings }: { invoice: Invoice; settings?: I
           <View style={styles.col}>
             <Text style={styles.label}>Bill To</Text>
             <Text style={[styles.value, { fontFamily: "Helvetica-Bold" }]}>{invoice.client_name}</Text>
+            {invoice.contact_name && <Text style={styles.value}>Attn: {invoice.contact_name}</Text>}
             {invoice.client_trn && <Text style={styles.value}>TRN: {invoice.client_trn}</Text>}
             {invoice.client_address && <Text style={styles.value}>{invoice.client_address}</Text>}
             {invoice.client_email && <Text style={styles.value}>{invoice.client_email}</Text>}
@@ -232,9 +233,9 @@ function InvoiceDocument({ invoice, settings }: { invoice: Invoice; settings?: I
           ))}
         </View>
 
-        {!isQuote && paymentBreakdowns.length > 0 && (
+        {paymentBreakdowns.length > 0 && (
           <View style={styles.breakdownSection} wrap={false}>
-            <Text style={styles.sectionTitle}>Payment Breakdown</Text>
+            <Text style={styles.sectionTitle}>Payment Schedule</Text>
             <View style={styles.tableHeader}>
               <Text style={[styles.tableHeaderCell, styles.breakdownInvoiceCol]}>#</Text>
               <Text style={[styles.tableHeaderCell, styles.breakdownDescCol]}>Description</Text>

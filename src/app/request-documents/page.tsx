@@ -21,7 +21,7 @@ type DocumentRequest = {
 
 const statusStyles: Record<DocumentRequest["status"], string> = {
   pending: "bg-amber-50 text-amber-700 ring-amber-600/20",
-  processing: "bg-blue-50 text-blue-700 ring-blue-600/20",
+  processing: "bg-brand-olive-tint text-brand-olive ring-brand-olive/20",
   completed: "bg-emerald-50 text-emerald-700 ring-emerald-600/20",
   rejected: "bg-rose-50 text-rose-700 ring-rose-600/20",
 };
@@ -34,6 +34,20 @@ const statusLabels: Record<DocumentRequest["status"], string> = {
 };
 
 type ApprovalStatus = "pending" | "processing" | "completed" | "rejected";
+
+// Same look as the Holiday Tracker: olive underline tabs, rounded fields, brown primary button.
+const TAB = "-mb-px flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-medium transition-colors";
+const TAB_ON = "border-brand-olive text-brand-olive";
+const TAB_OFF = "border-transparent text-slate-500 hover:text-slate-800";
+const FIELD = "h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-brand-olive focus:outline-none";
+
+function TabIcon({ paths }: { paths: string[] }) {
+  return (
+    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      {paths.map((d) => <path key={d} d={d} />)}
+    </svg>
+  );
+}
 
 async function getAccessToken() {
   const { data } = await supabaseClient.auth.getSession();
@@ -256,22 +270,22 @@ export default function RequestDocumentsPage() {
   }
 
   return (
-    <div className="w-full space-y-6 p-4 sm:p-6 lg:p-8">
-      <header>
-        <p className="text-sm font-semibold text-blue-600">Employee services</p>
-        <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Request Documents</h1>
-        <p className="mt-2 text-sm text-slate-500">Request an employment document and track its status.</p>
-      </header>
+    <div className="space-y-4">
+      <div>
+        <h1 className="text-2xl font-semibold text-slate-900">Document Request</h1>
+        <p className="mt-1 text-sm text-slate-500">Request an employment document and track its status.</p>
+      </div>
 
-      <div className="flex border-b border-slate-200" role="tablist" aria-label="Document requests">
+      <div className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-slate-200 scrollbar-hide" role="tablist" aria-label="Document requests">
         <button
           type="button"
           role="tab"
           aria-selected={activeTab === "requests"}
           onClick={() => setActiveTab("requests")}
-          className={`border-b-2 px-4 py-3 text-sm font-semibold transition ${activeTab === "requests" ? "border-blue-600 text-blue-600" : "border-transparent text-slate-500 hover:text-slate-800"}`}
+          className={`${TAB} ${activeTab === "requests" ? TAB_ON : TAB_OFF}`}
         >
-          My Requests
+          <TabIcon paths={["M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z", "M14 2v6h6", "M8 13h8", "M8 17h5"]} />
+          My requests
         </button>
         {canApprove && (
           <button
@@ -279,11 +293,12 @@ export default function RequestDocumentsPage() {
             role="tab"
             aria-selected={activeTab === "approvals"}
             onClick={() => setActiveTab("approvals")}
-            className={`border-b-2 px-4 py-3 text-sm font-semibold transition ${activeTab === "approvals" ? "border-blue-600 text-blue-600" : "border-transparent text-slate-500 hover:text-slate-800"}`}
+            className={`${TAB} ${activeTab === "approvals" ? TAB_ON : TAB_OFF}`}
           >
+            <TabIcon paths={["m9 11 3 3L22 4", "M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"]} />
             Approvals
             {approvalCounts.pending > 0 && (
-              <span className="ml-2 rounded-full bg-blue-100 px-2 py-0.5 text-xs text-blue-700">
+              <span className="rounded-full bg-brand-olive px-1.5 py-0.5 text-[10px] font-semibold leading-none text-white">
                 {approvalCounts.pending}
               </span>
             )}
@@ -291,22 +306,22 @@ export default function RequestDocumentsPage() {
         )}
       </div>
 
-      {activeTab === "requests" ? <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(320px,0.8fr)]">
-        <form onSubmit={handleSubmit} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-          <h2 className="text-lg font-semibold text-slate-900">New request</h2>
+      {activeTab === "requests" ? <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(320px,0.8fr)]">
+        <form onSubmit={handleSubmit} className="rounded-2xl border border-slate-200 bg-white p-5">
+          <h2 className="text-base font-semibold text-slate-900">New request</h2>
 
-          <label className="mt-5 block text-sm font-medium text-slate-700" htmlFor="document-type">Document type</label>
+          <label className="mt-4 mb-1.5 block text-sm font-semibold text-slate-900" htmlFor="document-type">Document type</label>
           <select
             id="document-type"
             value={documentType}
             onChange={(event) => setDocumentType(event.target.value as DocumentType)}
-            className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+            className={FIELD}
           >
             {DOCUMENT_TYPES.map((type) => <option key={type} value={type}>{type}</option>)}
           </select>
 
-          <label className="mt-5 block text-sm font-medium text-slate-700" htmlFor="addressed-to">
-            To whom it may concern <span className="font-normal text-slate-400">(optional)</span>
+          <label className="mt-4 mb-1.5 block text-sm font-semibold text-slate-900" htmlFor="addressed-to">
+            To whom it may concern <span className="font-normal text-slate-500">(optional)</span>
           </label>
           <input
             id="addressed-to"
@@ -314,31 +329,33 @@ export default function RequestDocumentsPage() {
             onChange={(event) => setAddressedTo(event.target.value)}
             maxLength={200}
             placeholder="Company, embassy, bank, or person"
-            className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+            className={`${FIELD} placeholder:text-slate-400`}
           />
-          <p className="mt-2 text-xs text-slate-500">Leave this blank for a general “To Whom It May Concern” document.</p>
+          <p className="mt-1.5 text-xs text-slate-500">Leave this blank for a general “To Whom It May Concern” document.</p>
 
           {message && (
-            <div className={`mt-5 rounded-xl px-4 py-3 text-sm ${message.type === "success" ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"}`} role="status">
+            <div className={`mt-4 rounded-lg px-3 py-2 text-sm ${message.type === "success" ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"}`} role="status">
               {message.text}
             </div>
           )}
 
-          <button
-            type="submit"
-            disabled={submitting}
-            className="mt-5 inline-flex w-full items-center justify-center rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {submitting ? "Submitting..." : "Submit request"}
-          </button>
+          <div className="mt-5 flex justify-end">
+            <button
+              type="submit"
+              disabled={submitting}
+              className="rounded-full bg-brand-brown px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {submitting ? "Submitting..." : "Submit request"}
+            </button>
+          </div>
         </form>
 
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-          <h2 className="text-lg font-semibold text-slate-900">My requests</h2>
+        <section className="rounded-2xl border border-slate-200 bg-white p-5">
+          <h2 className="text-base font-semibold text-slate-900">My requests</h2>
           {loading ? (
-            <p className="mt-5 text-sm text-slate-500">Loading requests...</p>
+            <p className="mt-4 text-sm text-slate-500">Loading requests...</p>
           ) : requests.length === 0 ? (
-            <div className="mt-5 rounded-xl border border-dashed border-slate-300 px-4 py-8 text-center text-sm text-slate-500">No document requests yet.</div>
+            <div className="mt-4 rounded-xl border border-dashed border-slate-300 px-4 py-8 text-center text-sm text-slate-500">No document requests yet.</div>
           ) : (
             <div className="mt-4 space-y-3">
               {requests.map((request) => (
@@ -355,7 +372,7 @@ export default function RequestDocumentsPage() {
                     <button
                       type="button"
                       onClick={() => void downloadPdf(request)}
-                      className="mt-3 inline-flex items-center rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700"
+                      className="mt-3 inline-flex items-center rounded-full bg-brand-olive px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90"
                     >
                       Download PDF
                     </button>
@@ -371,39 +388,39 @@ export default function RequestDocumentsPage() {
           )}
         </section>
       </div> : (
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+        <section className="space-y-4">
           <div>
-            <h2 className="text-lg font-semibold text-slate-900">Document approvals</h2>
+            <h2 className="text-base font-semibold text-slate-900">Document approvals</h2>
             <p className="mt-1 text-sm text-slate-500">Review pending requests and refer back to completed approvals.</p>
           </div>
 
-          <div className="mt-5 flex flex-wrap gap-2" role="tablist" aria-label="Approval status">
+          <div className="flex flex-wrap gap-2" role="tablist" aria-label="Approval status">
             {(["pending", "processing", "completed", "rejected"] as ApprovalStatus[]).map((status) => (
               <button
                 key={status}
                 type="button"
                 onClick={() => { setApprovalStatus(status); setApprovalPage(1); }}
-                className={`rounded-xl px-4 py-2 text-sm font-semibold capitalize transition ${approvalStatus === status ? "bg-slate-900 text-white shadow-sm" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}
+                className={`rounded-full border px-3 py-1 text-xs font-semibold capitalize transition-colors ${approvalStatus === status ? "border-brand-olive bg-brand-olive text-white" : "border-slate-300 bg-white text-slate-700 hover:border-slate-400"}`}
               >
-                {status === "processing" ? "Approved" : status} <span className={`ml-1 text-xs ${approvalStatus === status ? "text-white/70" : "text-slate-400"}`}>{approvalCounts[status]}</span>
+                {status === "processing" ? "Approved" : status} <span className={`ml-1 ${approvalStatus === status ? "text-white/70" : "text-slate-400"}`}>{approvalCounts[status]}</span>
               </button>
             ))}
           </div>
 
           {message && (
-            <div className={`mt-5 rounded-xl px-4 py-3 text-sm ${message.type === "success" ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"}`} role="status">
+            <div className={`rounded-lg px-3 py-2 text-sm ${message.type === "success" ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"}`} role="status">
               {message.text}
             </div>
           )}
 
           {loading || loadingApprovals ? (
-            <p className="mt-5 text-sm text-slate-500">Loading approvals...</p>
+            <div className="flex h-40 items-center justify-center rounded-2xl border border-slate-200 bg-white text-sm text-slate-500">Loading approvals...</div>
           ) : approvalRequests.length === 0 ? (
-            <div className="mt-5 rounded-xl border border-dashed border-slate-300 px-4 py-10 text-center text-sm text-slate-500">No document requests yet.</div>
+            <div className="flex h-40 items-center justify-center rounded-2xl border border-slate-200 bg-white text-sm text-slate-500">No {approvalStatus === "processing" ? "approved" : approvalStatus} document requests.</div>
           ) : (
-            <div className="mt-5 overflow-x-auto rounded-xl border border-slate-200 bg-white">
+            <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
               <div className="min-w-[1260px]">
-                <div className="grid grid-cols-[220px_160px_180px_140px_110px_140px_minmax(280px,1fr)] items-center gap-4 border-b border-slate-200 bg-slate-50 px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <div className="grid grid-cols-[220px_160px_180px_140px_110px_140px_minmax(280px,1fr)] items-center gap-4 border-b border-slate-200 bg-slate-50 px-4 py-3 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                   <div>Document</div>
                   <div>Requested by</div>
                   <div>To whom</div>
@@ -427,12 +444,12 @@ export default function RequestDocumentsPage() {
             </div>
           )}
           {!loadingApprovals && approvalTotalPages > 1 && (
-            <div className="mt-6 flex items-center justify-between border-t border-slate-100 pt-4">
+            <div className="flex items-center justify-between">
               <button
                 type="button"
                 disabled={approvalPage === 1}
                 onClick={() => setApprovalPage((page) => Math.max(1, page - 1))}
-                className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                className="rounded-full border border-slate-300 bg-white px-4 py-1.5 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 Previous
               </button>
@@ -441,7 +458,7 @@ export default function RequestDocumentsPage() {
                 type="button"
                 disabled={approvalPage === approvalTotalPages}
                 onClick={() => setApprovalPage((page) => Math.min(approvalTotalPages, page + 1))}
-                className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                className="rounded-full border border-slate-300 bg-white px-4 py-1.5 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 Next
               </button>
@@ -483,14 +500,14 @@ function ApprovalRequestCard({
     <article className="border-b border-slate-200 last:border-b-0">
       <div className="grid grid-cols-[220px_160px_180px_140px_110px_140px_minmax(280px,1fr)] items-center gap-4 px-4 py-4 transition hover:bg-slate-50/60">
         <div className="flex min-w-0 items-start gap-3">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-violet-100 text-violet-600">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-olive-tint text-brand-olive">
             <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
               <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" />
               <path d="M14 2v6h6M8 13h8M8 17h5" />
             </svg>
           </div>
           <div className="min-w-0">
-            <h3 className="font-semibold text-slate-900">{request.document_type}</h3>
+            <h3 className="text-sm font-semibold text-slate-900">{request.document_type}</h3>
           </div>
         </div>
         <div className="min-w-0">
@@ -509,7 +526,7 @@ function ApprovalRequestCard({
             type="button"
             disabled={submitting}
             onClick={() => setShowDenial((current) => !current)}
-            className="rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-sm font-semibold text-rose-600 transition hover:bg-rose-50 disabled:opacity-50"
+            className="rounded-full border border-rose-200 bg-white px-3 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-50"
           >
             Deny
           </button>
@@ -517,7 +534,7 @@ function ApprovalRequestCard({
             type="button"
             disabled={submitting}
             onClick={() => void onApprove(request.id)}
-            className="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded-full bg-brand-olive px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {submitting ? "Approving..." : "Approve"}
           </button>
@@ -529,14 +546,14 @@ function ApprovalRequestCard({
               type="file"
               accept="application/pdf,.pdf"
               onChange={(event) => setFile(event.target.files?.[0] || null)}
-              className="block w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs text-slate-600 file:mr-2 file:rounded-md file:border-0 file:bg-blue-50 file:px-2 file:py-1 file:font-medium file:text-blue-700"
+              className="block w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs text-slate-600 file:mr-2 file:rounded-full file:border-0 file:bg-brand-olive-tint file:px-2.5 file:py-1 file:font-semibold file:text-brand-olive"
             />
           </label>
           <button
             type="button"
             disabled={submitting || !file}
             onClick={() => void onUpload(request.id, file)}
-            className="whitespace-nowrap rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+            className="whitespace-nowrap rounded-full bg-brand-olive px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {submitting ? "Uploading..." : "Upload document"}
           </button>
@@ -546,7 +563,7 @@ function ApprovalRequestCard({
           <button
             type="button"
             onClick={() => void onDownload(request)}
-            className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700"
+            className="rounded-full bg-brand-olive px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90"
           >
             Download PDF
           </button>
@@ -557,8 +574,8 @@ function ApprovalRequestCard({
       </div>
 
       {request.status === "pending" && showDenial && (
-        <div className="border-t border-rose-100 bg-rose-50/50 p-4">
-          <label className="text-sm font-medium text-slate-700" htmlFor={`denial-${request.id}`}>Reason for denial</label>
+        <div className="border-t border-slate-200 bg-slate-50/60 p-4">
+          <label className="mb-1.5 block text-sm font-semibold text-slate-900" htmlFor={`denial-${request.id}`}>Reason for denial</label>
           <textarea
             id={`denial-${request.id}`}
             value={denialReason}
@@ -566,15 +583,15 @@ function ApprovalRequestCard({
             maxLength={500}
             rows={3}
             placeholder="Explain why this request is being denied"
-            className="mt-2 w-full resize-none rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20"
+            className="w-full resize-none rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-brand-olive focus:outline-none"
           />
           <div className="mt-3 flex justify-end gap-2">
-            <button type="button" onClick={() => setShowDenial(false)} className="rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-white">Cancel</button>
+            <button type="button" onClick={() => setShowDenial(false)} className="rounded-full border border-slate-300 bg-white px-4 py-1.5 text-sm font-semibold text-slate-800 hover:bg-slate-50">Cancel</button>
             <button
               type="button"
               disabled={submitting || !denialReason.trim()}
               onClick={() => void onDeny(request.id, denialReason.trim())}
-              className="rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-50"
+              className="rounded-full bg-rose-600 px-4 py-1.5 text-sm font-semibold text-white hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {submitting ? "Denying..." : "Confirm denial"}
             </button>

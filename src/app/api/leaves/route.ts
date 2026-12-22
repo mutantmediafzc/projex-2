@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { canFilePastLeave, getLeaveToday } from "@/lib/leaveDateAccess";
+import { countWorkingDays } from "@/lib/leaveDays";
+import { isLeaveAdmin } from "@/lib/leaveAdminAccess";
 import { getNotificationSetting, onlyActive } from "@/lib/notificationSettingsServer";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
@@ -35,7 +37,7 @@ async function verifySession(request: NextRequest) {
 
 async function isHR(userId: string) {
   const { data } = await supabaseAdmin.auth.admin.getUserById(userId);
-  return data.user?.app_metadata?.hr_access === true || data.user?.user_metadata?.role === "hr";
+  return isLeaveAdmin(supabaseAdmin, data.user);
 }
 
 async function createLeaveNotifications(
@@ -120,6 +122,10 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    if (!["annual", "sick", "unpaid", "maternity", "lieu"].includes(leaveType)) {
+      return NextResponse.json({ error: "Invalid leave type" }, { status: 400 });
+    }
+
     const currentUser = await verifySession(request);
     if (!currentUser) {
       return NextResponse.json({ error: "You must be signed in." }, { status: 401 });
@@ -145,8 +151,16 @@ export async function POST(request: NextRequest) {
     if (!canFilePastLeave(currentUser.email) && startDate < getLeaveToday()) {
       return NextResponse.json({ error: "Start date cannot be in the past" }, { status: 403 });
     }
-    const diffTime = Math.abs(end.getTime() - start.getTime());
-    const daysCount = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
+    // Saturdays, Sundays and public holidays don't count towards leave.
+    const { data: holidays } = await supabaseAdmin
+      .from("public_holidays")
+      .select("holiday_date")
+      .gte("holiday_date", startDate)
+      .lte("holiday_date", endDate);
+    const daysCount = countWorkingDays(startDate, endDate, (holidays ?? []).map((holiday) => holiday.holiday_date as string));
+    if (daysCount === 0) {
+      return NextResponse.json({ error: "Those dates are all weekends or public holidays, so no leave is needed." }, { status: 400 });
+    }
 
     // Validate against available balance
     const { data: userData, error: userError } = await supabaseAdmin
@@ -167,8 +181,9 @@ export async function POST(request: NextRequest) {
     const baseAnnualLeaveTotal = policy
       ? (excalibur ? policy.excalibur_annual_total : policy.standard_annual_total)
       : (userData.annual_leave_total ?? 30);
-    const annualLeaveTotal = baseAnnualLeaveTotal + (userData.lieu_leave_total || 0);
-    const annualLeaveUsed = (userData.annual_leave_used || 0) + (userData.lieu_leave_used || 0);
+    // Lieu days have their own balance (lieu leave type), separate from annual leave.
+    const annualLeaveTotal = baseAnnualLeaveTotal;
+    const annualLeaveUsed = userData.annual_leave_used || 0;
     const sickLeaveTotal = policy
       ? (excalibur ? policy.excalibur_sick_total : policy.standard_sick_total)
       : (userData.sick_leave_total ?? 90);
@@ -186,6 +201,14 @@ export async function POST(request: NextRequest) {
       if (daysCount > available) {
         return NextResponse.json(
           { error: `Insufficient sick leave balance. Available: ${available} days` },
+          { status: 400 }
+        );
+      }
+    } else if (leaveType === "lieu") {
+      const available = (userData.lieu_leave_total || 0) - (userData.lieu_leave_used || 0);
+      if (daysCount > available) {
+        return NextResponse.json(
+          { error: `Insufficient lieu leave balance. Available: ${available} days` },
           { status: 400 }
         );
       }
@@ -229,7 +252,7 @@ export async function POST(request: NextRequest) {
     const [{ data: applicant }, { data: approvers, error: approversError }] = await Promise.all([
       supabaseAdmin.from("users").select("id, full_name").eq("id", userId).single(),
       setting.audiences.includes("leave_approvers")
-        ? supabaseAdmin.from("users").select("id, full_name").or("hr_access.eq.true,role.eq.hr")
+        ? supabaseAdmin.from("users").select("id, full_name").in("role", ["admin", "super_admin"]).eq("is_active", true)
         : Promise.resolve({ data: [] as { id: string; full_name: string | null }[], error: null }),
     ]);
     const extra = await onlyActive(setting.user_ids);
@@ -404,7 +427,7 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({
       deletedLeave: leaveData,
       balanceRestored: leaveData.status === "approved"
-        && ["annual", "sick", "maternity"].includes(leaveData.leave_type),
+        && ["annual", "sick", "maternity", "lieu"].includes(leaveData.leave_type),
     });
   } catch {
     return NextResponse.json({ error: "Failed to delete leave request" }, { status: 500 });

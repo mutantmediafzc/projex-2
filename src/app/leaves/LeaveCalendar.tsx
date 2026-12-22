@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabaseClient } from "@/lib/supabaseClient";
+import { countWorkingDays } from "@/lib/leaveDays";
 
 type CalendarLeave = {
   id: string;
   user_id: string;
-  leave_type: "annual" | "sick" | "unpaid" | "maternity";
+  leave_type: "annual" | "sick" | "unpaid" | "maternity" | "lieu";
   start_date: string;
   end_date: string;
   days_count: number;
@@ -32,6 +33,7 @@ const typeStyles: Record<string, string> = {
   sick: "bg-rose-100 text-rose-700",
   unpaid: "bg-slate-200 text-slate-700",
   maternity: "bg-violet-100 text-violet-700",
+  lieu: "bg-amber-100 text-amber-700",
 };
 
 function formatDate(value: string) {
@@ -50,6 +52,7 @@ export default function LeaveCalendar() {
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [publicHolidays, setPublicHolidays] = useState<{ name: string; holiday_date: string }[]>([]);
   const [view, setView] = useState<"calendar" | "list">("calendar");
   const [expandedDays, setExpandedDays] = useState<Set<string>>(new Set());
 
@@ -83,6 +86,11 @@ export default function LeaveCalendar() {
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Failed to load approved leaves.");
+      const holidaysResponse = await fetch(`/api/leaves/public-holidays?from=${rangeFrom}&to=${rangeTo}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const holidaysResult = await holidaysResponse.json().catch(() => ({}));
+      setPublicHolidays(holidaysResponse.ok ? holidaysResult.holidays || [] : []);
       setLeaves(result.leaves || []);
       setUsers(result.users || []);
       setSelectedUsers((current) => current.size ? current : new Set((result.users || []).map((user: CalendarUser) => user.id)));
@@ -134,6 +142,10 @@ export default function LeaveCalendar() {
     });
   }
 
+  const holidayDates = publicHolidays.map((holiday) => holiday.holiday_date);
+  const workingDays = (leave: CalendarLeave) => countWorkingDays(leave.start_date, leave.end_date, holidayDates);
+  const holidayName = (key: string) => publicHolidays.find((holiday) => holiday.holiday_date === key)?.name;
+
   const listRows = visiblePeople
     .filter((person) => selectedUsers.has(person.id))
     .map((person) => ({
@@ -141,7 +153,11 @@ export default function LeaveCalendar() {
       periods: leaves
         .filter((leave) => leave.user_id === person.id)
         .sort((a, b) => a.start_date.localeCompare(b.start_date)),
-    }));
+    }))
+    .map((person) => {
+      const total = (type: string) => person.periods.filter((leave) => leave.leave_type === type).reduce((sum, leave) => sum + workingDays(leave), 0);
+      return { ...person, totals: { annual: total("annual"), sick: total("sick"), lieu: total("lieu") } };
+    });
 
   return (
     <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
@@ -210,6 +226,7 @@ export default function LeaveCalendar() {
               return (
                 <div key={key} className={`min-h-24 border-b border-r border-slate-200 p-1.5 sm:min-h-28 ${inMonth ? "bg-white" : "bg-slate-50/70"}`}>
                   <span className={`inline-flex h-6 min-w-6 items-center justify-center rounded-full text-[11px] ${key === today ? "bg-brand-olive font-semibold text-white" : inMonth ? "text-slate-600" : "text-slate-400"}`}>{date.getDate()}</span>
+                  {holidayName(key) && <p className="mt-1 truncate rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500" title="Public holiday">{holidayName(key)}</p>}
                   <div className="mt-1 space-y-1">
                     {(expandedDays.has(key) ? events : events.slice(0, 3)).map((leave) => (
                       <div key={leave.id} title={`${userName(leave)} — ${leave.leave_type} leave`} className={`truncate rounded px-1.5 py-1 text-[10px] font-medium text-white ${colorFor(leave.user_id)}`}>
@@ -243,6 +260,11 @@ export default function LeaveCalendar() {
                     <tr key={person.id} className="border-b border-slate-100">
                       <td className="px-4 py-3 font-medium text-slate-800">
                         <span className="flex items-center gap-2"><span className={`h-2 w-2 shrink-0 rounded-full ${colorFor(person.id)}`} />{person.name}</span>
+                          <span className="mt-1.5 flex flex-wrap gap-1 pl-4 text-[11px] font-normal text-slate-500">
+                            <span className="rounded-full bg-brand-olive/10 px-2 py-0.5">Holiday {person.totals.annual}</span>
+                            <span className="rounded-full bg-rose-50 px-2 py-0.5">Sick {person.totals.sick}</span>
+                            <span className="rounded-full bg-amber-50 px-2 py-0.5">Lieu {person.totals.lieu}</span>
+                          </span>
                       </td>
                       <td colSpan={4} className="px-4 py-3 text-xs text-slate-400">No approved leave in {month.getFullYear()}</td>
                     </tr>
@@ -251,12 +273,17 @@ export default function LeaveCalendar() {
                       {index === 0 && (
                         <td rowSpan={person.periods.length} className="px-4 py-3 align-top font-medium text-slate-800">
                           <span className="flex items-center gap-2"><span className={`h-2 w-2 shrink-0 rounded-full ${colorFor(person.id)}`} />{person.name}</span>
+                          <span className="mt-1.5 flex flex-wrap gap-1 pl-4 text-[11px] font-normal text-slate-500">
+                            <span className="rounded-full bg-brand-olive/10 px-2 py-0.5">Holiday {person.totals.annual}</span>
+                            <span className="rounded-full bg-rose-50 px-2 py-0.5">Sick {person.totals.sick}</span>
+                            <span className="rounded-full bg-amber-50 px-2 py-0.5">Lieu {person.totals.lieu}</span>
+                          </span>
                         </td>
                       )}
                       <td className="px-4 py-2"><span className={`rounded-full px-2 py-0.5 text-[11px] font-medium capitalize ${typeStyles[leave.leave_type] || "bg-slate-100 text-slate-700"}`}>{leave.leave_type}</span></td>
                       <td className="px-4 py-2 text-slate-700">{formatDate(leave.start_date)}</td>
                       <td className="px-4 py-2 text-slate-700">{formatDate(leave.end_date)}</td>
-                      <td className="px-4 py-2 text-right text-slate-700">{leave.days_count}</td>
+                      <td className="px-4 py-2 text-right text-slate-700">{workingDays(leave)}</td>
                     </tr>
                   )))}
                   {!loading && listRows.length === 0 && (

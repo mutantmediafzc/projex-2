@@ -7,7 +7,7 @@ import { supabaseClient } from "@/lib/supabaseClient";
 interface LeaveRequest {
   id: string;
   user_id: string;
-  leave_type: "annual" | "sick" | "unpaid" | "maternity";
+  leave_type: "annual" | "sick" | "unpaid" | "maternity" | "lieu";
   start_date: string;
   end_date: string;
   days_count: number;
@@ -268,7 +268,7 @@ export default function AdminLeavePortal() {
             <h3 id="delete-leave-title" className="text-base font-semibold text-slate-900">Delete leave request?</h3>
             <p className="mt-2 text-sm text-slate-600">
               This permanently deletes {deletingLeave.user?.full_name || "this user"}&apos;s {deletingLeave.leave_type} leave request for {deletingLeave.days_count} day(s).
-              {deletingLeave.status === "approved" && ["annual", "sick", "maternity"].includes(deletingLeave.leave_type)
+              {deletingLeave.status === "approved" && ["annual", "sick", "maternity", "lieu"].includes(deletingLeave.leave_type)
                 ? " The days will be returned to their unused leave balance."
                 : ""}
             </p>

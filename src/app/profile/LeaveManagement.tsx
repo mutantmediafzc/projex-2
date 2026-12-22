@@ -56,6 +56,10 @@ interface EmployeeOption {
   full_name: string | null;
   email: string | null;
   maternity_leave_eligible: boolean;
+  annual_leave_used?: number;
+  annual_leave_total?: number;
+  sick_leave_used?: number;
+  sick_leave_total?: number;
   lieu_leave_used?: number;
   lieu_leave_total?: number;
 }
@@ -245,6 +249,13 @@ export default function LeaveManagement({
   const canRequestMaternityLeave = requestUserId
     ? selectedEmployee?.maternity_leave_eligible === true
     : balance?.maternityLeaveEligible === true;
+  // Filing for someone else shows their balance, not yours.
+  const annualRemaining = requestUserId
+    ? Math.max(0, Number(selectedEmployee?.annual_leave_total ?? 0) - Number(selectedEmployee?.annual_leave_used ?? 0))
+    : balance?.annualLeaveRemaining ?? 30;
+  const sickRemaining = requestUserId
+    ? Math.max(0, Number(selectedEmployee?.sick_leave_total ?? 0) - Number(selectedEmployee?.sick_leave_used ?? 0))
+    : balance?.sickLeaveRemaining ?? 90;
   const lieuRemaining = requestUserId
     ? Number(selectedEmployee?.lieu_leave_total ?? 0) - Number(selectedEmployee?.lieu_leave_used ?? 0)
     : balance?.lieuLeaveRemaining ?? 0;
@@ -353,8 +364,8 @@ export default function LeaveManagement({
                 <label className="block">
                   <span className={label}>Leave type</span>
                   <select value={formData.leaveType} onChange={(e) => setFormData({ ...formData, leaveType: e.target.value as "annual" | "sick" | "unpaid" | "maternity" | "lieu" })} className={field}>
-                    <option value="annual">Annual leave ({balance?.annualLeaveRemaining ?? 30} days left)</option>
-                    <option value="sick">Sick leave ({balance?.sickLeaveRemaining ?? 90} days left)</option>
+                    <option value="annual">Annual leave ({annualRemaining} days left)</option>
+                    <option value="sick">Sick leave ({sickRemaining} days left)</option>
                     {canRequestLieuLeave && <option value="lieu">Lieu leave ({lieuRemaining} days left)</option>}
                     <option value="unpaid">Unpaid leave</option>
                     {canRequestMaternityLeave && <option value="maternity">Maternity leave (90 days)</option>}

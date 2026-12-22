@@ -14,7 +14,7 @@ type CalendarLeave = {
   user: { id: string; full_name: string | null; email: string | null } | null;
 };
 
-type CalendarUser = { id: string; full_name: string | null; email: string | null };
+type CalendarUser = { id: string; full_name: string | null; email: string | null; annual_leave_used?: number | null; sick_leave_used?: number | null; lieu_leave_used?: number | null };
 
 const colors = [
   "bg-violet-500", "bg-sky-500", "bg-emerald-500", "bg-amber-500",
@@ -105,7 +105,11 @@ export default function LeaveCalendar() {
 
   const people = useMemo(() => {
     return users
-      .map((user) => ({ id: user.id, name: user.full_name || user.email || "Unnamed user" }))
+      .map((user) => ({
+        id: user.id,
+        name: user.full_name || user.email || "Unnamed user",
+        used: { annual: Number(user.annual_leave_used ?? 0), sick: Number(user.sick_leave_used ?? 0), lieu: Number(user.lieu_leave_used ?? 0) },
+      }))
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [users]);
 
@@ -146,6 +150,12 @@ export default function LeaveCalendar() {
   const workingDays = (leave: CalendarLeave) => countWorkingDays(leave.start_date, leave.end_date, holidayDates);
   const holidayName = (key: string) => publicHolidays.find((holiday) => holiday.holiday_date === key)?.name;
 
+  // Rows for days used without a leave on file, shown first in the list.
+  const earlierRows = (person: { id: string; earlier: { annual: number; sick: number } }) =>
+    (["annual", "sick"] as const)
+      .filter((type) => person.earlier[type] > 0)
+      .map((type) => ({ id: `${person.id}-earlier-${type}`, leave_type: type, earlierDays: person.earlier[type] }));
+
   const listRows = visiblePeople
     .filter((person) => selectedUsers.has(person.id))
     .map((person) => ({
@@ -156,7 +166,21 @@ export default function LeaveCalendar() {
     }))
     .map((person) => {
       const total = (type: string) => person.periods.filter((leave) => leave.leave_type === type).reduce((sum, leave) => sum + workingDays(leave), 0);
-      return { ...person, totals: { annual: total("annual"), sick: total("sick"), lieu: total("lieu") } };
+      const recorded = { annual: total("annual"), sick: total("sick"), lieu: total("lieu") };
+      // Days marked as used in Employee leaves without a leave on file (taken before Cream).
+      // Balances are for this year, so only the current year shows them. Annual days moved to lieu count as holiday.
+      const isThisYear = month.getFullYear() === new Date().getFullYear();
+      const earlier = isThisYear
+        ? {
+            annual: Math.max(0, person.used.annual + person.used.lieu - recorded.annual - recorded.lieu),
+            sick: Math.max(0, person.used.sick - recorded.sick),
+          }
+        : { annual: 0, sick: 0 };
+      return {
+        ...person,
+        earlier,
+        totals: { annual: recorded.annual + earlier.annual, sick: recorded.sick + earlier.sick, lieu: recorded.lieu },
+      };
     });
 
   return (
@@ -256,7 +280,7 @@ export default function LeaveCalendar() {
                   </tr>
                 </thead>
                 <tbody>
-                  {listRows.map((person) => person.periods.length === 0 ? (
+                  {listRows.map((person) => person.periods.length === 0 && !person.earlier.annual && !person.earlier.sick ? (
                     <tr key={person.id} className="border-b border-slate-100">
                       <td className="px-4 py-3 font-medium text-slate-800">
                         <span className="flex items-center gap-2"><span className={`h-2 w-2 shrink-0 rounded-full ${colorFor(person.id)}`} />{person.name}</span>
@@ -268,10 +292,10 @@ export default function LeaveCalendar() {
                       </td>
                       <td colSpan={4} className="px-4 py-3 text-xs text-slate-400">No approved leave in {month.getFullYear()}</td>
                     </tr>
-                  ) : person.periods.map((leave, index) => (
-                    <tr key={leave.id} className={index === person.periods.length - 1 ? "border-b border-slate-100" : ""}>
+                  ) : [...earlierRows(person), ...person.periods].map((leave, index, rows) => (
+                    <tr key={leave.id} className={index === rows.length - 1 ? "border-b border-slate-100" : ""}>
                       {index === 0 && (
-                        <td rowSpan={person.periods.length} className="px-4 py-3 align-top font-medium text-slate-800">
+                        <td rowSpan={rows.length} className="px-4 py-3 align-top font-medium text-slate-800">
                           <span className="flex items-center gap-2"><span className={`h-2 w-2 shrink-0 rounded-full ${colorFor(person.id)}`} />{person.name}</span>
                           <span className="mt-1.5 flex flex-wrap gap-1 pl-4 text-[11px] font-normal text-slate-500">
                             <span className="rounded-full bg-brand-olive/10 px-2 py-0.5">Holiday {person.totals.annual}</span>
@@ -281,9 +305,18 @@ export default function LeaveCalendar() {
                         </td>
                       )}
                       <td className="px-4 py-2"><span className={`rounded-full px-2 py-0.5 text-[11px] font-medium capitalize ${typeStyles[leave.leave_type] || "bg-slate-100 text-slate-700"}`}>{leave.leave_type}</span></td>
-                      <td className="px-4 py-2 text-slate-700">{formatDate(leave.start_date)}</td>
-                      <td className="px-4 py-2 text-slate-700">{formatDate(leave.end_date)}</td>
-                      <td className="px-4 py-2 text-right text-slate-700">{workingDays(leave)}</td>
+                      {"earlierDays" in leave ? (
+                        <>
+                          <td colSpan={2} className="px-4 py-2 text-xs text-slate-500">Marked as used in Employee leaves, no dates on file</td>
+                          <td className="px-4 py-2 text-right text-slate-700">{leave.earlierDays}</td>
+                        </>
+                      ) : (
+                        <>
+                          <td className="px-4 py-2 text-slate-700">{formatDate(leave.start_date)}</td>
+                          <td className="px-4 py-2 text-slate-700">{formatDate(leave.end_date)}</td>
+                          <td className="px-4 py-2 text-right text-slate-700">{workingDays(leave)}</td>
+                        </>
+                      )}
                     </tr>
                   )))}
                   {!loading && listRows.length === 0 && (

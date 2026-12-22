@@ -74,7 +74,7 @@ function ExpenseModal({ expense, copyOf, isManager, onClose, onSaved }: { expens
   const [includesVat, setIncludesVat] = useState(source?.includes_vat ?? false);
   const [date, setDate] = useState(expense?.expense_date?.slice(0, 10) ?? dubaiToday());
   const [status, setStatus] = useState<ExpenseStatus>(expense?.status ?? (isManager ? "approved" : "requested"));
-  const [notes, setNotes] = useState(expense?.notes ?? (copyOf?.notes && copyOf.notes !== "Moved from the Revenue Tracker" ? copyOf.notes : ""));
+  const [notes, setNotes] = useState(expense?.notes ?? copyOf?.notes ?? "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -441,15 +441,12 @@ export default function ExpensesView() {
                       <StatusBadge status={expense.status} />
                     </div>
                     <p className="mt-0.5 text-xs text-slate-500">
-                      {typeName(expense)} · {formatDate(expense.expense_date)}
+                      {typeName(expense)} · {costForLabel(expense.cost_for)} · {formatDate(expense.expense_date)}
                       {expense.payee && <> · Payee: {expense.payee}</>}
                       {tab === "all" && expense.requester?.full_name && <> · Requested by {expense.requester.full_name}</>}
                       {Number(expense.vat_amount) > 0 && <> · VAT {money(Number(expense.vat_amount))}</>}
                     </p>
-                    <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">{costForLabel(expense.cost_for)}</span>
-                      {expense.notes && <span className="truncate text-xs text-slate-500" title={expense.notes}>{expense.notes}</span>}
-                    </div>
+                    {expense.notes && <p className="mt-0.5 truncate text-xs text-slate-500" title={expense.notes}>{expense.notes}</p>}
                   </div>
                   <div className="flex flex-wrap items-center justify-end gap-2">
                     <span className="text-sm font-semibold tabular-nums text-slate-900">{money(Number(expense.total) || 0)}</span>

@@ -8,6 +8,7 @@ import {
   COST_FOR,
   COUNTED_EXPENSE_STATUSES,
   EXPENSE_STATUSES,
+  EXPENSE_STATUS_STYLE,
   EXPENSE_TYPES,
   costForLabel,
   expenseStatusLabel,
@@ -24,13 +25,6 @@ const LABEL = "mb-1.5 block text-sm font-semibold text-slate-900";
 const FIELD = "h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none";
 const FILTER = "h-9 rounded-full border border-slate-300 bg-white px-3 text-sm text-slate-800 focus:border-brand-olive focus:outline-none";
 const PILL = "rounded-full px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-50";
-
-const STATUS_STYLE: Record<ExpenseStatus, string> = {
-  requested: "bg-amber-100 text-amber-800",
-  approved: "bg-blue-100 text-blue-700",
-  paid: "bg-brand-olive-tint text-brand-olive",
-  rejected: "bg-rose-100 text-rose-700",
-};
 
 const money = (value: number) => formatMoney(value, "AED", "auto");
 const dubaiToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dubai", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
@@ -54,7 +48,7 @@ async function api(path: string, init?: RequestInit) {
 }
 
 function StatusBadge({ status }: { status: ExpenseStatus }) {
-  return <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${STATUS_STYLE[status] ?? "bg-slate-100 text-slate-600"}`}>{expenseStatusLabel(status)}</span>;
+  return <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${EXPENSE_STATUS_STYLE[status] ?? "bg-slate-100 text-slate-600"}`}>{expenseStatusLabel(status)}</span>;
 }
 
 function StatCard({ label, value, sub }: { label: string; value: string; sub: string }) {
@@ -68,17 +62,19 @@ function StatCard({ label, value, sub }: { label: string; value: string; sub: st
 }
 
 /** Add or edit an expense. Staff fill in a request; people who manage expenses also set the status. */
-function ExpenseModal({ expense, isManager, onClose, onSaved }: { expense: Expense | null; isManager: boolean; onClose: () => void; onSaved: (saved: Expense) => void }) {
-  const [title, setTitle] = useState(expense?.title ?? "");
-  const [type, setType] = useState<string>(expense?.type ?? "Office Equipment");
-  const [otherType, setOtherType] = useState(expense?.other_type ?? "");
-  const [payee, setPayee] = useState(expense?.payee ?? "");
-  const [costFor, setCostFor] = useState(expense?.cost_for ?? "office");
-  const [price, setPrice] = useState(expense ? String(Number(expense.price) || "") : "");
-  const [includesVat, setIncludesVat] = useState(expense?.includes_vat ?? false);
+function ExpenseModal({ expense, copyOf, isManager, onClose, onSaved }: { expense: Expense | null; copyOf?: Expense | null; isManager: boolean; onClose: () => void; onSaved: (saved: Expense) => void }) {
+  // Duplicating fills the form from the original; it saves as a new expense dated today.
+  const source = expense ?? copyOf ?? null;
+  const [title, setTitle] = useState(source?.title ?? "");
+  const [type, setType] = useState<string>(source?.type ?? "Office Equipment");
+  const [otherType, setOtherType] = useState(source?.other_type ?? "");
+  const [payee, setPayee] = useState(source?.payee ?? "");
+  const [costFor, setCostFor] = useState(source?.cost_for ?? "office");
+  const [price, setPrice] = useState(source ? String(Number(source.price) || "") : "");
+  const [includesVat, setIncludesVat] = useState(source?.includes_vat ?? false);
   const [date, setDate] = useState(expense?.expense_date?.slice(0, 10) ?? dubaiToday());
   const [status, setStatus] = useState<ExpenseStatus>(expense?.status ?? (isManager ? "approved" : "requested"));
-  const [notes, setNotes] = useState(expense?.notes ?? "");
+  const [notes, setNotes] = useState(expense?.notes ?? (copyOf?.notes && copyOf.notes !== "Moved from the Revenue Tracker" ? copyOf.notes : ""));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -106,7 +102,7 @@ function ExpenseModal({ expense, isManager, onClose, onSaved }: { expense: Expen
       <form onSubmit={submit} className="relative z-10 flex max-h-[calc(100vh-3rem)] w-full max-w-lg flex-col rounded-2xl bg-white shadow-xl">
         <div className="flex items-center justify-between rounded-t-2xl bg-brand-olive-tint px-6 py-5">
           <div>
-            <h3 className="text-xl font-semibold text-slate-900">{expense ? "Edit expense" : isManager ? "New expense" : "New expense request"}</h3>
+            <h3 className="text-xl font-semibold text-slate-900">{expense ? "Edit expense" : copyOf ? "Duplicate expense" : isManager ? "New expense" : "New expense request"}</h3>
             <p className="text-xs text-slate-500">{isManager ? "Approved and Paid expenses count as Operation costs in the Revenue Tracker." : "Accounts are told when you submit it, and you're told once it's approved, rejected or paid."}</p>
           </div>
           <button type="button" onClick={onClose} aria-label="Close" className="flex h-8 w-8 items-center justify-center rounded-full text-slate-600 hover:bg-white/60">×</button>
@@ -240,6 +236,7 @@ export default function ExpensesView() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | ExpenseStatus>("all");
   const [editing, setEditing] = useState<Expense | "new" | null>(null);
+  const [copying, setCopying] = useState<Expense | null>(null);
   const [deciding, setDeciding] = useState<{ expense: Expense; status: ExpenseStatus } | null>(null);
 
   const load = useCallback(async (manage: boolean) => {
@@ -465,6 +462,11 @@ export default function ExpensesView() {
                     {isManager && tab === "all" && expense.status === "approved" && (
                       <button type="button" onClick={() => setDeciding({ expense, status: "paid" })} className={`${PILL} bg-brand-olive text-white hover:opacity-90`}>Mark paid</button>
                     )}
+                    {(isManager || expense.requested_by === userId) && (
+                      <button type="button" onClick={() => setCopying(expense)} title="Duplicate" aria-label={`Duplicate ${expense.title}`} className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-300 bg-white text-slate-600 hover:bg-slate-50">
+                        <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" /></svg>
+                      </button>
+                    )}
                     {canEdit(expense) && (
                       <button type="button" onClick={() => setEditing(expense)} title="Edit" aria-label={`Edit ${expense.title}`} className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-300 bg-white text-slate-600 hover:bg-slate-50">
                         <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" /><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" /></svg>
@@ -486,6 +488,18 @@ export default function ExpensesView() {
           onSaved={(saved) => {
             replace(saved);
             setEditing(null);
+          }}
+        />
+      )}
+      {copying && (
+        <ExpenseModal
+          expense={null}
+          copyOf={copying}
+          isManager={isManager}
+          onClose={() => setCopying(null)}
+          onSaved={(saved) => {
+            replace(saved);
+            setCopying(null);
           }}
         />
       )}

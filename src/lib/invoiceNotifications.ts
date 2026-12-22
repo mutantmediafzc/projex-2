@@ -103,17 +103,23 @@ async function alreadySentToday(name: string, link: string, today: string) {
 export async function syncOverdueStatuses(today: string) {
   const { data: rows } = await supabaseAdmin
     .from("invoices")
-    .select("id, status, total, due_date, issue_date")
+    .select("id, status, total, due_date, issue_date, paid_date")
     .eq("invoice_type", "invoice")
     .in("status", ["active", "sent", "unpaid", "partially_paid", "overdue"]);
   const invoices = rows ?? [];
   if (!invoices.length) return { overdue: 0, active: 0 };
 
   const paid = new Map<string, number>();
+  const lastPayment = new Map<string, string>();
   const ids = invoices.map((invoice) => invoice.id as string);
   for (let index = 0; index < ids.length; index += 200) {
-    const { data: payments } = await supabaseAdmin.from("invoice_payments").select("invoice_id, amount").in("invoice_id", ids.slice(index, index + 200));
-    (payments ?? []).forEach((payment) => paid.set(payment.invoice_id as string, (paid.get(payment.invoice_id as string) ?? 0) + (Number(payment.amount) || 0)));
+    const { data: payments } = await supabaseAdmin.from("invoice_payments").select("invoice_id, amount, payment_date").in("invoice_id", ids.slice(index, index + 200));
+    (payments ?? []).forEach((payment) => {
+      const id = payment.invoice_id as string;
+      paid.set(id, (paid.get(id) ?? 0) + (Number(payment.amount) || 0));
+      const date = (payment.payment_date as string | null) ?? "";
+      if (date > (lastPayment.get(id) ?? "")) lastPayment.set(id, date);
+    });
   }
 
   const changes = new Map<string, string[]>();
@@ -124,6 +130,11 @@ export async function syncOverdueStatuses(today: string) {
     const date = ((invoice.due_date as string | null) || (invoice.issue_date as string | null) || "").slice(0, 10);
     const due = balance > 0.01 && Boolean(date) && date <= today;
     let next = status;
+    if (paidSoFar > 0 && balance <= 0.01) {
+      // Payments cover the total: Paid, dated by the last payment.
+      await supabaseAdmin.from("invoices").update({ status: "paid", paid_date: (invoice.paid_date as string | null) || lastPayment.get(invoice.id as string) || today, updated_at: new Date().toISOString() }).eq("id", invoice.id);
+      continue;
+    }
     if (due && status !== "overdue") next = "overdue";
     if (!due && status === "overdue") next = paidSoFar > 0.01 ? "partially_paid" : "active";
     if (next !== invoice.status) changes.set(next, [...(changes.get(next) ?? []), invoice.id as string]);

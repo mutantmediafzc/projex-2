@@ -511,11 +511,14 @@ function isPaymentDue(invoice: Invoice, paid: number) {
 
 /**
  * Invoices are Active until their due date, then Overdue automatically (Unpaid is no longer used).
- * Moving the due date later puts an Overdue invoice back to Active. The daily 08:00 job saves the same rule.
+ * Moving the due date later puts an Overdue invoice back to Active, and payments covering the total make it Paid.
+ * The daily 08:00 job saves the same rule.
  */
 function effectiveStatus(invoice: Invoice, paid: number) {
   if (invoice.invoice_type !== "invoice") return invoice.status;
   const status = invoice.status === "unpaid" ? "active" : invoice.status;
+  const open = ["active", "sent", "partially_paid", "overdue"].includes(status);
+  if (open && paid > 0 && invoice.total - paid <= 0.01) return "paid";
   const due = isPaymentDue({ ...invoice, status }, paid);
   if (due && ["active", "sent", "partially_paid"].includes(status)) return "overdue";
   if (!due && status === "overdue") return paid > 0.01 ? "partially_paid" : "active";

@@ -367,6 +367,7 @@ export default function RevenueTracker() {
                       </p>
                     </div>
                     <span className="text-sm font-semibold tabular-nums text-slate-900">{money(item.amount)}</span>
+                    <InvoiceActions invoiceId={item.invoiceId} invoiceNumber={item.invoiceNumber} />
                     <select defaultValue="" onChange={(e) => void setService(item, e.target.value)} aria-label={`Service for ${item.invoiceNumber}`} className="h-9 rounded-lg border border-amber-300 bg-white px-2 text-sm text-slate-900 focus:border-brand-olive focus:outline-none">
                       <option value="">Choose a service</option>
                       {INVOICE_SERVICES.map((service) => <option key={service.key} value={service.key}>{service.label}</option>)}
@@ -492,14 +493,15 @@ export default function RevenueTracker() {
                     </div>
                     <div className="divide-y divide-slate-100">
                       {rows.map((item) => (
-                        <div key={item.id} className="flex items-center justify-between gap-3 py-2">
-                          <div className="min-w-0">
+                        <div key={item.id} className="flex items-center gap-3 py-2">
+                          <div className="min-w-0 flex-1">
                             <p className="truncate text-sm text-slate-900">{item.client}</p>
                             <p className="truncate text-xs text-slate-500">
                               <Link href={`/financials/invoices?invoice=${item.invoiceId}`} className="hover:underline">{item.invoiceNumber}</Link> · {serviceLabel(item.service)}
                             </p>
                           </div>
                           <span className="shrink-0 text-sm font-semibold tabular-nums text-slate-900">{money(item.amount)}</span>
+                          <InvoiceActions invoiceId={item.invoiceId} invoiceNumber={item.invoiceNumber} />
                         </div>
                       ))}
                       {rows.length === 0 && <p className="py-1 text-xs text-slate-400">No invoices yet.</p>}
@@ -542,6 +544,21 @@ export default function RevenueTracker() {
         </section>
       )}
     </div>
+  );
+}
+
+/** View (preview) or edit an invoice on the Invoices page; it opens straight into that invoice. */
+function InvoiceActions({ invoiceId, invoiceNumber }: { invoiceId: string; invoiceNumber: string }) {
+  const button = "flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-300 bg-white text-slate-600 hover:border-brand-olive hover:text-brand-olive";
+  return (
+    <span className="flex shrink-0 items-center gap-1">
+      <Link href={`/financials/invoices?invoice=${invoiceId}`} title={`View ${invoiceNumber}`} aria-label={`View ${invoiceNumber}`} className={button}>
+        <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg>
+      </Link>
+      <Link href={`/financials/invoices?edit=${invoiceId}&from=revenue`} title={`Edit ${invoiceNumber}`} aria-label={`Edit ${invoiceNumber}`} className={button}>
+        <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></svg>
+      </Link>
+    </span>
   );
 }
 

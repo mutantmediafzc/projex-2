@@ -23,6 +23,7 @@ export function readExpenseBody(body: Record<string, unknown>) {
       other_type: type === "Others" ? otherType : null,
       payee: text(body.payee, 200),
       notes: text(body.notes, 2000),
+      receipt_number: text(body.receipt_number, 100),
       cost_for: costFor,
       price,
       includes_vat: includesVat,

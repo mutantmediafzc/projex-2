@@ -27,6 +27,8 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
     if ("error" in parsed) return NextResponse.json({ error: parsed.error }, { status: 400 });
     Object.assign(update, parsed.row);
   }
+  // Marking paid from the list can carry the receipt number.
+  if (body.statusOnly === true && typeof body.receipt_number === "string" && body.receipt_number.trim()) update.receipt_number = body.receipt_number.trim().slice(0, 100);
   const statusChanged = caller.isManager && isExpenseStatus(body.status) && body.status !== current.status;
   if (statusChanged) Object.assign(update, { status: body.status, decided_by: caller.id, decided_at: new Date().toISOString() });
 

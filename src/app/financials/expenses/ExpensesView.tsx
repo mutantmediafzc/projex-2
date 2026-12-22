@@ -35,7 +35,6 @@ const shiftMonth = (month: string, by: number) => {
   const date = new Date(Date.UTC(year, m - 1 + by, 1));
   return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
 };
-const formatDate = (date: string) => new Date(`${date.slice(0, 10)}T00:00:00`).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
 const typeName = (expense: Expense) => (expense.type === "Others" && expense.other_type ? expense.other_type : expense.type);
 
 async function api(path: string, init?: RequestInit) {
@@ -45,6 +44,59 @@ async function api(path: string, init?: RequestInit) {
   const result = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(result.error || "Something went wrong.");
   return result;
+}
+
+/** Upload a receipt (PDF or image) for an expense. Resolves to the updated expense. */
+async function uploadReceipt(id: string, file: File) {
+  const { data } = await supabaseClient.auth.getSession();
+  if (!data.session) throw new Error("Please sign in again.");
+  const form = new FormData();
+  form.append("file", file);
+  const response = await fetch(`/api/expenses/${id}/receipt`, { method: "POST", headers: { Authorization: `Bearer ${data.session.access_token}` }, body: form });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || "Couldn't upload the receipt.");
+  return result.expense as Expense;
+}
+
+/** Open the receipt in a new tab (the link is opened first so the browser doesn't block it). */
+async function openReceipt(id: string) {
+  const tab = window.open("", "_blank");
+  try {
+    const result = await api(`/api/expenses/${id}/receipt`);
+    if (tab) tab.location.href = result.url;
+  } catch (openError) {
+    tab?.close();
+    window.alert(openError instanceof Error ? openError.message : "Couldn't open the receipt.");
+  }
+}
+
+/** Receipt number and file, shown when an expense is Paid. Both optional. */
+function ReceiptFields({ number, onNumber, file, onFile, current }: { number: string; onNumber: (value: string) => void; file: File | null; onFile: (file: File | null) => void; current?: Expense | null }) {
+  return (
+    <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+      <div>
+        <label className={LABEL} htmlFor="receipt-number">Receipt number <span className="font-normal text-slate-500">(optional)</span></label>
+        <input id="receipt-number" value={number} onChange={(e) => onNumber(e.target.value)} className={FIELD} />
+      </div>
+      <div>
+        <label className={LABEL} htmlFor="receipt-file">Receipt <span className="font-normal text-slate-500">(PDF or image, optional)</span></label>
+        <input
+          id="receipt-file"
+          type="file"
+          accept="application/pdf,image/*"
+          onChange={(e) => onFile(e.target.files?.[0] ?? null)}
+          className="block w-full text-sm text-slate-700 file:mr-3 file:rounded-full file:border-0 file:bg-brand-olive-tint file:px-4 file:py-2 file:text-sm file:font-semibold file:text-brand-olive hover:file:opacity-90"
+        />
+        {current?.receipt_path && !file && (
+          <p className="mt-1.5 text-xs text-slate-500">
+            Current: {current.receipt_name ?? "receipt"} ·{" "}
+            <button type="button" onClick={() => void openReceipt(current.id)} className="font-semibold text-brand-olive hover:underline">View</button>
+            {" "}(a new file replaces it)
+          </p>
+        )}
+      </div>
+    </div>
+  );
 }
 
 function StatusBadge({ status }: { status: ExpenseStatus }) {
@@ -74,7 +126,9 @@ function ExpenseModal({ expense, copyOf, isManager, onClose, onSaved }: { expens
   const [includesVat, setIncludesVat] = useState(source?.includes_vat ?? false);
   const [date, setDate] = useState(expense?.expense_date?.slice(0, 10) ?? dubaiToday());
   const [status, setStatus] = useState<ExpenseStatus>(expense?.status ?? (isManager ? "approved" : "requested"));
-  const [notes, setNotes] = useState(expense?.notes ?? (copyOf?.notes && copyOf.notes !== "Moved from the Revenue Tracker" ? copyOf.notes : ""));
+  const [notes, setNotes] = useState(expense?.notes ?? copyOf?.notes ?? "");
+  const [receiptNumber, setReceiptNumber] = useState(expense?.receipt_number ?? "");
+  const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -86,9 +140,12 @@ function ExpenseModal({ expense, copyOf, isManager, onClose, onSaved }: { expens
     setSaving(true);
     setError(null);
     try {
-      const body = JSON.stringify({ title, type, other_type: otherType, payee, cost_for: costFor, price: amount, includes_vat: includesVat, expense_date: date, notes, ...(isManager ? { status } : {}) });
+      const paid = isManager && status === "paid";
+      const body = JSON.stringify({ title, type, other_type: otherType, payee, cost_for: costFor, price: amount, includes_vat: includesVat, expense_date: date, notes, receipt_number: paid ? receiptNumber : expense?.receipt_number ?? "", ...(isManager ? { status } : {}) });
       const result = expense ? await api(`/api/expenses/${expense.id}`, { method: "PATCH", body }) : await api("/api/expenses", { method: "POST", body });
-      onSaved(result.expense as Expense);
+      let saved = result.expense as Expense;
+      if (paid && receiptFile) saved = await uploadReceipt(saved.id, receiptFile);
+      onSaved(saved);
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : "Couldn't save.");
     } finally {
@@ -170,6 +227,9 @@ function ExpenseModal({ expense, copyOf, isManager, onClose, onSaved }: { expens
             <label className={LABEL} htmlFor="expense-notes">Notes</label>
             <textarea id="expense-notes" value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} placeholder="Anything accounts should know: what it's for, receipt, payment details" className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
           </div>
+          {isManager && status === "paid" && (
+            <ReceiptFields number={receiptNumber} onNumber={setReceiptNumber} file={receiptFile} onFile={setReceiptFile} current={expense} />
+          )}
           <div className="rounded-xl border border-slate-200 bg-white p-3">
             <div className="flex items-center justify-between text-[12px] text-slate-500"><span>VAT</span><span>{money(vat)}</span></div>
             <div className="mt-1 flex items-center justify-between text-sm font-bold text-slate-900"><span>Total</span><span>{money(amount + vat)}</span></div>
@@ -189,6 +249,8 @@ function ExpenseModal({ expense, copyOf, isManager, onClose, onSaved }: { expens
 /** Changing a request's status, with an optional note for the person who asked. */
 function DecisionModal({ expense, status, onClose, onDone }: { expense: Expense; status: ExpenseStatus; onClose: () => void; onDone: (saved: Expense) => void }) {
   const [note, setNote] = useState("");
+  const [receiptNumber, setReceiptNumber] = useState(expense.receipt_number ?? "");
+  const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const who = expense.requester?.full_name ?? "the person who asked";
@@ -196,8 +258,10 @@ function DecisionModal({ expense, status, onClose, onDone }: { expense: Expense;
     setSaving(true);
     setError(null);
     try {
-      const result = await api(`/api/expenses/${expense.id}`, { method: "PATCH", body: JSON.stringify({ statusOnly: true, status, decisionNote: note }) });
-      onDone(result.expense as Expense);
+      const result = await api(`/api/expenses/${expense.id}`, { method: "PATCH", body: JSON.stringify({ statusOnly: true, status, decisionNote: note, ...(status === "paid" ? { receipt_number: receiptNumber } : {}) }) });
+      let saved = result.expense as Expense;
+      if (status === "paid" && receiptFile) saved = await uploadReceipt(saved.id, receiptFile);
+      onDone(saved);
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : "Couldn't update it.");
       setSaving(false);
@@ -206,11 +270,16 @@ function DecisionModal({ expense, status, onClose, onDone }: { expense: Expense;
   return (
     <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4">
       <button type="button" aria-label="Close" className="absolute inset-0 bg-black/40" onClick={onClose} />
-      <div role="dialog" aria-modal="true" className="relative z-10 w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
+      <div role="dialog" aria-modal="true" className="relative z-10 max-h-[calc(100vh-3rem)] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
         <h3 className="text-xl font-semibold text-slate-900">Mark as {expenseStatusLabel(status)}?</h3>
         <p className="mt-2 text-sm text-slate-600">{expense.title}, {money(Number(expense.total) || 0)}. {who === "the person who asked" ? "The person who asked" : who} will be notified.</p>
         <label className={`${LABEL} mt-4`} htmlFor="decision-note">Note {status === "rejected" ? "(why it was rejected)" : "(optional)"}</label>
         <textarea id="decision-note" value={note} onChange={(e) => setNote(e.target.value)} rows={3} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-brand-olive focus:outline-none" />
+        {status === "paid" && (
+          <div className="mt-4">
+            <ReceiptFields number={receiptNumber} onNumber={setReceiptNumber} file={receiptFile} onFile={setReceiptFile} current={expense} />
+          </div>
+        )}
         {error && <p role="alert" className="mt-2 text-sm text-rose-600">{error}</p>}
         <div className="mt-5 flex justify-end gap-2">
           <button type="button" disabled={saving} onClick={onClose} className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50">Cancel</button>
@@ -437,19 +506,15 @@ export default function ExpensesView() {
                 <div key={expense.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 lg:flex-nowrap">
                   <div className="min-w-0 lg:flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <p className="text-sm font-semibold text-slate-900">{expense.title}</p>
+                      <p className="text-sm text-slate-900">{expense.title}</p>
                       <StatusBadge status={expense.status} />
                     </div>
-                    <p className="mt-0.5 text-xs text-slate-500">
-                      {typeName(expense)} · {formatDate(expense.expense_date)}
-                      {expense.payee && <> · Payee: {expense.payee}</>}
-                      {tab === "all" && expense.requester?.full_name && <> · Requested by {expense.requester.full_name}</>}
-                      {Number(expense.vat_amount) > 0 && <> · VAT {money(Number(expense.vat_amount))}</>}
+                    <p className="mt-0.5 truncate text-xs text-slate-500" title={expense.notes ?? undefined}>
+                      {typeName(expense)} · {costForLabel(expense.cost_for)}
+                      {expense.payee && <> · {expense.payee}</>}
+                      {expense.receipt_number && <> · Receipt {expense.receipt_number}</>}
+                      {tab === "all" && expense.requester?.full_name && expense.requested_by !== userId && <> · Requested by {expense.requester.full_name}</>}
                     </p>
-                    <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">{costForLabel(expense.cost_for)}</span>
-                      {expense.notes && <span className="truncate text-xs text-slate-500" title={expense.notes}>{expense.notes}</span>}
-                    </div>
                   </div>
                   <div className="flex flex-wrap items-center justify-end gap-2">
                     <span className="text-sm font-semibold tabular-nums text-slate-900">{money(Number(expense.total) || 0)}</span>
@@ -461,6 +526,11 @@ export default function ExpensesView() {
                     )}
                     {isManager && tab === "all" && expense.status === "approved" && (
                       <button type="button" onClick={() => setDeciding({ expense, status: "paid" })} className={`${PILL} bg-brand-olive text-white hover:opacity-90`}>Mark paid</button>
+                    )}
+                    {expense.receipt_path && (
+                      <button type="button" onClick={() => void openReceipt(expense.id)} title="View receipt" aria-label={`View receipt for ${expense.title}`} className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-300 bg-white text-slate-600 hover:bg-slate-50">
+                        <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" /></svg>
+                      </button>
                     )}
                     {(isManager || expense.requested_by === userId) && (
                       <button type="button" onClick={() => setCopying(expense)} title="Duplicate" aria-label={`Duplicate ${expense.title}`} className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-300 bg-white text-slate-600 hover:bg-slate-50">

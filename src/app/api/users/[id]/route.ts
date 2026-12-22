@@ -86,13 +86,32 @@ export async function PATCH(
     }
 
     if (Object.keys(dbUpdate).length > 0) {
-      const { error: dbError } = await supabaseAdmin
+      const { data: updatedRows, error: dbError } = await supabaseAdmin
         .from("users")
         .update(dbUpdate)
-        .eq("id", id);
+        .eq("id", id)
+        .select("id");
 
       if (dbError) {
         return NextResponse.json({ error: dbError.message }, { status: 500 });
+      }
+
+      // Some sign-ins have no Cream user record yet, so the update matched nothing. Create it.
+      if (!updatedRows || updatedRows.length === 0) {
+        const { data: authData } = await supabaseAdmin.auth.admin.getUserById(id);
+        if (!authData?.user) {
+          return NextResponse.json({ error: "User not found" }, { status: 404 });
+        }
+        const meta = (authData.user.user_metadata || {}) as Record<string, unknown>;
+        const { error: insertError } = await supabaseAdmin.from("users").insert({
+          id,
+          email: authData.user.email ?? null,
+          role: (meta.role as string) || "staff",
+          ...dbUpdate,
+        });
+        if (insertError) {
+          return NextResponse.json({ error: insertError.message }, { status: 500 });
+        }
       }
     }
 

@@ -38,6 +38,15 @@ export default function LoginForm() {
       return;
     }
 
+    // Deactivated in User Management: no access to Cream.
+    const { data: account } = await supabaseClient.from("users").select("is_active").eq("id", data.session.user.id).maybeSingle();
+    if (account?.is_active === false) {
+      await supabaseClient.auth.signOut();
+      setError("This account is deactivated. Ask an admin to reactivate it.");
+      setLoading(false);
+      return;
+    }
+
     router.replace("/");
     router.refresh();
   }

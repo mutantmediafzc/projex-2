@@ -504,20 +504,21 @@ export default function InvoiceEditModal({ invoice, settings, onClose, onSaved }
     }
   }
 
+  const isQuote = invoice.invoice_type === "quote";
   const statusOptions = invoice.invoice_type === "quote"
     ? ["draft", "sent", "accepted", "rejected", "cancelled"]
     : ["active", "sent", "unpaid", "paid", "overdue", "cancelled", "partially_paid"];
 
   return (
     <div className="fixed inset-0 z-[99999] flex items-center justify-center px-4 py-6">
-      <button type="button" className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative z-10 w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white shadow-2xl">
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white px-6 py-4">
+      <button type="button" className="absolute inset-0 bg-black/30" onClick={onClose} />
+      <div className="relative z-10 w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white shadow-xl">
+        <div className="sticky top-0 z-10 flex items-center justify-between bg-brand-olive-tint px-6 py-5">
           <div>
-            <h3 className="text-lg font-bold text-slate-900">Edit {invoice.invoice_type === "quote" ? "Quote" : "Invoice"}</h3>
+            <h3 className="text-xl font-semibold text-slate-900">Edit {isQuote ? "quote" : "invoice"}</h3>
             <p className="text-xs text-slate-500">{invoice.invoice_number}</p>
           </div>
-          <button type="button" onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-500 hover:bg-slate-200">×</button>
+          <button type="button" onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-full text-slate-600 hover:bg-white/60">×</button>
         </div>
 
         {loadingItems ? (
@@ -528,23 +529,23 @@ export default function InvoiceEditModal({ invoice, settings, onClose, onSaved }
           <div className="p-6 space-y-6">
             {/* Invoice Number & Status */}
             <div>
-              <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-3">Invoice Details</h4>
+              <h4 className="mb-3 text-base font-semibold text-slate-900">{isQuote ? "Quote details" : "Invoice details"}</h4>
               <div className="grid grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">Invoice Number</label>
+                  <label className="mb-1.5 block text-sm font-semibold text-slate-900">{isQuote ? "Quote number" : "Invoice number"}</label>
                   <input 
                     type="text" 
                     value={formInvoiceNumber} 
                     onChange={(e) => setFormInvoiceNumber(e.target.value)} 
-                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-[13px] text-black focus:border-violet-400 focus:outline-none" 
+                    className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" 
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">Status</label>
+                  <label className="mb-1.5 block text-sm font-semibold text-slate-900">Status</label>
                   <select 
                     value={formStatus} 
                     onChange={(e) => setFormStatus(e.target.value)} 
-                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-[13px] text-black focus:border-violet-400 focus:outline-none"
+                    className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none"
                   >
                     {statusOptions.map(s => (
                       <option key={s} value={s}>{s.charAt(0).toUpperCase() + s.slice(1).replace("_", " ")}</option>
@@ -552,11 +553,11 @@ export default function InvoiceEditModal({ invoice, settings, onClose, onSaved }
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">Currency</label>
+                  <label className="mb-1.5 block text-sm font-semibold text-slate-900">Currency</label>
                   <select 
                     value={formCurrency} 
                     onChange={(e) => setFormCurrency(e.target.value)} 
-                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-[13px] text-black focus:border-violet-400 focus:outline-none"
+                    className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none"
                   >
                     <option value="AED">AED</option>
                     <option value="USD">USD</option>
@@ -570,18 +571,18 @@ export default function InvoiceEditModal({ invoice, settings, onClose, onSaved }
 
             {/* Client Details */}
             <div>
-              <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-3">Client Details</h4>
+              <h4 className="mb-3 text-base font-semibold text-slate-900">Client details</h4>
               <div className="space-y-4">
                 {/* Company Search Dropdown */}
                 <div ref={companyRef} className="relative">
-                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">Search Company</label>
+                  <label className="mb-1.5 block text-sm font-semibold text-slate-900">Company</label>
                   <input
                     type="text"
                     value={companySearch}
                     onChange={(e) => { setCompanySearch(e.target.value); setShowCompanyDropdown(true); }}
                     onFocus={() => setShowCompanyDropdown(true)}
                     placeholder="Search companies to auto-fill..."
-                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-[13px] text-black focus:border-violet-400 focus:outline-none"
+                    className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none"
                   />
                   {showCompanyDropdown && filteredCompanies.length > 0 && (
                     <div className="absolute z-20 mt-1 max-h-48 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-xl">
@@ -592,12 +593,12 @@ export default function InvoiceEditModal({ invoice, settings, onClose, onSaved }
                           onClick={() => handleSelectCompany(company)}
                           className="flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-violet-50 transition-colors"
                         >
-                          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-violet-100 text-violet-600 text-[11px] font-bold">
+                          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-olive-tint text-[11px] font-semibold text-brand-olive">
                             {(company.name || "C")[0]}
                           </div>
                           <div>
                             <p className="text-[13px] font-medium text-slate-900">{company.name}</p>
-                            {company.email && <p className="text-[11px] text-slate-500">{company.email}</p>}
+                            {company.email && <p className="text-xs text-slate-500">{company.email}</p>}
                           </div>
                         </button>
                       ))}
@@ -607,20 +608,20 @@ export default function InvoiceEditModal({ invoice, settings, onClose, onSaved }
 
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">Client Name *</label>
-                    <input type="text" value={formClientName} onChange={(e) => setFormClientName(e.target.value)} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-[13px] text-black focus:border-violet-400 focus:outline-none" />
+                    <label className="mb-1.5 block text-sm font-semibold text-slate-900">Client name <span className="font-normal text-slate-500">(required)</span></label>
+                    <input type="text" value={formClientName} onChange={(e) => setFormClientName(e.target.value)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">Email</label>
-                    <input type="email" value={formClientEmail} onChange={(e) => setFormClientEmail(e.target.value)} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-[13px] text-black focus:border-violet-400 focus:outline-none" />
+                    <label className="mb-1.5 block text-sm font-semibold text-slate-900">Email</label>
+                    <input type="email" value={formClientEmail} onChange={(e) => setFormClientEmail(e.target.value)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">Phone</label>
-                    <input type="text" value={formClientPhone} onChange={(e) => setFormClientPhone(e.target.value)} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-[13px] text-black focus:border-violet-400 focus:outline-none" />
+                    <label className="mb-1.5 block text-sm font-semibold text-slate-900">Phone</label>
+                    <input type="text" value={formClientPhone} onChange={(e) => setFormClientPhone(e.target.value)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">Address</label>
-                    <input type="text" value={formClientAddress} onChange={(e) => setFormClientAddress(e.target.value)} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-[13px] text-black focus:border-violet-400 focus:outline-none" />
+                    <label className="mb-1.5 block text-sm font-semibold text-slate-900">Address</label>
+                    <input type="text" value={formClientAddress} onChange={(e) => setFormClientAddress(e.target.value)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
                   </div>
                 </div>
               </div>
@@ -628,30 +629,32 @@ export default function InvoiceEditModal({ invoice, settings, onClose, onSaved }
 
             {/* Dates */}
             <div>
-              <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-3">Dates</h4>
-              <div className="grid grid-cols-3 gap-4">
+              <h4 className="mb-3 text-base font-semibold text-slate-900">Dates</h4>
+              <div className={`grid gap-4 ${isQuote ? "grid-cols-2" : "grid-cols-3"}`}>
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">Issue Date</label>
-                  <input type="date" value={formIssueDate} onChange={(e) => setFormIssueDate(e.target.value)} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-[13px] text-black focus:border-violet-400 focus:outline-none" />
+                  <label className="mb-1.5 block text-sm font-semibold text-slate-900">Issue date</label>
+                  <input type="date" value={formIssueDate} onChange={(e) => setFormIssueDate(e.target.value)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">Due Date</label>
-                  <input type="date" value={formDueDate} onChange={(e) => setFormDueDate(e.target.value)} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-[13px] text-black focus:border-violet-400 focus:outline-none" />
+                  <label className="mb-1.5 block text-sm font-semibold text-slate-900">{isQuote ? "Valid until" : "Due date"}</label>
+                  <input type="date" value={formDueDate} onChange={(e) => setFormDueDate(e.target.value)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
                 </div>
+                {!isQuote && (
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">Paid Date</label>
-                  <input type="date" value={formPaidDate} onChange={(e) => setFormPaidDate(e.target.value)} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-[13px] text-black focus:border-violet-400 focus:outline-none" />
+                  <label className="mb-1.5 block text-sm font-semibold text-slate-900">Paid date</label>
+                  <input type="date" value={formPaidDate} onChange={(e) => setFormPaidDate(e.target.value)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
                 </div>
+                )}
               </div>
             </div>
 
             {/* Line Items */}
             <div>
               <div className="flex items-center justify-between mb-3">
-                <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Line Items</h4>
-                <button type="button" onClick={addItem} className="inline-flex items-center gap-1 text-[11px] font-semibold text-violet-600 hover:text-violet-700">
+                <h4 className="text-base font-semibold text-slate-900">Line items</h4>
+                <button type="button" onClick={addItem} className="inline-flex items-center gap-1 text-sm font-semibold text-brand-olive hover:underline">
                   <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 5v14m-7-7h14" /></svg>
-                  Add Item
+                  Add item
                 </button>
               </div>
 
@@ -659,48 +662,48 @@ export default function InvoiceEditModal({ invoice, settings, onClose, onSaved }
                 {formItems.map((item, index) => (
                   <div key={index} className="rounded-xl border border-slate-200 bg-slate-50/50 p-4">
                     <div className="mb-2 flex items-center justify-between gap-3">
-                      <label className="flex items-center gap-2 text-[11px] font-semibold text-slate-700">
+                      <label className="flex items-center gap-2 text-sm font-semibold text-slate-900">
                         <input
                           type="checkbox"
                           checked={(item.tax_rate ?? formTaxRate) > 0}
                           onChange={(event) => updateItem(index, "tax_rate", event.target.checked ? 5 : 0)}
-                          className="h-4 w-4 rounded border-slate-300 accent-violet-600"
+                          className="h-4 w-4 rounded border-slate-300 accent-brand-olive"
                         />
                         {(item.tax_rate ?? formTaxRate) || 5}% VAT
                       </label>
                       {formItems.length > 1 && (
-                        <button type="button" onClick={() => removeItem(index)} aria-label={`Remove item ${index + 1}`} className="flex h-8 w-8 items-center justify-center rounded-lg bg-red-50 text-red-500 hover:bg-red-100">×</button>
+                        <button type="button" onClick={() => removeItem(index)} aria-label={`Remove item ${index + 1}`} className="flex h-8 w-8 items-center justify-center rounded-full border border-rose-200 bg-white text-rose-600 hover:bg-rose-50">×</button>
                       )}
                     </div>
-                    <label className="block text-[10px] font-semibold text-slate-500 mb-1">Description</label>
+                    <label className="mb-1 block text-xs font-semibold text-slate-600">Description</label>
                     <textarea
                       placeholder="Item description..."
                       value={item.description}
                       onChange={(e) => updateItem(index, "description", e.target.value)}
                       rows={Math.min(14, Math.max(4, item.description.split("\n").length + 1))}
-                      className="block w-full resize-y rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] leading-relaxed text-black focus:border-violet-400 focus:outline-none"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none py-2 resize-y"
                     />
                     <div className="mt-3 grid grid-cols-[96px_160px_minmax(0,1fr)] items-end gap-3">
                       <div>
-                        <label className="block text-[10px] font-semibold text-slate-500 mb-1">Qty</label>
+                        <label className="mb-1 block text-xs font-semibold text-slate-600">Qty</label>
                         <input
                           type="number"
                           value={item.quantity}
                           onChange={(e) => updateItem(index, "quantity", parseFloat(e.target.value) || 0)}
-                          className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] text-black text-center focus:border-violet-400 focus:outline-none"
+                          className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none text-center"
                         />
                       </div>
                       <div>
-                        <label className="block text-[10px] font-semibold text-slate-500 mb-1">Price</label>
+                        <label className="mb-1 block text-xs font-semibold text-slate-600">Price</label>
                         <input
                           type="number"
                           value={item.unit_price}
                           onChange={(e) => updateItem(index, "unit_price", parseFloat(e.target.value) || 0)}
-                          className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] text-black text-right focus:border-violet-400 focus:outline-none"
+                          className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none text-right"
                         />
                       </div>
                       <div className="text-right">
-                        <label className="block text-[10px] font-semibold text-slate-500 mb-1">Amount</label>
+                        <label className="mb-1 block text-xs font-semibold text-slate-600">Amount</label>
                         <p className="py-2 text-[14px] font-bold text-slate-900">{(item.quantity * item.unit_price).toFixed(2)}</p>
                       </div>
                     </div>
@@ -711,34 +714,34 @@ export default function InvoiceEditModal({ invoice, settings, onClose, onSaved }
 
             {/* Tax & Discount */}
             <div className="grid grid-cols-2 gap-4">
-              {hasPerItemVat ? <p className="text-[11px] text-slate-500">VAT is calculated per item. Discounts are shared proportionally.</p> : (
+              {hasPerItemVat ? <p className="text-xs text-slate-500">VAT is calculated per item. Discounts are shared proportionally.</p> : (
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">Tax Rate (%)</label>
-                  <input type="number" value={formTaxRate} onChange={(e) => setFormTaxRate(parseFloat(e.target.value) || 0)} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-[13px] text-black focus:border-violet-400 focus:outline-none" />
+                  <label className="mb-1.5 block text-sm font-semibold text-slate-900">Tax Rate (%)</label>
+                  <input type="number" value={formTaxRate} onChange={(e) => setFormTaxRate(parseFloat(e.target.value) || 0)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
                 </div>
               )}
               <div>
-                <label className="block text-[11px] font-semibold text-slate-700 mb-1">Discount</label>
-                <input type="number" value={formDiscount} onChange={(e) => setFormDiscount(parseFloat(e.target.value) || 0)} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-[13px] text-black focus:border-violet-400 focus:outline-none" />
+                <label className="mb-1.5 block text-sm font-semibold text-slate-900">Discount</label>
+                <input type="number" value={formDiscount} onChange={(e) => setFormDiscount(parseFloat(e.target.value) || 0)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
               </div>
             </div>
 
             {/* Notes */}
             <div>
-              <label className="block text-[11px] font-semibold text-slate-700 mb-1">Notes</label>
-              <textarea value={formNotes} onChange={(e) => setFormNotes(e.target.value)} rows={3} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] text-black focus:border-violet-400 focus:outline-none" />
+              <label className="mb-1.5 block text-sm font-semibold text-slate-900">Notes</label>
+              <textarea value={formNotes} onChange={(e) => setFormNotes(e.target.value)} rows={3} className="w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none py-2" />
             </div>
 
             {/* Summary */}
             <div className="rounded-xl bg-slate-50 p-4 space-y-2">
-              <div className="flex justify-between text-[13px]"><span className="text-slate-700">Subtotal</span><span className="font-semibold text-slate-900">{subtotal.toFixed(2)}</span></div>
-              {formDiscount > 0 && <div className="flex justify-between text-[13px]"><span className="text-slate-700">Discount</span><span className="font-semibold text-red-600">-{formDiscount.toFixed(2)}</span></div>}
-              <div className="flex justify-between text-[13px]"><span className="text-slate-700">{hasPerItemVat ? "VAT (per item)" : `Tax (${formTaxRate}%)`}</span><span className="font-semibold text-slate-900">{taxAmount.toFixed(2)}</span></div>
+              <div className="flex justify-between text-sm"><span className="text-slate-700">Subtotal</span><span className="font-semibold text-slate-900">{subtotal.toFixed(2)}</span></div>
+              {formDiscount > 0 && <div className="flex justify-between text-sm"><span className="text-slate-700">Discount</span><span className="font-semibold text-red-600">-{formDiscount.toFixed(2)}</span></div>}
+              <div className="flex justify-between text-sm"><span className="text-slate-700">{hasPerItemVat ? "VAT (per item)" : `Tax (${formTaxRate}%)`}</span><span className="font-semibold text-slate-900">{taxAmount.toFixed(2)}</span></div>
               {paidBreakdownTotal > 0 ? (
                 <>
-                  <div className="flex justify-between text-[13px]"><span className="text-slate-700">Total</span><span className="font-semibold text-slate-900">{formCurrency} {total.toFixed(2)}</span></div>
-                  <div className="flex justify-between text-[13px]"><span className="text-slate-700">Total Paid</span><span className="font-semibold text-emerald-700">-{formCurrency} {paidBreakdownTotal.toFixed(2)}</span></div>
-                  <div className="flex justify-between text-[15px] font-bold border-t border-slate-200 pt-2"><span className="text-slate-900">Final Amount</span><span className="text-violet-600">{formCurrency} {paymentBalance.toFixed(2)}</span></div>
+                  <div className="flex justify-between text-sm"><span className="text-slate-700">Total</span><span className="font-semibold text-slate-900">{formCurrency} {total.toFixed(2)}</span></div>
+                  <div className="flex justify-between text-sm"><span className="text-slate-700">Total paid</span><span className="font-semibold text-emerald-700">-{formCurrency} {paidBreakdownTotal.toFixed(2)}</span></div>
+                  <div className="flex justify-between text-[15px] font-bold border-t border-slate-200 pt-2"><span className="text-slate-900">Final amount</span><span className="text-brand-olive">{formCurrency} {paymentBalance.toFixed(2)}</span></div>
                 </>
               ) : (
                 <div className="flex justify-between text-[15px] font-bold border-t border-slate-200 pt-2"><span className="text-slate-900">Total</span><span className="text-slate-900">{formCurrency} {total.toFixed(2)}</span></div>
@@ -749,12 +752,12 @@ export default function InvoiceEditModal({ invoice, settings, onClose, onSaved }
             <div>
               <div className="mb-3 flex items-center justify-between">
                 <div>
-                  <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Payment Breakdowns</h4>
-                  <p className="mt-1 text-[11px] text-slate-500">Add installments or payment portions. Their combined amount cannot exceed the invoice total.</p>
+                  <h4 className="text-base font-semibold text-slate-900">Payment breakdowns</h4>
+                  <p className="mt-1 text-xs text-slate-500">Add installments or payment portions. Their combined amount cannot exceed the total.</p>
                 </div>
-                <button type="button" onClick={addPaymentBreakdown} className="inline-flex items-center gap-1 text-[11px] font-semibold text-violet-600 hover:text-violet-700">
+                <button type="button" onClick={addPaymentBreakdown} className="inline-flex items-center gap-1 text-sm font-semibold text-brand-olive hover:underline">
                   <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 5v14m-7-7h14" /></svg>
-                  Add Payment
+                  Add payment
                 </button>
               </div>
 
@@ -763,23 +766,23 @@ export default function InvoiceEditModal({ invoice, settings, onClose, onSaved }
               ) : (
                 <div className="space-y-3">
                   {formPaymentBreakdowns.map((item, index) => (
-                    <div key={item.id || `new-${index}`} className="rounded-xl border border-violet-100 bg-violet-50/40 p-3">
+                    <div key={item.id || `new-${index}`} className="rounded-xl border border-slate-200 bg-slate-50 p-3">
                       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_110px_140px_130px_auto] sm:items-end">
                         <div>
-                          <label className="mb-1 block text-[10px] font-semibold text-slate-500">Description</label>
-                          <input type="text" value={item.description} onChange={(event) => updatePaymentBreakdown(index, "description", event.target.value)} placeholder="e.g. First installment" className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-[12px] text-black focus:border-violet-400 focus:outline-none" />
+                          <label className="mb-1 block text-xs font-semibold text-slate-600">Description</label>
+                          <input type="text" value={item.description} onChange={(event) => updatePaymentBreakdown(index, "description", event.target.value)} placeholder="e.g. First installment" className="h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
                         </div>
                         <div>
-                          <label className="mb-1 block text-[10px] font-semibold text-slate-500">Amount</label>
-                          <input type="number" min="0" step="0.01" value={item.amount || ""} onChange={(event) => updatePaymentBreakdown(index, "amount", parseFloat(event.target.value) || 0)} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-[12px] text-black focus:border-violet-400 focus:outline-none" />
+                          <label className="mb-1 block text-xs font-semibold text-slate-600">Amount</label>
+                          <input type="number" min="0" step="0.01" value={item.amount || ""} onChange={(event) => updatePaymentBreakdown(index, "amount", parseFloat(event.target.value) || 0)} className="h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
                         </div>
                         <div>
-                          <label className="mb-1 block text-[10px] font-semibold text-slate-500">Due date</label>
-                          <input type="date" value={item.due_date} onChange={(event) => updatePaymentBreakdown(index, "due_date", event.target.value)} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-[12px] text-black focus:border-violet-400 focus:outline-none" />
+                          <label className="mb-1 block text-xs font-semibold text-slate-600">Due date</label>
+                          <input type="date" value={item.due_date} onChange={(event) => updatePaymentBreakdown(index, "due_date", event.target.value)} className="h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
                         </div>
                         <div>
-                          <label className="mb-1 block text-[10px] font-semibold text-slate-500">Status</label>
-                          <select value={item.status} onChange={(event) => updatePaymentBreakdown(index, "status", event.target.value as PaymentBreakdownStatus)} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-[12px] text-black focus:border-violet-400 focus:outline-none">
+                          <label className="mb-1 block text-xs font-semibold text-slate-600">Status</label>
+                          <select value={item.status} onChange={(event) => updatePaymentBreakdown(index, "status", event.target.value as PaymentBreakdownStatus)} className="h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none">
                             <option value="pending">Pending</option>
                             <option value="paid">Paid</option>
                             <option value="due">Due</option>
@@ -805,21 +808,21 @@ export default function InvoiceEditModal({ invoice, settings, onClose, onSaved }
                 </div>
               )}
 
-              {(paymentBreakdownError || formError) && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-[12px] text-red-600">{paymentBreakdownError || formError}</p>}
+              {(paymentBreakdownError || formError) && <p className="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{paymentBreakdownError || formError}</p>}
               <div className="mt-4 rounded-xl border border-slate-200 bg-white p-4 space-y-2">
-                <div className="flex justify-between text-[12px]"><span className="text-slate-600">Breakdowns total</span><span className="font-semibold text-slate-900">{formCurrency} {paymentBreakdownTotal.toFixed(2)}</span></div>
-                <div className="flex justify-between text-[12px]"><span className="text-slate-600">Paid breakdowns</span><span className="font-semibold text-emerald-700">{formCurrency} {paidBreakdownTotal.toFixed(2)}</span></div>
+                <div className="flex justify-between text-sm"><span className="text-slate-600">Breakdowns total</span><span className="font-semibold text-slate-900">{formCurrency} {paymentBreakdownTotal.toFixed(2)}</span></div>
+                <div className="flex justify-between text-sm"><span className="text-slate-600">Paid breakdowns</span><span className="font-semibold text-emerald-700">{formCurrency} {paidBreakdownTotal.toFixed(2)}</span></div>
                 <div className="flex justify-between border-t border-slate-100 pt-2 text-[14px] font-bold"><span className="text-slate-900">Invoice balance</span><span className={paymentBalance > 0.01 ? "text-amber-700" : "text-emerald-700"}>{formCurrency} {paymentBalance.toFixed(2)}</span></div>
-                {paidBreakdownTotal > 0 && <p className="text-[11px] text-slate-500">Balance reflects payment breakdowns marked as paid.</p>}
+                {paidBreakdownTotal > 0 && <p className="text-xs text-slate-500">Balance reflects payment breakdowns marked as paid.</p>}
               </div>
             </div>
           </div>
         )}
 
         <div className="sticky bottom-0 flex items-center justify-end gap-3 border-t border-slate-200 bg-white px-6 py-4">
-          <button type="button" onClick={onClose} className="rounded-xl border border-slate-200 px-4 py-2.5 text-[12px] font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
-          <button type="button" onClick={handleSubmit} disabled={saving || !formClientName.trim() || loadingItems || Boolean(paymentBreakdownError)} className="rounded-xl bg-violet-600 px-4 py-2.5 text-[12px] font-semibold text-white shadow-lg hover:bg-violet-700 disabled:opacity-50">
-            {saving ? "Saving..." : "Save Changes"}
+          <button type="button" onClick={onClose} className="rounded-full border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50">Cancel</button>
+          <button type="button" onClick={handleSubmit} disabled={saving || !formClientName.trim() || loadingItems || Boolean(paymentBreakdownError)} className="rounded-full bg-brand-brown px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50">
+            {saving ? "Saving..." : "Save changes"}
           </button>
         </div>
       </div>

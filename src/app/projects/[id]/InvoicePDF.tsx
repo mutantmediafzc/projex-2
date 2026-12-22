@@ -191,7 +191,7 @@ function InvoiceDocument({ invoice, settings }: { invoice: Invoice; settings?: I
             <Text style={styles.value}>{formatDate(invoice.issue_date)}</Text>
             {invoice.due_date && (
               <>
-                <Text style={[styles.label, { marginTop: 8 }]}>Due Date</Text>
+                <Text style={[styles.label, { marginTop: 8 }]}>{isQuote ? "Valid Until" : "Due Date"}</Text>
                 <Text style={styles.value}>{formatDate(invoice.due_date)}</Text>
               </>
             )}

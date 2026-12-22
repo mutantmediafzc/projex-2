@@ -229,11 +229,11 @@ function InvoiceImportModal({ onClose, onImported }: { onClose: () => void; onIm
 
   return (
     <div className="fixed inset-0 z-[99999] flex items-center justify-center px-4 py-6">
-      <button type="button" className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative z-10 max-h-[90vh] w-full max-w-5xl overflow-y-auto rounded-2xl bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+      <button type="button" className="absolute inset-0 bg-black/30" onClick={onClose} />
+      <div className="relative z-10 max-h-[90vh] w-full max-w-5xl overflow-y-auto rounded-2xl bg-white shadow-xl">
+        <div className="flex items-center justify-between rounded-t-2xl bg-brand-olive-tint px-6 py-5">
           <div>
-            <h3 className="text-base font-bold text-slate-900">Import Invoices</h3>
+            <h3 className="text-xl font-semibold text-slate-900">Import invoices</h3>
             <p className="text-xs text-slate-500">Upload invoices, invoice items, payments, and optionally Wix projects for better matching.</p>
           </div>
           <button type="button" onClick={onClose} className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600">x</button>
@@ -252,33 +252,33 @@ function InvoiceImportModal({ onClose, onImported }: { onClose: () => void; onIm
           {stats && (
             <div className="rounded-xl border border-slate-200">
               <div className="border-b border-slate-100 bg-slate-50 px-4 py-3">
-                <p className="text-[12px] font-bold uppercase tracking-wide text-slate-600">Dry Run Summary</p>
+                <p className="text-sm font-semibold text-slate-900">Dry run summary</p>
                 <p className="mt-1 text-xs text-slate-500">No data has been saved yet. These counts show what will happen when you click Import.</p>
               </div>
               <table className="w-full text-left text-sm">
-                <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr><th className="px-4 py-3">CSV Section</th><th>Total Rows</th><th>Will Create</th><th>Already Exists</th><th>Needs Review</th></tr></thead>
+                <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr><th className="px-4 py-3">CSV section</th><th>Total rows</th><th>Will create</th><th>Already exists</th><th>Needs review</th></tr></thead>
                 <tbody>{statRows.map(([label, total, created, skipped, failed]) => <tr key={label as string} className="border-t border-slate-100"><td className="px-4 py-3 font-semibold text-slate-900">{label}</td><td>{total}</td><td>{created}</td><td>{skipped}</td><td>{failed}</td></tr>)}</tbody>
               </table>
             </div>
           )}
           {stats && stats.reviewRows.length > 0 && (
             <div className="rounded-xl border border-amber-200 bg-amber-50/40">
-              <div className="border-b border-amber-100 px-4 py-3"><p className="text-[12px] font-bold uppercase tracking-wide text-amber-800">Needs Review Rows</p><p className="mt-1 text-xs text-amber-700">These rows will be skipped by Import until the source CSV issue is fixed.</p></div>
+              <div className="border-b border-amber-100 px-4 py-3"><p className="text-[12px] font-bold uppercase tracking-wide text-amber-800">Needs review rows</p><p className="mt-1 text-xs text-amber-700">These rows will be skipped by Import until the source CSV issue is fixed.</p></div>
               <div className="max-h-64 overflow-auto"><table className="w-full min-w-[760px] text-left text-sm"><thead className="sticky top-0 bg-amber-50 text-xs uppercase tracking-wide text-amber-800"><tr><th className="px-4 py-3">Section</th><th>Row ID</th><th>Reference</th><th>Reason</th></tr></thead><tbody className="bg-white">{stats.reviewRows.map((row, index) => <tr key={`${row.section}-${row.rowId}-${index}`} className="border-t border-amber-100"><td className="px-4 py-3 font-semibold text-slate-900">{row.section}</td><td className="font-mono text-xs text-slate-600">{row.rowId}</td><td className="font-mono text-xs text-slate-600">{row.reference}</td><td className="text-slate-700">{row.reason}</td></tr>)}</tbody></table></div>
             </div>
           )}
           {stats && stats.unmatchedProjectRows.length > 0 && (
             <div className="rounded-xl border border-blue-200 bg-blue-50/40">
-              <div className="border-b border-blue-100 px-4 py-3"><p className="text-[12px] font-bold uppercase tracking-wide text-blue-800">Invoices Without Project Match</p><p className="mt-1 text-xs text-blue-700">These invoices will be skipped until their project match issue is resolved.</p></div>
-              <div className="max-h-72 overflow-auto"><table className="w-full min-w-[1100px] text-left text-sm"><thead className="sticky top-0 bg-blue-50 text-xs uppercase tracking-wide text-blue-800"><tr><th className="px-4 py-3">Invoice</th><th>Client</th><th>Date</th><th>Total</th><th>Reason</th><th>CSV Search Text</th></tr></thead><tbody className="bg-white">{stats.unmatchedProjectRows.map((row, index) => <tr key={`${row.invoiceNumber}-${index}`} className="border-t border-blue-100"><td className="px-4 py-3 font-semibold text-slate-900">{row.invoiceNumber}</td><td className="text-slate-700">{row.clientName}</td><td className="text-slate-600">{formatDate(row.issueDate)}</td><td className="font-semibold text-slate-900">{formatMoney(row.total)}</td><td className="max-w-xs text-xs text-slate-700">{row.reason}</td><td className="max-w-md truncate text-xs text-slate-500" title={row.search}>{row.search || "No search text"}</td></tr>)}</tbody></table></div>
+              <div className="border-b border-blue-100 px-4 py-3"><p className="text-[12px] font-bold uppercase tracking-wide text-blue-800">Invoices without project match</p><p className="mt-1 text-xs text-blue-700">These invoices will be skipped until their project match issue is resolved.</p></div>
+              <div className="max-h-72 overflow-auto"><table className="w-full min-w-[1100px] text-left text-sm"><thead className="sticky top-0 bg-blue-50 text-xs uppercase tracking-wide text-blue-800"><tr><th className="px-4 py-3">Invoice</th><th>Client</th><th>Date</th><th>Total</th><th>Reason</th><th>CSV search text</th></tr></thead><tbody className="bg-white">{stats.unmatchedProjectRows.map((row, index) => <tr key={`${row.invoiceNumber}-${index}`} className="border-t border-blue-100"><td className="px-4 py-3 font-semibold text-slate-900">{row.invoiceNumber}</td><td className="text-slate-700">{row.clientName}</td><td className="text-slate-600">{formatDate(row.issueDate)}</td><td className="font-semibold text-slate-900">{formatMoney(row.total)}</td><td className="max-w-xs text-xs text-slate-700">{row.reason}</td><td className="max-w-md truncate text-xs text-slate-500" title={row.search}>{row.search || "No search text"}</td></tr>)}</tbody></table></div>
               {stats.invoices.unmatchedProjects > stats.unmatchedProjectRows.length && <div className="border-t border-blue-100 px-4 py-3 text-xs text-blue-700">Showing first {stats.unmatchedProjectRows.length} of {stats.invoices.unmatchedProjects} unmatched invoices.</div>}
             </div>
           )}
         </div>
         <div className="flex items-center justify-end gap-3 border-t border-slate-100 px-6 py-4">
-          <button type="button" onClick={onClose} className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Close</button>
+          <button type="button" onClick={onClose} className="rounded-full border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50">Close</button>
           <button type="button" disabled={!canSubmit} onClick={() => void runImport("dry-run")} className="rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{running ? "Checking..." : "Dry Run"}</button>
-          <button type="button" disabled={!canSubmit || !stats} onClick={() => void runImport("import")} className="rounded-xl bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{running ? "Importing..." : "Import"}</button>
+          <button type="button" disabled={!canSubmit || !stats} onClick={() => void runImport("import")} className="rounded-full bg-brand-brown px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50">{running ? "Importing..." : "Import"}</button>
         </div>
       </div>
     </div>
@@ -359,59 +359,59 @@ function ExpenseCreateModal({
 
   return (
     <div className="fixed inset-0 z-[99999] flex items-center justify-center px-4 py-6">
-      <button type="button" className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onClick={onClose} />
-      <form onSubmit={handleSubmit} className="relative z-10 w-full max-w-lg rounded-2xl bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+      <button type="button" className="absolute inset-0 bg-black/30" onClick={onClose} />
+      <form onSubmit={handleSubmit} className="relative z-10 w-full max-w-lg rounded-2xl bg-white shadow-xl">
+        <div className="flex items-center justify-between rounded-t-2xl bg-brand-olive-tint px-6 py-5">
           <div>
-            <h3 className="text-base font-bold text-slate-900">{isEditing ? "Edit Expense" : "New Expense"}</h3>
-            <p className="text-[12px] text-slate-500">{isEditing ? "Update this operational expense" : "Add an operational expense to financials"}</p>
+            <h3 className="text-xl font-semibold text-slate-900">{isEditing ? "Edit expense" : "New expense"}</h3>
+            <p className="text-xs text-slate-500">{isEditing ? "Update this company expense." : "Log a company expense."}</p>
           </div>
-          <button type="button" onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-500 hover:bg-slate-200">x</button>
+          <button type="button" onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-full text-slate-600 hover:bg-white/60" aria-label="Close"><svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><path d="M18 6 6 18M6 6l12 12" /></svg></button>
         </div>
 
         <div className="space-y-4 p-6">
-          {error && <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-[12px] font-medium text-red-600">{error}</div>}
+          {error && <div className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</div>}
 
           <div>
-            <label className="mb-1.5 block text-[12px] font-semibold text-slate-700">Title</label>
-            <input value={title} onChange={e => setTitle(e.target.value)} className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm text-black focus:border-indigo-400 focus:outline-none" />
+            <label className="mb-1.5 block text-sm font-semibold text-slate-900">Title</label>
+            <input value={title} onChange={e => setTitle(e.target.value)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1.5 block text-[12px] font-semibold text-slate-700">Type</label>
-              <select value={type} onChange={e => setType(e.target.value as (typeof expenseTypes)[number])} className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-black focus:border-indigo-400 focus:outline-none">
+              <label className="mb-1.5 block text-sm font-semibold text-slate-900">Type</label>
+              <select value={type} onChange={e => setType(e.target.value as (typeof expenseTypes)[number])} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none">
                 {expenseTypes.map(option => <option key={option} value={option}>{option}</option>)}
               </select>
             </div>
             <div>
-              <label className="mb-1.5 block text-[12px] font-semibold text-slate-700">Status</label>
-              <select value={status} onChange={e => setStatus(e.target.value as FinancialExpenseStatus)} className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-black focus:border-indigo-400 focus:outline-none">
-                {expenseStatuses.map(option => <option key={option} value={option}>{option}</option>)}
+              <label className="mb-1.5 block text-sm font-semibold text-slate-900">Status</label>
+              <select value={status} onChange={e => setStatus(e.target.value as FinancialExpenseStatus)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none">
+                {expenseStatuses.map(option => <option key={option} value={option}>{option.charAt(0).toUpperCase() + option.slice(1)}</option>)}
               </select>
             </div>
           </div>
 
           {type === "Others" && (
             <div>
-              <label className="mb-1.5 block text-[12px] font-semibold text-slate-700">What type?</label>
-              <input value={otherType} onChange={e => setOtherType(e.target.value)} className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm text-black focus:border-indigo-400 focus:outline-none" />
+              <label className="mb-1.5 block text-sm font-semibold text-slate-900">What type?</label>
+              <input value={otherType} onChange={e => setOtherType(e.target.value)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
             </div>
           )}
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1.5 block text-[12px] font-semibold text-slate-700">Price</label>
-              <input type="number" min="0" step="0.01" value={price} onChange={e => setPrice(e.target.value)} className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm text-black focus:border-indigo-400 focus:outline-none" />
+              <label className="mb-1.5 block text-sm font-semibold text-slate-900">Price</label>
+              <input type="number" min="0" step="0.01" value={price} onChange={e => setPrice(e.target.value)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
             </div>
             <div>
-              <label className="mb-1.5 block text-[12px] font-semibold text-slate-700">Date</label>
-              <input type="date" value={date} onChange={e => setDate(e.target.value)} className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm text-black focus:border-indigo-400 focus:outline-none" />
+              <label className="mb-1.5 block text-sm font-semibold text-slate-900">Date</label>
+              <input type="date" value={date} onChange={e => setDate(e.target.value)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
             </div>
           </div>
 
           <label className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-[13px] font-semibold text-slate-700">
-            <input type="checkbox" checked={includesVat} onChange={e => setIncludesVat(e.target.checked)} className="h-4 w-4 rounded border-slate-300 text-indigo-600" />
+            <input type="checkbox" checked={includesVat} onChange={e => setIncludesVat(e.target.checked)} className="h-4 w-4 rounded border-slate-300 accent-brand-olive" />
             Include VAT 5%
           </label>
 
@@ -422,9 +422,9 @@ function ExpenseCreateModal({
         </div>
 
         <div className="flex justify-end gap-3 border-t border-slate-100 px-6 py-4">
-          <button type="button" onClick={onClose} className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-[12px] font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
-          <button type="submit" disabled={saving} className="rounded-xl bg-emerald-600 px-4 py-2.5 text-[12px] font-semibold text-white shadow-lg hover:bg-emerald-700 disabled:opacity-60">
-            {saving ? "Saving..." : isEditing ? "Save Changes" : "Add Expense"}
+          <button type="button" onClick={onClose} className="rounded-full border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50">Cancel</button>
+          <button type="submit" disabled={saving} className="rounded-full bg-brand-brown px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50">
+            {saving ? "Saving..." : isEditing ? "Save changes" : "Add expense"}
           </button>
         </div>
       </form>
@@ -562,16 +562,16 @@ function ProjectPickerModal({
 
   return (
     <div className="fixed inset-0 z-[99999] flex items-center justify-center px-4 py-6">
-      <button type="button" className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative z-10 w-full max-w-lg rounded-2xl bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+      <button type="button" className="absolute inset-0 bg-black/30" onClick={onClose} />
+      <div className="relative z-10 w-full max-w-lg rounded-2xl bg-white shadow-xl">
+        <div className="flex items-center justify-between rounded-t-2xl bg-brand-olive-tint px-6 py-5">
           <div>
-            <h3 className="text-base font-bold text-slate-900">
-              New {type === "quote" ? "Quote" : "Invoice"}
+            <h3 className="text-xl font-semibold text-slate-900">
+              New {type === "quote" ? "quote" : "invoice"}
             </h3>
-            <p className="text-[12px] text-slate-500">Select a project to attach it to</p>
+            <p className="text-xs text-slate-500">Choose the project it belongs to.</p>
           </div>
-          <button type="button" onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-500 hover:bg-slate-200">×</button>
+          <button type="button" onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-full text-slate-600 hover:bg-white/60" aria-label="Close"><svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><path d="M18 6 6 18M6 6l12 12" /></svg></button>
         </div>
         <div className="p-4 space-y-3">
           <div className="relative">
@@ -582,7 +582,7 @@ function ProjectPickerModal({
               value={query}
               onChange={e => setQuery(e.target.value)}
               placeholder="Search projects..."
-              className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-4 text-[13px] text-black placeholder:text-slate-400 focus:border-indigo-400 focus:bg-white focus:outline-none"
+              className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none pl-10 pr-4"
             />
           </div>
           <div className="max-h-80 overflow-y-auto space-y-1">
@@ -597,7 +597,7 @@ function ProjectPickerModal({
                   key={p.id}
                   type="button"
                   onClick={() => { setSelectedProject(p); setStep("create"); }}
-                  className="w-full flex items-center gap-3 rounded-xl border border-slate-200 px-4 py-3 text-left transition-all hover:border-indigo-300 hover:bg-indigo-50/40 hover:shadow-sm"
+                  className="flex w-full items-center gap-3 rounded-xl border border-slate-200 px-4 py-3 text-left transition-colors hover:border-brand-olive hover:bg-brand-olive-tint/40"
                 >
                   <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-100 to-violet-100 text-indigo-600 text-[11px] font-bold">
                     {p.name[0]}
@@ -1221,7 +1221,7 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
                     <div className="text-right">
                       <p className="text-sm font-semibold text-slate-900">{formatMoney(inv.total, inv.currency)}</p>
                       {inv.invoice_type === "invoice" && invoicePayments.length > 0 && (
-                        <p className="text-[11px] text-slate-500">
+                        <p className="text-xs text-slate-500">
                           Paid {formatMoney(paidSoFar, inv.currency)}{balance > 0.01 ? ` • ${formatMoney(balance, inv.currency)} due` : ""}
                         </p>
                       )}
@@ -1332,7 +1332,7 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
     {deleteTarget && (
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
         <div role="dialog" aria-modal="true" aria-labelledby="delete-invoice-title" className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
-          <h3 id="delete-invoice-title" className="text-base font-bold text-slate-900">Delete Invoice?</h3>
+          <h3 id="delete-invoice-title" className="text-xl font-semibold text-slate-900">Delete Invoice?</h3>
           <p className="mt-2 text-sm text-slate-600">
             {deleteTarget.invoice_number} will be removed from invoice lists and financial totals. The invoice and payment records will be retained for your records.
           </p>
@@ -1367,7 +1367,7 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
     )}
     {cancelTarget && (
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-        <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
+        <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-red-100">
             <svg className="h-6 w-6 text-red-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
           </div>

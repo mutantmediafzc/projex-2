@@ -478,7 +478,7 @@ function ShareMenu({ invoice }: { invoice: Invoice }) {
       {open && (
         <div className="absolute right-0 top-full z-50 mt-1 w-52 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-lg">
           <button type="button" onClick={() => void copy()} className={item}>{copied ? "Link copied" : "Copy link"}</button>
-          <a href={url} target="_blank" rel="noreferrer" className={item} onClick={() => setOpen(false)}>Open client page</a>
+          <a href={url} target="_blank" rel="noreferrer" className={item} onClick={() => setOpen(false)}>Open external {noun}</a>
           <a
             href={`mailto:${invoice.client_email ?? ""}?subject=${encodeURIComponent(`${sender}: ${noun === "quote" ? "Quote" : "Invoice"} ${invoice.invoice_number}`)}&body=${encodeURIComponent(message)}`}
             className={item}
@@ -493,6 +493,20 @@ function ShareMenu({ invoice }: { invoice: Invoice }) {
       )}
     </div>
   );
+}
+
+/** Today's date in Dubai, as YYYY-MM-DD. */
+function dubaiToday() {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dubai", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+}
+
+/** An unpaid invoice whose due date (or issue date when there is none) is today or earlier. */
+function isPaymentDue(invoice: Invoice, paid: number) {
+  if (invoice.invoice_type !== "invoice") return false;
+  if (["paid", "cancelled", "draft"].includes(invoice.status)) return false;
+  if (invoice.total - paid <= 0.01) return false;
+  const due = (invoice.due_date || invoice.issue_date || "").slice(0, 10);
+  return Boolean(due) && due <= dubaiToday();
 }
 
 function StatusBadge({ status }: { status: string }) {
@@ -1267,6 +1281,9 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="text-sm font-semibold text-slate-900">{inv.client_name}</p>
                         <StatusBadge status={inv.status} />
+                        {isPaymentDue(inv, paidSoFar) && (
+                          <span className="h-2 w-2 shrink-0 rounded-full bg-rose-500" title="Payment due" aria-label="Payment due" />
+                        )}
                         {isReportView && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium capitalize text-slate-600">{inv.invoice_type}</span>}
                       </div>
                       <p className="mt-0.5 text-xs text-slate-500">

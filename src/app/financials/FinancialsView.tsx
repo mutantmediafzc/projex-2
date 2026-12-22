@@ -12,6 +12,7 @@ import InvoiceSettingsModal from "@/app/projects/[id]/InvoiceSettingsModal";
 import InvoiceEditModal from "@/app/projects/[id]/InvoiceEditModal";
 import PaymentModal, { type Payment } from "@/app/projects/[id]/PaymentModal";
 import ReceiptModal from "@/app/projects/[id]/ReceiptModal";
+import { serviceLabel } from "@/lib/invoiceServices";
 import type { InvoiceType, InvoiceSettings, InvoiceItem, InvoicePaymentBreakdown, Invoice as MgmtInvoice } from "@/app/projects/[id]/InvoiceManagement";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
 import { formatMoney as sharedFormatMoney } from "@/lib/money";
@@ -759,6 +760,7 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
 
   // Payments & Receipts
   const [paymentsMap, setPaymentsMap] = useState<Record<string, Payment[]>>({});
+  const [servicesMap, setServicesMap] = useState<Record<string, string[]>>({});
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [paymentInvoice, setPaymentInvoice] = useState<Invoice | null>(null);
   const [showReceiptModal, setShowReceiptModal] = useState(false);
@@ -800,6 +802,18 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
         for (let index = 0; index < invoiceIds.length; index += PAYMENT_QUERY_BATCH_SIZE) {
           paymentBatches.push(invoiceIds.slice(index, index + PAYMENT_QUERY_BATCH_SIZE));
         }
+        // Services picked on each invoice's lines, in line order, each named once.
+        const serviceResults = await Promise.all(
+          paymentBatches.map((batch) =>
+            supabaseClient.from("invoice_items").select("invoice_id, service, sort_order").in("invoice_id", batch).not("service", "is", null).order("sort_order"),
+          ),
+        );
+        const services: Record<string, string[]> = {};
+        for (const row of serviceResults.flatMap((result) => result.data || []) as { invoice_id: string; service: string }[]) {
+          const list = (services[row.invoice_id] ??= []);
+          if (!list.includes(row.service)) list.push(row.service);
+        }
+        setServicesMap(services);
         const paymentResults = await Promise.all(
           paymentBatches.map((batch) =>
             supabaseClient
@@ -1037,7 +1051,7 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
     return invoices.filter((inv) => {
       if (searchTerms.length) {
         const company = companyOfInvoice(inv);
-        const haystack = [inv.client_name, inv.invoice_number, inv.contact_name, inv.project?.name, company?.name, company?.legal_name, String(inv.total), inv.total?.toFixed(2)]
+        const haystack = [inv.client_name, inv.invoice_number, inv.contact_name, inv.project?.name, company?.name, company?.legal_name, ...(servicesMap[inv.id] ?? []).map(serviceLabel), String(inv.total), inv.total?.toFixed(2)]
           .filter(Boolean).join(" ").toLowerCase();
         if (!searchTerms.every((t) => haystack.includes(t))) return false;
       }
@@ -1054,7 +1068,7 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
       }
       return true;
     });
-  }, [invoices, typeFilter, statusFilter, projectFilter, companyFilter, dateFromFilter, dateToFilter, companyOfInvoice, searchTerms]);
+  }, [invoices, typeFilter, statusFilter, projectFilter, companyFilter, dateFromFilter, dateToFilter, companyOfInvoice, searchTerms, servicesMap]);
 
   const filteredExpenses = useMemo(() => {
     return expenses.filter((expense) => {
@@ -1441,8 +1455,8 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
               const paidSoFar = invoicePayments.reduce((s, p) => s + p.amount, 0);
               const balance = inv.total - paidSoFar;
               return (
-                <div key={inv.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 hover:bg-slate-50/60">
-                  <div className="flex min-w-0 items-center gap-3">
+                <div key={inv.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 hover:bg-slate-50/60 lg:flex-nowrap">
+                  <div className="flex min-w-0 items-center gap-3 lg:flex-1">
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-olive-tint text-brand-olive">
                       <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                     </span>
@@ -1464,9 +1478,16 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
                           </>
                         )}
                       </p>
+                      {(servicesMap[inv.id]?.length ?? 0) > 0 && (
+                        <div className="mt-1 flex flex-wrap gap-1">
+                          {servicesMap[inv.id].map((service) => (
+                            <span key={service} className="rounded-full bg-brand-olive-tint px-2 py-0.5 text-[11px] font-medium text-brand-olive">{serviceLabel(service)}</span>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   </div>
-                  <div className="flex shrink-0 flex-wrap items-center justify-end gap-3">
+                  <div className="flex flex-wrap items-center justify-end gap-3 lg:shrink">
                     <div className="text-right">
                       <p className="text-sm font-semibold text-slate-900">{formatMoney(inv.total, inv.currency)}</p>
                       {inv.invoice_type === "invoice" && invoicePayments.length > 0 && (
@@ -1475,7 +1496,7 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
                         </p>
                       )}
                     </div>
-                    <div className="flex flex-wrap items-center gap-1.5">
+                    <div className="flex flex-wrap items-center justify-end gap-1.5">
                       <button type="button" onClick={() => handleViewPdf(inv)} title="View PDF" aria-label="View PDF" className={ICON_BUTTON}>
                         <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                       </button>

@@ -28,6 +28,7 @@ export function normaliseNotification(row: Record<string, unknown>): Notificatio
 export function notificationHref(item: NotificationItem): string {
   if (item.link) return item.link;
   if (item.source === "document_request") return item.name === "New document request" ? "/request-documents?tab=approvals" : "/request-documents";
+  if (item.source === "equipment") return item.name === "New equipment request" ? "/equipment?tab=requests" : "/equipment";
   if (item.source === "leave") return item.name.startsWith("New ") ? "/leaves?tab=approvals" : "/leaves?tab=overview";
   if (item.project_id) {
     const mode = item.source === "admin" ? "admin" : "operations";

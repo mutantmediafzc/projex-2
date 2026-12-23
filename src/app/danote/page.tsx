@@ -130,7 +130,7 @@ export default function DanotePage() {
   if (loading) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center">
-        <div className="h-10 w-10 animate-spin rounded-full border-4 border-cyan-500 border-t-transparent" />
+        <div className="h-10 w-10 animate-spin rounded-full border-4 border-brand-olive border-t-transparent" />
       </div>
     );
   }
@@ -140,12 +140,12 @@ export default function DanotePage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Danote</h1>
+          <h1 className="text-2xl font-bold text-slate-900">Boards</h1>
           <p className="text-sm text-slate-500">Visual collaboration boards for creative work</p>
         </div>
         <button
           onClick={() => setShowNewModal(true)}
-          className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-cyan-500 to-teal-500 px-5 py-2.5 text-sm font-medium text-white shadow-lg shadow-cyan-500/25 transition-all hover:shadow-xl hover:shadow-cyan-500/30"
+          className="inline-flex items-center gap-2 rounded-full bg-brand-brown px-5 py-2.5 text-sm font-medium text-white hover:opacity-90"
         >
           <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
             <path d="M12 5v14M5 12h14" />
@@ -157,7 +157,7 @@ export default function DanotePage() {
       {/* Boards Grid */}
       {boards.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/50 py-16">
-          <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-100 to-teal-100 text-cyan-600">
+          <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-brand-olive-tint text-brand-olive">
             <svg className="h-8 w-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
               <rect x="3" y="3" width="7" height="7" rx="1" />
               <rect x="14" y="3" width="7" height="7" rx="1" />
@@ -169,7 +169,7 @@ export default function DanotePage() {
           <p className="mb-4 text-sm text-slate-500">Create your first visual collaboration board</p>
           <button
             onClick={() => setShowNewModal(true)}
-            className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-cyan-500 to-teal-500 px-5 py-2.5 text-sm font-medium text-white shadow-lg shadow-cyan-500/25"
+            className="inline-flex items-center gap-2 rounded-full bg-brand-brown px-5 py-2.5 text-sm font-medium text-white hover:opacity-90"
           >
             <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
               <path d="M12 5v14M5 12h14" />
@@ -214,7 +214,7 @@ export default function DanotePage() {
                     e.stopPropagation();
                     openLinkModal(board.id);
                   }}
-                  className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/90 text-slate-400 shadow-sm transition-all hover:text-cyan-500"
+                  className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/90 text-slate-400 shadow-sm transition-all hover:text-brand-olive"
                   title="Link to project"
                 >
                   <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -255,7 +255,7 @@ export default function DanotePage() {
                   value={newBoardName}
                   onChange={(e) => setNewBoardName(e.target.value)}
                   placeholder="e.g., Q1 Campaign Moodboard"
-                  className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-cyan-300 focus:outline-none focus:ring-2 focus:ring-cyan-500/20"
+                  className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none"
                 />
               </div>
               <div>
@@ -267,7 +267,7 @@ export default function DanotePage() {
                   onChange={(e) => setNewBoardDesc(e.target.value)}
                   placeholder="Optional description..."
                   rows={3}
-                  className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-cyan-300 focus:outline-none focus:ring-2 focus:ring-cyan-500/20 resize-none"
+                  className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none resize-none"
                 />
               </div>
             </div>
@@ -281,7 +281,7 @@ export default function DanotePage() {
               <button
                 onClick={createBoard}
                 disabled={creating || !newBoardName.trim()}
-                className="rounded-full bg-gradient-to-r from-cyan-500 to-teal-500 px-5 py-2 text-sm font-medium text-white shadow-lg shadow-cyan-500/25 disabled:opacity-50"
+                className="rounded-full bg-brand-brown px-5 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
               >
                 {creating ? "Creating..." : "Create Board"}
               </button>
@@ -303,7 +303,7 @@ export default function DanotePage() {
               <select
                 value={selectedProjectId || ""}
                 onChange={(e) => setSelectedProjectId(e.target.value || null)}
-                className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm text-slate-900 focus:border-cyan-300 focus:outline-none focus:ring-2 focus:ring-cyan-500/20"
+                className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm text-slate-900 focus:border-brand-olive focus:outline-none"
               >
                 <option value="">No project (standalone board)</option>
                 {projects.map((p) => (
@@ -323,7 +323,7 @@ export default function DanotePage() {
               <button
                 onClick={linkBoardToProject}
                 disabled={linking}
-                className="rounded-full bg-gradient-to-r from-cyan-500 to-teal-500 px-5 py-2 text-sm font-medium text-white shadow-lg shadow-cyan-500/25 disabled:opacity-50"
+                className="rounded-full bg-brand-brown px-5 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
               >
                 {linking ? "Saving..." : "Save"}
               </button>

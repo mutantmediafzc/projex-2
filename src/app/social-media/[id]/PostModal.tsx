@@ -149,6 +149,10 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
   const [briefOpen, setBriefOpen] = useState(false);
   const [briefBusy, setBriefBusy] = useState(false);
   const [briefError, setBriefError] = useState<string | null>(null);
+  const [boardName, setBoardName] = useState<string | null>(null);
+  const [boardPicker, setBoardPicker] = useState(false);
+  const [boardSearch, setBoardSearch] = useState("");
+  const [boardList, setBoardList] = useState<{ id: string; name: string; updated_at: string | null }[] | null>(null);
   
   // UI state
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
@@ -406,6 +410,49 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
   };
 
   /** Opens the post's brief board, making it first if there isn't one. Old written shoot notes go on the new board as a note. */
+  // The linked board's name, shown as "<name> Board".
+  useEffect(() => {
+    if (!danoteBoardId) return;
+    let alive = true;
+    void supabaseClient
+      .from("danote_boards")
+      .select("name")
+      .eq("id", danoteBoardId)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (alive) setBoardName(((data as { name?: string } | null)?.name ?? "").replace(/:\s*shoot brief$/i, "") || null);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [danoteBoardId]);
+
+  // Existing boards to link, loaded when the picker opens.
+  useEffect(() => {
+    if (!boardPicker || boardList) return;
+    void supabaseClient
+      .from("danote_boards")
+      .select("id, name, updated_at")
+      .eq("is_archived", false)
+      .order("updated_at", { ascending: false })
+      .then(({ data }) => setBoardList((data ?? []) as { id: string; name: string; updated_at: string | null }[]));
+  }, [boardPicker, boardList]);
+
+  /** Links an existing board to this post and opens it. */
+  async function linkBoard(boardId: string) {
+    setBoardPicker(false);
+    setBriefError(null);
+    if (post?.id) {
+      const { error } = await supabaseClient.from("social_posts").update({ danote_board_id: boardId }).eq("id", post.id);
+      if (error) {
+        setBriefError(error.message);
+        return;
+      }
+    }
+    setDanoteBoardId(boardId);
+    setBriefOpen(true);
+  }
+
   async function openBrief() {
     if (danoteBoardId) {
       setBriefOpen(true);
@@ -414,7 +461,7 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
     setBriefBusy(true);
     setBriefError(null);
     const { data: auth } = await supabaseClient.auth.getUser();
-    const name = `${subject.trim() || "Untitled post"}: shoot brief`;
+    const name = subject.trim() || "Untitled post";
     const { data: board, error } = await supabaseClient
       .from("danote_boards")
       .insert({ name, description: projectInfo?.name ?? null, user_id: auth.user?.id ?? null, thumbnail_color: "from-brand-olive to-brand-olive" })
@@ -1194,27 +1241,96 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
                       </div>
                       <div>
                         <label className={label}>Brief</label>
-                        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-brand-cream/60 px-4 py-3">
-                          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white text-brand-olive shadow-sm">
-                            <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                        <div className="relative flex items-center gap-3 rounded-xl border border-slate-200 bg-brand-cream/60 px-3 py-2.5">
+                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-brand-olive shadow-sm">
+                            <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                               <rect x="3" y="3" width="7" height="9" rx="1" />
                               <rect x="14" y="3" width="7" height="5" rx="1" />
                               <rect x="14" y="12" width="7" height="9" rx="1" />
                               <rect x="3" y="16" width="7" height="5" rx="1" />
                             </svg>
                           </span>
-                          <div className="min-w-0 flex-1">
-                            <p className="text-sm font-medium text-slate-900">{danoteBoardId ? "Shoot brief board" : "No brief yet"}</p>
-                            <p className="text-xs text-slate-500">{danoteBoardId ? "Notes, references, shot list and videos on one board." : "Make a board for notes, references, shot list and videos."}</p>
-                          </div>
-                          <button
-                            type="button"
-                            disabled={briefBusy}
-                            onClick={() => void openBrief()}
-                            className="inline-flex h-9 items-center rounded-full bg-brand-brown px-4 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
-                          >
-                            {briefBusy ? "Opening..." : danoteBoardId ? "View/Edit Brief" : "Add Brief"}
-                          </button>
+                          <p className={`min-w-0 flex-1 truncate text-sm font-medium ${danoteBoardId ? "text-slate-900" : "text-slate-500"}`}>
+                            {danoteBoardId ? `${boardName ?? "Shoot brief"} Board` : "No board yet"}
+                          </p>
+                          {danoteBoardId ? (
+                            <button
+                              type="button"
+                              onClick={() => setBriefOpen(true)}
+                              title="Open the board"
+                              aria-label="Open the board"
+                              className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-brown text-white hover:opacity-90"
+                            >
+                              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                                <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
+                              </svg>
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={briefBusy}
+                              onClick={() => setBoardPicker((open) => !open)}
+                              title="Add a board"
+                              aria-label="Add a board"
+                              className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-brown text-white hover:opacity-90 disabled:opacity-50"
+                            >
+                              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden>
+                                <path d="M12 5v14M5 12h14" />
+                              </svg>
+                            </button>
+                          )}
+                          {boardPicker && !danoteBoardId && (
+                            <>
+                              <div className="fixed inset-0 z-10" onClick={() => setBoardPicker(false)} />
+                              <div className="absolute bottom-full right-0 z-20 mb-2 w-80 rounded-xl border border-slate-200 bg-white p-2 shadow-xl">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setBoardPicker(false);
+                                    void openBrief();
+                                  }}
+                                  className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm font-semibold text-brand-olive hover:bg-brand-olive-tint"
+                                >
+                                  <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden>
+                                    <path d="M12 5v14M5 12h14" />
+                                  </svg>
+                                  Create a new board
+                                </button>
+                                <input
+                                  autoFocus
+                                  value={boardSearch}
+                                  onChange={(e) => setBoardSearch(e.target.value)}
+                                  placeholder="Search boards"
+                                  className="my-1.5 h-9 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none"
+                                />
+                                <div className="max-h-64 overflow-y-auto">
+                                  {boardList === null ? (
+                                    <p className="px-2 py-3 text-sm text-slate-500">Loading boards</p>
+                                  ) : (
+                                    (() => {
+                                      const term = boardSearch.trim().toLowerCase();
+                                      const shown = boardList.filter((board) => !term || board.name.toLowerCase().includes(term));
+                                      return shown.length ? (
+                                        shown.map((board) => (
+                                          <button
+                                            key={board.id}
+                                            type="button"
+                                            onClick={() => void linkBoard(board.id)}
+                                            className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm text-slate-800 hover:bg-slate-50"
+                                          >
+                                            <span className="h-2 w-2 shrink-0 rounded-sm bg-brand-olive" />
+                                            <span className="truncate">{board.name.replace(/:\s*shoot brief$/i, "")}</span>
+                                          </button>
+                                        ))
+                                      ) : (
+                                        <p className="px-2 py-3 text-sm text-slate-500">No boards found.</p>
+                                      );
+                                    })()
+                                  )}
+                                </div>
+                              </div>
+                            </>
+                          )}
                         </div>
                         {briefError && <p className="mt-1.5 text-xs text-rose-600">{briefError}</p>}
                       </div>

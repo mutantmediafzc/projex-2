@@ -11,3 +11,8 @@ alter table public.companies
   add column if not exists brevo_company_id text,
   add column if not exists brevo_synced_at timestamptz,
   add column if not exists brevo_sync_error text;
+
+-- Company calls to Brevo have no email or list, so the log must allow them empty.
+alter table public.brevo_api_logs
+  alter column email drop not null,
+  alter column list_id drop not null;

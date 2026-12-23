@@ -226,9 +226,9 @@ export default function ContactDrawer({ contactId = null, companyId = null, onCl
             {draft.created_at && (
               <p className="text-xs text-slate-400">Added {new Date(draft.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</p>
             )}
-            {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
           </div>
         )}
+        {draft && error && <p className="mx-6 mb-0 mt-3 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
         <div className="flex flex-row-reverse justify-end gap-2 border-t border-slate-200 px-6 py-4">
           <button type="button" onClick={onClose} className="rounded-full px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100">
             Cancel

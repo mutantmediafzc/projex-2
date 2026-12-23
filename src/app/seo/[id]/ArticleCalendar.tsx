@@ -111,6 +111,16 @@ export default function ArticleCalendar({ client }: { client: ArticleClient }) {
   const typeOptions = CONTENT_TYPES.map((item) => ({ value: item.key, label: item.label, count: inMonth.filter((article) => article.content_type === item.key).length }));
   const platformOptions = ARTICLE_PLATFORMS.map((item) => ({ value: item.key, label: item.label, count: inMonth.filter((article) => (article.platforms ?? []).includes(item.key)).length }));
   const hasFilters = statusFilter !== "all" || types.length > 0 || platforms.length > 0;
+  // Month summary: each piece counts once per place it goes out (an on-page article also posted to LinkedIn counts in both).
+  const summary = [
+    { label: "On-page articles", items: inMonth.filter((item) => item.content_type === "on_page" && ((item.platforms ?? []).length === 0 || item.platforms.includes("website"))) },
+    { label: "LinkedIn articles", items: inMonth.filter((item) => (item.platforms ?? []).includes("linkedin")) },
+    { label: "GMB articles", items: inMonth.filter((item) => (item.platforms ?? []).includes("google_business_profile")) },
+    { label: "PRs", items: inMonth.filter((item) => item.content_type === "press_release") },
+  ].map((row) => {
+    const live = row.items.filter((item) => item.status === "live").length;
+    return { label: row.label, total: row.items.length, live, percent: row.items.length ? Math.round((live / row.items.length) * 100) : null };
+  });
 
   function upsert(saved: Article) {
     setArticles((items) => {
@@ -164,6 +174,25 @@ export default function ArticleCalendar({ client }: { client: ArticleClient }) {
             Today
           </button>
         </div>
+      </div>
+
+      {/* How much of the month's plan is live, per type */}
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+        {summary.map((row) => (
+          <div key={row.label} className="rounded-2xl border border-slate-200 bg-white px-4 py-3">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="text-sm text-slate-600">{row.label}</span>
+              <span className="text-sm font-semibold text-slate-900">{row.percent === null ? "–" : `${row.percent}%`}</span>
+            </div>
+            <p className="mt-1 text-2xl font-semibold text-slate-900">
+              {row.live}
+              <span className="text-base font-normal text-slate-500"> of {row.total} live</span>
+            </p>
+            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100">
+              <div className="h-full rounded-full bg-green-500" style={{ width: `${row.percent ?? 0}%` }} />
+            </div>
+          </div>
+        ))}
       </div>
 
       {/* Status cards for the month; clicking one filters */}

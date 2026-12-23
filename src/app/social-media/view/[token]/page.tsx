@@ -392,7 +392,7 @@ function PostPanel({ token, post, history, onClose, onSaved }: { token: string; 
 
         <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5">
           {postMedia(post).length ? (
-            <MediaCarousel items={postMedia(post)} poster={post.image_asset_url} downloadable />
+            <MediaCarousel items={postMedia(post)} poster={post.image_asset_url} downloadable={post.workflow_status === "published"} />
           ) : (
             <p className="rounded-xl border border-slate-200 bg-slate-100 py-16 text-center text-sm text-slate-500">The creative is still being made.</p>
           )}

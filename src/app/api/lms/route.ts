@@ -30,6 +30,47 @@ async function authenticate(request: NextRequest) {
   return error ? null : data.user;
 }
 
+type LmsTaskRow = {
+  id: string;
+  lead_submission_id: string | null;
+  name: string | null;
+  content: string | null;
+  status: string | null;
+  priority: string | null;
+  type: string | null;
+  activity_date: string | null;
+  reminder_enabled: boolean | null;
+  created_at: string | null;
+  created_by_name: string | null;
+  assigned_user_id: string | null;
+  assigned_user_name: string | null;
+};
+
+type LmsTaskHistoryRow = {
+  id: string;
+  task_id: string;
+  action_type: string | null;
+  field_name: string | null;
+  old_value: string | null;
+  new_value: string | null;
+  changed_by_name: string | null;
+  created_at: string | null;
+};
+
+/** Long id lists make the request URL too long, so look them up in batches. */
+async function selectInChunks<T>(
+  ids: string[],
+  query: (chunk: string[]) => PromiseLike<{ data: unknown; error: unknown }>,
+): Promise<{ data: T[]; error: unknown }> {
+  const rows: T[] = [];
+  for (let i = 0; i < ids.length; i += 150) {
+    const { data, error } = await query(ids.slice(i, i + 150));
+    if (error) return { data: rows, error };
+    rows.push(...((data as T[] | null) ?? []));
+  }
+  return { data: rows, error: null };
+}
+
 export async function GET(request: NextRequest) {
   if (!(await authenticate(request))) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -85,15 +126,15 @@ export async function GET(request: NextRequest) {
     );
   }
   const leadIds = leadsResult.data.map((lead) => lead.id);
-  const tasksResult = leadIds.length
-    ? await supabaseAdmin
-        .from("tasks")
-        .select(
-          "id, lead_submission_id, name, content, status, priority, type, activity_date, reminder_enabled, created_at, created_by_name, assigned_user_id, assigned_user_name",
-        )
-        .in("lead_submission_id", leadIds)
-        .order("activity_date", { ascending: true })
-    : { data: [], error: null };
+  const tasksResult = await selectInChunks<LmsTaskRow>(leadIds, (ids) =>
+    supabaseAdmin
+      .from("tasks")
+      .select(
+        "id, lead_submission_id, name, content, status, priority, type, activity_date, reminder_enabled, created_at, created_by_name, assigned_user_id, assigned_user_name",
+      )
+      .in("lead_submission_id", ids),
+  );
+  tasksResult.data.sort((a, b) => String(a.activity_date ?? "").localeCompare(String(b.activity_date ?? "")));
 
   if (tasksResult.error) {
     console.error("Unable to load LMS tasks", tasksResult.error);
@@ -104,15 +145,15 @@ export async function GET(request: NextRequest) {
   }
 
   const taskIds = (tasksResult.data || []).map((task) => task.id);
-  const taskHistoryResult = taskIds.length
-    ? await supabaseAdmin
-        .from("task_history")
-        .select(
-          "id, task_id, action_type, field_name, old_value, new_value, changed_by_name, created_at",
-        )
-        .in("task_id", taskIds)
-        .order("created_at", { ascending: false })
-    : { data: [], error: null };
+  const taskHistoryResult = await selectInChunks<LmsTaskHistoryRow>(taskIds, (ids) =>
+    supabaseAdmin
+      .from("task_history")
+      .select(
+        "id, task_id, action_type, field_name, old_value, new_value, changed_by_name, created_at",
+      )
+      .in("task_id", ids),
+  );
+  taskHistoryResult.data.sort((a, b) => String(b.created_at ?? "").localeCompare(String(a.created_at ?? "")));
 
   if (taskHistoryResult.error) {
     console.error("Unable to load LMS task history", taskHistoryResult.error);

@@ -11,7 +11,6 @@ import { loadCreativeItems, loadUserNames } from "@/lib/creativesData";
 import {
   CREATIVE_STATUSES,
   CREATIVE_TYPES,
-  DONE_STATUSES,
   creativePeriod,
   creativeStatusMeta,
   creativeTypeMeta,
@@ -42,7 +41,7 @@ export default function CreativesBoard({ companyId = null }: Props) {
     const now = new Date();
     return new Date(now.getFullYear(), now.getMonth(), 1);
   });
-  // Empty selections mean: every type, every client, and open (not Live or Completed) items.
+  // Empty selections mean every type, every client and every status, as on the Social Media calendar.
   const [types, setTypes] = useState<string[]>([]);
   const [statuses, setStatuses] = useState<string[]>([]);
   const [clients, setClients] = useState<string[]>([]);
@@ -76,7 +75,7 @@ export default function CreativesBoard({ companyId = null }: Props) {
     () =>
       items.filter(
         (item) =>
-          (statuses.length ? statuses.includes(item.status) : !DONE_STATUSES.includes(item.status)) &&
+          (!statuses.length || statuses.includes(item.status)) &&
           (!types.length || types.includes(creativeTypeMeta(item.kind).value)) &&
           (!clients.length || (item.companyId && clients.includes(item.companyId))),
       ),
@@ -84,7 +83,12 @@ export default function CreativesBoard({ companyId = null }: Props) {
   );
 
   const typeOptions = CREATIVE_TYPES.map((type) => ({ value: type.value, label: type.label, dot: type.dot, count: items.filter((item) => item.kind === type.kind).length }));
-  const statusOptions = CREATIVE_STATUSES.map((status) => ({ value: status.value, label: status.label, dot: status.dot, count: items.filter((item) => item.status === status.value).length }));
+  // Social media has no Completed stage, so it is left out of the cards and the filter.
+  const boardStatuses = CREATIVE_STATUSES.filter((status) => status.value !== "completed");
+  const monthKey = `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, "0")}`;
+  // The list shows the month picked in the header, like the calendar.
+  const listItems = useMemo(() => visible.filter((item) => item.date?.startsWith(monthKey)), [visible, monthKey]);
+  const statusOptions = boardStatuses.map((status) => ({ value: status.value, label: status.label, dot: status.dot, count: items.filter((item) => item.status === status.value).length }));
   const clientOptions = useMemo(() => {
     const map = new Map<string, { label: string; count: number }>();
     items.forEach((item) => {
@@ -189,7 +193,7 @@ export default function CreativesBoard({ companyId = null }: Props) {
 
       {/* One card per status for the current period; clicking a card filters the calendar */}
       <div className="flex flex-wrap gap-2">
-        {CREATIVE_STATUSES.map((status) => {
+        {boardStatuses.map((status) => {
           const count = periodItems.filter((item) => item.status === status.value).length;
           const active = statuses.length === 1 && statuses[0] === status.value;
           return (
@@ -215,7 +219,7 @@ export default function CreativesBoard({ companyId = null }: Props) {
           {!companyId && <FilterPopover label="All clients" noun="client" options={clientOptions} selected={clients} onChange={setClients} searchable />}
           <FilterPopover label="All types" noun="type" options={typeOptions} selected={types} onChange={setTypes} />
           {/* The all-clients calendar filters by status with the cards above. */}
-          {companyId && <FilterPopover label="Open" noun="status" options={statusOptions} selected={statuses} onChange={setStatuses} />}
+          {companyId && <FilterPopover label="All statuses" noun="status" options={statusOptions} selected={statuses} onChange={setStatuses} />}
           {hasFilters && (
             <button
               type="button"
@@ -263,14 +267,14 @@ export default function CreativesBoard({ companyId = null }: Props) {
                 </tr>
               </thead>
               <tbody>
-                {visible.length === 0 ? (
+                {listItems.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="px-4 py-12 text-center text-sm text-slate-500">
-                      {items.length === 0 ? "No creatives yet." : "Nothing matches these filters."}
+                      {items.length === 0 ? "No creatives yet." : hasFilters ? "Nothing matches these filters this month." : "Nothing scheduled this month."}
                     </td>
                   </tr>
                 ) : (
-                  visible.map((item) => {
+                  listItems.map((item) => {
                     const statusMeta = creativeStatusMeta(item.status);
                     const typeMeta = creativeTypeMeta(item.kind);
                     const overdue = isCreativeOverdue(item);

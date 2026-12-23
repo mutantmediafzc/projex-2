@@ -1,4 +1,6 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
+
+export const maxDuration = 300;
 import { connectFromCode, getConnection, redirectUriFor, syncConnection, verifyState } from "@/lib/googleCalendar";
 
 export async function GET(request: NextRequest) {
@@ -19,8 +21,11 @@ export async function GET(request: NextRequest) {
 
   try {
     await connectFromCode(userId, code, redirectUriFor(origin));
-    const connection = await getConnection(userId);
-    if (connection) await syncConnection(connection).catch(() => undefined);
+    // Send the user straight back; the first (bigger) sync carries on in the background.
+    after(async () => {
+      const connection = await getConnection(userId);
+      if (connection) await syncConnection(connection).catch(() => undefined);
+    });
     back.searchParams.set("google", "connected");
   } catch {
     back.searchParams.set("google", "failed");

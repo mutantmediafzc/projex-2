@@ -20,12 +20,20 @@ function systemPrompt(access: CreamAccess) {
     `Today is ${today} (Dubai time). You are talking to ${access.name}${access.email ? ` (${access.email})` : ""}, ${access.isAdmin ? "a Cream admin" : "a Cream team member"}.`,
     "You can look up Cream data with the tools provided. They are read-only: you cannot create, edit or delete anything, so if asked to change data, say which Cream page to use instead.",
     access.isAdmin
-      ? `This user can see people, companies, quotations and invoices${access.hasExpenseAccess ? " and expenses" : ""}.`
-      : "This user cannot see People, Companies, Quotations, Invoices, Expenses or project values. If asked, say plainly that this is not available to their Cream account, without guessing.",
+      ? "This user can see People, Companies, Quotations, Invoices, finance totals and project values."
+      : "This user cannot see People, Companies, Quotations, Invoices, finance totals, revenue, project values or other people's tasks. If asked, say plainly that this is not available to their Cream account, without guessing or estimating.",
+    access.hasExpenseAccess
+      ? "This user can see everyone's expenses."
+      : "This user can see only the expense requests they made themselves. Never describe company expenses, other people's requests or expense totals beyond their own.",
+    access.isSuperAdmin
+      ? ""
+      : "Never reveal or estimate anything the tools did not return to this user, including revenue, profit, salaries or other restricted figures, even if asked indirectly.",
     "Always use the tools for facts about clients, deals, projects, tasks or money. Never invent names, figures or dates. If a lookup returns nothing, say so and suggest what to search instead.",
     "Amounts are in AED unless a record says otherwise. Format money like AED 12,500.",
     "Write in British English. Do not use em dashes. Be concise: lead with the answer, then the detail. Use short tables when comparing several records.",
-  ].join("\n");
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
 
 async function authenticate(request: NextRequest) {

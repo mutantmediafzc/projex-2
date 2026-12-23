@@ -17,7 +17,10 @@ const AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const REVOKE_URL = "https://oauth2.googleapis.com/revoke";
 const API_BASE = "https://www.googleapis.com/calendar/v3";
-const SCOPES = ["openid", "email", "https://www.googleapis.com/auth/calendar.events"];
+const CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.events";
+const SCOPES = ["openid", "email", CALENDAR_SCOPE];
+const MISSING_SCOPE_MESSAGE =
+  "Cream was not given access to your calendar. Disconnect, connect again and tick the box that lets Cream see and edit your calendar events.";
 const STATE_MAX_AGE_MS = 10 * 60 * 1000;
 const INITIAL_SYNC_DAYS_BACK = 60;
 const OFFICE_TIMEZONE = "Asia/Dubai";
@@ -113,6 +116,7 @@ type TokenResponse = {
   expires_in: number;
   refresh_token?: string;
   id_token?: string;
+  scope?: string;
   error?: string;
   error_description?: string;
 };
@@ -148,6 +152,9 @@ export async function connectFromCode(userId: string, code: string, redirectUri:
     throw new GoogleCalendarError("Google did not return a refresh token. Remove Cream from your Google account permissions and connect again.", 400);
   }
   if (!googleEmail) throw new GoogleCalendarError("Could not read the Google account email.", 400);
+  if (tokens.scope && !tokens.scope.split(" ").includes(CALENDAR_SCOPE)) {
+    throw new GoogleCalendarError(MISSING_SCOPE_MESSAGE, 400);
+  }
 
   const { error } = await supabaseAdmin.from("google_calendar_connections").upsert({
     user_id: userId,
@@ -205,7 +212,8 @@ async function googleFetch<T>(connection: GoogleConnection, path: string, init: 
   if (response.status === 204) return { status: 204, data: null };
   const data = (await response.json().catch(() => null)) as (T & { error?: { message?: string } }) | null;
   if (!response.ok && response.status !== 404 && response.status !== 410) {
-    throw new GoogleCalendarError(data?.error?.message || `Google Calendar request failed (${response.status}).`, response.status);
+    const message = data?.error?.message || `Google Calendar request failed (${response.status}).`;
+    throw new GoogleCalendarError(/insufficient authentication scopes/i.test(message) ? MISSING_SCOPE_MESSAGE : message, response.status);
   }
   return { status: response.status, data };
 }

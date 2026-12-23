@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { findShareLink } from "@/lib/shareCalendar";
-import { SERVICE_PATH, clientTeam, notifyUsers } from "@/lib/notify";
-import { getNotificationSetting } from "@/lib/notificationSettingsServer";
+import { SERVICE_PATH, notifyUsers } from "@/lib/notify";
 
 /** Public: a client edits a post's caption from the shared calendar. The old caption is kept and the team is told. */
 export async function POST(request: NextRequest, context: { params: Promise<{ token: string }> }) {
@@ -32,20 +31,19 @@ export async function POST(request: NextRequest, context: { params: Promise<{ to
   const { error: updateError } = await supabaseAdmin.from("social_posts").update({ caption }).eq("id", postId);
   if (updateError) return NextResponse.json({ error: "Could not save the caption. Try again." }, { status: 500 });
 
-  // Same people as client replies (Notification settings: client feedback).
-  const setting = await getNotificationSetting("client.feedback");
-  if (setting.enabled) {
-    const team = await clientTeam(link.project_id);
-    if (team) {
-      await notifyUsers([...(setting.audiences.includes("channel_owner") ? team.owners : []), ...(setting.audiences.includes("content_approvers") ? team.approvers : []), ...setting.user_ids], {
-        name: "Social Media: Client edited a caption",
-        content: `${name} (${team.name}) edited the caption of "${(post.subject as string | null) || "Untitled"}".`,
-        source: "client_feedback",
-        link: `${SERVICE_PATH.social}/${team.id}?open=${postId}`,
-        createdByName: name,
-        priority: "high",
-      });
-    }
+  // The account's Social Media people are told.
+  const { data: account } = await supabaseAdmin.from("social_projects").select("id, name, social_media_specialist_ids, company:companies(name)").eq("id", link.project_id).maybeSingle();
+  if (account) {
+    const company = Array.isArray(account.company) ? account.company[0] : account.company;
+    const clientName = (company as { name?: string } | null)?.name || (account.name as string) || "Client";
+    await notifyUsers((account.social_media_specialist_ids as string[] | null) ?? [], {
+      name: "Social Media: Client edited a caption",
+      content: `${name} (${clientName}) edited the caption of "${(post.subject as string | null) || "Untitled"}".`,
+      source: "client_feedback",
+      link: `${SERVICE_PATH.social}/${account.id}?open=${postId}`,
+      createdByName: name,
+      priority: "high",
+    });
   }
 
   return NextResponse.json({ edit, caption });

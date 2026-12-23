@@ -70,7 +70,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ to
     return NextResponse.json({ feedback: data });
   }
 
-  const { data: post } = await supabaseAdmin.from("social_posts").select("id, subject, workflow_status").eq("id", postId).eq("project_id", link.project_id).maybeSingle();
+  const { data: post } = await supabaseAdmin.from("social_posts").select("id, subject, workflow_status, assigned_creative_ids").eq("id", postId).eq("project_id", link.project_id).maybeSingle();
   if (!post) return NextResponse.json({ error: "This post isn't part of the shared calendar." }, { status: 404 });
 
   const { data, error: insertError } = await supabaseAdmin
@@ -81,8 +81,30 @@ export async function POST(request: NextRequest, context: { params: Promise<{ to
   if (insertError) return NextResponse.json({ error: "Could not save your reply. Try again." }, { status: 500 });
   // A client approval moves a post waiting on Client Approval straight to For Publishing.
   if (action === "approved" && post.workflow_status === "final_approval") {
-    await supabaseAdmin.from("social_posts").update({ workflow_status: "for_publishing" }).eq("id", postId).eq("workflow_status", "final_approval");
+    const { data: moved } = await supabaseAdmin.from("social_posts").update({ workflow_status: "for_publishing" }).eq("id", postId).eq("workflow_status", "final_approval").select("id");
+    if (moved?.length) {
+      await supabaseAdmin.from("social_post_history").insert({ post_id: postId, actor_name: name, event: "moved", from_status: "final_approval", to_status: "for_publishing", detail: "Moved automatically when the client approved" });
+    }
   }
-  await notifyReply(link.project_id, "social", postId, post.subject as string, action, name, comment);
+
+  // A change request goes to the post's designer and the account's Social Media and Content Creation people.
+  if (action === "changes_requested") {
+    const { data: account } = await supabaseAdmin.from("social_projects").select("id, name, creative_ids, social_media_specialist_ids, content_creator_ids, company:companies(name)").eq("id", link.project_id).maybeSingle();
+    if (account) {
+      const designers = ((post.assigned_creative_ids as string[] | null) ?? []).length ? (post.assigned_creative_ids as string[]) : ((account.creative_ids as string[] | null) ?? []).slice(0, 1);
+      const company = Array.isArray(account.company) ? account.company[0] : account.company;
+      const clientName = (company as { name?: string } | null)?.name || (account.name as string) || "Client";
+      await notifyUsers([...designers, ...((account.social_media_specialist_ids as string[] | null) ?? []), ...((account.content_creator_ids as string[] | null) ?? [])], {
+        name: "Social Media: Client asked for changes",
+        content: `${name} (${clientName}) asked for changes on "${(post.subject as string | null) || "Untitled"}".${comment ? ` "${comment.slice(0, 300)}"` : ""}`,
+        source: "client_feedback",
+        link: `${SERVICE_PATH.social}/${account.id}?open=${postId}`,
+        createdByName: name,
+        priority: "high",
+      });
+    }
+  }
+  // Approvals follow Notification settings; change requests were sent above.
+  if (action === "approved") await notifyReply(link.project_id, "social", postId, post.subject as string, action, name, comment);
   return NextResponse.json({ feedback: data });
 }

@@ -161,6 +161,16 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [captionCopied, setCaptionCopied] = useState(false);
   const [stageAttempt, setStageAttempt] = useState<WorkflowStatus | null>(null);
+
+  // The pop-up clears itself after a few seconds.
+  useEffect(() => {
+    if (!stageAttempt && validationErrors.length === 0) return;
+    const timer = setTimeout(() => {
+      setStageAttempt(null);
+      setValidationErrors([]);
+    }, 8000);
+    return () => clearTimeout(timer);
+  }, [stageAttempt, validationErrors]);
   const [clientCaptionEdit, setClientCaptionEdit] = useState<{ client_name: string; created_at: string; previous_caption: string | null } | null>(null);
 
   // The last time the client edited this caption on the shared calendar.
@@ -745,26 +755,6 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
               );
             })}
           </ol>
-          {attemptedStep && attemptedProblems.length > 0 && (
-            <div className="mx-auto mt-2 flex max-w-2xl items-start justify-between gap-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
-              <div className="flex items-start gap-1.5">
-                <svg className="mt-0.5 h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-                  <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z" />
-                </svg>
-                <div>
-                  <p className="font-semibold">Before it can move to {attemptedStep.label}:</p>
-                  <ul className="mt-0.5 list-disc pl-4">
-                    {attemptedProblems.map((problem) => (
-                      <li key={problem}>{problem}</li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
-              <button type="button" onClick={() => setStageAttempt(null)} aria-label="Dismiss" className="text-amber-700 hover:text-amber-900">
-                ×
-              </button>
-            </div>
-          )}
         </div>
 
         <div className="flex min-h-0 flex-1 flex-col sm:flex-row">
@@ -1236,16 +1226,6 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
 
             {/* Footer */}
             <div className="shrink-0 border-t border-slate-200 px-5 py-3">
-              {validationErrors.length > 0 && (
-                <div className="mb-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
-                  <p className="font-semibold">Before saving:</p>
-                  <ul className="mt-0.5 list-disc pl-4">
-                    {validationErrors.map((error, i) => (
-                      <li key={i}>{error}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
               <div className="flex items-center justify-between gap-3">
                 {post ? (
                   confirmDelete ? (
@@ -1286,6 +1266,37 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
       </div>
 
     </div>
+    {/* Pop-up at the bottom of the screen: what a stage still needs, or why the post can't be saved yet */}
+    {((attemptedStep && attemptedProblems.length > 0) || validationErrors.length > 0) && (
+      <div role="alert" className="fixed bottom-6 left-1/2 z-[100001] w-[min(92vw,520px)] -translate-x-1/2 rounded-2xl border border-amber-200 bg-white px-4 py-3 text-sm text-slate-800 shadow-2xl">
+        <div className="flex items-start gap-3">
+          <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-700">
+            <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+              <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z" />
+            </svg>
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="font-semibold text-slate-900">{validationErrors.length > 0 ? "Before saving:" : `Before it can move to ${attemptedStep?.label}:`}</p>
+            <ul className="mt-1 list-disc space-y-0.5 pl-4 text-slate-700">
+              {(validationErrors.length > 0 ? validationErrors : attemptedProblems).map((problem) => (
+                <li key={problem}>{problem}</li>
+              ))}
+            </ul>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setStageAttempt(null);
+              setValidationErrors([]);
+            }}
+            aria-label="Dismiss"
+            className="rounded-lg p-1 text-lg leading-none text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+          >
+            ×
+          </button>
+        </div>
+      </div>
+    )}
     </>,
     document.body,
   );

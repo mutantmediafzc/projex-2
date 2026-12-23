@@ -6,10 +6,10 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
  * Read-only Cream lookups for the Claude tab.
  *
  * Every tool runs server-side with the service role, so the access rules of the
- * Cream UI are enforced here explicitly:
- * - Everyone: deals (LMS), projects (without values), their own tasks.
- * - Admins: people, companies, quotations, invoices, project values, anyone's tasks.
- * - Admins with expense access: expenses.
+ * Cream UI are enforced here explicitly (same rules as the sidebar and pages):
+ * - Everyone: deals (LMS), projects (without values), their own tasks, their own expense requests.
+ * - Admins: people, companies, quotations, invoices, finance totals, project values, anyone's tasks.
+ * - Super Admins and people with expense access: everyone's expenses.
  * Nothing here writes to the database.
  */
 
@@ -18,6 +18,8 @@ export type CreamAccess = {
   name: string;
   email: string | null;
   isAdmin: boolean;
+  isSuperAdmin: boolean;
+  /** Sees everyone's expenses (Super Admins and expense access), like the Expenses page. */
   hasExpenseAccess: boolean;
 };
 
@@ -34,12 +36,15 @@ export async function resolveAccess(user: User): Promise<CreamAccess> {
   if (!isAdmin && (dbRole === "admin" || dbRole === "super_admin" || dbRole === "expense")) isAdmin = true;
   if (dbRole === "expense") hasExpenseAccess = true;
 
+  const isSuperAdmin = metaRole === "super_admin" || dbRole === "super_admin";
+
   return {
     userId: user.id,
     name: (row?.full_name as string | null) || (meta.full_name as string | undefined) || user.email || "there",
     email: user.email ?? null,
     isAdmin,
-    hasExpenseAccess: isAdmin && hasExpenseAccess,
+    isSuperAdmin,
+    hasExpenseAccess: isSuperAdmin || hasExpenseAccess,
   };
 }
 
@@ -166,8 +171,9 @@ const TOOL_DEFS: ToolDef[] = [
   },
   {
     name: "search_expenses",
-    access: "expense",
-    description: "Search company expenses. Returns title, type, amount incl. VAT, date and status, plus the total of the rows returned.",
+    access: "all",
+    description:
+      "Search expense requests. People with expense access see every expense; everyone else sees only the requests they made. Returns title, type, amount incl. VAT, date and status, plus the total of the rows returned.",
     input_schema: {
       type: "object",
       properties: {
@@ -492,6 +498,8 @@ export async function runTool(name: string, input: Input, access: CreamAccess): 
         .limit(limitOf(input.limit));
       const text = str(input.query);
       if (text) query = query.or(`title.ilike.%${safe(text)}%,type.ilike.%${safe(text)}%`);
+      // Like the Expenses page: without expense access, only your own requests (My Requests).
+      if (!access.hasExpenseAccess) query = query.eq("requested_by", access.userId);
       if (str(input.status)) query = query.eq("status", str(input.status) as string);
       if (str(input.date_from)) query = query.gte("expense_date", str(input.date_from) as string);
       if (str(input.date_to)) query = query.lte("expense_date", str(input.date_to) as string);

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { supabaseClient } from "@/lib/supabaseClient";
 import { createPortal } from "react-dom";
 import DanoteCanvas from "@/app/danote/[boardId]/DanoteCanvas";
 
@@ -9,10 +10,25 @@ type Props = {
   title: string;
   clientName?: string | null;
   onClose: () => void;
+  /** Called with the new name after the board is renamed. */
+  onRename?: (name: string) => void;
 };
 
 /** The shoot brief board (a Milanote-style canvas), opened full screen over the post window. */
-export default function BriefBoard({ boardId, title, clientName, onClose }: Props) {
+export default function BriefBoard({ boardId, title, clientName, onClose, onRename }: Props) {
+  const [name, setName] = useState(title);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(title);
+
+  async function saveName() {
+    const next = draft.trim();
+    setEditing(false);
+    if (!next || next === name) return;
+    setName(next);
+    await supabaseClient.from("danote_boards").update({ name: next }).eq("id", boardId);
+    onRename?.(next);
+  }
+
   // Escape closes the board unless someone is typing on it.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -46,7 +62,34 @@ export default function BriefBoard({ boardId, title, clientName, onClose }: Prop
           )}
           <span className="truncate text-slate-900">Shoot brief</span>
         </div>
-        <h1 className="max-w-[40vw] truncate text-center font-serif text-lg font-semibold text-slate-900">{title}</h1>
+        {editing ? (
+          <input
+            autoFocus
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onBlur={() => void saveName()}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") e.currentTarget.blur();
+              if (e.key === "Escape") {
+                setDraft(name);
+                setEditing(false);
+              }
+            }}
+            className="w-[min(40vw,420px)] rounded-lg border border-slate-300 px-3 py-1 text-center font-serif text-lg font-semibold text-slate-900 focus:border-brand-olive focus:outline-none"
+          />
+        ) : (
+          <button
+            type="button"
+            onClick={() => {
+              setDraft(name);
+              setEditing(true);
+            }}
+            title="Click to rename"
+            className="max-w-[40vw] truncate rounded-lg px-2 py-0.5 text-center font-serif text-lg font-semibold text-slate-900 hover:bg-slate-100"
+          >
+            {name}
+          </button>
+        )}
         <div className="flex justify-end">
           <button type="button" onClick={onClose} className="inline-flex h-9 items-center rounded-full bg-brand-brown px-4 text-sm font-semibold text-white hover:opacity-90">
             Done

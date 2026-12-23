@@ -23,6 +23,8 @@ import { DEAL_STAGES, LOST_REASONS, type DealStage } from "@/lib/dealStages";
 
 const COLUMNS = DEAL_STAGES;
 type LeadStatus = DealStage;
+const LAST_PIPELINE_KEY = "cream.deals.lastPipeline";
+
 // Brand stage colour for each deal column (Mutant Leads pipeline stages).
 const COLUMN_STAGE: Record<LeadStatus, PipelineStageKey> = {
   discovery: "discovery",
@@ -252,7 +254,25 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
   const [lostPrompt, setLostPrompt] = useState<{ id: string; reason: string } | null>(null);
   const [assigneeFilter, setAssigneeFilter] = useState("all");
   const [sourceFilter, setSourceFilter] = useState("all");
-  const [pipelineFilter, setPipelineFilter] = useState("all");
+  const [pipelineFilter, setPipelineFilterState] = useState("all");
+  // Opens on the pipeline last viewed in this browser (read after mount so server and browser render the same).
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(LAST_PIPELINE_KEY);
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      if (saved) setPipelineFilterState(saved);
+    } catch {
+      // Storage unavailable: start on all pipelines.
+    }
+  }, []);
+  const setPipelineFilter = (pipeline: string) => {
+    setPipelineFilterState(pipeline);
+    try {
+      window.localStorage.setItem(LAST_PIPELINE_KEY, pipeline);
+    } catch {
+      // Storage unavailable: the choice just isn't remembered.
+    }
+  };
   const [pipelineMenuOpen, setPipelineMenuOpen] = useState(false);
   const [filterMenuOpen, setFilterMenuOpen] = useState(false);
   const [overdueOnly, setOverdueOnly] = useState(false);

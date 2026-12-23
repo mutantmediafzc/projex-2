@@ -23,7 +23,7 @@ export type NavGroup = {
 /**
  * Single source of truth for the Cream sidebar (desktop and mobile).
  * Removed on purpose: Design Requests, Motion, Scorecards, Chat with Colton,
- * Danote, Dischat, WS Reports, Brand Guidelines and Activity Monitor.
+ * Dischat, WS Reports, Brand Guidelines and Activity Monitor.
  */
 export const NAV_GROUPS: NavGroup[] = [
   {

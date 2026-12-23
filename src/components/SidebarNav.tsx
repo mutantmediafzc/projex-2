@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
 import { supabaseClient } from "@/lib/supabaseClient";
@@ -65,6 +65,15 @@ type NavListProps = {
 
 export function NavList({ variant = "desktop" }: NavListProps) {
   const pathname = usePathname();
+  const router = useRouter();
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  async function logOut() {
+    setLoggingOut(true);
+    await supabaseClient.auth.signOut();
+    router.replace("/login");
+    router.refresh();
+  }
   const { groups, loading } = useVisibleNavGroups();
   // The list renders a loading skeleton first, so reading storage here cannot cause a hydration mismatch.
   const [collapsed, setCollapsed] = useState<string[]>(() =>
@@ -137,6 +146,20 @@ export function NavList({ variant = "desktop" }: NavListProps) {
                   </Link>
                 );
               })}
+              {group.id === "settings" && (
+                <button
+                  type="button"
+                  onClick={() => void logOut()}
+                  disabled={loggingOut}
+                  title="Log out"
+                  className={`cream-nav-link flex w-full items-center gap-2.5 rounded-lg px-2.5 font-medium text-brand-body transition-colors hover:bg-brand-cream hover:text-brand-brown disabled:opacity-50 ${
+                    isMobile ? "py-2.5 text-[14px]" : "py-1.5 text-[13px]"
+                  }`}
+                >
+                  <NavIcon name="logout" size={isMobile ? 18 : 16} className="shrink-0 text-brand-olive" />
+                  <span className="cream-nav-text truncate">{loggingOut ? "Logging out" : "Log out"}</span>
+                </button>
+              )}
             </div>
           </section>
         );

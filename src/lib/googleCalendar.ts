@@ -49,7 +49,9 @@ type GoogleEvent = {
   hangoutLink?: string;
   start?: GoogleEventDateTime;
   end?: GoogleEventDateTime;
-  attendees?: Array<{ email?: string; self?: boolean; organizer?: boolean }>;
+  attendees?: Array<{ email?: string; displayName?: string; self?: boolean; organizer?: boolean; optional?: boolean; responseStatus?: string }>;
+  organizer?: { email?: string; displayName?: string; self?: boolean };
+  htmlLink?: string;
   extendedProperties?: { private?: Record<string, string>; shared?: Record<string, string> };
   conferenceData?: { entryPoints?: Array<{ entryPointType?: string; uri?: string }> };
 };
@@ -232,6 +234,35 @@ function meetLinkOf(event: GoogleEvent): string | null {
   return event.conferenceData?.entryPoints?.find((entry) => entry.entryPointType === "video")?.uri ?? null;
 }
 
+export type EventGuest = {
+  email: string;
+  name: string | null;
+  response: "accepted" | "declined" | "tentative" | "needsAction";
+  organizer: boolean;
+  optional: boolean;
+};
+
+/** Guests as Google lists them, with each one's reply. */
+function guestsOf(event: GoogleEvent): EventGuest[] {
+  return (event.attendees ?? [])
+    .filter((attendee) => attendee.email)
+    .map((attendee) => ({
+      email: (attendee.email as string).toLowerCase(),
+      name: attendee.displayName ?? null,
+      response: (["accepted", "declined", "tentative"].includes(attendee.responseStatus ?? "") ? attendee.responseStatus : "needsAction") as EventGuest["response"],
+      organizer: Boolean(attendee.organizer),
+      optional: Boolean(attendee.optional),
+    }));
+}
+
+function googleDetailsOf(event: GoogleEvent) {
+  return {
+    google_attendees: guestsOf(event),
+    google_organizer_email: event.organizer?.email?.toLowerCase() ?? null,
+    google_html_link: event.htmlLink ?? null,
+  };
+}
+
 /** Strips Cream's internal tags ("[Doctor: …]", "[Status: …]") from a title. */
 export function cleanTitle(reason: string | null | undefined) {
   return (reason ?? "").replace(/\s*\[(Doctor|Status):[^\]]*\]/g, "").trim() || "Meeting";
@@ -277,6 +308,7 @@ async function applyEvents(connection: GoogleConnection, events: GoogleEvent[]) 
         if (endIso) update.end_time = endIso;
         update.location = event.location ?? null;
         update.google_meet_link = meetLinkOf(event);
+        Object.assign(update, googleDetailsOf(event));
       }
       creamUpdates.push({ id: creamId, update });
     } else if (event.status === "cancelled") {
@@ -332,6 +364,7 @@ async function applyEvents(connection: GoogleConnection, events: GoogleEvent[]) 
       patient_id: null,
       contact_id: null,
       google_synced_at: now,
+      ...googleDetailsOf(event),
     };
   });
   const { error } = await supabaseAdmin
@@ -421,10 +454,11 @@ type AppointmentRow = {
   google_event_id: string | null;
   google_calendar_id: string | null;
   google_meet_link: string | null;
+  google_attendees: EventGuest[] | null;
 };
 
 const APPOINTMENT_COLUMNS =
-  "id, reason, notes, location, start_time, end_time, status, attendee_ids, guest_emails, calendar_owner_id, google_event_id, google_calendar_id, google_meet_link";
+  "id, reason, notes, location, start_time, end_time, status, attendee_ids, guest_emails, calendar_owner_id, google_event_id, google_calendar_id, google_meet_link, google_attendees";
 
 export type PushResult =
   | { pushed: true; meetLink: string | null; googleEventId: string }
@@ -435,7 +469,12 @@ export type PushResult =
  * calendar (the person creating it); an existing event is edited through the
  * calendar that already holds it.
  */
-export async function pushAppointment(appointmentId: string, organiserId: string, options: { createMeet: boolean }): Promise<PushResult> {
+export async function pushAppointment(
+  appointmentId: string,
+  organiserId: string,
+  options: { createMeet: boolean; sendUpdates?: boolean },
+): Promise<PushResult> {
+  const sendUpdates = options.sendUpdates === false ? "none" : "all";
   const { data } = await supabaseAdmin.from("appointments").select(APPOINTMENT_COLUMNS).eq("id", appointmentId).maybeSingle();
   const appointment = data as AppointmentRow | null;
   if (!appointment) return { pushed: false, reason: "not_found" };
@@ -448,7 +487,7 @@ export async function pushAppointment(appointmentId: string, organiserId: string
 
   if (appointment.status === "cancelled") {
     if (appointment.google_event_id) {
-      await googleFetch(connection, `/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(appointment.google_event_id)}?sendUpdates=all`, { method: "DELETE" });
+      await googleFetch(connection, `/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(appointment.google_event_id)}?sendUpdates=${sendUpdates}`, { method: "DELETE" });
     }
     return { pushed: false, reason: "deleted" };
   }
@@ -475,7 +514,11 @@ export async function pushAppointment(appointmentId: string, organiserId: string
     location: appointment.location ?? undefined,
     start: { dateTime: start.toISOString(), timeZone: OFFICE_TIMEZONE },
     end: { dateTime: end.toISOString(), timeZone: OFFICE_TIMEZONE },
-    attendees: attendeeEmails.map((email) => ({ email })),
+    // Keep each guest's existing reply (and Optional flag) when the guest list is sent again.
+    attendees: attendeeEmails.map((email) => {
+      const known = (appointment.google_attendees ?? []).find((guest) => guest.email.toLowerCase() === email);
+      return known ? { email, responseStatus: known.response, optional: known.optional || undefined } : { email };
+    }),
     extendedProperties: { shared: { creamAppointmentId: appointment.id } },
   };
   if (options.createMeet && !appointment.google_meet_link) {
@@ -484,7 +527,7 @@ export async function pushAppointment(appointmentId: string, organiserId: string
     };
   }
 
-  const query = "conferenceDataVersion=1&sendUpdates=all";
+  const query = `conferenceDataVersion=1&sendUpdates=${sendUpdates}`;
   const base = `/calendars/${encodeURIComponent(calendarId)}/events`;
   let result = appointment.google_event_id
     ? await googleFetch<GoogleEvent>(connection, `${base}/${encodeURIComponent(appointment.google_event_id)}?${query}`, {
@@ -510,8 +553,39 @@ export async function pushAppointment(appointmentId: string, organiserId: string
       google_calendar_id: calendarId,
       google_meet_link: meetLink,
       google_synced_at: new Date().toISOString(),
+      ...googleDetailsOf(event),
     })
     .eq("id", appointment.id);
 
   return { pushed: true, meetLink, googleEventId: event.id };
+}
+
+/** Going? Yes / No / Maybe: replies to a meeting on the user's own Google Calendar. */
+export async function respondToEvent(appointmentId: string, userId: string, response: "accepted" | "declined" | "tentative") {
+  const { data } = await supabaseAdmin
+    .from("appointments")
+    .select("id, calendar_owner_id, google_event_id, google_calendar_id")
+    .eq("id", appointmentId)
+    .maybeSingle();
+  const appointment = data as { id: string; calendar_owner_id: string | null; google_event_id: string | null; google_calendar_id: string | null } | null;
+  if (!appointment?.google_event_id) throw new GoogleCalendarError("This meeting is not on Google Calendar.", 404);
+  if (appointment.calendar_owner_id !== userId) throw new GoogleCalendarError("You can only reply to meetings on your own calendar.", 403);
+  const connection = await getConnection(userId);
+  if (!connection) throw new GoogleCalendarError("Connect your Google Calendar first.", 400);
+
+  const path = `/calendars/${encodeURIComponent(appointment.google_calendar_id || connection.calendar_id)}/events/${encodeURIComponent(appointment.google_event_id)}`;
+  const { data: event } = await googleFetch<GoogleEvent>(connection, path);
+  if (!event) throw new GoogleCalendarError("Google could not find this meeting.", 404);
+  const own = connection.google_email.toLowerCase();
+  const attendees = (event.attendees ?? []).map((attendee) =>
+    attendee.self || attendee.email?.toLowerCase() === own ? { ...attendee, responseStatus: response } : attendee,
+  );
+  const { data: updated } = await googleFetch<GoogleEvent>(connection, `${path}?sendUpdates=all`, {
+    method: "PATCH",
+    body: JSON.stringify({ attendees }),
+  });
+  if (updated) {
+    await supabaseAdmin.from("appointments").update({ ...googleDetailsOf(updated), google_synced_at: new Date().toISOString() }).eq("id", appointment.id);
+  }
+  return { guests: updated ? guestsOf(updated) : [] };
 }

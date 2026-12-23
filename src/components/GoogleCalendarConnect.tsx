@@ -37,11 +37,12 @@ export async function googleCalendarRequest<T>(path: string, body?: unknown): Pr
 }
 
 /** Sends a Cream meeting to Google. Never throws: the meeting is already saved in Cream. */
-export async function pushToGoogleCalendar(appointmentId: string, createMeet: boolean) {
+export async function pushToGoogleCalendar(appointmentId: string, createMeet: boolean, sendUpdates = true) {
   try {
     return await googleCalendarRequest<{ pushed: boolean; meetLink?: string | null; reason?: string }>("push", {
       appointmentId,
       createMeet,
+      sendUpdates,
     });
   } catch (error) {
     return { pushed: false, reason: error instanceof Error ? error.message : "failed" };
@@ -51,7 +52,7 @@ export async function pushToGoogleCalendar(appointmentId: string, createMeet: bo
 type Props = {
   /** Called after Google changes have been pulled, so the calendar can reload. */
   onSynced: () => void;
-  onStatusChange?: (connected: boolean) => void;
+  onStatusChange?: (connected: boolean, googleEmail?: string | null) => void;
 };
 
 export default function GoogleCalendarConnect({ onSynced, onStatusChange }: Props) {
@@ -90,7 +91,7 @@ export default function GoogleCalendarConnect({ onSynced, onStatusChange }: Prop
       .then((next) => {
         if (!mounted) return;
         setStatus(next);
-        onStatusRef.current?.(next.connected);
+        onStatusRef.current?.(next.connected, next.googleEmail);
         // Pull fresh Google events whenever the calendar is opened.
         if (next.configured) void sync();
       })

@@ -6,6 +6,7 @@ import { supabaseClient } from "@/lib/supabaseClient";
 import { notifyInvoiceCreated } from "@/lib/invoiceNotifyClient";
 import { canDeleteInvoice } from "@/lib/invoiceDeleteAccess";
 import RequireAdmin from "@/components/RequireAdmin";
+import FilterPopover from "@/components/FilterPopover";
 import InvoiceCreateModal from "@/app/projects/[id]/InvoiceCreateModal";
 import InvoicePdfModal from "@/app/projects/[id]/InvoicePdfModal";
 import InvoiceSettingsModal from "@/app/projects/[id]/InvoiceSettingsModal";
@@ -760,7 +761,8 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
   const [dateFromFilter, setDateFromFilter] = useState("");
   const [dateToFilter, setDateToFilter] = useState("");
   const [typeFilter, setTypeFilter] = useState<FinancialsViewMode>(view);
-  const [statusFilter, setStatusFilter] = useState<string>("all");
+  // Empty = all statuses; otherwise any of the ticked ones.
+  const [statusFilter, setStatusFilter] = useState<string[]>([]);
   const [companyFilter, setCompanyFilter] = useState<string>("all");
   const [search, setSearch] = useState("");
   const [projectFilter, setProjectFilter] = useState<string>("all");
@@ -1045,7 +1047,7 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
         if (!searchTerms.every((t) => haystack.includes(t))) return false;
       }
       if (typeFilter !== "all" && inv.invoice_type !== typeFilter) return false;
-      if (statusFilter !== "all" && inv.status !== statusFilter) return false;
+      if (statusFilter.length > 0 && !statusFilter.includes(inv.status)) return false;
       if (projectFilter !== "all" && inv.project_id !== projectFilter) return false;
       if (companyFilter !== "all") {
         if (companyOfInvoice(inv)?.id !== companyFilter) return false;
@@ -1066,7 +1068,7 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
         if (!searchTerms.every((t) => haystack.includes(t))) return false;
       }
       if (typeFilter !== "all" && typeFilter !== "expense") return false;
-      if (statusFilter !== "all" && expense.status !== statusFilter) return false;
+      if (statusFilter.length > 0 && !statusFilter.includes(expense.status)) return false;
       if (companyFilter !== "all" || projectFilter !== "all") return false;
       if (dateFromFilter || dateToFilter) {
         const ymd = expense.expense_date?.slice(0, 10);
@@ -1154,7 +1156,7 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
   const collectionRate = summary.totalInvoiced > 0 ? Math.round((summary.totalPaid / summary.totalInvoiced) * 100) : 0;
 
   function clearFilters() {
-    setDateFromFilter(""); setDateToFilter(""); setTypeFilter(view); setStatusFilter("all"); setCompanyFilter("all"); setProjectFilter("all"); setSearch("");
+    setDateFromFilter(""); setDateToFilter(""); setTypeFilter(view); setStatusFilter([]); setCompanyFilter("all"); setProjectFilter("all"); setSearch("");
   }
 
   async function exportFilteredRecords() {
@@ -1210,7 +1212,7 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
     XLSX.writeFile(workbook, `financials-export-${today}.xlsx`);
   }
 
-  const hasActiveFilters = search.trim() || dateFromFilter || dateToFilter || typeFilter !== view || statusFilter !== "all" || companyFilter !== "all" || projectFilter !== "all";
+  const hasActiveFilters = search.trim() || dateFromFilter || dateToFilter || typeFilter !== view || statusFilter.length > 0 || companyFilter !== "all" || projectFilter !== "all";
 
   const companyOptions = companies.map(c => ({ id: c.id, label: c.name }));
   const statusOptionsFor = (type: FinancialsViewMode) =>
@@ -1218,9 +1220,8 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
   const statusOptions = statusOptionsFor(typeFilter);
   function handleTypeFilterChange(nextType: typeof typeFilter) {
     const nextStatusOptions = statusOptionsFor(nextType);
-    if (statusFilter !== "all" && !nextStatusOptions.some(option => option.value === statusFilter)) {
-      setStatusFilter("all");
-    }
+    // Keep only the ticked statuses that exist for the new type.
+    setStatusFilter((current) => current.filter((value) => nextStatusOptions.some((option) => option.value === value)));
     setTypeFilter(nextType);
   }
   const projectOptions = projects
@@ -1358,12 +1359,20 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
             ))}
           </div>
         )}
-        <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={FILTER_FIELD}>
-          <option value="all">All statuses</option>
-          {statusOptions.map((option) => (
-            <option key={option.value} value={option.value}>{option.label}</option>
-          ))}
-        </select>
+        <FilterPopover
+          label="All statuses"
+          noun="status"
+          pill
+          options={statusOptions.map((option) => ({
+            value: option.value,
+            label: option.label,
+            count: isExpenseView || typeFilter === "expense"
+              ? expenses.filter((expense) => expense.status === option.value).length
+              : invoices.filter((inv) => inv.status === option.value && (typeFilter === "all" || inv.invoice_type === typeFilter)).length,
+          }))}
+          selected={statusFilter}
+          onChange={setStatusFilter}
+        />
         {!isExpenseView && typeFilter !== "expense" && (
           <>
             <SearchableDropdown value={companyFilter} onChange={(v) => { setCompanyFilter(v); setProjectFilter("all"); }} options={companyOptions} placeholder="companies" label="All companies" />

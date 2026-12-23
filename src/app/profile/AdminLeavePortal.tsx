@@ -246,7 +246,7 @@ export default function AdminLeavePortal({ canDelete = true }: { canDelete?: boo
       </div>
 
       {viewingLeave && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4 backdrop-blur-sm" onClick={() => setViewingLeave(null)}>
+        <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-slate-950/40 p-4 backdrop-blur-sm" onClick={() => setViewingLeave(null)}>
           <div
             role="dialog"
             aria-modal="true"
@@ -330,7 +330,7 @@ export default function AdminLeavePortal({ canDelete = true }: { canDelete?: boo
       )}
 
       {rejectingLeave && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4 backdrop-blur-sm">
+        <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-slate-950/40 p-4 backdrop-blur-sm">
           <div role="dialog" aria-modal="true" aria-labelledby="deny-leave-title" className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
             <h3 id="deny-leave-title" className="text-base font-semibold text-slate-900">Deny leave request</h3>
             <p className="mt-1 text-sm text-slate-500">
@@ -364,7 +364,7 @@ export default function AdminLeavePortal({ canDelete = true }: { canDelete?: boo
       )}
 
       {deletingLeave && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4 backdrop-blur-sm">
+        <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-slate-950/40 p-4 backdrop-blur-sm">
           <div role="dialog" aria-modal="true" aria-labelledby="delete-leave-title" className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
             <h3 id="delete-leave-title" className="text-base font-semibold text-slate-900">Delete leave request?</h3>
             <p className="mt-2 text-sm text-slate-600">

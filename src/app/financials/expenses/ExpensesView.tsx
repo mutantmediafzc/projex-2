@@ -307,6 +307,24 @@ export default function ExpensesView() {
   const [editing, setEditing] = useState<Expense | "new" | null>(null);
   const [copying, setCopying] = useState<Expense | null>(null);
   const [deciding, setDeciding] = useState<{ expense: Expense; status: ExpenseStatus } | null>(null);
+  const [deleting, setDeleting] = useState<Expense | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  async function deleteExpense() {
+    if (!deleting) return;
+    setDeleteBusy(true);
+    setDeleteError(null);
+    try {
+      await api(`/api/expenses/${deleting.id}`, { method: "DELETE" });
+      setExpenses((current) => current.filter((expense) => expense.id !== deleting.id));
+      setDeleting(null);
+    } catch (deleteFailure) {
+      setDeleteError(deleteFailure instanceof Error ? deleteFailure.message : "Couldn't delete the expense.");
+    } finally {
+      setDeleteBusy(false);
+    }
+  }
 
   const load = useCallback(async (manage: boolean) => {
     try {
@@ -542,12 +560,36 @@ export default function ExpensesView() {
                         <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" /><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" /></svg>
                       </button>
                     )}
+                    {isSuperAdmin && (
+                      <button type="button" onClick={() => { setDeleteError(null); setDeleting(expense); }} title="Delete" aria-label={`Delete ${expense.title}`} className="flex h-8 w-8 items-center justify-center rounded-full border border-rose-200 bg-white text-rose-600 hover:bg-rose-50">
+                        <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14" /></svg>
+                      </button>
+                    )}
                   </div>
                 </div>
               ))}
             </div>
           )}
         </>
+      )}
+
+      {deleting && (
+        <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4">
+          <button type="button" aria-label="Close" className="absolute inset-0 bg-black/40" onClick={() => !deleteBusy && setDeleting(null)} />
+          <div role="alertdialog" aria-modal="true" className="relative z-10 w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+            <h3 className="text-xl font-semibold text-slate-900">Delete this expense?</h3>
+            <p className="mt-2 text-sm text-slate-600">
+              {deleting.title}, {money(Number(deleting.total) || 0)}. This removes it from Expenses and the Revenue Tracker, with its receipt. It can&apos;t be undone.
+            </p>
+            {deleteError && <p role="alert" className="mt-2 text-sm text-rose-600">{deleteError}</p>}
+            <div className="mt-5 flex justify-end gap-2">
+              <button type="button" disabled={deleteBusy} onClick={() => setDeleting(null)} className="h-10 rounded-full px-4 text-sm font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>
+              <button type="button" disabled={deleteBusy} onClick={() => void deleteExpense()} className="h-10 rounded-full bg-rose-600 px-5 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-50">
+                {deleteBusy ? "Deleting..." : "Delete"}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {editing && (

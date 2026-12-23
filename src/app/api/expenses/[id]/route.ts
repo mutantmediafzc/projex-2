@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { EXPENSE_SELECT, expenseCaller, notifyExpenseDecision } from "@/lib/expensesServer";
+import { callerWithRole } from "@/lib/userRoleAccess";
+
+const RECEIPT_BUCKET = "expense-receipts";
 import { isExpenseStatus, readExpenseBody } from "../shared";
 
 /**
@@ -38,4 +41,18 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
     await notifyExpenseDecision(data, caller, typeof body.decisionNote === "string" ? body.decisionNote.trim().slice(0, 500) : null);
   }
   return NextResponse.json({ expense: data });
+}
+
+/** DELETE: Super Admins only. Removes the expense and its receipt file. */
+export async function DELETE(request: NextRequest, context: { params: Promise<{ id: string }> }) {
+  const caller = await callerWithRole(request);
+  if (!caller) return NextResponse.json({ error: "Please sign in again." }, { status: 401 });
+  if (caller.role !== "super_admin") return NextResponse.json({ error: "Only Super Admins can delete expenses." }, { status: 403 });
+  const { id } = await context.params;
+  const { data: current } = await supabaseAdmin.from("financial_expenses").select("id, receipt_path").eq("id", id).maybeSingle();
+  if (!current) return NextResponse.json({ error: "Expense not found." }, { status: 404 });
+  const { error } = await supabaseAdmin.from("financial_expenses").delete().eq("id", id);
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (current.receipt_path) await supabaseAdmin.storage.from(RECEIPT_BUCKET).remove([current.receipt_path as string]);
+  return NextResponse.json({ deleted: true });
 }

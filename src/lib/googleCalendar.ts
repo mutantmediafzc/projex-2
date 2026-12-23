@@ -250,50 +250,72 @@ async function userIdsByEmail(emails: string[]) {
 
 // ── Pull: Google → Cream ─────────────────────────────────────────────────────
 
-async function applyEvent(connection: GoogleConnection, event: GoogleEvent) {
-  const creamId =
-    event.extendedProperties?.shared?.creamAppointmentId ?? event.extendedProperties?.private?.creamAppointmentId;
-  const startIso = toIso(event.start);
-  const endIso = toIso(event.end);
+/** Repeating events are expanded one row per occurrence; only keep the next year of them. */
+const SYNC_HORIZON_MS = 365 * 86400000;
+
+/** Applies one page of Google events with a handful of database calls instead of one per event. */
+async function applyEvents(connection: GoogleConnection, events: GoogleEvent[]) {
   const now = new Date().toISOString();
+  const horizon = Date.now() + SYNC_HORIZON_MS;
+  const ownEmail = connection.google_email.toLowerCase();
+  const creamUpdates: Array<{ id: string; update: Record<string, unknown> }> = [];
+  const cancelledIds: string[] = [];
+  const fresh: GoogleEvent[] = [];
 
-  if (creamId) {
-    // Created in Cream: bring Google-side edits (time, place, cancellation) back.
-    const update: Record<string, unknown> = { google_synced_at: now };
-    if (event.status === "cancelled") {
-      update.status = "cancelled";
+  for (const event of events) {
+    const creamId =
+      event.extendedProperties?.shared?.creamAppointmentId ?? event.extendedProperties?.private?.creamAppointmentId;
+    if (creamId) {
+      // Created in Cream: bring Google-side edits (time, place, cancellation) back.
+      const update: Record<string, unknown> = { google_synced_at: now };
+      if (event.status === "cancelled") {
+        update.status = "cancelled";
+      } else {
+        const startIso = toIso(event.start);
+        const endIso = toIso(event.end);
+        if (startIso) update.start_time = startIso;
+        if (endIso) update.end_time = endIso;
+        update.location = event.location ?? null;
+        update.google_meet_link = meetLinkOf(event);
+      }
+      creamUpdates.push({ id: creamId, update });
+    } else if (event.status === "cancelled") {
+      cancelledIds.push(event.id);
     } else {
-      if (startIso) update.start_time = startIso;
-      if (endIso) update.end_time = endIso;
-      update.location = event.location ?? null;
-      update.google_meet_link = meetLinkOf(event);
+      const startIso = toIso(event.start);
+      if (startIso && new Date(startIso).getTime() <= horizon) fresh.push(event);
     }
-    // Only the organiser's copy may change the meeting; a guest removing it
-    // from their own calendar must not cancel it for everyone.
-    await supabaseAdmin.from("appointments").update(update).eq("id", creamId).eq("calendar_owner_id", connection.user_id);
-    return;
   }
 
-  if (event.status === "cancelled") {
-    await supabaseAdmin
-      .from("appointments")
-      .update({ status: "cancelled", google_synced_at: now })
-      .eq("calendar_owner_id", connection.user_id)
-      .eq("google_event_id", event.id);
-    return;
+  // Only the organiser's copy may change the meeting; a guest removing it
+  // from their own calendar must not cancel it for everyone.
+  await Promise.all(
+    creamUpdates.map(({ id, update }) =>
+      supabaseAdmin.from("appointments").update(update).eq("id", id).eq("calendar_owner_id", connection.user_id),
+    ),
+  );
+
+  if (cancelledIds.length) {
+    for (let i = 0; i < cancelledIds.length; i += 200) {
+      await supabaseAdmin
+        .from("appointments")
+        .update({ status: "cancelled", google_synced_at: now })
+        .eq("calendar_owner_id", connection.user_id)
+        .in("google_event_id", cancelledIds.slice(i, i + 200));
+    }
   }
 
-  if (!startIso) return;
+  if (fresh.length === 0) return;
+  const allEmails = fresh.flatMap((event) =>
+    (event.attendees ?? []).map((attendee) => attendee.email?.toLowerCase()).filter((email): email is string => Boolean(email)),
+  );
+  const staffByEmail = await userIdsByEmail(allEmails);
 
-  const attendeeEmails = (event.attendees ?? [])
-    .map((attendee) => attendee.email?.toLowerCase())
-    .filter((email): email is string => Boolean(email) && email !== connection.google_email.toLowerCase());
-  const staffByEmail = await userIdsByEmail(attendeeEmails);
-  const attendeeIds = attendeeEmails.map((email) => staffByEmail.get(email)).filter((id): id is string => Boolean(id));
-  const guestEmails = attendeeEmails.filter((email) => !staffByEmail.has(email));
-
-  await supabaseAdmin.from("appointments").upsert(
-    {
+  const rows = fresh.map((event) => {
+    const attendeeEmails = (event.attendees ?? [])
+      .map((attendee) => attendee.email?.toLowerCase())
+      .filter((email): email is string => Boolean(email) && email !== ownEmail);
+    return {
       calendar_owner_id: connection.user_id,
       google_event_id: event.id,
       google_calendar_id: connection.calendar_id,
@@ -303,16 +325,19 @@ async function applyEvent(connection: GoogleConnection, event: GoogleEvent) {
       notes: event.description ?? null,
       location: event.location ?? null,
       google_meet_link: meetLinkOf(event),
-      start_time: startIso,
-      end_time: endIso,
-      attendee_ids: attendeeIds,
-      guest_emails: guestEmails,
+      start_time: toIso(event.start),
+      end_time: toIso(event.end),
+      attendee_ids: attendeeEmails.map((email) => staffByEmail.get(email)).filter((id): id is string => Boolean(id)),
+      guest_emails: attendeeEmails.filter((email) => !staffByEmail.has(email)),
       patient_id: null,
       contact_id: null,
       google_synced_at: now,
-    },
-    { onConflict: "calendar_owner_id,google_event_id" },
-  );
+    };
+  });
+  const { error } = await supabaseAdmin
+    .from("appointments")
+    .upsert(rows, { onConflict: "calendar_owner_id,google_event_id" });
+  if (error) throw new GoogleCalendarError(error.message);
 }
 
 /** Pulls new and changed events for one connected user (incremental after the first run). */
@@ -344,10 +369,9 @@ export async function syncConnection(connection: GoogleConnection) {
         continue;
       }
 
-      for (const event of data?.items ?? []) {
-        await applyEvent(connection, event);
-        processed += 1;
-      }
+      const items = data?.items ?? [];
+      await applyEvents(connection, items);
+      processed += items.length;
       pageToken = data?.nextPageToken;
       nextSyncToken = data?.nextSyncToken ?? nextSyncToken;
     } while (pageToken);

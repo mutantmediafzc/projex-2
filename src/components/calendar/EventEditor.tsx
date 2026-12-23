@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { supabaseClient } from "@/lib/supabaseClient";
-import { pushToGoogleCalendar } from "@/components/GoogleCalendarConnect";
+import { authHeaders, pushToGoogleCalendar } from "@/components/GoogleCalendarConnect";
 import {
   CALENDAR_EVENT_COLUMNS,
   REPLY_LABEL,
@@ -30,6 +31,8 @@ type Props = {
   staff: StaffMember[];
   currentUserId: string | null;
   googleConnected: boolean;
+  /** Profile pictures by user id. */
+  avatars: Record<string, string | null>;
   onClose: () => void;
   onSaved: (message: string | null) => void;
 };
@@ -48,7 +51,19 @@ function nextHalfHour() {
 }
 
 /** Create or edit a meeting, like Google Calendar's event editor. */
-export default function EventEditor({ event, initialDate, initialTime, staff, currentUserId, googleConnected, onClose, onSaved }: Props) {
+type PlaceOption = { id: string; name: string; detail: string; label: string };
+
+function GuestAvatar({ name, email, url }: { name: string | null; email: string; url: string | null | undefined }) {
+  const letters = (name || email).split(/[\s@._-]+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("") || "?";
+  return (
+    <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand-olive-tint text-xs font-semibold text-brand-olive">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {url ? <img src={url} alt="" className="h-full w-full object-cover" /> : letters}
+    </span>
+  );
+}
+
+export default function EventEditor({ event, initialDate, initialTime, staff, currentUserId, googleConnected, avatars, onClose, onSaved }: Props) {
   const start = event ? new Date(event.start_time) : null;
   const end = event?.end_time ? new Date(event.end_time) : null;
   const ownerEmail = staff.find((member) => member.id === (event?.calendar_owner_id ?? currentUserId))?.email ?? null;
@@ -61,6 +76,33 @@ export default function EventEditor({ event, initialDate, initialTime, staff, cu
   const [location, setLocation] = useState(event?.location ?? "");
   const [description, setDescription] = useState(plainDescription(event?.notes));
   const [addMeet, setAddMeet] = useState(!event);
+  const [removeMeet, setRemoveMeet] = useState(false);
+  const meetLink = removeMeet ? null : event?.google_meet_link ?? null;
+  const [places, setPlaces] = useState<PlaceOption[]>([]);
+  const [placesOpen, setPlacesOpen] = useState(false);
+  const placeTimer = useRef<number | null>(null);
+
+  // Google Maps place suggestions while typing a location.
+  useEffect(() => {
+    if (placeTimer.current) window.clearTimeout(placeTimer.current);
+    const query = location.trim();
+    if (!placesOpen || query.length < 2 || /^https?:\/\//.test(query)) {
+      placeTimer.current = null;
+      return;
+    }
+    placeTimer.current = window.setTimeout(async () => {
+      try {
+        const response = await fetch(`/api/places?q=${encodeURIComponent(query)}`, { headers: await authHeaders() });
+        const data = (await response.json()) as { places?: PlaceOption[] };
+        setPlaces(data.places ?? []);
+      } catch {
+        setPlaces([]);
+      }
+    }, 250);
+    return () => {
+      if (placeTimer.current) window.clearTimeout(placeTimer.current);
+    };
+  }, [location, placesOpen]);
   const [guests, setGuests] = useState<GuestRow[]>(() =>
     event ? guestRows(event, staff, event.google_organizer_email ?? ownerEmail).filter((guest) => guest.email.toLowerCase() !== myEmail) : [],
   );
@@ -132,6 +174,7 @@ export default function EventEditor({ event, initialDate, initialTime, staff, cu
       end_time: endIso,
       attendee_ids: attendeeIds,
       guest_emails: guestEmails,
+      ...(removeMeet ? { google_meet_link: null } : {}),
     };
 
     const result = event
@@ -152,7 +195,7 @@ export default function EventEditor({ event, initialDate, initialTime, staff, cu
     let message: string | null = null;
     if (googleConnected) {
       const wantsMeet = addMeet && !saved.google_meet_link;
-      const pushed = await pushToGoogleCalendar(saved.id, wantsMeet, sendEmails);
+      const pushed = await pushToGoogleCalendar(saved.id, wantsMeet, sendEmails, removeMeet);
       if (pushed.pushed) {
         message = event
           ? sendEmails && guests.length
@@ -171,7 +214,7 @@ export default function EventEditor({ event, initialDate, initialTime, staff, cu
     onSaved(message);
   }
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-[99999] flex items-center justify-center px-4 py-6">
       <button type="button" aria-label="Close" className="absolute inset-0 bg-black/30" onClick={() => !saving && onClose()} />
       <form onSubmit={startSave} className="relative z-10 flex max-h-[calc(100vh-3rem)] w-full max-w-xl flex-col rounded-2xl bg-white shadow-xl">
@@ -226,19 +269,30 @@ export default function EventEditor({ event, initialDate, initialTime, staff, cu
 
           <div>
             <span className={LABEL}>Google Meet</span>
-            {event?.google_meet_link ? (
+            {meetLink ? (
               <div className="flex flex-wrap items-center gap-3">
-                <a href={event.google_meet_link} target="_blank" rel="noreferrer" className="inline-flex items-center rounded-full bg-brand-brown px-4 py-2 text-sm font-semibold text-white hover:opacity-90">
+                <a href={meetLink} target="_blank" rel="noreferrer" className="inline-flex items-center rounded-full bg-brand-brown px-4 py-2 text-sm font-semibold text-white hover:opacity-90">
                   Join with Google Meet
                 </a>
-                <span className="truncate text-xs text-slate-500">{event.google_meet_link.replace(/^https?:\/\//, "")}</span>
+                <span className="min-w-0 flex-1 truncate text-xs text-slate-500">{meetLink.replace(/^https?:\/\//, "")}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRemoveMeet(true);
+                    setAddMeet(false);
+                  }}
+                  className="rounded-full border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  Remove Meet
+                </button>
               </div>
             ) : (
               <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-800 hover:bg-slate-50">
                 <input type="checkbox" checked={addMeet} onChange={(changeEvent) => setAddMeet(changeEvent.target.checked)} className="h-4 w-4 accent-[var(--brand-olive)]" />
-                Add Google Meet video conferencing
+                {removeMeet ? "Add a new Google Meet link" : "Add Google Meet video conferencing"}
               </label>
             )}
+            {removeMeet && !addMeet && <p className="mt-1.5 text-xs text-slate-500">The Meet link will be removed when you save.</p>}
           </div>
 
           <div>
@@ -272,7 +326,10 @@ export default function EventEditor({ event, initialDate, initialTime, staff, cu
                       }}
                       className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-slate-50"
                     >
-                      <span className="font-medium text-slate-900">{member.name}</span>
+                      <span className="flex items-center gap-2 font-medium text-slate-900">
+                        <GuestAvatar name={member.name} email={member.email ?? ""} url={avatars[member.id]} />
+                        {member.name}
+                      </span>
                       <span className="truncate text-xs text-slate-500">{member.email}</span>
                     </button>
                   ))}
@@ -283,7 +340,8 @@ export default function EventEditor({ event, initialDate, initialTime, staff, cu
               <ul className="mt-2 divide-y divide-slate-100 rounded-lg border border-slate-200">
                 {guests.map((guest) => (
                   <li key={guest.email} className="flex items-center justify-between gap-3 px-3 py-2">
-                    <span className="min-w-0">
+                    <GuestAvatar name={guest.name} email={guest.email} url={guest.staffId ? avatars[guest.staffId] : null} />
+                    <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm text-slate-900">{guest.name || guest.email}</span>
                       <span className="block truncate text-xs text-slate-500">
                         {[guest.name ? guest.email : null, guest.organizer ? "Organiser" : null, guest.response ? REPLY_LABEL[guest.response] : null].filter(Boolean).join(" · ")}
@@ -307,7 +365,44 @@ export default function EventEditor({ event, initialDate, initialTime, staff, cu
 
           <div>
             <label className={LABEL} htmlFor="event-location">Location</label>
-            <input id="event-location" value={location} onChange={(changeEvent) => setLocation(changeEvent.target.value)} placeholder="Add location" className={FIELD} />
+            <div className="relative">
+              <input
+                id="event-location"
+                value={location}
+                onChange={(changeEvent) => {
+                  setLocation(changeEvent.target.value);
+                  setPlacesOpen(true);
+                }}
+                onFocus={() => setPlacesOpen(true)}
+                onBlur={() => window.setTimeout(() => setPlacesOpen(false), 150)}
+                placeholder="Search Google Maps or type a place"
+                autoComplete="off"
+                className={FIELD}
+              />
+              {placesOpen && places.length > 0 && location.trim().length >= 2 && (
+                <div className="absolute left-0 right-0 top-12 z-20 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg">
+                  {places.map((place) => (
+                    <button
+                      key={place.id}
+                      type="button"
+                      onMouseDown={(mouseEvent) => {
+                        mouseEvent.preventDefault();
+                        setLocation(place.label);
+                        setPlaces([]);
+                        setPlacesOpen(false);
+                      }}
+                      className="flex w-full items-start gap-2 px-3 py-2 text-left hover:bg-slate-50"
+                    >
+                      <svg className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.5" /></svg>
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-medium text-slate-900">{place.name}</span>
+                        {place.detail && <span className="block truncate text-xs text-slate-500">{place.detail}</span>}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
 
           <div>
@@ -358,6 +453,7 @@ export default function EventEditor({ event, initialDate, initialTime, staff, cu
           </div>
         )}
       </form>
-    </div>
+    </div>,
+    document.body,
   );
 }

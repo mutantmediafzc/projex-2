@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   REPLY_LABEL,
   eventTitle,
@@ -20,6 +21,8 @@ type Props = {
   /** The signed-in person's emails (Cream login and connected Google account). */
   myEmails: string[];
   colour: string;
+  /** Profile pictures by user id. */
+  avatars: Record<string, string | null>;
   onClose: () => void;
   onEdit: () => void;
   onDelete: () => void;
@@ -58,7 +61,7 @@ function ReplyBadge({ reply }: { reply: EventGuestReply | null }) {
 }
 
 /** Google-Calendar-style card for one meeting, opened by clicking it on the calendar. */
-export default function EventPopover({ event, anchor, staff, currentUserId, myEmails, colour, onClose, onEdit, onDelete, onReply }: Props) {
+export default function EventPopover({ event, anchor, staff, currentUserId, myEmails, colour, avatars, onClose, onEdit, onDelete, onReply }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState<{ top: number; left: number }>({ top: anchor.top, left: anchor.right + 8 });
   const [copied, setCopied] = useState<string | null>(null);
@@ -101,6 +104,8 @@ export default function EventPopover({ event, anchor, staff, currentUserId, myEm
   const organiserEmail = event.google_organizer_email ?? guests.find((guest) => guest.organizer)?.email ?? null;
   const iOrganise = !organiserEmail || mine.has(organiserEmail.toLowerCase());
   const canEdit = isOwnCalendar && iOrganise;
+  // Like Google: guests can remove a meeting from their own calendar too.
+  const canDelete = isOwnCalendar;
   const myGuestRow = guests.find((guest) => mine.has(guest.email.toLowerCase()));
   const canReply = isOwnCalendar && Boolean(event.google_event_id) && !iOrganise && Boolean(myGuestRow);
   const counts = guests.reduce(
@@ -135,7 +140,7 @@ export default function EventPopover({ event, anchor, staff, currentUserId, myEm
     setReplying(null);
   }
 
-  return (
+  return createPortal(
     <div
       ref={ref}
       role="dialog"
@@ -149,8 +154,8 @@ export default function EventPopover({ event, anchor, staff, currentUserId, myEm
             <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></svg>
           </IconButton>
         )}
-        {canEdit && (
-          <IconButton label="Delete event" onClick={onDelete}>
+        {canDelete && (
+          <IconButton label={iOrganise ? "Delete event" : "Remove from my calendar"} onClick={onDelete}>
             <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14" /></svg>
           </IconButton>
         )}
@@ -254,7 +259,12 @@ export default function EventPopover({ event, anchor, staff, currentUserId, myEm
                 {shownGuests.map((guest) => (
                   <li key={guest.email} className="flex items-center gap-3">
                     <span className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-olive-tint text-xs font-semibold text-brand-olive">
-                      {initials(guest.name, guest.email)}
+                      {guest.staffId && avatars[guest.staffId] ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={avatars[guest.staffId] as string} alt="" className="h-full w-full rounded-full object-cover" />
+                      ) : (
+                        initials(guest.name, guest.email)
+                      )}
                       <ReplyBadge reply={guest.response} />
                     </span>
                     <span className="min-w-0">
@@ -313,6 +323,7 @@ export default function EventPopover({ event, anchor, staff, currentUserId, myEm
           })}
         </div>
       )}
-    </div>
+    </div>,
+    document.body,
   );
 }

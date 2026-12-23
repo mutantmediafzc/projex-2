@@ -472,7 +472,7 @@ export type PushResult =
 export async function pushAppointment(
   appointmentId: string,
   organiserId: string,
-  options: { createMeet: boolean; sendUpdates?: boolean },
+  options: { createMeet: boolean; sendUpdates?: boolean; removeMeet?: boolean },
 ): Promise<PushResult> {
   const sendUpdates = options.sendUpdates === false ? "none" : "all";
   const { data } = await supabaseAdmin.from("appointments").select(APPOINTMENT_COLUMNS).eq("id", appointmentId).maybeSingle();
@@ -521,6 +521,10 @@ export async function pushAppointment(
     }),
     extendedProperties: { shared: { creamAppointmentId: appointment.id } },
   };
+  if (options.removeMeet && !options.createMeet) {
+    // Take the Google Meet off the meeting.
+    body.conferenceData = null;
+  }
   if (options.createMeet && !appointment.google_meet_link) {
     body.conferenceData = {
       createRequest: { requestId: `cream-${appointment.id}-${Date.now()}`, conferenceSolutionKey: { type: "hangoutsMeet" } },
@@ -543,7 +547,7 @@ export async function pushAppointment(
 
   const event = result.data;
   if (!event?.id) throw new GoogleCalendarError("Google did not return the event.");
-  const meetLink = meetLinkOf(event) ?? appointment.google_meet_link;
+  const meetLink = meetLinkOf(event) ?? (options.removeMeet ? null : appointment.google_meet_link);
 
   await supabaseAdmin
     .from("appointments")

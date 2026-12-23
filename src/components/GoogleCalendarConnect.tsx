@@ -18,7 +18,7 @@ const RESULT_MESSAGES: Record<string, string> = {
   failed: "Could not connect Google Calendar. Try again.",
 };
 
-async function authHeaders(): Promise<Record<string, string>> {
+export async function authHeaders(): Promise<Record<string, string>> {
   const { data } = await supabaseClient.auth.getSession();
   const token = data.session?.access_token;
   return token ? { Authorization: `Bearer ${token}` } : {};
@@ -37,12 +37,13 @@ export async function googleCalendarRequest<T>(path: string, body?: unknown): Pr
 }
 
 /** Sends a Cream meeting to Google. Never throws: the meeting is already saved in Cream. */
-export async function pushToGoogleCalendar(appointmentId: string, createMeet: boolean, sendUpdates = true) {
+export async function pushToGoogleCalendar(appointmentId: string, createMeet: boolean, sendUpdates = true, removeMeet = false) {
   try {
     return await googleCalendarRequest<{ pushed: boolean; meetLink?: string | null; reason?: string }>("push", {
       appointmentId,
       createMeet,
       sendUpdates,
+      removeMeet,
     });
   } catch (error) {
     return { pushed: false, reason: error instanceof Error ? error.message : "failed" };

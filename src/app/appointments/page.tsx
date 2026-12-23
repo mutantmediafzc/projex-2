@@ -6,7 +6,9 @@ import { supabaseClient } from "@/lib/supabaseClient";
 import GoogleCalendarConnect, { googleCalendarRequest, pushToGoogleCalendar } from "@/components/GoogleCalendarConnect";
 import EventPopover from "@/components/calendar/EventPopover";
 import EventEditor from "@/components/calendar/EventEditor";
-import { localYmd, type CalendarEvent, type EventGuestReply, type GoogleGuest, type StaffMember } from "@/lib/calendarEvent";
+import { useUserAvatars } from "@/components/UserAvatar";
+import { createPortal } from "react-dom";
+import { eventTitle, localYmd, type CalendarEvent, type EventGuestReply, type GoogleGuest, type StaffMember } from "@/lib/calendarEvent";
 
 type AppointmentStatus =
   | "scheduled"
@@ -18,18 +20,6 @@ type AppointmentStatus =
 
 
 
-function getAppointmentStatusColorClasses(status: AppointmentStatus): string {
-  switch (status) {
-    case "confirmed":
-      return "border border-emerald-400";
-    case "cancelled":
-      return "border border-rose-400";
-    case "completed":
-      return "border border-slate-300 opacity-70";
-    default:
-      return "border border-sky-100";
-  }
-}
 
 type AppointmentPatient = {
   id: string;
@@ -70,6 +60,9 @@ type CalendarAppointment = {
 };
 
 type CalendarView = "month" | "day" | "range";
+
+/** Meetings shown in a month day before "+N more". */
+const MONTH_CELL_LIMIT = 3;
 
 const DAY_VIEW_START_MINUTES = 8 * 60;
 const DAY_VIEW_END_MINUTES = 17 * 60;
@@ -172,32 +165,6 @@ function formatTimeRangeLabel(start: Date, end: Date | null): string {
   return `${startLabel} - ${endLabel}`;
 }
 
-function getServiceAndStatusFromReason(reason: string | null): {
-  serviceLabel: string;
-  statusLabel: string | null;
-} {
-  let serviceLabel = "Appointment";
-  let statusLabel: string | null = null;
-
-  if (!reason) {
-    return { serviceLabel, statusLabel };
-  }
-
-  const firstBracketIndex = reason.indexOf("[");
-  const servicePart =
-    firstBracketIndex === -1 ? reason : reason.slice(0, firstBracketIndex);
-  if (servicePart.trim()) {
-    serviceLabel = servicePart.trim();
-  }
-
-  const statusMatch = reason.match(/\[Status:\s*(.+?)\s*]/);
-  if (statusMatch) {
-    const rawStatus = statusMatch[1].trim();
-    if (rawStatus) statusLabel = rawStatus;
-  }
-
-  return { serviceLabel, statusLabel };
-}
 
 function getDoctorNameFromReason(reason: string | null): string | null {
   if (!reason) return null;
@@ -233,6 +200,8 @@ export default function CalendarPage() {
   const [editor, setEditor] = useState<{ event: CalendarAppointment | null; date?: string; time?: string } | null>(null);
   const [deleting, setDeleting] = useState<CalendarAppointment | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
+  const [expandedDays, setExpandedDays] = useState<string[]>([]);
+  const avatars = useUserAvatars();
   const [myEmail, setMyEmail] = useState<string | null>(null);
   const [googleEmail, setGoogleEmail] = useState<string | null>(null);
   const [googleNotice, setGoogleNotice] = useState<string | null>(null);
@@ -640,7 +609,11 @@ export default function CalendarPage() {
     () => providers.map((provider) => ({ id: provider.id, name: provider.name ?? provider.email ?? "Unknown", email: provider.email })),
     [providers],
   );
-  const deletingHasGuests = Boolean(
+  const myEmails = [myEmail, googleEmail].filter((email): email is string => Boolean(email)).map((email) => email.toLowerCase());
+  const deletingIsGuest = Boolean(
+    deleting?.google_organizer_email && !myEmails.includes(deleting.google_organizer_email.toLowerCase()),
+  );
+  const deletingHasGuests = !deletingIsGuest && Boolean(
     deleting && googleConnected && deleting.google_event_id &&
       ((deleting.attendee_ids?.length ?? 0) > 0 || (deleting.guest_emails?.length ?? 0) > 0 || (deleting.google_attendees?.length ?? 0) > 1),
   );
@@ -654,7 +627,7 @@ export default function CalendarPage() {
     } else {
       if (googleConnected && deleting.google_event_id) await pushToGoogleCalendar(deleting.id, false, sendEmails);
       setAppointments((current) => current.filter((row) => row.id !== deleting.id));
-      setGoogleNotice(sendEmails && deletingHasGuests ? "Meeting deleted. Guests were told." : "Meeting deleted.");
+      setGoogleNotice(deletingIsGuest ? "Removed from your calendar." : sendEmails && deletingHasGuests ? "Meeting deleted. Guests were told." : "Meeting deleted.");
     }
     setDeleteBusy(false);
     setDeleting(null);
@@ -681,23 +654,23 @@ export default function CalendarPage() {
   return (
     <div className="flex h-[calc(100vh-96px)] gap-4 px-0 pb-4 pt-2 sm:px-1 lg:px-2">
       {/* Left sidebar similar to Google Calendar */}
-      <aside className="hidden w-64 flex-shrink-0 flex-col rounded-3xl border border-slate-200/80 bg-white/95 p-3 text-xs text-slate-700 shadow-[0_18px_40px_rgba(15,23,42,0.10)] md:flex">
+      <aside className="hidden w-64 flex-shrink-0 flex-col overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-700 md:flex">
         <div className="mb-3">
           <button
             type="button"
             onClick={() => setEditor({ event: null, date: formatYmd(selectedDate ?? new Date()) })}
-            className="inline-flex w-full items-center justify-center rounded-full bg-sky-600 px-3 py-1.5 text-[11px] font-semibold text-white shadow-sm hover:bg-sky-700 btn-primary"
+            className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-full bg-brand-brown px-4 text-sm font-semibold text-white hover:opacity-90"
           >
             Create
           </button>
         </div>
         {/* Mini month */}
-        <div className="mb-4 rounded-2xl border border-slate-200/80 bg-slate-50/80 p-2">
-          <div className="mb-2 flex items-center justify-between text-[11px] font-medium text-slate-700">
+        <div className="mb-5 mt-4">
+          <div className="mb-2 flex items-center justify-between text-sm font-semibold text-slate-900">
             <button
               type="button"
               onClick={goPrevMonth}
-              className="inline-flex h-6 w-6 items-center justify-center rounded-full hover:bg-slate-100"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full text-slate-600 hover:bg-slate-100"
               aria-label="Previous month"
             >
               <svg
@@ -716,7 +689,7 @@ export default function CalendarPage() {
             <button
               type="button"
               onClick={goNextMonth}
-              className="inline-flex h-6 w-6 items-center justify-center rounded-full hover:bg-slate-100"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full text-slate-600 hover:bg-slate-100"
               aria-label="Next month"
             >
               <svg
@@ -732,14 +705,14 @@ export default function CalendarPage() {
               </svg>
             </button>
           </div>
-          <div className="grid grid-cols-7 text-[9px] font-medium uppercase tracking-wide text-slate-500">
+          <div className="grid grid-cols-7 text-[11px] font-semibold uppercase text-slate-500">
             {["S", "M", "T", "W", "T", "F", "S"].map((label, index) => (
               <div key={`${label}-${index}`} className="px-1 py-0.5 text-center">
                 {label}
               </div>
             ))}
           </div>
-          <div className="grid grid-cols-7 text-[10px]">
+          <div className="grid grid-cols-7 text-xs">
             {gridDates.map((date) => {
               const ymd = formatYmd(date);
               const isToday = ymd === todayYmd;
@@ -768,13 +741,13 @@ export default function CalendarPage() {
                       new Date(date.getFullYear(), date.getMonth(), 1),
                     )
                   }
-                  className={`flex h-7 w-7 items-center justify-center rounded-full text-[10px] ${
+                  className={`mx-auto flex h-7 w-7 items-center justify-center rounded-full text-xs ${
                     isCurrentMonth ? "text-slate-700" : "text-slate-400"
                   } ${
                     isToday
-                      ? "bg-sky-600 text-white shadow-sm"
+                      ? "bg-brand-olive font-semibold text-white"
                       : inRange
-                        ? "bg-sky-100 text-sky-800"
+                        ? "bg-brand-olive-tint text-brand-brown"
                         : "hover:bg-slate-100"
                   }`}
                 >
@@ -787,7 +760,7 @@ export default function CalendarPage() {
 
         {/* Staff calendars */}
         <div className="space-y-2">
-          <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
             Staff Calendars
           </p>
           {doctorCalendars.length > 5 && (
@@ -796,7 +769,7 @@ export default function CalendarPage() {
               value={staffSearch}
               onChange={(e) => setStaffSearch(e.target.value)}
               placeholder="Search staff..."
-              className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[11px] text-black placeholder:text-slate-400 focus:border-sky-400 focus:outline-none"
+              className="h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none"
             />
           )}
           <div className="max-h-64 overflow-y-auto space-y-1">
@@ -812,17 +785,17 @@ export default function CalendarPage() {
                 .map((calendar) => (
                 <label
                   key={calendar.id}
-                  className="flex cursor-pointer items-center gap-2 text-[11px] text-slate-700"
+                  className="flex cursor-pointer items-center gap-2 rounded-lg px-1 py-1 text-sm text-slate-700 hover:bg-slate-50"
                 >
                   <input
                     type="checkbox"
                     checked={calendar.selected}
                     onChange={() => handleToggleCalendarSelected(calendar.id)}
-                    className="h-3.5 w-3.5 rounded border-slate-300 text-sky-600 focus:ring-sky-500"
+                    className="h-4 w-4 rounded border-slate-300 accent-[var(--brand-olive)]"
                   />
                   <span className="inline-flex items-center gap-1">
                     <span
-                      className={`h-2 w-2 rounded-sm ${calendar.color}`}
+                      className={`h-2.5 w-2.5 rounded-full ${calendar.color}`}
                     />
                     <span className="truncate">{calendar.name}</span>
                   </span>
@@ -833,12 +806,12 @@ export default function CalendarPage() {
         </div>
 
         {/* Booking pages / Other calendars placeholders */}
-        <div className="mt-4 space-y-2 text-[10px] text-slate-500">
-          <p className="font-semibold">Booking pages</p>
+        <div className="mt-4 space-y-1 text-sm text-slate-500">
+          <p className="font-semibold text-slate-700">Booking pages</p>
           <p className="text-slate-400">Coming soon</p>
         </div>
-        <div className="mt-4 space-y-2 text-[10px] text-slate-500">
-          <p className="font-semibold">Other calendars</p>
+        <div className="mt-4 space-y-1 text-sm text-slate-500">
+          <p className="font-semibold text-slate-700">Other calendars</p>
           <p className="text-slate-400">Coming soon</p>
         </div>
       </aside>
@@ -865,19 +838,19 @@ export default function CalendarPage() {
         {/* Calendar header controls */}
         <div className="flex items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-lg font-semibold text-slate-900">Google Calendar</h1>
+            <h1 className="text-2xl font-semibold text-slate-900">Google Calendar</h1>
             <button
               type="button"
               onClick={goToToday}
-              className="inline-flex items-center rounded-full border border-slate-200/80 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-sm hover:bg-slate-50"
+              className="inline-flex h-9 items-center rounded-full border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50"
             >
               Today
             </button>
-            <div className="inline-flex items-center rounded-full border border-slate-200/80 bg-white px-1 py-0.5 text-slate-600 shadow-sm">
+            <div className="inline-flex h-9 items-center rounded-full border border-slate-300 bg-white px-1 text-slate-600">
               <button
                 type="button"
                 onClick={goPrevMonth}
-                className="inline-flex h-7 w-7 items-center justify-center rounded-full hover:bg-slate-50"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-full hover:bg-slate-100"
                 aria-label="Previous month"
               >
                 <svg
@@ -895,7 +868,7 @@ export default function CalendarPage() {
               <button
                 type="button"
                 onClick={goNextMonth}
-                className="inline-flex h-7 w-7 items-center justify-center rounded-full hover:bg-slate-50"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-full hover:bg-slate-100"
                 aria-label="Next month"
               >
                 <svg
@@ -911,7 +884,7 @@ export default function CalendarPage() {
                 </svg>
               </button>
             </div>
-            <span className="text-sm font-medium text-slate-800">
+            <span className="text-lg font-semibold text-slate-900">
               {view === "month" && formatMonthYear(visibleMonth)}
               {view === "day" &&
                 selectedDate &&
@@ -945,7 +918,7 @@ export default function CalendarPage() {
               <button
                 type="button"
                 onClick={() => setViewMenuOpen((prev) => !prev)}
-                className="inline-flex items-center gap-1 rounded-full border border-slate-200/80 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-sm hover:bg-slate-50"
+                className="inline-flex h-9 items-center gap-1 rounded-full border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50"
               >
                 {view === "month"
                   ? "Month"
@@ -965,25 +938,25 @@ export default function CalendarPage() {
                 </svg>
               </button>
               {viewMenuOpen ? (
-                <div className="absolute right-0 z-20 mt-1 min-w-[120px] rounded-xl border border-slate-200 bg-white py-1 text-xs shadow-lg">
+                <div className="absolute right-0 z-20 mt-1 min-w-[140px] rounded-xl border border-slate-200 bg-white p-1 text-sm shadow-lg">
                   <button
                     type="button"
                     onClick={handleSelectDayView}
-                    className="block w-full px-3 py-1.5 text-left text-slate-700 hover:bg-slate-50"
+                    className="block w-full rounded-lg px-3 py-2 text-left text-slate-700 hover:bg-slate-50"
                   >
                     Day
                   </button>
                   <button
                     type="button"
                     onClick={handleSelectWeekView}
-                    className="block w-full px-3 py-1.5 text-left text-slate-700 hover:bg-slate-50"
+                    className="block w-full rounded-lg px-3 py-2 text-left text-slate-700 hover:bg-slate-50"
                   >
                     Week
                   </button>
                   <button
                     type="button"
                     onClick={handleSelectMonthView}
-                    className="block w-full px-3 py-1.5 text-left text-slate-700 hover:bg-slate-50"
+                    className="block w-full rounded-lg px-3 py-2 text-left text-slate-700 hover:bg-slate-50"
                   >
                     Month
                   </button>
@@ -992,98 +965,108 @@ export default function CalendarPage() {
             </div>
             <Link
               href="/appointments/cancelled"
-              className="inline-flex items-center rounded-full border border-rose-200/80 bg-white px-3 py-1.5 text-xs font-medium text-rose-600 shadow-sm hover:bg-rose-50"
+              className="inline-flex h-9 items-center rounded-full border border-rose-200 bg-white px-4 text-sm font-semibold text-rose-600 hover:bg-rose-50"
             >
               Cancelled
             </Link>
           </div>
         </div>
         {view === "month" ? (
-          <div className="flex-1 rounded-3xl border border-slate-200/80 bg-white/95 text-xs shadow-[0_18px_40px_rgba(15,23,42,0.10)]">
-            <div className="grid grid-cols-7 border-b border-slate-100 bg-slate-50/80 text-[11px] font-medium uppercase tracking-wide text-slate-500">
+          <div className="flex-1 overflow-hidden rounded-2xl border border-slate-200 bg-white">
+            <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
               {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((label) => (
-                <div key={label} className="px-3 py-2">
+                <div key={label} className="px-3 py-2.5">
                   {label}
                 </div>
               ))}
             </div>
-            <div className="grid flex-1 grid-cols-7 text-[11px]">
+            <div className="grid flex-1 grid-cols-7 text-sm">
               {gridDates.map((date) => {
                 const ymd = formatYmd(date);
                 const isToday = ymd === todayYmd;
                 const isCurrentMonth = date.getMonth() === visibleMonthIndex;
-
-                // Highlight if inside selected range
-                const inRange = activeRangeDates.some(
-                  (rangeDate) => formatYmd(rangeDate) === ymd,
-                );
+                const dayAppointments = appointmentsByDay[ymd] ?? [];
+                const expanded = expandedDays.includes(ymd);
+                const shown = expanded ? dayAppointments : dayAppointments.slice(0, MONTH_CELL_LIMIT);
+                const hidden = dayAppointments.length - shown.length;
 
                 return (
                   <div
                     key={ymd}
-                    onClick={() => handleMonthDayClick(date)}
-                    onMouseDown={() => handleMiniDayMouseDown(date)}
-                    onMouseEnter={() => handleMiniDayMouseEnter(date)}
-                    className={`flex min-h-[96px] flex-col border-b border-r border-slate-100 px-2 py-1 text-left last:border-r-0 ${
-                      isCurrentMonth ? "bg-white" : "bg-slate-50/80 text-slate-400"
-                    } ${inRange ? "bg-sky-50" : ""}`}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`New meeting on ${date.toLocaleDateString("en-GB", { day: "numeric", month: "long" })}`}
+                    // Clicking the empty part of a day starts a new meeting on that day, like Google.
+                    onClick={() => setEditor({ event: null, date: ymd })}
+                    onKeyDown={(keyEvent) => {
+                      if (keyEvent.key === "Enter") setEditor({ event: null, date: ymd });
+                    }}
+                    className={`group/day flex min-h-[120px] cursor-pointer flex-col border-b border-r border-slate-200 p-1.5 text-left transition-colors [&:nth-child(7n)]:border-r-0 ${
+                      isCurrentMonth ? "bg-white hover:bg-slate-50" : "bg-slate-50 text-slate-400 hover:bg-slate-100"
+                    }`}
                   >
-                    <div className="mb-1 flex items-center justify-between text-[11px]">
-                      <span
-                        className={`inline-flex h-5 w-5 items-center justify-center rounded-full ${
-                          isToday ? "bg-sky-600 text-white" : "text-slate-700"
+                    <div className="mb-1 flex items-center justify-between px-1">
+                      <button
+                        type="button"
+                        title="Open this day"
+                        onClick={(clickEvent) => {
+                          clickEvent.stopPropagation();
+                          handleMonthDayClick(date);
+                        }}
+                        className={`inline-flex h-7 min-w-7 items-center justify-center rounded-full px-1 text-sm font-medium ${
+                          isToday
+                            ? "bg-brand-olive text-white"
+                            : isCurrentMonth
+                              ? "text-slate-800 hover:bg-brand-olive-tint"
+                              : "text-slate-400 hover:bg-slate-200"
                         }`}
                       >
                         {date.getDate()}
+                      </button>
+                      <span className="text-lg leading-none text-slate-300 opacity-0 transition-opacity group-hover/day:opacity-100" aria-hidden>
+                        +
                       </span>
                     </div>
-                    <div className="space-y-0.5">
-                      {appointmentsByDay[ymd] &&
-                        appointmentsByDay[ymd].map((appt) => {
-                          const start = new Date(appt.start_time);
-                          const end = appt.end_time ? new Date(appt.end_time) : null;
-                          const timeLabel = formatTimeRangeLabel(start, end);
-                          const { serviceLabel } = getServiceAndStatusFromReason(
-                            appt.reason,
-                          );
-
-                          const patientName = `${appt.patient?.first_name ?? ""} ${
-                            appt.patient?.last_name ?? ""
-                          }`
-                            .trim()
-                            .replace(/\s+/g, " ");
-
-                          const doctorFromReason = getDoctorNameFromReason(appt.reason);
-                          const providerName = (appt.provider?.name ?? "").trim().toLowerCase();
-                          const doctorKey = (doctorFromReason ?? providerName).trim().toLowerCase();
-                          const doctorCalendar = doctorCalendars.find(
-                            (calendar) => calendar.name.trim().toLowerCase() === doctorKey,
-                          );
-                          const doctorColor = doctorCalendar?.color ?? "";
-
-                          return (
-                            <button
-                              key={appt.id}
-                              type="button"
-                              // A meeting opens its card; only the empty part of the day opens the day.
-                              onMouseDown={(event) => event.stopPropagation()}
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                setOpenEvent({ event: appt, anchor: event.currentTarget.getBoundingClientRect() });
-                              }}
-                              className={`w-full rounded-md px-1 py-0.5 text-[10px] text-left ${getAppointmentStatusColorClasses(
-                                appt.status,
-                              )} ${doctorColor}`}
-                            >
-                              <div className="truncate font-medium text-slate-800">
-                                {patientName || serviceLabel}
-                              </div>
-                              <div className="truncate text-[10px] text-slate-500">
-                                {timeLabel} {serviceLabel ? `• ${serviceLabel}` : ""}
-                              </div>
-                            </button>
-                          );
-                        })}
+                    <div className="space-y-1">
+                      {shown.map((appt) => {
+                        const start = new Date(appt.start_time);
+                        const end = appt.end_time ? new Date(appt.end_time) : null;
+                        const ownerCalendar = doctorCalendars.find((calendar) => calendar.providerId === appt.calendar_owner_id);
+                        return (
+                          <button
+                            key={appt.id}
+                            type="button"
+                            onMouseDown={(mouseEvent) => mouseEvent.stopPropagation()}
+                            onClick={(clickEvent) => {
+                              clickEvent.stopPropagation();
+                              setOpenEvent({ event: appt, anchor: clickEvent.currentTarget.getBoundingClientRect() });
+                            }}
+                            className={`flex w-full items-start gap-1.5 rounded-lg border px-2 py-1 text-left transition-colors ${
+                              openEvent?.event.id === appt.id
+                                ? "border-brand-olive bg-brand-olive-tint"
+                                : "border-slate-200 bg-white hover:border-brand-olive hover:bg-brand-olive-tint/60"
+                            }`}
+                          >
+                            <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${ownerCalendar?.color ?? "bg-brand-olive"}`} />
+                            <span className="min-w-0">
+                              <span className="block truncate text-xs font-semibold text-slate-900">{eventTitle(appt.reason)}</span>
+                              <span className="block truncate text-[11px] text-slate-500">{formatTimeRangeLabel(start, end)}</span>
+                            </span>
+                          </button>
+                        );
+                      })}
+                      {dayAppointments.length > MONTH_CELL_LIMIT && (
+                        <button
+                          type="button"
+                          onClick={(clickEvent) => {
+                            clickEvent.stopPropagation();
+                            setExpandedDays((current) => (current.includes(ymd) ? current.filter((day) => day !== ymd) : [...current, ymd]));
+                          }}
+                          className="w-full rounded-lg px-2 py-0.5 text-left text-xs font-semibold text-brand-olive hover:bg-brand-olive-tint"
+                        >
+                          {expanded ? "Show less" : `+${hidden} more`}
+                        </button>
+                      )}
                     </div>
                   </div>
                 );
@@ -1091,7 +1074,7 @@ export default function CalendarPage() {
             </div>
           </div>
         ) : (
-          <div className="flex-1 overflow-hidden rounded-3xl border border-slate-200/80 bg-white/95 text-xs shadow-[0_18px_40px_rgba(15,23,42,0.10)]">
+          <div className="flex-1 overflow-hidden rounded-2xl border border-slate-200 bg-white text-xs">
             <div className="flex h-full">
               {/* Time axis */}
               <div className="w-16 border-r border-slate-100 bg-slate-50/80">
@@ -1196,21 +1179,10 @@ export default function CalendarPage() {
                               (durationMinutes / DAY_VIEW_SLOT_MINUTES) *
                               DAY_VIEW_SLOT_HEIGHT;
 
-                            const { serviceLabel } = getServiceAndStatusFromReason(
-                              appt.reason,
-                            );
                             const timeLabel = formatTimeRangeLabel(
                               start,
                               end && !Number.isNaN(end.getTime()) ? end : null,
                             );
-
-                            const doctorFromReason = getDoctorNameFromReason(appt.reason);
-                            const providerName = (appt.provider?.name ?? "").trim().toLowerCase();
-                            const doctorKey = (doctorFromReason ?? providerName).trim().toLowerCase();
-                            const doctorCalendar = doctorCalendars.find(
-                              (calendar) => calendar.name.trim().toLowerCase() === doctorKey,
-                            );
-                            const doctorColor = doctorCalendar?.color ?? "";
 
                             const patientName = `${appt.patient?.first_name ?? ""} ${
                               appt.patient?.last_name ?? ""
@@ -1227,20 +1199,20 @@ export default function CalendarPage() {
                                   event.stopPropagation();
                                   setOpenEvent({ event: appt, anchor: event.currentTarget.getBoundingClientRect() });
                                 }}
-                                className={`absolute left-2 right-2 rounded-md px-2 py-1 text-[11px] text-left shadow-sm ${getAppointmentStatusColorClasses(
-                                  appt.status,
-                                )} ${doctorColor}`}
+                                className={`absolute left-2 right-2 overflow-hidden rounded-lg border px-2 py-1 text-left transition-colors ${
+                                  openEvent?.event.id === appt.id
+                                    ? "border-brand-olive bg-brand-olive-tint"
+                                    : "border-slate-200 bg-white hover:border-brand-olive hover:bg-brand-olive-tint/60"
+                                }`}
                                 style={{
                                   top,
                                   height,
                                 }}
                               >
-                                <div className="truncate font-medium text-slate-800">
-                                  {patientName || serviceLabel}
+                                <div className="truncate text-xs font-semibold text-slate-900">
+                                  {patientName || eventTitle(appt.reason)}
                                 </div>
-                                <div className="truncate text-[10px] text-slate-600">
-                                  {timeLabel} {serviceLabel ? `• ${serviceLabel}` : ""}
-                                </div>
+                                <div className="truncate text-[11px] text-slate-500">{timeLabel}</div>
                               </button>
                             );
                           })}
@@ -1260,8 +1232,9 @@ export default function CalendarPage() {
             anchor={openEvent.anchor}
             staff={staffMembers}
             currentUserId={currentUserId}
-            myEmails={[myEmail, googleEmail].filter((email): email is string => Boolean(email))}
+            myEmails={myEmails}
             colour="#66683F"
+            avatars={avatars}
             onClose={() => setOpenEvent(null)}
             onEdit={() => {
               setEditor({ event: openEvent.event });
@@ -1282,6 +1255,7 @@ export default function CalendarPage() {
             staff={staffMembers}
             currentUserId={currentUserId}
             googleConnected={googleConnected}
+            avatars={avatars}
             onClose={() => setEditor(null)}
             onSaved={(message) => {
               setEditor(null);
@@ -1290,13 +1264,15 @@ export default function CalendarPage() {
             }}
           />
         ) : null}
-        {deleting ? (
+        {deleting ? createPortal(
           <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4">
             <button type="button" aria-label="Close" className="absolute inset-0 bg-black/40" onClick={() => !deleteBusy && setDeleting(null)} />
             <div role="alertdialog" aria-modal="true" className="relative z-10 w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
-              <h3 className="text-xl font-semibold text-slate-900">Delete this meeting?</h3>
+              <h3 className="text-xl font-semibold text-slate-900">{deletingIsGuest ? "Remove from your calendar?" : "Delete this meeting?"}</h3>
               <p className="mt-2 text-sm text-slate-600">
-                {deletingHasGuests
+                {deletingIsGuest
+                  ? "It will be removed from your Google Calendar. The organiser and other guests keep it."
+                  : deletingHasGuests
                   ? "It will be removed from Google Calendar. Would you like to send cancellation emails to the guests?"
                   : "It will be removed from Cream and Google Calendar."}
               </p>
@@ -1309,12 +1285,13 @@ export default function CalendarPage() {
                     Delete, don&apos;t send
                   </button>
                 )}
-                <button type="button" disabled={deleteBusy} onClick={() => void deleteMeeting(true)} className="h-10 rounded-full bg-rose-600 px-5 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-50">
-                  {deleteBusy ? "Deleting..." : deletingHasGuests ? "Delete and send" : "Delete"}
+                <button type="button" disabled={deleteBusy} onClick={() => void deleteMeeting(!deletingIsGuest)} className="h-10 rounded-full bg-rose-600 px-5 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-50">
+                  {deleteBusy ? "Deleting..." : deletingIsGuest ? "Remove" : deletingHasGuests ? "Delete and send" : "Delete"}
                 </button>
               </div>
             </div>
-          </div>
+          </div>,
+          document.body,
         ) : null}
       </div>
     </div>

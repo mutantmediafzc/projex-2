@@ -160,6 +160,7 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
   const [historyItems, setHistoryItems] = useState<HistoryItem[] | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [captionCopied, setCaptionCopied] = useState(false);
+  const [stageAttempt, setStageAttempt] = useState<WorkflowStatus | null>(null);
   const [clientCaptionEdit, setClientCaptionEdit] = useState<{ client_name: string; created_at: string; previous_caption: string | null } | null>(null);
 
   // The last time the client edited this caption on the shared calendar.
@@ -612,8 +613,28 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
     return problems[0] ?? "";
   }
   const currentStepIndex = WORKFLOW_STEPS.findIndex((step) => step.key === workflowStatus);
-  const nextStep = WORKFLOW_STEPS[currentStepIndex + 1];
-  const nextBlocked = nextStep ? stepBlockedReason(nextStep.key) : "";
+  // What's missing is only shown once someone tries to move the post to a stage it isn't ready for.
+  const attemptedStep = stageAttempt ? WORKFLOW_STEPS.find((step) => step.key === stageAttempt) : null;
+  const attemptedProblems = attemptedStep
+    ? stageProblems(
+        {
+          scheduled_date: scheduledDate,
+          content_type: contentType,
+          post_type: postType,
+          platforms,
+          subject,
+          caption,
+          requires_shoot: requiresShoot,
+          shoot_status: shootStatus,
+          raw_assets_link: rawAssetsLink,
+          has_creative: Boolean(imageAssetUrl || videoIsFile || mediaUrls.length),
+          has_cover: Boolean(imageAssetUrl),
+          boost_budget: totalBudget,
+        },
+        attemptedStep.key as StageKey,
+        workflowStatus as StageKey,
+      )
+    : [];
   const brandColor = projectInfo?.brand_color || "#66683F";
   const field = "h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none";
   const area = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none resize-none";
@@ -688,16 +709,22 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
                     <span className={`h-0.5 flex-1 ${index === 0 ? "bg-transparent" : done || current ? "bg-brand-olive" : "bg-slate-200"}`} />
                     <button
                       type="button"
-                      onClick={() => !reason && setWorkflowStatus(step.key)}
-                      disabled={Boolean(reason)}
-                      title={reason || `Move to ${step.label}`}
+                      onClick={() => {
+                        if (reason) {
+                          setStageAttempt(step.key);
+                          return;
+                        }
+                        setStageAttempt(null);
+                        setWorkflowStatus(step.key);
+                      }}
+                      title={reason ? `${step.label}: not ready yet` : `Move to ${step.label}`}
                       className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 text-xs font-bold transition-colors ${
                         current
                           ? "border-brand-olive bg-brand-olive text-white"
                           : done
                             ? "border-brand-olive bg-white text-brand-olive hover:bg-brand-olive-tint"
                             : reason
-                              ? "cursor-not-allowed border-slate-200 bg-white text-slate-300"
+                              ? "border-slate-200 bg-white text-slate-300 hover:border-slate-300"
                               : "border-slate-300 bg-white text-slate-500 hover:border-brand-olive hover:text-brand-olive"
                       }`}
                     >
@@ -718,13 +745,25 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
               );
             })}
           </ol>
-          {nextStep && nextBlocked && (
-            <p className="mt-1 flex items-center justify-center gap-1.5 text-xs font-medium text-amber-700">
-              <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z" />
-              </svg>
-              To move to {nextStep.label}: {nextBlocked.charAt(0).toLowerCase() + nextBlocked.slice(1)}.
-            </p>
+          {attemptedStep && attemptedProblems.length > 0 && (
+            <div className="mx-auto mt-2 flex max-w-2xl items-start justify-between gap-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
+              <div className="flex items-start gap-1.5">
+                <svg className="mt-0.5 h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+                  <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z" />
+                </svg>
+                <div>
+                  <p className="font-semibold">Before it can move to {attemptedStep.label}:</p>
+                  <ul className="mt-0.5 list-disc pl-4">
+                    {attemptedProblems.map((problem) => (
+                      <li key={problem}>{problem}</li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+              <button type="button" onClick={() => setStageAttempt(null)} aria-label="Dismiss" className="text-amber-700 hover:text-amber-900">
+                ×
+              </button>
+            </div>
           )}
         </div>
 
@@ -771,12 +810,12 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
             )}
             {pickError && <p className="mt-2 text-xs text-rose-600">{pickError}</p>}
             {videoIsFile && !mediaUrls.length && (
-              <div className={`mt-3 flex items-center gap-3 rounded-xl border px-3 py-2.5 ${imageAssetUrl ? "border-slate-200 bg-white" : "border-amber-200 bg-amber-50"}`}>
+              <div className={`mt-3 flex items-center gap-3 rounded-xl border px-3 py-2.5 border-slate-200 bg-white`}>
                 {imageAssetUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={imageAssetUrl} alt="" className="h-14 w-11 shrink-0 rounded-md border border-slate-200 object-cover" />
                 ) : (
-                  <span className="flex h-14 w-11 shrink-0 items-center justify-center rounded-md border border-dashed border-amber-300 text-amber-500">
+                  <span className="flex h-14 w-11 shrink-0 items-center justify-center rounded-md border border-dashed border-slate-300 text-slate-400">
                     <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
                       <rect x="3" y="3" width="18" height="18" rx="2" />
                       <circle cx="8.5" cy="8.5" r="1.5" />
@@ -786,7 +825,7 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
                 )}
                 <div className="min-w-0 flex-1 text-xs">
                   <p className="font-semibold text-slate-900">Cover image</p>
-                  <p className={imageAssetUrl ? "text-slate-500" : "text-amber-800"}>{imageAssetUrl ? "Shown before the video plays." : "Required for Reels from Creative Approval on."}</p>
+                  <p className="text-slate-500">{imageAssetUrl ? "Shown before the video plays." : "Shown on the calendar and before the video plays."}</p>
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-1 text-xs">
                   <button type="button" onClick={() => void pickCover()} className="rounded-full border border-slate-300 bg-white px-3 py-1 font-semibold text-slate-900 hover:bg-slate-50">
@@ -1095,9 +1134,6 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
 
                   {requiresShoot && (
                     <>
-                      {(shootStatus !== "completed" || !rawAssetsLink) && (
-                        <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">This post needs a shoot. Add the assets folder, then mark it completed, before it can leave Shoot.</p>
-                      )}
                       <div>
                         <label className={label}>Status</label>
                         <div className="grid grid-cols-2 overflow-hidden rounded-lg border border-slate-300 sm:grid-cols-4">

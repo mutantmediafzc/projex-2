@@ -53,6 +53,7 @@ export default function NotificationsPage() {
       .from("tasks")
       .select(NOTIFICATION_SELECT)
       .eq("assigned_user_id", auth.user.id)
+      .is("lead_submission_id", null)
       .order("created_at", { ascending: false })
       .limit(1000);
     if (loadError) setError(loadError.message);

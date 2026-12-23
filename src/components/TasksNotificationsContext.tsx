@@ -50,11 +50,13 @@ export function TasksNotificationsProvider({
           .from("tasks")
           .select("id", { count: "exact", head: true })
           .eq("assigned_user_id", user.id)
+          .is("lead_submission_id", null)
           .is("assigned_read_at", null),
         supabaseClient
           .from("tasks")
           .select("id, name, created_at")
           .eq("assigned_user_id", user.id)
+          .is("lead_submission_id", null)
           .order("created_at", { ascending: false })
           .limit(1),
       ]);
@@ -75,6 +77,7 @@ export function TasksNotificationsProvider({
           .from("tasks")
           .select("id", { count: "exact", head: true })
           .eq("assigned_user_id", user.id)
+          .is("lead_submission_id", null)
           .gt("created_at", since || "1970-01-01");
         playDing();
         setArrival({ count: Math.max(1, newCount ?? 1), title: latest.name });

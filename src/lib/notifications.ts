@@ -1,4 +1,4 @@
-/** Notifications are tasks assigned to the signed-in user (tasks.assigned_user_id); read = assigned_read_at set. */
+/** Notifications are tasks assigned to the signed-in user (tasks.assigned_user_id), except tasks on deals; read = assigned_read_at set. */
 
 export type NotificationItem = {
   id: string;

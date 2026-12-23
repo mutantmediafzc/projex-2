@@ -15,6 +15,8 @@ interface LeaveRequest {
   status: "pending" | "approved" | "rejected";
   created_at: string;
   review_notes?: string | null;
+  reviewed_at?: string | null;
+  reviewer?: { id: string; full_name: string | null } | null;
   user?: { id: string; full_name: string; email: string; avatar_url: string | null };
 }
 
@@ -29,6 +31,7 @@ export default function AdminLeavePortal({ canDelete = true }: { canDelete?: boo
   const [success, setSuccess] = useState<string | null>(null);
   const [rejectingLeave, setRejectingLeave] = useState<LeaveRequest | null>(null);
   const [deletingLeave, setDeletingLeave] = useState<LeaveRequest | null>(null);
+  const [viewingLeave, setViewingLeave] = useState<LeaveRequest | null>(null);
   const [denialReason, setDenialReason] = useState("");
 
   useEffect(() => {
@@ -167,7 +170,12 @@ export default function AdminLeavePortal({ canDelete = true }: { canDelete?: boo
             {leaves.map((leave) => (
               <div key={leave.id} className="p-4 hover:bg-slate-50/50 transition-colors">
                 <div className="flex items-start justify-between gap-4">
-                  <div className="flex items-start gap-4">
+                  <button
+                    type="button"
+                    onClick={() => setViewingLeave(leave)}
+                    aria-label={`Open ${leave.user?.full_name || "this"} leave request`}
+                    className="flex min-w-0 flex-1 cursor-pointer items-start gap-4 rounded-lg text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-olive/40"
+                  >
                     <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-brand-olive text-sm font-semibold text-white">
                       {leave.user?.avatar_url ? (
                         <Image src={leave.user.avatar_url} alt={leave.user.full_name || "User"} width={40} height={40} className="h-full w-full object-cover" />
@@ -184,13 +192,19 @@ export default function AdminLeavePortal({ canDelete = true }: { canDelete?: boo
                         <span className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${getStatusBadge(leave.status)}`}>
                           {leave.status.charAt(0).toUpperCase() + leave.status.slice(1)}
                         </span>
+                        {(leave.reason || leave.review_notes) && (
+                          <span title="Has notes" className="inline-flex items-center gap-1 text-[10px] font-medium text-slate-500">
+                            <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>
+                            Notes
+                          </span>
+                        )}
                       </div>
                       <p className="mt-1 text-xs text-slate-500">
                         {new Date(leave.start_date).toLocaleDateString("en-AE", { day: "numeric", month: "short", year: "numeric" })} — {new Date(leave.end_date).toLocaleDateString("en-AE", { day: "numeric", month: "short", year: "numeric" })}
                         <span className="mx-2">•</span>
                         <span className="font-medium">{leave.days_count} day(s)</span>
                       </p>
-                      {leave.reason && <p className="mt-1 text-xs text-slate-600 italic">&ldquo;{leave.reason}&rdquo;</p>}
+                      {leave.reason && <p className="mt-1 line-clamp-2 text-xs italic text-slate-600">&ldquo;{leave.reason}&rdquo;</p>}
                       {leave.status === "rejected" && leave.review_notes && (
                         <p className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">
                           <span className="font-semibold">Reason for denial:</span> {leave.review_notes}
@@ -198,7 +212,7 @@ export default function AdminLeavePortal({ canDelete = true }: { canDelete?: boo
                       )}
                       <p className="mt-1 text-[10px] text-slate-400">Submitted: {new Date(leave.created_at).toLocaleDateString("en-AE", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}</p>
                     </div>
-                  </div>
+                  </button>
                   <div className="flex shrink-0 gap-2">
                     {leave.status === "pending" && (
                       <>
@@ -230,6 +244,90 @@ export default function AdminLeavePortal({ canDelete = true }: { canDelete?: boo
           </div>
         )}
       </div>
+
+      {viewingLeave && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4 backdrop-blur-sm" onClick={() => setViewingLeave(null)}>
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="view-leave-title"
+            onClick={(event) => event.stopPropagation()}
+            className="max-h-[calc(100vh-3rem)] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl"
+          >
+            <div className="flex items-start justify-between gap-3 rounded-t-2xl bg-brand-olive-tint px-6 py-5">
+              <div>
+                <h3 id="view-leave-title" className="text-xl font-semibold text-slate-900">{viewingLeave.user?.full_name || viewingLeave.user?.email || "Leave request"}</h3>
+                <div className="mt-1 flex flex-wrap items-center gap-2">
+                  <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${getLeaveTypeBadge(viewingLeave.leave_type)}`}>
+                    {viewingLeave.leave_type.charAt(0).toUpperCase() + viewingLeave.leave_type.slice(1)} leave
+                  </span>
+                  <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${getStatusBadge(viewingLeave.status)}`}>
+                    {viewingLeave.status.charAt(0).toUpperCase() + viewingLeave.status.slice(1)}
+                  </span>
+                </div>
+              </div>
+              <button type="button" onClick={() => setViewingLeave(null)} aria-label="Close" className="flex h-8 w-8 items-center justify-center rounded-full text-slate-600 hover:bg-white/60">×</button>
+            </div>
+            <dl className="space-y-4 px-6 py-5 text-sm">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <dt className="text-xs text-slate-500">Dates</dt>
+                  <dd className="mt-0.5 font-medium text-slate-900">
+                    {new Date(viewingLeave.start_date).toLocaleDateString("en-AE", { day: "numeric", month: "short", year: "numeric" })}
+                    {viewingLeave.end_date !== viewingLeave.start_date && <> to {new Date(viewingLeave.end_date).toLocaleDateString("en-AE", { day: "numeric", month: "short", year: "numeric" })}</>}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-slate-500">Days</dt>
+                  <dd className="mt-0.5 font-medium text-slate-900">{viewingLeave.days_count} day{viewingLeave.days_count === 1 ? "" : "s"}</dd>
+                </div>
+              </div>
+              <div>
+                <dt className="text-xs text-slate-500">Notes from {viewingLeave.user?.full_name?.split(" ")[0] || "the requester"}</dt>
+                <dd className="mt-1 whitespace-pre-wrap rounded-lg bg-slate-50 px-3 py-2 text-slate-800">{viewingLeave.reason?.trim() || <span className="text-slate-400">No notes added.</span>}</dd>
+              </div>
+              {(viewingLeave.review_notes || viewingLeave.reviewer || viewingLeave.reviewed_at) && (
+                <div>
+                  <dt className="text-xs text-slate-500">
+                    {viewingLeave.status === "rejected" ? "Rejected" : viewingLeave.status === "approved" ? "Approved" : "Reviewed"}
+                    {viewingLeave.reviewer?.full_name ? ` by ${viewingLeave.reviewer.full_name}` : ""}
+                    {viewingLeave.reviewed_at ? ` on ${new Date(viewingLeave.reviewed_at).toLocaleDateString("en-AE", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}` : ""}
+                  </dt>
+                  {viewingLeave.review_notes && (
+                    <dd className={`mt-1 whitespace-pre-wrap rounded-lg px-3 py-2 ${viewingLeave.status === "rejected" ? "bg-red-50 text-red-700" : "bg-slate-50 text-slate-800"}`}>{viewingLeave.review_notes}</dd>
+                  )}
+                </div>
+              )}
+              <p className="text-xs text-slate-400">Submitted {new Date(viewingLeave.created_at).toLocaleDateString("en-AE", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}</p>
+            </dl>
+            <div className="flex justify-end gap-2 border-t border-slate-100 px-6 py-4">
+              {viewingLeave.status === "pending" && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => { const leave = viewingLeave; setViewingLeave(null); setRejectingLeave(leave); setDenialReason(""); setError(null); }}
+                    disabled={processing === viewingLeave.id}
+                    className="rounded-full border border-rose-200 bg-white px-4 py-2 text-sm font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-50"
+                  >
+                    Reject
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { const id = viewingLeave.id; setViewingLeave(null); void handleAction(id, "approved"); }}
+                    disabled={processing === viewingLeave.id}
+                    className="rounded-full bg-brand-olive px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
+                  >
+                    Approve
+                  </button>
+                </>
+              )}
+              {viewingLeave.status !== "pending" && (
+                <button type="button" onClick={() => setViewingLeave(null)} className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50">Close</button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {rejectingLeave && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4 backdrop-blur-sm">

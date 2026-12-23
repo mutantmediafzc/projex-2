@@ -1792,13 +1792,14 @@ function CanvasElement({ element, isSelected, isEditing, onMouseDown, onDoubleCl
               {tableData.rows.map((row, rowIdx) => (
                 <tr key={rowIdx} className="hover:bg-slate-50 group">
                   {row.map((cell, colIdx) => (
-                    <td key={colIdx} className="border-b border-r border-slate-200 px-2 py-1">
-                      <input 
-                        type="text" 
+                    <td key={colIdx} className="border-b border-r border-slate-200 px-2 py-1 align-top">
+                      {/* Wraps and grows with the text, like Milanote tables */}
+                      <textarea
                         value={cell}
+                        rows={1}
                         onChange={(e) => updateCell(rowIdx, colIdx, e.target.value)}
                         placeholder={colIdx === 0 ? '9:00 AM' : ''}
-                        className="w-full bg-transparent focus:outline-none focus:bg-white focus:ring-1 focus:ring-brand-olive rounded px-1 text-black placeholder:text-slate-300"
+                        className="block w-full resize-none bg-transparent leading-relaxed focus:outline-none focus:bg-white focus:ring-1 focus:ring-brand-olive rounded px-1 text-black placeholder:text-slate-300 [field-sizing:content]"
                       />
                     </td>
                   ))}

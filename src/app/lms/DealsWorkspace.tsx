@@ -19,28 +19,21 @@ import FollowUpTaskForm from "@/components/FollowUpTaskForm";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { PIPELINE_STAGES, type PipelineStageKey } from "@/lib/brandTheme";
 import { formatMoney as sharedFormatMoney } from "@/lib/money";
+import { DEAL_STAGES, LOST_REASONS, type DealStage } from "@/lib/dealStages";
 
-const COLUMNS = [
-  ["campaign_leads", "Campaign Leads"],
-  ["outreach", "Outreach"],
-  ["audit", "Audit"],
-  ["qualified", "Qualified"],
-  ["call_booked", "Call Booked / Meeting Set"],
-  ["proposal_sent", "Proposal Sent"],
-  ["for_invoicing", "For Invoicing"],
-  ["won", "Won"],
-  ["lost", "Lost"],
-] as const;
-type LeadStatus = (typeof COLUMNS)[number][0];
-// Brand stage colour for each LMS column (Mutant Leads pipeline stages).
+const COLUMNS = DEAL_STAGES;
+type LeadStatus = DealStage;
+// Brand stage colour for each deal column (Mutant Leads pipeline stages).
 const COLUMN_STAGE: Record<LeadStatus, PipelineStageKey> = {
-  campaign_leads: "discovery",
-  outreach: "reconnect",
-  audit: "for_audit",
+  discovery: "discovery",
+  for_audit: "for_audit",
   qualified: "qualified",
   call_booked: "qualified",
+  commercial_proposal: "qualified",
   proposal_sent: "qualified",
+  sign_off: "qualified",
   for_invoicing: "qualified",
+  reconnect: "reconnect",
   won: "won",
   lost: "lost",
 };
@@ -117,8 +110,11 @@ type Lead = {
   pipeline: string;
   amount: number;
   close_date: string | null;
+  lost_reason: string | null;
+  notes: DealNote[];
   contact?: ContactDetails;
 };
+type DealNote = { id: string; submission_id: string; body: string; author_name: string | null; created_at: string };
 
 const taskLabels: Record<string, string> = {
   todo: "To do",
@@ -253,6 +249,7 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
   const [error, setError] = useState("");
   const [answersExpanded, setAnswersExpanded] = useState(false);
   const [draggedId, setDraggedId] = useState<string | null>(null);
+  const [lostPrompt, setLostPrompt] = useState<{ id: string; reason: string } | null>(null);
   const [assigneeFilter, setAssigneeFilter] = useState("all");
   const [sourceFilter, setSourceFilter] = useState("all");
   const [pipelineFilter, setPipelineFilter] = useState("all");
@@ -275,7 +272,7 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
   const [newOwnerId, setNewOwnerId] = useState("");
   const [newPipeline, setNewPipeline] = useState("Mutant Leads");
   const [newLeadStatus, setNewLeadStatus] =
-    useState<LeadStatus>("campaign_leads");
+    useState<LeadStatus>("discovery");
   const [newAmount, setNewAmount] = useState("");
   const [newCloseDate, setNewCloseDate] = useState("");
   const [newCreateTask, setNewCreateTask] = useState(false);
@@ -407,16 +404,49 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
       ),
     [filteredLeads],
   );
-  async function moveLead(id: string, status: LeadStatus) {
+  async function addNote(id: string, body: string) {
+    const response = await authFetch("/api/lms", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "add_note", leadId: id, notes: body }),
+    });
+    const result = await response.json();
+    if (!response.ok || !result.note) throw new Error(result.error || "Unable to add the note.");
+    const note = result.note as DealNote;
+    setLeads((items) => items.map((lead) => (lead.id === id ? { ...lead, notes: [note, ...(lead.notes ?? [])] } : lead)));
+    setSelected((lead) => (lead?.id === id ? { ...lead, notes: [note, ...(lead.notes ?? [])] } : lead));
+  }
+
+  async function changeLostReason(id: string, lostReason: string) {
+    setLeads((items) => items.map((lead) => (lead.id === id ? { ...lead, lost_reason: lostReason } : lead)));
+    setSelected((lead) => (lead?.id === id ? { ...lead, lost_reason: lostReason } : lead));
+    const response = await authFetch("/api/lms", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, lostReason }),
+    });
+    if (!response.ok) {
+      const result = await response.json().catch(() => ({}));
+      setError(result.error || "Unable to save the lost reason.");
+    }
+  }
+
+  async function moveLead(id: string, status: LeadStatus, lostReason?: string) {
+    // Moving to Lost needs a reason first (Meta only counts some lost reasons as qualified leads).
+    if (status === "lost" && !lostReason) {
+      setDraggedId(null);
+      setLostPrompt({ id, reason: "" });
+      return;
+    }
     const previous = leads;
     const previousSelected = selected;
     setLeads((items) =>
       items.map((lead) =>
-        lead.id === id ? { ...lead, lead_status: status } : lead,
+        lead.id === id ? { ...lead, lead_status: status, lost_reason: lostReason ?? null } : lead,
       ),
     );
     setSelected((lead) =>
-      lead?.id === id ? { ...lead, lead_status: status } : lead,
+      lead?.id === id ? { ...lead, lead_status: status, lost_reason: lostReason ?? null } : lead,
     );
     setDraggedId(null);
 
@@ -424,7 +454,7 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
       const response = await authFetch("/api/lms", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id, status }),
+        body: JSON.stringify({ id, status, ...(lostReason ? { lostReason } : {}) }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Unable to move deal.");
@@ -641,7 +671,7 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
       setNewCompanyName("");
       setNewOwnerId("");
       setNewPipeline("Mutant Leads");
-      setNewLeadStatus("campaign_leads");
+      setNewLeadStatus("discovery");
       setNewAmount("");
       setNewCloseDate("");
       setNewCreateTask(false);
@@ -1362,6 +1392,8 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
           setAnswersExpanded={setAnswersExpanded}
           onBack={() => router.push("/lms")}
           onMove={(status) => selected && moveLead(selected.id, status)}
+          onLostReason={(reason) => selected && changeLostReason(selected.id, reason)}
+          onAddNote={(body) => (selected ? addNote(selected.id, body) : Promise.resolve())}
           onAssign={(userId) => selected && assignLead(selected, userId)}
           onUpdate={(changes) => selected && updateDealDetails(selected, changes)}
           onCompleteTask={completeTask}
@@ -1371,6 +1403,39 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
           taskForm={null}
           onEditContact={setEditContactId}
         />
+      )}
+
+      {lostPrompt && (
+        <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/40 p-4" onClick={(event) => event.target === event.currentTarget && setLostPrompt(null)}>
+          <div role="dialog" aria-label="Why was this deal lost?" className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl">
+            <h2 className="text-lg font-semibold text-slate-900">Why was this deal lost?</h2>
+            <div className="mt-4 space-y-2">
+              {LOST_REASONS.map((reason) => (
+                <label key={reason} className="flex cursor-pointer items-center gap-3 rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-800 hover:bg-slate-50">
+                  <input type="radio" name="lost-reason" checked={lostPrompt.reason === reason} onChange={() => setLostPrompt({ ...lostPrompt, reason })} />
+                  {reason}
+                </label>
+              ))}
+            </div>
+            <div className="mt-5 flex justify-end gap-2">
+              <button type="button" onClick={() => setLostPrompt(null)} className="rounded-full px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100">
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={!lostPrompt.reason}
+                onClick={() => {
+                  const { id, reason } = lostPrompt;
+                  setLostPrompt(null);
+                  void moveLead(id, "lost", reason);
+                }}
+                className="rounded-full bg-brand-brown px-5 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
+              >
+                Mark as Lost
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {editContactId && (
@@ -1479,6 +1544,8 @@ type DealDetailViewProps = {
   onToggleTaskForm: () => void;
   taskForm: React.ReactNode;
   onEditContact: (contactId: string) => void;
+  onLostReason: (reason: string) => void;
+  onAddNote: (body: string) => Promise<void>;
 };
 
 function DealDetailView({
@@ -1502,6 +1569,8 @@ function DealDetailView({
   onToggleTaskForm,
   taskForm,
   onEditContact,
+  onLostReason,
+  onAddNote,
 }: DealDetailViewProps) {
   if (loading) {
     return <div className="py-20 text-center text-sm text-slate-500">Loading deal…</div>;
@@ -1750,7 +1819,26 @@ function DealDetailView({
                   ))}
                 </select>
               </label>
+              {deal.lead_status === "lost" && (
+                <label className="mt-3 flex items-center gap-2 text-sm text-slate-700">
+                  Lost reason
+                  <select
+                    value={deal.lost_reason ?? ""}
+                    onChange={(event) => event.target.value && onLostReason(event.target.value)}
+                    className="h-9 rounded-lg border border-slate-300 bg-white px-2 text-sm text-slate-900"
+                  >
+                    <option value="">Not set</option>
+                    {LOST_REASONS.map((reason) => (
+                      <option key={reason} value={reason}>
+                        {reason}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
             </section>
+
+            <DealNotes key={deal.id} notes={deal.notes ?? []} onAdd={onAddNote} />
 
             <section className={card}>
               <div className="flex items-center justify-between gap-3">
@@ -1884,5 +1972,65 @@ function Timeline({ items }: { items: { id: string; at: string; title: string; t
         </li>
       ))}
     </ol>
+  );
+}
+
+function DealNotes({ notes, onAdd }: { notes: DealNote[]; onAdd: (body: string) => Promise<void> }) {
+  const [draft, setDraft] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [showAll, setShowAll] = useState(false);
+  const shown = showAll ? notes : notes.slice(0, 5);
+
+  async function save() {
+    const body = draft.trim();
+    if (!body) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await onAdd(body);
+      setDraft("");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Unable to add the note.");
+    }
+    setSaving(false);
+  }
+
+  return (
+    <section className="rounded-2xl border border-slate-200 bg-white p-5">
+      <h2 className="font-semibold text-slate-900">Notes</h2>
+      <textarea
+        value={draft}
+        onChange={(event) => setDraft(event.target.value)}
+        rows={3}
+        placeholder="Add a note"
+        className="mt-3 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-brand-olive focus:outline-none"
+      />
+      {error && <p className="mt-2 text-sm text-rose-700">{error}</p>}
+      <div className="mt-2 flex justify-end">
+        <button type="button" onClick={() => void save()} disabled={saving || !draft.trim()} className="rounded-full bg-brand-brown px-4 py-1.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50">
+          {saving ? "Saving…" : "Add note"}
+        </button>
+      </div>
+      {notes.length === 0 ? (
+        <p className="mt-3 text-sm text-slate-500">No notes yet.</p>
+      ) : (
+        <ul className="mt-3 space-y-3">
+          {shown.map((note) => (
+            <li key={note.id} className="border-t border-slate-100 pt-3">
+              <p className="whitespace-pre-line text-sm text-slate-800">{note.body}</p>
+              <p className="mt-1 text-xs text-slate-500">
+                {[note.author_name, new Date(note.created_at).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })].filter(Boolean).join(" · ")}
+              </p>
+            </li>
+          ))}
+        </ul>
+      )}
+      {notes.length > 5 && (
+        <button type="button" onClick={() => setShowAll((value) => !value)} className="mt-3 text-sm font-semibold text-brand-olive hover:underline">
+          {showAll ? "Show fewer" : `Show all ${notes.length} notes`}
+        </button>
+      )}
+    </section>
   );
 }

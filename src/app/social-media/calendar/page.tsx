@@ -2,13 +2,14 @@
 
 import { useState, useEffect } from "react";
 import OverdueBadge, { OVERDUE_CARD, isOverdue } from "@/components/OverdueBadge";
-import Link from "next/link";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
 import PostModal from "../[id]/PostModal";
 import FilterPopover from "@/components/FilterPopover";
 import { assetPreviewSrc, fallBackToFullImage, isVideoFile } from "@/lib/dropbox";
+import CreativesListTable from "@/components/creatives/CreativesListTable";
+import { socialPostToItem } from "@/lib/creatives";
 
 type WorkflowStatus = "production" | "creatives_approval" | "creative_approval" | "captions" | "final_approval" | "for_publishing" | "published";
 
@@ -140,7 +141,7 @@ export default function ContentCalendar2026() {
   // UI
   const [hoveredPost, setHoveredPost] = useState<string | null>(null);
   const [expandedDays, setExpandedDays] = useState<Set<string>>(new Set());
-  const [viewMode, setViewMode] = useState<"calendar" | "list" | "grid">("calendar");
+  const [viewMode, setViewMode] = useState<"calendar" | "list">("calendar");
   
   // Edit modal
   const [editingPost, setEditingPost] = useState<Post | null>(null);
@@ -219,7 +220,7 @@ export default function ContentCalendar2026() {
         id, project_id, platforms, subject, caption, media_urls, scheduled_date, scheduled_time,
         status, workflow_status, hashtags, post_type, content_type, image_asset_url, video_url,
         first_comment, shoot_status, shoot_date, shoot_time, shoot_count, requires_shoot, shoot_hours, raw_assets_link, shoot_notes,
-        creative_notes, danote_board_id, platform_budgets, published_urls, assigned_creative_ids, created_at,
+        creative_notes, danote_board_id, platform_budgets, published_urls, assigned_creative_ids, created_at, creative_brief,
         project:social_projects!inner(id, name, brand_color, status, company:companies(id, name, logo_url))
       `)
       .in("project.status", ["active", "paused"])
@@ -335,6 +336,13 @@ export default function ContentCalendar2026() {
     }
     return true;
   });
+
+  // The list shows the month picked in the header, in the same layout as the Creatives list.
+  const monthKey = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, "0")}`;
+  const monthListItems = filteredPosts
+    .filter((post) => post.scheduled_date?.slice(0, 7) === monthKey)
+    .map((post) => socialPostToItem(post as unknown as Record<string, unknown>))
+    .sort((a, b) => `${a.date ?? ""}${(a.raw.scheduled_time as string | null) ?? ""}`.localeCompare(`${b.date ?? ""}${(b.raw.scheduled_time as string | null) ?? ""}`));
 
   const getPostsForDate = (date: Date) => {
     return filteredPosts.filter((post) => {
@@ -471,7 +479,7 @@ export default function ContentCalendar2026() {
     }));
   const formatOptions = CONTENT_TYPES.map((type) => ({ value: type, label: type, count: contentTypeCounts[type] || 0 }));
   const hasFilters = selectedBrands.length > 0 || selectedContentTypes.length > 0 || statusFilter !== "all";
-  const viewButton = (mode: "calendar" | "list" | "grid", label: string) => (
+  const viewButton = (mode: "calendar" | "list", label: string) => (
     <button
       type="button"
       onClick={() => setViewMode(mode)}
@@ -528,7 +536,6 @@ export default function ContentCalendar2026() {
           <div className="ml-1 flex overflow-hidden rounded-lg border border-slate-300">
             {viewButton("calendar", "Calendar")}
             {viewButton("list", "List")}
-            {viewButton("grid", "Grid")}
           </div>
         </div>
       </div>
@@ -585,239 +592,16 @@ export default function ContentCalendar2026() {
               <div className="h-8 w-8 animate-spin rounded-full border-4 border-brand-olive border-t-transparent" />
             </div>
           ) : viewMode === "list" ? (
-            /* List View */
-            <div className="bg-white rounded-2xl border border-slate-200 overflow-x-auto table-scroll">
-              <table className="w-full min-w-[1200px]">
-                <thead className="bg-slate-50 border-b border-slate-200">
-                  <tr>
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase whitespace-nowrap w-28">Date</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase whitespace-nowrap w-20">Time</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase whitespace-nowrap w-44">Calendar</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase whitespace-nowrap w-16">Asset</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase whitespace-nowrap w-32">Subject</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase whitespace-nowrap">Caption</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase whitespace-nowrap w-36">Type</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase whitespace-nowrap w-28">Status</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase whitespace-nowrap w-40">Assigned Creatives</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {filteredPosts.length === 0 ? (
-                    <tr>
-                      <td colSpan={9} className="px-4 py-8 text-center text-sm text-slate-500">
-                        No posts found matching your filters
-                      </td>
-                    </tr>
-                  ) : (
-                    filteredPosts
-                      .sort((a, b) => {
-                        if (!a.scheduled_date && !b.scheduled_date) return 0;
-                        if (!a.scheduled_date) return 1;
-                        if (!b.scheduled_date) return -1;
-                        const dateA = a.scheduled_date.slice(0, 10) + (a.scheduled_time ? "T" + a.scheduled_time : "T00:00");
-                        const dateB = b.scheduled_date.slice(0, 10) + (b.scheduled_time ? "T" + b.scheduled_time : "T00:00");
-                        return dateA.localeCompare(dateB);
-                      })
-                      .map((post) => {
-                        const style = getWorkflowStyle(post.workflow_status);
-                        const brandColor = post.project?.brand_color || "#66683F";
-                        const overdue = isOverdue(post.scheduled_date, post.workflow_status === "published");
-                        return (
-                          <tr 
-                              key={post.id} 
-                              onClick={() => { setEditingPost(post); setShowPostModal(true); }}
-                              className={`${overdue ? "bg-rose-50 hover:bg-rose-100" : "hover:bg-slate-50"} transition-colors cursor-pointer`}
-                            >
-                            <td className="px-4 py-3 w-28">
-                              <span className="flex items-center gap-1.5 text-sm text-slate-900 whitespace-nowrap">
-                                {overdue && <OverdueBadge />}
-                                {post.scheduled_date ? new Date(post.scheduled_date).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) : "No date"}
-                              </span>
-                            </td>
-                            <td className="px-4 py-3 w-20">
-                              <span className="text-sm text-slate-600 whitespace-nowrap">
-                                {post.scheduled_time || "—"}
-                              </span>
-                            </td>
-                            <td className="px-4 py-3 w-44">
-                              <Link
-                                href={`/social-media/${post.project_id}`}
-                                onClick={(e) => e.stopPropagation()}
-                                className="flex items-center gap-2 hover:opacity-80 transition-opacity"
-                                title={`Go to ${post.project?.name || "Unknown"} calendar`}
-                              >
-                                {post.project?.company?.logo_url ? (
-                                  <img src={post.project.company.logo_url} alt="" className="w-5 h-5 rounded-full object-cover flex-shrink-0" />
-                                ) : (
-                                  <span className="w-5 h-5 rounded-full flex-shrink-0 flex items-center justify-center text-[10px] font-bold text-white" style={{ backgroundColor: brandColor }}>
-                                    {(post.project?.name || "?")[0]}
-                                  </span>
-                                )}
-                                <span className="text-sm text-slate-700 truncate max-w-[120px] hover:text-brand-olive hover:underline">
-                                  {post.project?.name || "Unknown"}
-                                </span>
-                              </Link>
-                            </td>
-                            <td className="px-4 py-3 w-16">
-                              {post.image_asset_url ? (
-                                <img src={assetPreviewSrc(post.image_asset_url, 256)} onError={(e) => fallBackToFullImage(e.currentTarget, post.image_asset_url)} loading="lazy" alt="" className="w-10 h-10 rounded-lg object-cover border border-slate-200" />
-                              ) : (
-                                <div className="w-10 h-10 rounded-lg bg-slate-100 flex items-center justify-center">
-                                  <svg className="w-4 h-4 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                    <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
-                                    <circle cx="8.5" cy="8.5" r="1.5" />
-                                    <polyline points="21 15 16 10 5 21" />
-                                  </svg>
-                                </div>
-                              )}
-                            </td>
-                            <td className="px-4 py-3 w-32">
-                              <p className="text-sm font-medium text-slate-900 truncate max-w-[100px]">
-                                {post.subject || "—"}
-                              </p>
-                            </td>
-                            <td className="px-4 py-3">
-                              <p className="text-sm text-slate-600 line-clamp-1 max-w-[250px]">
-                                {post.caption || "No caption"}
-                              </p>
-                            </td>
-                            <td className="px-4 py-3">
-                              <span className="text-xs text-slate-600 whitespace-nowrap">
-                                {post.content_type || "-"}
-                              </span>
-                            </td>
-                            <td className="px-4 py-3">
-                              <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium ${style.bg} ${style.text}`}>
-                                <span className={`w-1.5 h-1.5 rounded-full ${style.dot}`} />
-                                {WORKFLOW_LABELS[post.workflow_status || "captions"]}
-                              </span>
-                            </td>
-                            <td className="px-4 py-3 w-40">
-                              {post.assigned_creative_ids && post.assigned_creative_ids.length > 0 ? (
-                                <div className="flex flex-wrap gap-1">
-                                  {post.assigned_creative_ids.map((id) => (
-                                    <span key={id} className="inline-flex items-center rounded-full bg-purple-100 px-1.5 py-0.5 text-[10px] font-medium text-purple-700 whitespace-nowrap">
-                                      {usersMap[id] || id}
-                                    </span>
-                                  ))}
-                                </div>
-                              ) : (
-                                <span className="text-xs text-slate-400">—</span>
-                              )}
-                            </td>
-                          </tr>
-                        );
-                      })
-                  )}
-                </tbody>
-              </table>
-            </div>
-          ) : viewMode === "grid" ? (
-            /* Grid View */
-            <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
-              {filteredPosts.length === 0 ? (
-                <div className="col-span-full text-center py-12 text-sm text-slate-500">
-                  No posts found matching your filters
-                </div>
-              ) : (
-                filteredPosts
-                  .sort((a, b) => {
-                    if (!a.scheduled_date && !b.scheduled_date) return 0;
-                    if (!a.scheduled_date) return 1;
-                    if (!b.scheduled_date) return -1;
-                    return new Date(a.scheduled_date).getTime() - new Date(b.scheduled_date).getTime();
-                  })
-                  .map((post) => {
-                    const brandColor = post.project?.brand_color || "#66683F";
-                    const style = getWorkflowStyle(post.workflow_status);
-                    const overdue = isOverdue(post.scheduled_date, post.workflow_status === "published");
-                    return (
-                      <div
-                        key={post.id}
-                        onClick={() => { setEditingPost(post); setShowPostModal(true); }}
-                        className={`rounded-xl border overflow-hidden hover:shadow-lg transition-shadow cursor-pointer group ${overdue ? OVERDUE_CARD : "bg-white border-slate-200"}`}
-                      >
-                        {/* Header with brand */}
-                        <div className="flex items-center gap-2 px-3 py-2 border-b border-slate-100">
-                          {post.project?.company?.logo_url ? (
-                            <img src={post.project.company.logo_url} alt="" className="w-6 h-6 rounded-full object-cover" />
-                          ) : (
-                            <span className="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold text-white" style={{ backgroundColor: brandColor }}>
-                              {(post.project?.name || "?")[0]}
-                            </span>
-                          )}
-                          <div className="flex-1 min-w-0">
-                            <p className="text-xs font-medium text-slate-900 truncate">{post.project?.name || "Unknown"}</p>
-                          </div>
-                        </div>
-                        
-                        {/* Image - 4:5 aspect ratio */}
-                        <div className="aspect-[4/5] bg-slate-100 relative overflow-hidden">
-                          {post.image_asset_url ? (
-                            <img src={assetPreviewSrc(post.image_asset_url, 640)} onError={(e) => fallBackToFullImage(e.currentTarget, post.image_asset_url)} loading="lazy" alt="" className="w-full h-full object-cover transition-transform" />
-                          ) : (
-                            <div className="w-full h-full flex items-center justify-center">
-                              <svg className="w-12 h-12 text-slate-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-                                <rect x="3" y="3" width="18" height="18" rx="2" />
-                                <circle cx="8.5" cy="8.5" r="1.5" />
-                                <path d="M21 15l-5-5L5 21" />
-                              </svg>
-                            </div>
-                          )}
-                          {/* Boosted badge overlay */}
-                          {post.post_type === "boosted" && (
-                            <span className="absolute top-2 right-2 px-2 py-0.5 text-[10px] font-semibold bg-brand-brown text-white rounded-full">Boosted</span>
-                          )}
-                        </div>
-                        
-                        {/* Content */}
-                        <div className="p-3 space-y-2">
-                          {/* Date */}
-                          <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-900">
-                            {overdue && <OverdueBadge />}
-                            {post.scheduled_date ? new Date(post.scheduled_date).toLocaleDateString("en-US", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : "No date"}
-                            {post.scheduled_time && <span className="font-normal text-slate-500 ml-1">{post.scheduled_time}</span>}
-                          </p>
-                          
-                          {/* Subject */}
-                          <p className="text-sm font-medium text-slate-900 line-clamp-2">{post.subject || "Untitled"}</p>
-                          
-                          {/* Caption preview */}
-                          {post.caption && (
-                            <p className="text-xs text-slate-600 line-clamp-3">{post.caption}</p>
-                          )}
-                          
-                          {/* Format */}
-                          <div className="flex items-center gap-2 text-xs text-slate-500">
-                            <span className="font-medium">Format</span>
-                            <span>{post.content_type || "—"}</span>
-                          </div>
-                          
-                          {/* Platforms */}
-                          <div className="flex flex-wrap gap-1">
-                            {post.platforms.map((p) => (
-                              <span key={p} className="px-2 py-0.5 text-[10px] font-medium bg-slate-100 text-slate-600 rounded-full capitalize">{p}</span>
-                            ))}
-                          </div>
-                          
-                          {/* View Asset link */}
-                          {post.image_asset_url && (
-                            <a 
-                              href={post.image_asset_url} 
-                              target="_blank" 
-                              rel="noopener noreferrer"
-                              onClick={(e) => e.stopPropagation()}
-                              className="text-xs font-semibold text-brand-olive hover:underline"
-                            >
-                              View Asset
-                            </a>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })
-              )}
-            </div>
+            <CreativesListTable
+              items={monthListItems}
+              owners={usersMap}
+              showClient
+              onOpen={(item) => {
+                setEditingPost(item.raw as unknown as Post);
+                setShowPostModal(true);
+              }}
+              emptyText={posts.length === 0 ? "No posts yet." : "Nothing scheduled this month."}
+            />
           ) : (
             /* Calendar View */
             <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white min-w-[800px]">

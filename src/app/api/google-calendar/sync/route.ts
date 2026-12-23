@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { getConnection, isGoogleCalendarConfigured, syncAllConnections, syncConnection } from "@/lib/googleCalendar";
 import { errorResponse, requestUser, unauthorised } from "../auth";
 
+export const maxDuration = 300;
+
 // Calendars synced less than this long ago are skipped when someone opens the calendar.
 const STALE_AFTER_MS = 2 * 60 * 1000;
 

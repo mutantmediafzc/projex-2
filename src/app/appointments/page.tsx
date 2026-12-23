@@ -3,7 +3,10 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { supabaseClient } from "@/lib/supabaseClient";
-import GoogleCalendarConnect, { pushToGoogleCalendar } from "@/components/GoogleCalendarConnect";
+import GoogleCalendarConnect, { googleCalendarRequest, pushToGoogleCalendar } from "@/components/GoogleCalendarConnect";
+import EventPopover from "@/components/calendar/EventPopover";
+import EventEditor from "@/components/calendar/EventEditor";
+import { localYmd, type CalendarEvent, type EventGuestReply, type GoogleGuest, type StaffMember } from "@/lib/calendarEvent";
 
 type AppointmentStatus =
   | "scheduled"
@@ -12,20 +15,8 @@ type AppointmentStatus =
   | "cancelled"
   | "no_show";
 
-type WorkflowStatus = "pending" | "approved" | "rescheduled" | "cancelled";
 
-function appointmentStatusToWorkflow(status: AppointmentStatus): WorkflowStatus {
-  if (status === "confirmed") return "approved";
-  if (status === "cancelled") return "cancelled";
-  return "pending";
-}
 
-function workflowToAppointmentStatus(status: WorkflowStatus): AppointmentStatus {
-  if (status === "approved") return "confirmed";
-  if (status === "cancelled") return "cancelled";
-  // Treat rescheduled as a scheduled (pending) appointment in the DB
-  return "scheduled";
-}
 
 function getAppointmentStatusColorClasses(status: AppointmentStatus): string {
   switch (status) {
@@ -47,25 +38,6 @@ type AppointmentPatient = {
   email: string | null;
   phone: string | null;
 };
-
-type AppointmentPatientSuggestion = {
-  id: string;
-  first_name: string | null;
-  last_name: string | null;
-  email: string | null;
-  phone: string | null;
-};
-
-type ServiceOption = {
-  id: string;
-  name: string;
-};
-
-const MEETING_TYPE_OPTIONS = [
-  { value: "online", label: "Online" },
-  { value: "physical", label: "Physical" },
-  { value: "shooting", label: "Shooting Schedule" },
-];
 
 // Location is now open entry - no predefined options
 
@@ -90,6 +62,11 @@ type CalendarAppointment = {
   google_meet_link?: string | null;
   google_event_id?: string | null;
   source?: string | null;
+  notes?: string | null;
+  guest_emails?: string[] | null;
+  google_attendees?: GoogleGuest[] | null;
+  google_organizer_email?: string | null;
+  google_html_link?: string | null;
 };
 
 type CalendarView = "month" | "day" | "range";
@@ -102,6 +79,7 @@ const DAY_VIEW_SLOT_HEIGHT = 48;
 type ProviderOption = {
   id: string;
   name: string | null;
+  email: string | null;
 };
 
 type DoctorCalendar = {
@@ -164,8 +142,9 @@ function formatMonthYear(date: Date) {
   });
 }
 
+/** The calendar day in the viewer's time zone (toISOString would give the UTC day, a day early in Dubai). */
 function formatYmd(date: Date) {
-  return date.toISOString().slice(0, 10);
+  return localYmd(date);
 }
 
 function formatTimeRangeLabel(start: Date, end: Date | null): string {
@@ -228,156 +207,6 @@ function getDoctorNameFromReason(reason: string | null): string | null {
   return raw || null;
 }
 
-async function sendAppointmentConfirmationEmail(
-  appointment: CalendarAppointment,
-): Promise<void> {
-  const patientEmail = appointment.patient?.email ?? null;
-  if (!patientEmail) return;
-
-  try {
-    const { data: authData } = await supabaseClient.auth.getUser();
-    const authUser = authData?.user ?? null;
-    const fromAddress = authUser?.email ?? null;
-
-    const start = new Date(appointment.start_time);
-    const end = appointment.end_time ? new Date(appointment.end_time) : null;
-
-    const dateLabel = start.toLocaleDateString(undefined, {
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-    });
-    const timeLabel = formatTimeRangeLabel(start, end);
-    const dateTimeLabel = `${dateLabel} ${timeLabel}`;
-
-    const patientName = `${appointment.patient?.first_name ?? ""} ${appointment
-      .patient?.last_name ?? ""}`
-      .trim()
-      .replace(/\s+/g, " ");
-
-    const doctorName =
-      getDoctorNameFromReason(appointment.reason) ??
-      appointment.provider?.name ??
-      "your doctor";
-
-    const location = appointment.location ?? "the clinic";
-
-    const { serviceLabel } = getServiceAndStatusFromReason(appointment.reason);
-
-    const origin =
-      typeof window !== "undefined" ? window.location.origin : "";
-    const preConsultationUrl = origin
-      ? `${origin}/pre-consultation`
-      : "/pre-consultation";
-
-    const subject = `Appointment confirmation - ${dateLabel} ${timeLabel}`;
-
-    const htmlBody = `
-      <p>Dear ${patientName || "patient"},</p>
-      <p>Your appointment has been booked with ${doctorName}.</p>
-      <p>
-        <strong>Date:</strong> ${dateLabel}<br />
-        <strong>Time:</strong> ${timeLabel}<br />
-        <strong>Location:</strong> ${location}
-      </p>
-      <p>
-        If you need to reschedule or cancel, please contact the clinic or reply to this email.
-      </p>
-      <p>
-        <strong>Complete Your Pre-Consultation Form</strong><br />
-        <a href="${preConsultationUrl}">Pre Consultation Link</a>
-      </p>
-      <p>
-        <strong>Maison Toa</strong><br />
-        <strong>GENEVE</strong><br />
-        Rue du Rhône 17, 1204, Switzerland<br />
-        📞 0227322223 ✉️ info@aesthetics-ge.ch<br /><br />
-        <strong>GSTAAD</strong><br />
-        Gsteigstrasse 70, 3780, Switzerland<br />
-        📞 +41 337 483 437 ✉️ info@aesthetics-ge.ch<br /><br />
-        <strong>MONTREUX</strong><br />
-        Av Calud Nobs 2, 1820, Switzerland<br />
-        📞 +41 21 991 98 98 ✉️ info@thebeautybooth.shop
-      </p>
-    `;
-
-    const nowIso = new Date().toISOString();
-
-    const { data, error } = await supabaseClient
-      .from("emails")
-      .insert({
-        patient_id: appointment.patient_id,
-        deal_id: null,
-        to_address: patientEmail,
-        from_address: fromAddress,
-        subject,
-        body: htmlBody,
-        direction: "outbound",
-        status: "sent",
-        sent_at: nowIso,
-      })
-      .select("id")
-      .single();
-
-    if (error || !data) {
-      console.error("Failed to insert appointment confirmation email", error);
-      return;
-    }
-
-    try {
-      await fetch("/api/emails/send", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          to: patientEmail,
-          subject,
-          html: htmlBody,
-          fromUserEmail: fromAddress,
-          emailId: (data as any).id as string,
-        }),
-      });
-    } catch (error) {
-      console.error(
-        "Appointment confirmation email saved but failed to send via provider",
-        error,
-      );
-    }
-
-    const patientPhone = appointment.patient?.phone ?? null;
-    if (patientPhone && patientPhone.trim().length > 0) {
-      const whatsappText = `Appointment confirmation on ${dateTimeLabel} for ${serviceLabel} with ${doctorName} at ${location}`;
-
-      const templateVariables = {
-        "1": dateTimeLabel,
-        "2": serviceLabel,
-        "3": doctorName,
-        "4": patientName || "patient",
-      };
-
-      try {
-        await fetch("/api/whatsapp/send", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            patientId: appointment.patient_id,
-            to: patientPhone,
-            body: whatsappText,
-            templateSid: "HX6f50c6d2b3b2372a9c2145ebfc1b5911",
-            templateVariables,
-          }),
-        });
-      } catch (error) {
-        console.error("Failed to send WhatsApp appointment notification", error);
-      }
-    }
-  } catch (error) {
-    console.error("Failed to prepare appointment confirmation email", error);
-  }
-}
 
 export default function CalendarPage() {
   const [visibleMonth, setVisibleMonth] = useState(() => {
@@ -397,62 +226,17 @@ export default function CalendarPage() {
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [rangeEndDate, setRangeEndDate] = useState<Date | null>(null);
   const [isDraggingRange, setIsDraggingRange] = useState(false);
-  const [createModalOpen, setCreateModalOpen] = useState(false);
-  const [draftTitle, setDraftTitle] = useState("");
-  const [draftDate, setDraftDate] = useState("");
-  const [draftTime, setDraftTime] = useState("");
-  const [draftLocation, setDraftLocation] = useState("");
-  const [draftDescription, setDraftDescription] = useState("");
-  const [savingCreate, setSavingCreate] = useState(false);
-  const [createPatientSearch, setCreatePatientSearch] = useState("");
-  const [showCreatePatientSuggestions, setShowCreatePatientSuggestions] =
-    useState(false);
-  const [createPatientId, setCreatePatientId] = useState<string | null>(null);
-  const [createPatientName, setCreatePatientName] = useState("");
-  const [consultationDuration, setConsultationDuration] = useState(15);
-  const [patientOptions, setPatientOptions] = useState<
-    AppointmentPatientSuggestion[]
-  >([]);
-  const [patientOptionsLoading, setPatientOptionsLoading] = useState(false);
-  const [patientOptionsError, setPatientOptionsError] = useState<string | null>(
-    null,
-  );
-  const [createError, setCreateError] = useState<string | null>(null);
-  const [serviceOptions, setServiceOptions] = useState<ServiceOption[]>([]);
-  const [serviceOptionsLoading, setServiceOptionsLoading] = useState(false);
-  const [serviceOptionsError, setServiceOptionsError] = useState<string | null>(
-    null,
-  );
-  const [selectedServiceId, setSelectedServiceId] = useState("");
-  const [bookingStatus, setBookingStatus] = useState("");
-  const [createDoctorCalendarId, setCreateDoctorCalendarId] = useState("");
   const [staffSearch, setStaffSearch] = useState("");
-  const [selectedCompanyId, setSelectedCompanyId] = useState<string | null>(null);
-  const [companyOptions, setCompanyOptions] = useState<{id: string; name: string}[]>([]);
-  const [companySearch, setCompanySearch] = useState("");
-  const [showCompanySuggestions, setShowCompanySuggestions] = useState(false);
-  const [editModalOpen, setEditModalOpen] = useState(false);
-  const [editingAppointment, setEditingAppointment] =
-    useState<CalendarAppointment | null>(null);
-  const [editWorkflowStatus, setEditWorkflowStatus] =
-    useState<WorkflowStatus>("pending");
-  const [editDate, setEditDate] = useState("");
-  const [editTime, setEditTime] = useState("");
-  const [editConsultationDuration, setEditConsultationDuration] = useState(15);
-  const [editBookingStatus, setEditBookingStatus] = useState("");
-  const [editLocation, setEditLocation] = useState("");
-  const [editError, setEditError] = useState<string | null>(null);
-  const [savingEdit, setSavingEdit] = useState(false);
-  const [draftMeetLink, setDraftMeetLink] = useState("");
-  const [draftCreateMeet, setDraftCreateMeet] = useState(true);
-  const [draftGuestEmails, setDraftGuestEmails] = useState("");
   const [googleConnected, setGoogleConnected] = useState(false);
+  // Google-style event card and editor.
+  const [openEvent, setOpenEvent] = useState<{ event: CalendarAppointment; anchor: DOMRect } | null>(null);
+  const [editor, setEditor] = useState<{ event: CalendarAppointment | null; date?: string; time?: string } | null>(null);
+  const [deleting, setDeleting] = useState<CalendarAppointment | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [myEmail, setMyEmail] = useState<string | null>(null);
+  const [googleEmail, setGoogleEmail] = useState<string | null>(null);
   const [googleNotice, setGoogleNotice] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
-  const [editMeetLink, setEditMeetLink] = useState("");
-  const [attendeeIds, setAttendeeIds] = useState<string[]>([]);
-  const [attendeeSearch, setAttendeeSearch] = useState("");
-  const [showAttendeeSuggestions, setShowAttendeeSuggestions] = useState(false);
 
   const monthStart = useMemo(() => {
     return new Date(visibleMonth.getFullYear(), visibleMonth.getMonth(), 1);
@@ -476,7 +260,7 @@ export default function CalendarPage() {
         const { data, error } = await supabaseClient
           .from("appointments")
           .select(
-            "id, calendar_owner_id, attendee_ids, google_meet_link, google_event_id, source, patient_id, provider_id, start_time, end_time, status, reason, location, patient:patients(id, first_name, last_name, email, phone), provider:providers(id, name)",
+            "id, calendar_owner_id, attendee_ids, guest_emails, notes, google_meet_link, google_event_id, google_attendees, google_organizer_email, google_html_link, source, patient_id, provider_id, start_time, end_time, status, reason, location, patient:patients(id, first_name, last_name, email, phone), provider:providers(id, name)",
           )
           .neq("status", "cancelled")
           .gte("start_time", fromIso)
@@ -518,6 +302,7 @@ export default function CalendarPage() {
         if (!isMounted) return;
         if (!error && data?.user) {
           setCurrentUserId(data.user.id);
+          setMyEmail(data.user.email ?? null);
         } else {
           setCurrentUserId(null);
         }
@@ -562,6 +347,7 @@ export default function CalendarPage() {
               return {
                 id: row.id as string,
                 name,
+                email,
               };
             }),
           );
@@ -631,104 +417,6 @@ export default function CalendarPage() {
     });
   }, [providers, currentUserId]);
 
-  useEffect(() => {
-    let isMounted = true;
-
-    async function loadServices() {
-      try {
-        setServiceOptionsLoading(true);
-        setServiceOptionsError(null);
-
-        const { data, error } = await supabaseClient
-          .from("services")
-          .select("id, name, is_active")
-          .eq("is_active", true)
-          .order("name", { ascending: true });
-
-        if (!isMounted) return;
-
-        if (error || !data) {
-          setServiceOptions([]);
-          setServiceOptionsError(error?.message ?? "Failed to load services.");
-        } else {
-          setServiceOptions(
-            (data as any[]).map((row) => ({
-              id: row.id as string,
-              name: (row.name as string) ?? "Unnamed service",
-            })),
-          );
-        }
-
-        setServiceOptionsLoading(false);
-      } catch {
-        if (!isMounted) return;
-        setServiceOptions([]);
-        setServiceOptionsError("Failed to load services.");
-        setServiceOptionsLoading(false);
-      }
-    }
-
-    void loadServices();
-
-    return () => {
-      isMounted = false;
-    };
-  }, []);
-
-  // Load companies for optional company tag
-  useEffect(() => {
-    let isMounted = true;
-    async function loadCompanies() {
-      const { data } = await supabaseClient
-        .from("companies")
-        .select("id, name")
-        .order("name", { ascending: true })
-        .limit(500);
-      if (isMounted && data) {
-        setCompanyOptions(data as {id: string; name: string}[]);
-      }
-    }
-    void loadCompanies();
-    return () => { isMounted = false; };
-  }, []);
-
-  useEffect(() => {
-    let isMounted = true;
-
-    async function loadContactsForCreate() {
-      try {
-        setPatientOptionsLoading(true);
-        setPatientOptionsError(null);
-
-        const { data, error } = await supabaseClient
-          .from("meeting_contacts")
-          .select("id, first_name, last_name, email, phone, contact_type")
-          .limit(500);
-
-        if (!isMounted) return;
-
-        if (error || !data) {
-          setPatientOptions([]);
-          setPatientOptionsError(error?.message ?? "Failed to load contacts.");
-        } else {
-          setPatientOptions(data as AppointmentPatientSuggestion[]);
-        }
-
-        setPatientOptionsLoading(false);
-      } catch {
-        if (!isMounted) return;
-        setPatientOptions([]);
-        setPatientOptionsError("Failed to load contacts.");
-        setPatientOptionsLoading(false);
-      }
-    }
-
-    void loadContactsForCreate();
-
-    return () => {
-      isMounted = false;
-    };
-  }, []);
 
   useEffect(() => {
     if (!isDraggingRange) return;
@@ -774,7 +462,7 @@ export default function CalendarPage() {
         seenGoogleEvents.add(appt.google_event_id);
       }
 
-      const key = appt.start_time ? appt.start_time.slice(0, 10) : null;
+      const key = appt.start_time ? formatYmd(new Date(appt.start_time)) : null;
       if (!key) return;
 
       if (!map[key]) map[key] = [];
@@ -846,70 +534,6 @@ export default function CalendarPage() {
     return values;
   }, []);
 
-  const availableTimeOptions = useMemo(() => {
-    if (!draftDate) return [] as { value: string; label: string }[];
-
-    const dayAppointments = appointmentsByDay[draftDate] ?? [];
-    const windowStart = DAY_VIEW_START_MINUTES;
-    const windowEnd = DAY_VIEW_END_MINUTES;
-    const desiredDuration = consultationDuration || DAY_VIEW_SLOT_MINUTES;
-
-    const options: { value: string; label: string }[] = [];
-
-    for (
-      let minutes = windowStart;
-      minutes <= windowEnd - desiredDuration;
-      minutes += DAY_VIEW_SLOT_MINUTES
-    ) {
-      const slotStart = minutes;
-      const slotEnd = minutes + desiredDuration;
-
-      const overlaps = dayAppointments.some((appt) => {
-        const start = new Date(appt.start_time);
-        if (Number.isNaN(start.getTime())) return false;
-
-        const rawStartMinutes = start.getHours() * 60 + start.getMinutes();
-        let endMinutes = rawStartMinutes + 60;
-
-        if (appt.end_time) {
-          const end = new Date(appt.end_time);
-          if (!Number.isNaN(end.getTime())) {
-            endMinutes = end.getHours() * 60 + end.getMinutes();
-          }
-        }
-
-        if (endMinutes <= rawStartMinutes) {
-          endMinutes = rawStartMinutes + DAY_VIEW_SLOT_MINUTES * 2;
-        }
-
-        if (endMinutes > windowEnd) {
-          endMinutes = windowEnd;
-        }
-
-        const apptStart = Math.max(rawStartMinutes, windowStart);
-        const apptEnd = Math.max(
-          apptStart + DAY_VIEW_SLOT_MINUTES,
-          Math.min(endMinutes, windowEnd),
-        );
-
-        return apptStart < slotEnd && apptEnd > slotStart;
-      });
-
-      if (!overlaps) {
-        const hours24 = Math.floor(minutes / 60);
-        const mins = minutes % 60;
-        const value = `${hours24.toString().padStart(2, "0")}:${mins
-          .toString()
-          .padStart(2, "0")}`;
-        options.push({
-          value,
-          label: formatTimeOptionLabel(minutes),
-        });
-      }
-    }
-
-    return options;
-  }, [draftDate, appointmentsByDay, consultationDuration]);
 
   function handleSelectDayView() {
     const base = selectedDate ?? new Date();
@@ -977,317 +601,10 @@ export default function CalendarPage() {
     return `${display}:00 ${suffix}`;
   }
 
-  function formatTimeOptionLabel(totalMinutes: number): string {
-    const minutes = totalMinutes % 60;
-    const hour = Math.floor(totalMinutes / 60);
-    const suffix = hour >= 12 ? "PM" : "AM";
-    let displayHour = hour % 12;
-    if (displayHour === 0) displayHour = 12;
-    const minutePadded = minutes.toString().padStart(2, "0");
-    return `${displayHour}:${minutePadded} ${suffix}`;
-  }
 
-  const filteredCreatePatientSuggestions = useMemo(() => {
-    const term = createPatientSearch.trim().toLowerCase();
-    if (!term) return patientOptions;
 
-    return patientOptions.filter((p) => {
-      const name = `${p.first_name ?? ""} ${p.last_name ?? ""}`
-        .trim()
-        .toLowerCase();
-      const email = (p.email ?? "").toLowerCase();
-      const phone = (p.phone ?? "").toLowerCase();
-      return (
-        name.includes(term) || email.includes(term) || phone.includes(term)
-      );
-    });
-  }, [createPatientSearch, patientOptions]);
 
-  async function handleSaveAppointment() {
-    if (savingCreate) return;
 
-    setCreateError(null);
-
-    if (!createPatientId) {
-      setCreateError("Please select a contact.");
-      return;
-    }
-
-    // Service is now optional - no validation needed
-
-    if (!bookingStatus) {
-      setCreateError("Please select a status.");
-      return;
-    }
-
-    if (doctorCalendars.length > 0 && !createDoctorCalendarId) {
-      setCreateError("Please select a doctor calendar.");
-      return;
-    }
-
-    if (!draftDate || !draftTime) {
-      setCreateError("Please select a date and time.");
-      return;
-    }
-
-    const startLocal = new Date(`${draftDate}T${draftTime}:00`);
-    if (Number.isNaN(startLocal.getTime())) {
-      setCreateError("Invalid date or time.");
-      return;
-    }
-
-    const durationMinutes = consultationDuration || DAY_VIEW_SLOT_MINUTES;
-    const endLocal = new Date(
-      startLocal.getTime() + durationMinutes * 60 * 1000,
-    );
-
-    const startIso = startLocal.toISOString();
-    const endIso = endLocal.toISOString();
-
-    try {
-      setSavingCreate(true);
-
-      const service = serviceOptions.find(
-        (option) => option.id === selectedServiceId,
-      );
-      const serviceName = service?.name ?? "";
-      const baseReason = serviceName || draftTitle || "Appointment";
-      const selectedCalendar = doctorCalendars.find(
-        (calendar) => calendar.id === createDoctorCalendarId,
-      );
-      const doctorName = selectedCalendar?.name?.trim() || "";
-      const doctorTag = doctorName ? ` [Doctor: ${doctorName}]` : "";
-
-      const reason = bookingStatus
-        ? `${baseReason}${doctorTag} [Status: ${bookingStatus}]`
-        : `${baseReason}${doctorTag}`;
-      const guestEmails = draftGuestEmails
-        .split(/[\s,;]+/)
-        .map((email) => email.trim().toLowerCase())
-        .filter((email) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email));
-      const wantsGoogleMeet = bookingStatus === "online" && draftCreateMeet;
-
-      const { data, error } = await supabaseClient
-        .from("appointments")
-        .insert({
-          contact_id: createPatientId,
-          patient_id: null,
-          start_time: startIso,
-          end_time: endIso,
-          reason,
-          location: draftLocation || null,
-          notes: draftDescription.trim() || null,
-          guest_emails: guestEmails,
-          google_meet_link: wantsGoogleMeet ? null : draftMeetLink.trim() || null,
-          source: "manual",
-          attendee_ids: attendeeIds.length > 0 ? attendeeIds : [],
-        })
-        .select(
-          "id, calendar_owner_id, attendee_ids, google_meet_link, google_event_id, source, patient_id, contact_id, provider_id, start_time, end_time, status, reason, location, patient:patients(id, first_name, last_name, email, phone), contact:contacts(id, first_name, last_name, email, phone), provider:providers(id, name)",
-        )
-        .single();
-
-      if (error || !data) {
-        setCreateError(error?.message ?? "Failed to create appointment.");
-        setSavingCreate(false);
-        return;
-      }
-
-      const inserted = data as unknown as CalendarAppointment;
-
-      // Put the meeting on the organiser's Google Calendar, invite everyone and add a Meet link.
-      if (googleConnected) {
-        const pushed = await pushToGoogleCalendar(inserted.id, wantsGoogleMeet);
-        if (pushed.pushed) {
-          inserted.google_meet_link = pushed.meetLink ?? inserted.google_meet_link ?? null;
-          setGoogleNotice(
-            inserted.google_meet_link
-              ? `Added to Google Calendar with invites sent. Meet link: ${inserted.google_meet_link}`
-              : "Added to Google Calendar with invites sent.",
-          );
-        } else {
-          setGoogleNotice(`Saved in Cream, but not sent to Google Calendar (${pushed.reason}).`);
-        }
-      } else if (wantsGoogleMeet || guestEmails.length > 0) {
-        setGoogleNotice("Saved in Cream. Connect your Google Calendar to send invites and create Meet links.");
-      }
-
-      // Focus calendar on the booked date so the new appointment is visible
-      const insertedStart = new Date(inserted.start_time);
-      if (!Number.isNaN(insertedStart.getTime())) {
-        setSelectedDate(insertedStart);
-        setRangeEndDate(null);
-        setVisibleMonth(
-          new Date(
-            insertedStart.getFullYear(),
-            insertedStart.getMonth(),
-            1,
-          ),
-        );
-      }
-
-      void sendAppointmentConfirmationEmail(inserted);
-
-      setAppointments((prev) => {
-        const next = [...prev, inserted];
-        next.sort((a, b) => {
-          const aTime = new Date(a.start_time).getTime();
-          const bTime = new Date(b.start_time).getTime();
-          return aTime - bTime;
-        });
-        return next;
-      });
-
-      setSavingCreate(false);
-      setCreateModalOpen(false);
-
-      setDraftTitle("");
-      setDraftDate("");
-      setDraftTime("");
-      setDraftLocation("");
-      setDraftDescription("");
-      setDraftGuestEmails("");
-      setDraftMeetLink("");
-      setCreatePatientSearch("");
-      setCreatePatientId(null);
-      setCreatePatientName("");
-      setConsultationDuration(15);
-      setSelectedServiceId("");
-      setBookingStatus("");
-      setCreateError(null);
-      setCreateDoctorCalendarId("");
-      setAttendeeIds([]);
-      setAttendeeSearch("");
-    } catch {
-      setCreateError("Failed to create appointment.");
-      setSavingCreate(false);
-    }
-  }
-
-  function openEditModalForAppointment(appt: CalendarAppointment) {
-    setEditingAppointment(appt);
-    setEditError(null);
-    setSavingEdit(false);
-
-    const workflow = appointmentStatusToWorkflow(appt.status);
-    setEditWorkflowStatus(workflow);
-
-    const start = new Date(appt.start_time);
-    const end = appt.end_time ? new Date(appt.end_time) : null;
-
-    if (!Number.isNaN(start.getTime())) {
-      const year = start.getFullYear();
-      const month = `${start.getMonth() + 1}`.padStart(2, "0");
-      const day = `${start.getDate()}`.padStart(2, "0");
-      const hours = `${start.getHours()}`.padStart(2, "0");
-      const minutes = `${start.getMinutes()}`.padStart(2, "0");
-      setEditDate(`${year}-${month}-${day}`);
-      setEditTime(`${hours}:${minutes}`);
-    } else {
-      setEditDate("");
-      setEditTime("");
-    }
-
-    let durationMinutes = DAY_VIEW_SLOT_MINUTES;
-    if (!Number.isNaN(start.getTime()) && end && !Number.isNaN(end.getTime())) {
-      const diffMinutes = Math.max(
-        (end.getTime() - start.getTime()) / (60 * 1000),
-        DAY_VIEW_SLOT_MINUTES,
-      );
-      durationMinutes = diffMinutes >= 45 ? 45 : 15;
-    }
-    setEditConsultationDuration(durationMinutes);
-
-    setEditLocation(appt.location ?? "");
-
-    const { statusLabel } = getServiceAndStatusFromReason(appt.reason);
-    setEditBookingStatus(statusLabel ?? "");
-
-    setEditModalOpen(true);
-  }
-
-  async function handleSaveEditAppointment() {
-    if (!editingAppointment || savingEdit) return;
-
-    setEditError(null);
-
-    if (!editDate || !editTime) {
-      setEditError("Please select a date and time.");
-      return;
-    }
-
-    const startLocal = new Date(`${editDate}T${editTime}:00`);
-    if (Number.isNaN(startLocal.getTime())) {
-      setEditError("Invalid date or time.");
-      return;
-    }
-
-    const durationMinutes = editConsultationDuration || DAY_VIEW_SLOT_MINUTES;
-    const endLocal = new Date(
-      startLocal.getTime() + durationMinutes * 60 * 1000,
-    );
-
-    const startIso = startLocal.toISOString();
-    const endIso = endLocal.toISOString();
-    const nextStatus = workflowToAppointmentStatus(editWorkflowStatus);
-
-    try {
-      setSavingEdit(true);
-
-      const { data, error } = await supabaseClient
-        .from("appointments")
-        .update({
-          status: nextStatus,
-          start_time: startIso,
-          end_time: endIso,
-          location: editLocation || null,
-        })
-        .eq("id", editingAppointment.id)
-        .select(
-          "id, calendar_owner_id, attendee_ids, google_meet_link, google_event_id, source, patient_id, provider_id, start_time, end_time, status, reason, location, patient:patients(id, first_name, last_name, email, phone), provider:providers(id, name)",
-        )
-        .single();
-
-      if (error || !data) {
-        setEditError(error?.message ?? "Failed to update appointment.");
-        setSavingEdit(false);
-        return;
-      }
-
-      const updated = data as unknown as CalendarAppointment;
-
-      // Keep Google in step: move or cancel the event there too.
-      if (updated.google_event_id || googleConnected) {
-        const pushed = await pushToGoogleCalendar(updated.id, false);
-        if (!pushed.pushed && pushed.reason !== "deleted" && pushed.reason !== "not_connected") {
-          setGoogleNotice(`Saved in Cream, but Google Calendar was not updated (${pushed.reason}).`);
-        }
-      }
-
-      setAppointments((prev) => {
-        if (updated.status === "cancelled") {
-          return prev.filter((appt) => appt.id !== updated.id);
-        }
-
-        const next = prev.map((appt) =>
-          appt.id === updated.id ? updated : appt,
-        );
-        next.sort((a, b) => {
-          const aTime = new Date(a.start_time).getTime();
-          const bTime = new Date(b.start_time).getTime();
-          return aTime - bTime;
-        });
-        return next;
-      });
-
-      setSavingEdit(false);
-      setEditModalOpen(false);
-      setEditingAppointment(null);
-    } catch {
-      setEditError("Failed to update appointment.");
-      setSavingEdit(false);
-    }
-  }
 
   function goToToday() {
     const now = new Date();
@@ -1319,6 +636,41 @@ export default function CalendarPage() {
     setView("range");
   }
 
+  const staffMembers: StaffMember[] = useMemo(
+    () => providers.map((provider) => ({ id: provider.id, name: provider.name ?? provider.email ?? "Unknown", email: provider.email })),
+    [providers],
+  );
+  const deletingHasGuests = Boolean(
+    deleting && googleConnected && deleting.google_event_id &&
+      ((deleting.attendee_ids?.length ?? 0) > 0 || (deleting.guest_emails?.length ?? 0) > 0 || (deleting.google_attendees?.length ?? 0) > 1),
+  );
+
+  async function deleteMeeting(sendEmails: boolean) {
+    if (!deleting) return;
+    setDeleteBusy(true);
+    const { error: deleteError } = await supabaseClient.from("appointments").update({ status: "cancelled" }).eq("id", deleting.id);
+    if (deleteError) {
+      setGoogleNotice(deleteError.message);
+    } else {
+      if (googleConnected && deleting.google_event_id) await pushToGoogleCalendar(deleting.id, false, sendEmails);
+      setAppointments((current) => current.filter((row) => row.id !== deleting.id));
+      setGoogleNotice(sendEmails && deletingHasGuests ? "Meeting deleted. Guests were told." : "Meeting deleted.");
+    }
+    setDeleteBusy(false);
+    setDeleting(null);
+  }
+
+  async function replyToEvent(event: CalendarAppointment, reply: Exclude<EventGuestReply, "needsAction">) {
+    try {
+      const result = await googleCalendarRequest<{ guests: GoogleGuest[] }>("rsvp", { appointmentId: event.id, response: reply });
+      const updated = { ...event, google_attendees: result.guests };
+      setAppointments((current) => current.map((row) => (row.id === event.id ? updated : row)));
+      setOpenEvent((current) => (current && current.event.id === event.id ? { ...current, event: updated } : current));
+    } catch (replyError) {
+      setGoogleNotice(replyError instanceof Error ? replyError.message : "Could not send your reply.");
+    }
+  }
+
   function handleMonthDayClick(date: Date) {
     setVisibleMonth(new Date(date.getFullYear(), date.getMonth(), 1));
     setSelectedDate(date);
@@ -1333,30 +685,7 @@ export default function CalendarPage() {
         <div className="mb-3">
           <button
             type="button"
-            onClick={() => {
-              const baseDate = selectedDate ?? new Date();
-              const year = baseDate.getFullYear();
-              const month = `${baseDate.getMonth() + 1}`.padStart(2, "0");
-              const day = `${baseDate.getDate()}`.padStart(2, "0");
-              setDraftDate(`${year}-${month}-${day}`);
-              setDraftTime("");
-              setDraftTitle("");
-              setCreatePatientSearch("");
-              setCreatePatientId(null);
-              setCreatePatientName("");
-              setConsultationDuration(15);
-              setSelectedServiceId("");
-              setBookingStatus("physical");
-              setDraftLocation("");
-              setDraftMeetLink("");
-              setDraftDescription("");
-              const defaultCalendar =
-                doctorCalendars.find((calendar) => calendar.selected) ||
-                doctorCalendars[0] ||
-                null;
-              setCreateDoctorCalendarId(defaultCalendar?.id ?? "");
-              setCreateModalOpen(true);
-            }}
+            onClick={() => setEditor({ event: null, date: formatYmd(selectedDate ?? new Date()) })}
             className="inline-flex w-full items-center justify-center rounded-full bg-sky-600 px-3 py-1.5 text-[11px] font-semibold text-white shadow-sm hover:bg-sky-700 btn-primary"
           >
             Create
@@ -1518,8 +847,13 @@ export default function CalendarPage() {
       <div className="flex min-w-0 flex-1 flex-col space-y-4">
         <GoogleCalendarConnect
           onSynced={() => setRefreshKey((key) => key + 1)}
-          onStatusChange={setGoogleConnected}
+          onStatusChange={(connected, email) => {
+            setGoogleConnected(connected);
+            setGoogleEmail(connected ? email ?? null : null);
+          }}
         />
+        {error && <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">{error}</div>}
+        {loading && appointments.length === 0 && <p className="text-xs text-slate-500">Loading meetings...</p>}
         {googleNotice && (
           <div className="flex items-start justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
             <span className="break-all">{googleNotice}</span>
@@ -1731,9 +1065,11 @@ export default function CalendarPage() {
                             <button
                               key={appt.id}
                               type="button"
+                              // A meeting opens its card; only the empty part of the day opens the day.
+                              onMouseDown={(event) => event.stopPropagation()}
                               onClick={(event) => {
                                 event.stopPropagation();
-                                openEditModalForAppointment(appt);
+                                setOpenEvent({ event: appt, anchor: event.currentTarget.getBoundingClientRect() });
                               }}
                               className={`w-full rounded-md px-1 py-0.5 text-[10px] text-left ${getAppointmentStatusColorClasses(
                                 appt.status,
@@ -1817,33 +1153,13 @@ export default function CalendarPage() {
                               key={totalMinutes}
                               type="button"
                               onClick={() => {
-                                const year = date.getFullYear();
-                                const month = `${date.getMonth() + 1}`.padStart(2, "0");
-                                const day = `${date.getDate()}`.padStart(2, "0");
                                 const hours = Math.floor(totalMinutes / 60);
                                 const minutes = totalMinutes % 60;
-                                const timeValue = `${hours.toString().padStart(2, "0")}:${minutes
-                                  .toString()
-                                  .padStart(2, "0")}`;
-
-                                setDraftDate(`${year}-${month}-${day}`);
-                                setDraftTime(timeValue);
-                                setDraftTitle("");
-                                setCreatePatientSearch("");
-                                setCreatePatientId(null);
-                                setCreatePatientName("");
-                                setConsultationDuration(15);
-                                setSelectedServiceId("");
-                                setBookingStatus("physical");
-                                setDraftLocation("");
-                                setDraftMeetLink("");
-                                setDraftDescription("");
-                                const defaultCalendar =
-                                  doctorCalendars.find((calendar) => calendar.selected) ||
-                                  doctorCalendars[0] ||
-                                  null;
-                                setCreateDoctorCalendarId(defaultCalendar?.id ?? "");
-                                setCreateModalOpen(true);
+                                setEditor({
+                                  event: null,
+                                  date: formatYmd(date),
+                                  time: `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`,
+                                });
                               }}
                               className="block w-full border-t border-slate-100 text-left focus:outline-none"
                               style={{ height: DAY_VIEW_SLOT_HEIGHT, background: "transparent" }}
@@ -1906,7 +1222,11 @@ export default function CalendarPage() {
                               <button
                                 key={`${ymd}-${appt.id}`}
                                 type="button"
-                                onClick={() => openEditModalForAppointment(appt)}
+                                onMouseDown={(event) => event.stopPropagation()}
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  setOpenEvent({ event: appt, anchor: event.currentTarget.getBoundingClientRect() });
+                                }}
                                 className={`absolute left-2 right-2 rounded-md px-2 py-1 text-[11px] text-left shadow-sm ${getAppointmentStatusColorClasses(
                                   appt.status,
                                 )} ${doctorColor}`}
@@ -1933,516 +1253,64 @@ export default function CalendarPage() {
             </div>
           </div>
         )}
-        {editModalOpen && editingAppointment ? (
-          <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-slate-900/40 backdrop-blur-sm">
-            <div className="w-full max-w-md rounded-2xl border border-slate-200/80 bg-white/95 p-4 text-xs shadow-[0_24px_60px_rgba(15,23,42,0.75)]">
-              <div className="flex items-start justify-between gap-2">
-                <h2 className="text-sm font-semibold text-slate-900">Edit Meeting</h2>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (savingEdit) return;
-                    setEditModalOpen(false);
-                    setEditingAppointment(null);
-                  }}
-                  className="ml-2 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200/80 bg-white text-slate-500 shadow-sm hover:bg-slate-50"
-                >
-                  <span className="sr-only">Close</span>
-                  <svg
-                    className="h-3 w-3"
-                    viewBox="0 0 20 20"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.6"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <path d="M5 5l10 10" />
-                    <path d="M15 5L5 15" />
-                  </svg>
-                </button>
-              </div>
-              <div className="mt-3 space-y-3">
-                <div className="space-y-1">
-                  <p className="text-[11px] font-medium text-slate-600">Client</p>
-                  <p className="text-[11px] text-slate-800">
-                    {(() => {
-                      const p = editingAppointment.patient;
-                      const name = p
-                        ? `${p.first_name ?? ""} ${p.last_name ?? ""}`.trim() ||
-                          "Unknown client"
-                        : "Unknown client";
-                      return name;
-                    })()}
-                  </p>
-                </div>
-                <div className="space-y-1">
-                  <p className="text-[11px] font-medium text-slate-600">Workflow status</p>
-                  <div className="inline-flex flex-wrap gap-1">
-                    {(["pending", "approved", "rescheduled", "cancelled"] as WorkflowStatus[]).map(
-                      (status) => (
-                        <button
-                          key={status}
-                          type="button"
-                          onClick={() => setEditWorkflowStatus(status)}
-                          className={`inline-flex items-center rounded-full px-2.5 py-1 text-[10px] font-medium shadow-sm ${
-                            editWorkflowStatus === status
-                              ? "bg-sky-600 text-white"
-                              : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-                          }`}
-                        >
-                          {status.charAt(0).toUpperCase() + status.slice(1)}
-                        </button>
-                      ),
-                    )}
-                  </div>
-                </div>
-                <div className="space-y-1">
-                  <p className="text-[11px] font-medium text-slate-600">Date &amp; time</p>
-                  <div className="grid grid-cols-2 gap-2">
-                    <input
-                      type="date"
-                      value={editDate}
-                      onChange={(event) => setEditDate(event.target.value)}
-                      className="w-full rounded-lg border border-slate-200 bg-slate-50/80 px-2 py-1.5 text-xs text-slate-900 shadow-sm focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
-                    />
-                    <input
-                      type="time"
-                      value={editTime}
-                      onChange={(event) => setEditTime(event.target.value)}
-                      step={15 * 60}
-                      className="w-full rounded-lg border border-slate-200 bg-slate-50/80 px-2 py-1.5 text-xs text-slate-900 shadow-sm focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
-                    />
-                  </div>
-                </div>
-                <div className="space-y-1">
-                  <p className="text-[11px] font-medium text-slate-600">Consultation duration</p>
-                  <select
-                    value={editConsultationDuration}
-                    onChange={(event) =>
-                      setEditConsultationDuration(
-                        Number(event.target.value) || DAY_VIEW_SLOT_MINUTES,
-                      )
-                    }
-                    className="w-full rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-1.5 text-xs text-slate-900 shadow-sm focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
-                  >
-                    <option value={15}>15 minutes</option>
-                    <option value={45}>45 minutes</option>
-                  </select>
-                </div>
-                {editingAppointment?.google_meet_link && (
-                  <a
-                    href={editingAppointment.google_meet_link}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-100"
-                  >
-                    Join Google Meet
-                  </a>
-                )}
-                <div className="space-y-1">
-                  <p className="text-[11px] font-medium text-slate-600">Location</p>
-                  <input
-                    type="text"
-                    value={editLocation}
-                    onChange={(event) => setEditLocation(event.target.value)}
-                    placeholder="Enter location"
-                    className="w-full rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-1.5 text-xs text-slate-900 shadow-sm focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <p className="text-[11px] font-medium text-slate-600">Meeting Type</p>
-                  <p className="text-[11px] text-slate-800">
-                    {editBookingStatus || "Physical"}
-                  </p>
-                </div>
-              </div>
-              {editError ? (
-                <p className="mt-2 text-[11px] text-red-600">{editError}</p>
-              ) : null}
-              <div className="mt-4 flex items-center justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (savingEdit) return;
-                    setEditModalOpen(false);
-                    setEditingAppointment(null);
-                  }}
-                  className="inline-flex items-center rounded-full border border-slate-200/80 bg-white px-3 py-1.5 text-[11px] font-medium text-slate-700 shadow-sm hover:bg-slate-50 btn-tertiary"
-                >
-                  Close
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleSaveEditAppointment()}
-                  disabled={savingEdit}
-                  className="inline-flex items-center rounded-full border border-sky-500/80 bg-sky-600 px-3 py-1.5 text-[11px] font-medium text-white shadow-sm hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-60 btn-primary"
-                >
-                  Save changes
-                </button>
-              </div>
-            </div>
-          </div>
+        {openEvent ? (
+          <EventPopover
+            key={openEvent.event.id}
+            event={openEvent.event as unknown as CalendarEvent}
+            anchor={openEvent.anchor}
+            staff={staffMembers}
+            currentUserId={currentUserId}
+            myEmails={[myEmail, googleEmail].filter((email): email is string => Boolean(email))}
+            colour="#66683F"
+            onClose={() => setOpenEvent(null)}
+            onEdit={() => {
+              setEditor({ event: openEvent.event });
+              setOpenEvent(null);
+            }}
+            onDelete={() => {
+              setDeleting(openEvent.event);
+              setOpenEvent(null);
+            }}
+            onReply={(reply) => replyToEvent(openEvent.event, reply)}
+          />
         ) : null}
-        {createModalOpen ? (
-          <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm">
-            <div className="w-full max-w-md rounded-2xl border border-slate-200/80 bg-white/95 p-4 text-xs shadow-[0_24px_60px_rgba(15,23,42,0.65)]">
-              <div className="flex items-start justify-between gap-2">
-                <h2 className="text-sm font-semibold text-slate-900">Add Meeting</h2>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (savingCreate) return;
-                    setCreateModalOpen(false);
-                  }}
-                  className="ml-2 inline-flex h-6 w-6 items-center justify-center rounded-full border border-slate-200/80 bg-white text-slate-500 shadow-sm hover:bg-slate-50"
-                >
-                  <span className="sr-only">Close</span>
-                  <svg
-                    className="h-3 w-3"
-                    viewBox="0 0 20 20"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.6"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <path d="M5 5l10 10" />
-                    <path d="M15 5L5 15" />
-                  </svg>
-                </button>
-              </div>
-              <div className="mt-3 space-y-3">
-                <div className="space-y-1">
-                  <p className="text-[11px] font-medium text-slate-600">Contact</p>
-                  <div className="relative">
-                    <input
-                      type="text"
-                      value={createPatientSearch}
-                      onChange={(event) => {
-                        setCreatePatientSearch(event.target.value);
-                        setShowCreatePatientSuggestions(true);
-                        setCreatePatientId(null);
-                        setCreatePatientName("");
-                        setConsultationDuration(15);
-                      }}
-                      onFocus={() => setShowCreatePatientSuggestions(true)}
-                      placeholder="Select contact"
-                      className="w-full rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-1.5 text-xs text-slate-900 shadow-sm focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
-                    />
-                    {showCreatePatientSuggestions ? (
-                      <div className="absolute z-20 mt-1 max-h-56 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 text-xs shadow-lg">
-                        {patientOptionsLoading ? (
-                          <div className="px-3 py-1.5 text-[11px] text-slate-500">
-                            Loading contacts...
-                          </div>
-                        ) : filteredCreatePatientSuggestions.length === 0 ? (
-                          <div className="px-3 py-1.5 text-[11px] text-slate-500">
-                            No contacts found
-                          </div>
-                        ) : (
-                          filteredCreatePatientSuggestions.map((p) => {
-                            const name = `${p.first_name ?? ""} ${p.last_name ?? ""}`
-                              .trim() || "Unnamed contact";
-                            const details =
-                              p.email || p.phone || "No contact details";
-                            return (
-                              <button
-                                key={p.id}
-                                type="button"
-                                className="flex w-full flex-col items-start px-3 py-1.5 text-left hover:bg-slate-50"
-                                onClick={() => {
-                                  setCreatePatientId(p.id);
-                                  setCreatePatientName(name);
-                                  setCreatePatientSearch(name);
-                                  setShowCreatePatientSuggestions(false);
-                                  setConsultationDuration(15);
-                                  setDraftTitle(`Consultation for ${name}`);
-                                }}
-                              >
-                                <span className="text-[11px] font-medium text-slate-800">
-                                  {name}
-                                </span>
-                                <span className="text-[10px] text-slate-500">
-                                  {details}
-                                </span>
-                              </button>
-                            );
-                          })
-                        )}
-                      </div>
-                    ) : null}
-                  </div>
-                  {patientOptionsError ? (
-                    <p className="text-[10px] text-red-600">
-                      {patientOptionsError}
-                    </p>
-                  ) : null}
-                </div>
-                <div className="space-y-1">
-                  <input
-                    type="text"
-                    value={draftTitle}
-                    onChange={(event) => setDraftTitle(event.target.value)}
-                    className="w-full border-b border-slate-200 bg-transparent px-0 pb-1 text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus:border-sky-500 focus:outline-none"
-                    placeholder="Add title"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <p className="text-[11px] font-medium text-slate-600">User</p>
-                  <select
-                    value={createDoctorCalendarId}
-                    onChange={(event) => setCreateDoctorCalendarId(event.target.value)}
-                    className="w-full rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-1.5 text-xs text-slate-900 shadow-sm focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
-                  >
-                    <option value="">
-                      {doctorCalendars.length === 0
-                        ? "No users available"
-                        : "Select user"}
-                    </option>
-                    {doctorCalendars.map((calendar) => (
-                      <option key={calendar.id} value={calendar.id}>
-                        {calendar.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="space-y-1">
-                  <p className="text-[11px] font-medium text-slate-600">Date &amp; time</p>
-                  <div className="grid grid-cols-2 gap-2">
-                    <input
-                      type="date"
-                      value={draftDate}
-                      onChange={(event) => {
-                        setDraftDate(event.target.value);
-                        setDraftTime("");
-                      }}
-                      className="w-full rounded-lg border border-slate-200 bg-slate-50/80 px-2 py-1.5 text-xs text-slate-900 shadow-sm focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
-                    />
-                    <select
-                      value={draftTime}
-                      onChange={(event) => setDraftTime(event.target.value)}
-                      disabled={!draftDate || availableTimeOptions.length === 0}
-                      className="w-full rounded-lg border border-slate-200 bg-slate-50/80 px-2 py-1.5 text-xs text-slate-900 shadow-sm focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500 disabled:cursor-not-allowed disabled:bg-slate-50"
-                    >
-                      <option value="">
-                        {!draftDate
-                          ? "Select a date first"
-                          : availableTimeOptions.length === 0
-                            ? "No available times"
-                            : "Select time"}
-                      </option>
-                      {availableTimeOptions.map((option) => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-                <div className="space-y-1">
-                  <p className="text-[11px] font-medium text-slate-600">Meeting Type</p>
-                  <select
-                    value={bookingStatus}
-                    onChange={(event) => setBookingStatus(event.target.value)}
-                    className="w-full rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-1.5 text-xs text-slate-900 shadow-sm focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
-                  >
-                    {MEETING_TYPE_OPTIONS.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                {bookingStatus === "online" && (
-                  <div className="space-y-1">
-                    <label className="flex items-center gap-2 text-[11px] font-medium text-slate-600">
-                      <input
-                        type="checkbox"
-                        checked={draftCreateMeet}
-                        onChange={(event) => setDraftCreateMeet(event.target.checked)}
-                        disabled={!googleConnected}
-                        className="h-3.5 w-3.5 rounded border-slate-300"
-                      />
-                      Create a Google Meet link
-                      {!googleConnected && <span className="font-normal text-slate-400">(connect Google Calendar first)</span>}
-                    </label>
-                    {(!googleConnected || !draftCreateMeet) && (
-                      <input
-                        type="url"
-                        value={draftMeetLink}
-                        onChange={(event) => setDraftMeetLink(event.target.value)}
-                        placeholder="Or paste a meeting link"
-                        className="w-full rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-1.5 text-xs text-slate-900 shadow-sm focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
-                      />
-                    )}
-                  </div>
-                )}
-                <div className="space-y-1">
-                  <p className="text-[11px] font-medium text-slate-600">Invite guests (emails)</p>
-                  <input
-                    type="text"
-                    value={draftGuestEmails}
-                    onChange={(event) => setDraftGuestEmails(event.target.value)}
-                    placeholder="client@company.com, someone@gmail.com"
-                    className="w-full rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-1.5 text-xs text-slate-900 shadow-sm focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
-                  />
-                  <p className="text-[10px] text-slate-400">Staff picked under Members get their invite automatically.</p>
-                </div>
-                <div className="space-y-1">
-                  <p className="text-[11px] font-medium text-slate-600">Location</p>
-                  <input
-                    type="text"
-                    value={draftLocation}
-                    onChange={(event) => setDraftLocation(event.target.value)}
-                    placeholder={bookingStatus === "online" ? "Optional for online meetings" : "Enter location"}
-                    className="w-full rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-1.5 text-xs text-slate-900 shadow-sm focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <p className="text-[11px] font-medium text-slate-600">Consultation duration</p>
-                  <select
-                    value={consultationDuration}
-                    onChange={(event) =>
-                      setConsultationDuration(Number(event.target.value) || 15)
-                    }
-                    className="w-full rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-1.5 text-xs text-slate-900 shadow-sm focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
-                  >
-                    <option value={15}>15 minutes</option>
-                    <option value={45}>45 minutes</option>
-                  </select>
-                </div>
-                <div className="space-y-1">
-                  <p className="text-[11px] font-medium text-slate-600">Description</p>
-                  <textarea
-                    value={draftDescription}
-                    onChange={(event) => setDraftDescription(event.target.value)}
-                    rows={3}
-                    className="w-full rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-2 text-xs text-slate-900 shadow-sm focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
-                    placeholder="Add notes for this appointment"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <p className="text-[11px] font-medium text-slate-600">Members / Attendees</p>
-                  {attendeeIds.length > 0 && (
-                    <div className="flex flex-wrap gap-1 mb-1">
-                      {attendeeIds.map((id) => {
-                        const user = providers.find((p) => p.id === id);
-                        return (
-                          <span key={id} className="inline-flex items-center gap-1 rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-medium text-sky-700">
-                            {user?.name || id}
-                            <button type="button" onClick={() => setAttendeeIds((prev) => prev.filter((x) => x !== id))} className="ml-0.5 hover:text-sky-900">×</button>
-                          </span>
-                        );
-                      })}
-                    </div>
-                  )}
-                  <div className="relative">
-                    <input
-                      type="text"
-                      value={attendeeSearch}
-                      onChange={(e) => { setAttendeeSearch(e.target.value); setShowAttendeeSuggestions(true); }}
-                      onFocus={() => setShowAttendeeSuggestions(true)}
-                      placeholder="Search and add members..."
-                      className="w-full rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-1.5 text-xs text-slate-900 shadow-sm focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
-                    />
-                    {showAttendeeSuggestions && attendeeSearch && (
-                      <div className="absolute z-20 mt-1 max-h-40 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 text-xs shadow-lg">
-                        {providers
-                          .filter((p) => (p.name || "").toLowerCase().includes(attendeeSearch.toLowerCase()) && !attendeeIds.includes(p.id))
-                          .slice(0, 8)
-                          .map((p) => (
-                            <button
-                              key={p.id}
-                              type="button"
-                              className="flex w-full items-center px-3 py-1.5 text-left hover:bg-slate-50"
-                              onClick={() => { setAttendeeIds((prev) => [...prev, p.id]); setAttendeeSearch(""); setShowAttendeeSuggestions(false); }}
-                            >
-                              <span className="text-[11px] font-medium text-slate-800">{p.name}</span>
-                            </button>
-                          ))}
-                        {providers.filter((p) => (p.name || "").toLowerCase().includes(attendeeSearch.toLowerCase()) && !attendeeIds.includes(p.id)).length === 0 && (
-                          <div className="px-3 py-1.5 text-[11px] text-slate-500">No users found</div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                </div>
-                <div className="space-y-1">
-                  <p className="text-[11px] font-medium text-slate-600">Company <span className="text-slate-400">(optional)</span></p>
-                  <div className="relative">
-                    <input
-                      type="text"
-                      value={companySearch}
-                      onChange={(e) => {
-                        setCompanySearch(e.target.value);
-                        setShowCompanySuggestions(true);
-                        if (!e.target.value) setSelectedCompanyId(null);
-                      }}
-                      onFocus={() => setShowCompanySuggestions(true)}
-                      placeholder="Tag a company..."
-                      className="w-full rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-1.5 text-xs text-slate-900 shadow-sm focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
-                    />
-                    {showCompanySuggestions && companySearch && (
-                      <div className="absolute z-20 mt-1 max-h-40 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 text-xs shadow-lg">
-                        {companyOptions
-                          .filter((c) => c.name.toLowerCase().includes(companySearch.toLowerCase()))
-                          .slice(0, 8)
-                          .map((company) => (
-                            <button
-                              key={company.id}
-                              type="button"
-                              className="flex w-full items-center px-3 py-1.5 text-left hover:bg-slate-50"
-                              onClick={() => {
-                                setSelectedCompanyId(company.id);
-                                setCompanySearch(company.name);
-                                setShowCompanySuggestions(false);
-                              }}
-                            >
-                              <span className="text-[11px] font-medium text-slate-800">{company.name}</span>
-                            </button>
-                          ))}
-                        {companyOptions.filter((c) => c.name.toLowerCase().includes(companySearch.toLowerCase())).length === 0 && (
-                          <div className="px-3 py-1.5 text-[11px] text-slate-500">No companies found</div>
-                        )}
-                      </div>
-                    )}
-                    {selectedCompanyId && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSelectedCompanyId(null);
-                          setCompanySearch("");
-                        }}
-                        className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                      >
-                        <svg className="h-3 w-3" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2"><path d="M5 5l10 10M15 5L5 15"/></svg>
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </div>
-              {createError ? (
-                <p className="mt-2 text-[11px] text-red-600">{createError}</p>
-              ) : null}
-              <div className="mt-4 flex items-center justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (savingCreate) return;
-                    setCreateModalOpen(false);
-                  }}
-                  className="inline-flex items-center rounded-full border border-slate-200/80 bg-white px-3 py-1.5 text-[11px] font-medium text-slate-700 shadow-sm hover:bg-slate-50"
-                >
+        {editor ? (
+          <EventEditor
+            event={editor.event as unknown as CalendarEvent | null}
+            initialDate={editor.date}
+            initialTime={editor.time}
+            staff={staffMembers}
+            currentUserId={currentUserId}
+            googleConnected={googleConnected}
+            onClose={() => setEditor(null)}
+            onSaved={(message) => {
+              setEditor(null);
+              if (message) setGoogleNotice(message);
+              setRefreshKey((key) => key + 1);
+            }}
+          />
+        ) : null}
+        {deleting ? (
+          <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4">
+            <button type="button" aria-label="Close" className="absolute inset-0 bg-black/40" onClick={() => !deleteBusy && setDeleting(null)} />
+            <div role="alertdialog" aria-modal="true" className="relative z-10 w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+              <h3 className="text-xl font-semibold text-slate-900">Delete this meeting?</h3>
+              <p className="mt-2 text-sm text-slate-600">
+                {deletingHasGuests
+                  ? "It will be removed from Google Calendar. Would you like to send cancellation emails to the guests?"
+                  : "It will be removed from Cream and Google Calendar."}
+              </p>
+              <div className="mt-5 flex justify-end gap-2">
+                <button type="button" disabled={deleteBusy} onClick={() => setDeleting(null)} className="h-10 rounded-full px-4 text-sm font-semibold text-slate-600 hover:bg-slate-100">
                   Cancel
                 </button>
-                <button
-                  type="button"
-                  onClick={() => void handleSaveAppointment()}
-                  disabled={savingCreate}
-                  className="inline-flex items-center rounded-full border border-sky-500/80 bg-sky-600 px-3 py-1.5 text-[11px] font-medium text-white shadow-sm hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  Save
+                {deletingHasGuests && (
+                  <button type="button" disabled={deleteBusy} onClick={() => void deleteMeeting(false)} className="h-10 rounded-full border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">
+                    Delete, don&apos;t send
+                  </button>
+                )}
+                <button type="button" disabled={deleteBusy} onClick={() => void deleteMeeting(true)} className="h-10 rounded-full bg-rose-600 px-5 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-50">
+                  {deleteBusy ? "Deleting..." : deletingHasGuests ? "Delete and send" : "Delete"}
                 </button>
               </div>
             </div>

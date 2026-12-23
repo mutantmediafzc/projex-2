@@ -8,11 +8,11 @@ export async function POST(request: NextRequest) {
   if (!user) return unauthorised();
   if (!isGoogleCalendarConfigured()) return NextResponse.json({ pushed: false, reason: "not_configured" });
 
-  const body = (await request.json().catch(() => ({}))) as { appointmentId?: string; createMeet?: boolean };
+  const body = (await request.json().catch(() => ({}))) as { appointmentId?: string; createMeet?: boolean; sendUpdates?: boolean };
   if (!body.appointmentId) return NextResponse.json({ error: "appointmentId is required." }, { status: 400 });
 
   try {
-    return NextResponse.json(await pushAppointment(body.appointmentId, user.id, { createMeet: Boolean(body.createMeet) }));
+    return NextResponse.json(await pushAppointment(body.appointmentId, user.id, { createMeet: Boolean(body.createMeet), sendUpdates: body.sendUpdates !== false }));
   } catch (error) {
     return errorResponse(error);
   }

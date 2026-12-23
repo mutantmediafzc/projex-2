@@ -261,6 +261,14 @@ export default function DanoteCanvas({ boardId }: { boardId: string }) {
   // Clipboard paste handler
   async function handlePaste(e: ClipboardEvent) {
     if (editingId) return; // Don't interfere with text editing
+    const pasteTarget = e.target as HTMLElement | null;
+    if (pasteTarget && (pasteTarget.tagName === "INPUT" || pasteTarget.tagName === "TEXTAREA" || pasteTarget.isContentEditable)) return;
+    const plain = e.clipboardData?.getData("text/plain") ?? "";
+    if (plain.startsWith("cream-board-cards:")) {
+      e.preventDefault();
+      await pasteCards(plain.slice("cream-board-cards:".length));
+      return;
+    }
     const items = e.clipboardData?.items;
     if (!items) return;
     
@@ -768,9 +776,149 @@ export default function DanoteCanvas({ boardId }: { boardId: string }) {
     e.target.value = "";
   }
 
+  // ---- Undo / redo ----
+  // The board's state settles into a snapshot shortly after each change; undo and redo
+  // move between snapshots and write the difference back to the database.
+  const committedRef = useRef<BoardElement[] | null>(null);
+  const undoStack = useRef<BoardElement[][]>([]);
+  const redoStack = useRef<BoardElement[][]>([]);
+  const applyingHistory = useRef(false);
+  useEffect(() => {
+    if (committedRef.current === null) {
+      if (elements.length) committedRef.current = elements;
+      return;
+    }
+    if (applyingHistory.current) {
+      applyingHistory.current = false;
+      committedRef.current = elements;
+      return;
+    }
+    const timer = setTimeout(() => {
+      const previous = committedRef.current;
+      if (previous && JSON.stringify(previous) !== JSON.stringify(elements)) {
+        undoStack.current.push(previous);
+        if (undoStack.current.length > 100) undoStack.current.shift();
+        redoStack.current = [];
+        committedRef.current = elements;
+      }
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [elements]);
+
+  async function syncTo(target: BoardElement[], current: BoardElement[]) {
+    const currentById = new Map(current.map((el) => [el.id, el]));
+    const targetById = new Map(target.map((el) => [el.id, el]));
+    const removed = current.filter((el) => !targetById.has(el.id)).map((el) => el.id);
+    const restored = target.filter((el) => !currentById.has(el.id));
+    const changed = target.filter((el) => currentById.has(el.id) && JSON.stringify(el) !== JSON.stringify(currentById.get(el.id)));
+    if (removed.length) await supabaseClient.from("danote_elements").delete().in("id", removed);
+    if (restored.length) await supabaseClient.from("danote_elements").insert(restored);
+    await Promise.all(
+      changed.map((el) => {
+        const { id, ...fields } = el;
+        return supabaseClient.from("danote_elements").update(fields).eq("id", id);
+      }),
+    );
+  }
+
+  async function undo() {
+    const target = undoStack.current.pop();
+    if (!target) return;
+    const current = elements;
+    redoStack.current.push(committedRef.current ?? current);
+    applyingHistory.current = true;
+    setElements(target);
+    setSelectedIds(new Set());
+    await syncTo(target, current);
+  }
+
+  async function redo() {
+    const target = redoStack.current.pop();
+    if (!target) return;
+    const current = elements;
+    undoStack.current.push(committedRef.current ?? current);
+    applyingHistory.current = true;
+    setElements(target);
+    setSelectedIds(new Set());
+    await syncTo(target, current);
+  }
+
+  // ---- Copy, cut and paste ----
+  // Copied cards go on the system clipboard too, so they can be pasted onto another board.
+  const CLIPBOARD_PREFIX = "cream-board-cards:";
+  async function copySelection(cut = false) {
+    const chosen = elements.filter((el) => selectedIds.has(el.id));
+    if (!chosen.length) return;
+    // A column brings its cards with it.
+    const withChildren = [...chosen, ...elements.filter((el) => el.parent_id && selectedIds.has(el.parent_id) && !selectedIds.has(el.id))];
+    try {
+      await navigator.clipboard.writeText(CLIPBOARD_PREFIX + JSON.stringify(withChildren));
+    } catch {
+      /* clipboard blocked: nothing to paste later */
+    }
+    if (cut) withChildren.forEach((el) => void deleteElement(el.id));
+  }
+
+  async function pasteCards(json: string) {
+    let cards: BoardElement[];
+    try {
+      cards = JSON.parse(json) as BoardElement[];
+    } catch {
+      return;
+    }
+    if (!Array.isArray(cards) || !cards.length) return;
+    const ids = new Map(cards.map((el) => [el.id, crypto.randomUUID()]));
+    let maxZ = elements.length > 0 ? Math.max(...elements.map((e) => e.z_index)) + 1 : 1;
+    const rows = cards.map((el) => {
+      const copy: Record<string, unknown> = { ...el };
+      delete copy.created_at;
+      delete copy.updated_at;
+      return {
+        ...copy,
+        id: ids.get(el.id),
+        board_id: boardId,
+        x: el.x + 30,
+        y: el.y + 30,
+        z_index: maxZ++,
+        parent_id: el.parent_id ? ids.get(el.parent_id) ?? null : null,
+      };
+    });
+    // Columns first, so their cards can point at them.
+    rows.sort((a, b) => (a.parent_id ? 1 : 0) - (b.parent_id ? 1 : 0));
+    const { data, error } = await supabaseClient.from("danote_elements").insert(rows).select();
+    if (!error && data) {
+      setElements((prev) => [...prev, ...(data as BoardElement[])]);
+      setSelectedIds(new Set((data as BoardElement[]).filter((el) => !el.parent_id).map((el) => el.id)));
+    }
+  }
+
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
       if (editingId) return;
+      // Typing in a field (table cells, titles) keeps the browser's own keys.
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) return;
+      const mod = e.ctrlKey || e.metaKey;
+      if (mod && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        void (e.shiftKey ? redo() : undo());
+        return;
+      }
+      if (mod && e.key.toLowerCase() === "y") {
+        e.preventDefault();
+        void redo();
+        return;
+      }
+      if (mod && e.key.toLowerCase() === "c" && selectedIds.size) {
+        e.preventDefault();
+        void copySelection(false);
+        return;
+      }
+      if (mod && e.key.toLowerCase() === "x" && selectedIds.size) {
+        e.preventDefault();
+        void copySelection(true);
+        return;
+      }
       if (e.key === "Delete" || e.key === "Backspace") selectedIds.forEach((id) => deleteElement(id));
       if (e.key === "Escape") { setSelectedIds(new Set()); setContextMenu(null); }
       if ((e.ctrlKey || e.metaKey) && e.key === "a") { e.preventDefault(); setSelectedIds(new Set(elements.map((e) => e.id))); }
@@ -1083,15 +1231,18 @@ function CanvasElement({ element, isSelected, isEditing, onMouseDown, onDoubleCl
     if (!isSelected || element.locked) return null;
     const handles = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
     const cursorMap: Record<string, string> = { nw: 'nwse-resize', n: 'ns-resize', ne: 'nesw-resize', e: 'ew-resize', se: 'nwse-resize', s: 'ns-resize', sw: 'nesw-resize', w: 'ew-resize' };
+    // Each handle has a 20px grab area centred on the edge or corner, with a visible dot inside.
     const posMap: Record<string, React.CSSProperties> = {
-      nw: { top: -4, left: -4 }, n: { top: -4, left: '50%', transform: 'translateX(-50%)' },
-      ne: { top: -4, right: -4 }, e: { top: '50%', right: -4, transform: 'translateY(-50%)' },
-      se: { bottom: -4, right: -4 }, s: { bottom: -4, left: '50%', transform: 'translateX(-50%)' },
-      sw: { bottom: -4, left: -4 }, w: { top: '50%', left: -4, transform: 'translateY(-50%)' }
+      nw: { top: -10, left: -10 }, n: { top: -10, left: '50%', transform: 'translateX(-50%)' },
+      ne: { top: -10, right: -10 }, e: { top: '50%', right: -10, transform: 'translateY(-50%)' },
+      se: { bottom: -10, right: -10 }, s: { bottom: -10, left: '50%', transform: 'translateX(-50%)' },
+      sw: { bottom: -10, left: -10 }, w: { top: '50%', left: -10, transform: 'translateY(-50%)' }
     };
     return <>
       {handles.map((h) => (
-        <div key={h} className="absolute w-2 h-2 bg-white border-2 border-brand-olive rounded-sm z-50" style={{ ...posMap[h], cursor: cursorMap[h] }} onMouseDown={(e) => onResizeStart(e, h)} />
+        <div key={h} className="absolute z-50 flex h-5 w-5 items-center justify-center" style={{ ...posMap[h], cursor: cursorMap[h] }} onMouseDown={(e) => onResizeStart(e, h)}>
+          <span className={`block rounded-full border-2 border-brand-olive bg-white shadow-sm ${h.length === 2 ? "h-3.5 w-3.5" : "h-2.5 w-2.5"}`} />
+        </div>
       ))}
       {/* Rotation handle - appears above the element */}
       {isRotatable && (

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { TEAM_ROLES, clientUpdatesFor, teamGroupsFor, type ProjectTeam as Team, type TeamRoleKey } from "@/lib/projectTeam";
 
-type User = {
+export type TeamUser = {
   id: string;
   email: string | null;
   firstName: string | null;
@@ -20,11 +20,11 @@ type Props = {
   links: { social: string | null; seo: string | null; email: string | null };
 };
 
-function fullName(user: User) {
+export function fullName(user: TeamUser) {
   return [user.firstName, user.lastName].filter(Boolean).join(" ") || user.email || "Unknown";
 }
 
-function Avatar({ user, size = "h-7 w-7 text-[10px]" }: { user: User; size?: string }) {
+export function Avatar({ user, size = "h-7 w-7 text-[10px]" }: { user: TeamUser; size?: string }) {
   const initials = `${(user.firstName || "U")[0]}${(user.lastName || "")[0] || ""}`.toUpperCase();
   return (
     <span className={`flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand-olive font-semibold text-white ${size}`}>
@@ -34,7 +34,7 @@ function Avatar({ user, size = "h-7 w-7 text-[10px]" }: { user: User; size?: str
 }
 
 /** "Add" button that opens a searchable list of active users. */
-function AddPersonPicker({ users, selectedIds, onChange, disabled }: { users: User[]; selectedIds: string[]; onChange: (ids: string[]) => void; disabled?: boolean }) {
+export function AddPersonPicker({ users, selectedIds, onChange, disabled }: { users: TeamUser[]; selectedIds: string[]; onChange: (ids: string[]) => void; disabled?: boolean }) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   // Opens upwards when there isn't room below (e.g. the last role on the page).
@@ -123,7 +123,7 @@ function AddPersonPicker({ users, selectedIds, onChange, disabled }: { users: Us
 
 /** A project's team: only the roles for its project types. Changes save at once and are copied onto its linked clients. */
 export default function ProjectTeam({ projectId, projectTypes, links }: Props) {
-  const [users, setUsers] = useState<User[]>([]);
+  const [users, setUsers] = useState<TeamUser[]>([]);
   const [team, setTeam] = useState<Team>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -187,7 +187,7 @@ export default function ProjectTeam({ projectId, projectTypes, links }: Props) {
   const filled = shownKeys.filter((key) => team[key]?.length).length;
   const people = [...new Set(shownKeys.flatMap((key) => team[key] ?? []))]
     .map((id) => users.find((user) => user.id === id))
-    .filter((user): user is User => Boolean(user));
+    .filter((user): user is TeamUser => Boolean(user));
 
   return (
     <div className="space-y-4">
@@ -223,7 +223,7 @@ export default function ProjectTeam({ projectId, projectTypes, links }: Props) {
             {group.keys.map((key) => {
               const role = TEAM_ROLES[key];
               const ids = team[key] ?? [];
-              const assigned = ids.map((id) => users.find((user) => user.id === id)).filter((user): user is User => Boolean(user));
+              const assigned = ids.map((id) => users.find((user) => user.id === id)).filter((user): user is TeamUser => Boolean(user));
               return (
                 <div key={key} className="flex flex-col gap-3 px-5 py-3.5 sm:flex-row sm:items-center">
                   <div className="sm:w-72 sm:shrink-0">

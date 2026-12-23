@@ -7,6 +7,8 @@ import { supabaseClient } from "@/lib/supabaseClient";
 import { PLATFORM_ICONS, EMOJI_LIST } from "./socialMediaUtils";
 import DropboxChooseButton from "@/components/DropboxChooseButton";
 import BriefBoard from "@/components/BriefBoard";
+import { AddPersonPicker, Avatar, type TeamUser } from "@/components/team/ProjectTeam";
+import { TEAM_ROLES } from "@/lib/projectTeam";
 import MediaCarousel, { postMedia, type MediaItem } from "@/components/MediaCarousel";
 import { IMAGE_EXTENSIONS, VIDEO_EXTENSIONS, chooseFromDropbox, isDropboxConfigured, isDropboxLink, isVideoFile, toDropboxRawLink } from "@/lib/dropbox";
 import { formatMoney as sharedFormatMoney } from "@/lib/money";
@@ -153,7 +155,7 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
   const [saving, setSaving] = useState(false);
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
   const [activeTab, setActiveTab] = useState<"post" | "production" | "design" | "history">("post");
-  const [staff, setStaff] = useState<{ id: string; name: string; avatar: string | null }[]>([]);
+  const [staff, setStaff] = useState<(TeamUser & { name: string })[]>([]);
   const [accountCreativeIds, setAccountCreativeIds] = useState<string[]>([]);
   const [historyItems, setHistoryItems] = useState<HistoryItem[] | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -255,13 +257,16 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
     let alive = true;
     void (async () => {
       const [usersRes, teamRes] = await Promise.all([
-        supabaseClient.from("users").select("id, full_name, avatar_url, is_active").order("full_name"),
+        supabaseClient.from("users").select("id, email, full_name, job_title, avatar_url, is_active").order("full_name"),
         projectId ? supabaseClient.from("social_projects").select("creative_ids").eq("id", projectId).maybeSingle() : Promise.resolve({ data: null }),
       ]);
       if (!alive) return;
-      const users = ((usersRes.data ?? []) as { id: string; full_name: string | null; avatar_url: string | null; is_active: boolean | null }[])
+      const users = ((usersRes.data ?? []) as { id: string; email: string | null; full_name: string | null; job_title: string | null; avatar_url: string | null; is_active: boolean | null }[])
         .filter((user) => user.full_name && user.is_active !== false)
-        .map((user) => ({ id: user.id, name: user.full_name as string, avatar: user.avatar_url }));
+        .map((user) => {
+          const parts = (user.full_name as string).split(" ");
+          return { id: user.id, name: user.full_name as string, email: user.email, firstName: parts[0] || null, lastName: parts.slice(1).join(" ") || null, designation: user.job_title, avatar_url: user.avatar_url };
+        });
       setStaff(users);
       const creatives = (((teamRes.data as { creative_ids?: string[] | null } | null)?.creative_ids) ?? []).filter(Boolean);
       setAccountCreativeIds(creatives);
@@ -997,54 +1002,43 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
 
               {activeTab === "design" && (
                 <section className="space-y-5">
-                  <div>
-                    <label className={label}>Designing and editing by</label>
-                    <div className="flex flex-wrap items-center gap-3">
-                      {assignedCreativeIds[0] && (
-                        <span className="inline-flex items-center gap-2 rounded-full bg-brand-olive-tint py-1 pl-1 pr-3 text-sm font-medium text-brand-brown">
-                          {staff.find((person) => person.id === assignedCreativeIds[0])?.avatar ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img src={staff.find((person) => person.id === assignedCreativeIds[0])?.avatar ?? ""} alt="" className="h-7 w-7 rounded-full object-cover" />
-                          ) : (
-                            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-brand-olive text-xs font-bold text-white">
-                              {(staff.find((person) => person.id === assignedCreativeIds[0])?.name ?? "?").charAt(0)}
+                  <div className="rounded-2xl border border-slate-200 bg-white">
+                    <p className="border-b border-slate-200 px-5 py-3 text-xs font-semibold uppercase tracking-wide text-slate-900">Design and editing</p>
+                    <div className="flex flex-col gap-3 px-5 py-3.5 sm:flex-row sm:items-center">
+                      <div className="sm:w-56 sm:shrink-0">
+                        <p className="text-sm font-medium text-slate-900">{TEAM_ROLES.creative_ids.label}</p>
+                        <p className="text-xs text-slate-500">{TEAM_ROLES.creative_ids.description}</p>
+                      </div>
+                      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                        {assignedCreativeIds
+                          .map((id) => staff.find((person) => person.id === id))
+                          .filter((person): person is TeamUser & { name: string } => Boolean(person))
+                          .map((person) => (
+                            <span key={person.id} className="inline-flex h-8 items-center gap-2 rounded-full border border-slate-200 bg-slate-50 pl-1 pr-2.5 text-sm text-slate-900">
+                              <Avatar user={person} size="h-6 w-6 text-[9px]" />
+                              {person.name}
+                              <button
+                                type="button"
+                                onClick={() => setAssignedCreativeIds((current) => current.filter((id) => id !== person.id))}
+                                aria-label={`Remove ${person.name}`}
+                                className="text-slate-400 hover:text-rose-600"
+                              >
+                                ×
+                              </button>
                             </span>
-                          )}
-                          {staff.find((person) => person.id === assignedCreativeIds[0])?.name ?? "Someone no longer active"}
-                        </span>
-                      )}
-                      <select
-                        value={assignedCreativeIds[0] ?? ""}
-                        onChange={(e) => setAssignedCreativeIds(e.target.value ? [e.target.value] : [])}
-                        className={`${field} w-auto min-w-56`}
-                      >
-                        <option value="">Nobody yet</option>
-                        {accountCreativeIds.length > 0 && (
-                          <optgroup label="Creatives on this account">
-                            {accountCreativeIds.map((id) => (
-                              <option key={id} value={id}>
-                                {staff.find((person) => person.id === id)?.name ?? "Unknown"}
-                              </option>
-                            ))}
-                          </optgroup>
-                        )}
-                        <optgroup label="Everyone">
-                          {staff
-                            .filter((person) => !accountCreativeIds.includes(person.id))
-                            .map((person) => (
-                              <option key={person.id} value={person.id}>
-                                {person.name}
-                              </option>
-                            ))}
-                        </optgroup>
-                      </select>
+                          ))}
+                        {assignedCreativeIds.length === 0 && <span className="text-sm text-amber-700">Not assigned</span>}
+                      </div>
+                      <div className="sm:ml-auto">
+                        <AddPersonPicker users={staff} selectedIds={assignedCreativeIds} onChange={setAssignedCreativeIds} />
+                      </div>
                     </div>
-                    <p className="mt-1.5 text-xs text-slate-500">
-                      {accountCreativeIds[0]
-                        ? `Starts with ${staff.find((person) => person.id === accountCreativeIds[0])?.name ?? "the main Creative"}, the account's main Creative in Team Management. Change it to hand the post to someone else.`
-                        : "No Creative is set for this account in Team Management yet. Pick someone here."}
-                    </p>
                   </div>
+                  <p className="-mt-2 text-xs text-slate-500">
+                    {accountCreativeIds[0]
+                      ? `Starts with ${staff.find((person) => person.id === accountCreativeIds[0])?.name ?? "the main Creative"}, the account's main Creative in Team Management. Saved with the post.`
+                      : "No Creative is set for this account in Team Management yet. Assign someone here."}
+                  </p>
                   <div>
                     <label className={label}>Notes for the designer</label>
                     <textarea value={creativeNotes} onChange={(e) => setCreativeNotes(e.target.value)} rows={5} placeholder="Direction, references, sizes" className={area} />

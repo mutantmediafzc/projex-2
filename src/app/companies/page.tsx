@@ -2,6 +2,7 @@
 
 import DualScrollX from "@/components/DualScrollX";
 import SearchSelect from "@/components/SearchSelect";
+import { syncToBrevo } from "@/lib/brevoSyncClient";
 import { INDUSTRIES } from "@/lib/industries";
 import { COUNTRY_NAMES } from "@/lib/countries";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -435,6 +436,7 @@ export default function CompaniesPage() {
     } else {
       setCompanies((previous) => [data as CompanyRow, ...previous]);
       setDraft(null);
+      void syncToBrevo({ companyId: (data as CompanyRow).id });
     }
     setSaving(false);
   }
@@ -490,6 +492,9 @@ export default function CompaniesPage() {
       inserted.push(...((data ?? []) as CompanyRow[]));
     }
     setCompanies((previous) => [...inserted, ...previous]);
+    void (async () => {
+      for (const company of inserted) await syncToBrevo({ companyId: company.id });
+    })();
     setImportResult(
       `Imported ${inserted.length} compan${inserted.length === 1 ? "y" : "ies"}${importDuplicates ? `, skipped ${importDuplicates} already in Cream` : ""}.`,
     );

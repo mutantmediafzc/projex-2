@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { notifyNewDeal } from "@/lib/dealNotifications";
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
@@ -108,6 +109,8 @@ export async function POST(request: NextRequest) {
     console.error("Campaign form submission failed", { source, error });
     return json({ error: "Unable to save submission" }, 500);
   }
+
+  await notifyNewDeal(data.id as string);
 
   return json({ submission: data }, 201);
 }

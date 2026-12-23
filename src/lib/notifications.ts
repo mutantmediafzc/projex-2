@@ -1,4 +1,4 @@
-/** Notifications are tasks assigned to the signed-in user (tasks.assigned_user_id), except tasks on deals; read = assigned_read_at set. */
+/** Notifications are tasks assigned to the signed-in user (tasks.assigned_user_id), except tasks on deals and done tasks; read = assigned_read_at set. */
 
 export type NotificationItem = {
   id: string;
@@ -12,13 +12,14 @@ export type NotificationItem = {
   created_by_name: string | null;
   project_id: string | null;
   patient_id: string | null;
+  lead_submission_id: string | null;
   project: { id: string; name: string } | null;
   link: string | null;
   image_url: string | null;
 };
 
 export const NOTIFICATION_SELECT =
-  "id, name, content, status, priority, source, created_at, assigned_read_at, created_by_name, project_id, patient_id, link, image_url, project:projects(id, name)";
+  "id, name, content, status, priority, source, created_at, assigned_read_at, created_by_name, project_id, patient_id, lead_submission_id, link, image_url, project:projects(id, name)";
 
 export function normaliseNotification(row: Record<string, unknown>): NotificationItem {
   const project = Array.isArray(row.project) ? row.project[0] : row.project;
@@ -27,6 +28,7 @@ export function normaliseNotification(row: Record<string, unknown>): Notificatio
 
 export function notificationHref(item: NotificationItem): string {
   if (item.link) return item.link;
+  if (item.lead_submission_id) return `/lms/${item.lead_submission_id}`;
   if (item.source === "document_request") return item.name === "New document request" ? "/request-documents?tab=approvals" : "/request-documents";
   if (item.source === "equipment") return item.name === "New equipment request" ? "/equipment?tab=requests" : "/equipment";
   if (item.source === "leave") return item.name.startsWith("New ") ? "/leaves?tab=approvals" : "/leaves?tab=overview";
@@ -42,6 +44,10 @@ export function notificationHref(item: NotificationItem): string {
 
 /** A button shown on the notification itself, e.g. "Create invoice" on a new quotation. */
 export function notificationAction(item: NotificationItem): { label: string; href: string } | null {
+  if (item.source === "deal" && item.name === "Deal won" && item.link) {
+    const companyId = new URL(item.link, "https://cream.local").searchParams.get("company");
+    if (companyId) return { label: "Create SOW & MOA", href: `/companies/${companyId}` };
+  }
   if (item.source === "invoice" && item.name === "New quotation" && item.link) {
     const quoteId = new URL(item.link, "https://cream.local").searchParams.get("quote");
     if (quoteId) return { label: "Create invoice", href: `/financials/quotations?createInvoice=${quoteId}` };
@@ -77,6 +83,7 @@ export const SOURCE_LABELS: Record<string, string> = {
   equipment: "Equipment",
   invoice: "Quotes & invoices",
   expense: "Expenses",
+  deal: "Deals",
 };
 
 let audioContext: AudioContext | null = null;

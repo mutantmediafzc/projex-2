@@ -7,7 +7,6 @@ import { useTasksNotifications } from "@/components/TasksNotificationsContext";
 import { NOTIFICATION_SELECT, SOURCE_LABELS, normaliseNotification, notificationAction, notificationHref, relativeTime, type NotificationItem } from "@/lib/notifications";
 
 type ReadFilter = "all" | "unread" | "read";
-type StateFilter = "all" | "open" | "done";
 
 const PAGE = 50;
 
@@ -30,7 +29,6 @@ export default function NotificationsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [readFilter, setReadFilter] = useState<ReadFilter>("all");
-  const [stateFilter, setStateFilter] = useState<StateFilter>("all");
   const [shown, setShown] = useState(PAGE);
   const [busyIds, setBusyIds] = useState<Set<string>>(new Set());
   const [markingAll, setMarkingAll] = useState(false);
@@ -54,6 +52,7 @@ export default function NotificationsPage() {
       .select(NOTIFICATION_SELECT)
       .eq("assigned_user_id", auth.user.id)
       .is("lead_submission_id", null)
+      .neq("status", "completed")
       .order("created_at", { ascending: false })
       .limit(1000);
     if (loadError) setError(loadError.message);
@@ -68,18 +67,15 @@ export default function NotificationsPage() {
   }, [load, latestVersion]);
 
   const unreadCount = items.filter((item) => !item.assigned_read_at).length;
-  const openCount = items.filter((item) => item.status !== "completed").length;
 
   const filtered = useMemo(
     () =>
       items.filter((item) => {
         if (readFilter === "unread" && item.assigned_read_at) return false;
         if (readFilter === "read" && !item.assigned_read_at) return false;
-        if (stateFilter === "open" && item.status === "completed") return false;
-        if (stateFilter === "done" && item.status !== "completed") return false;
         return true;
       }),
-    [items, readFilter, stateFilter],
+    [items, readFilter],
   );
 
   const groups = useMemo(() => {
@@ -119,7 +115,8 @@ export default function NotificationsPage() {
       .update({ status: "completed", completed_at: now, updated_at: now, assigned_read_at: item.assigned_read_at ?? now })
       .eq("id", item.id);
     if (!updateError) {
-      setItems((current) => current.map((row) => (row.id === item.id ? { ...row, status: "completed", assigned_read_at: row.assigned_read_at ?? now } : row)));
+      // Done clears the notification.
+      setItems((current) => current.filter((row) => row.id !== item.id));
       if (!item.assigned_read_at) setOpenTasksCountOptimistic((previous) => previous - 1);
     } else {
       setError(updateError.message);
@@ -156,7 +153,7 @@ export default function NotificationsPage() {
           </div>
           {!loading && (
             <p className="mt-0.5 text-sm text-slate-500">
-              {unreadCount ? `${unreadCount.toLocaleString("en-GB")} unread` : "All caught up"} · {openCount.toLocaleString("en-GB")} open
+              {unreadCount ? `${unreadCount.toLocaleString("en-GB")} unread` : "All caught up"}
             </p>
           )}
         </div>
@@ -206,28 +203,6 @@ export default function NotificationsPage() {
             </button>
           ))}
         </div>
-        <span className="hidden h-5 w-px bg-slate-200 sm:block" />
-        <div className="flex items-center gap-1" role="group" aria-label="Task filter">
-          {(
-            [
-              ["all", "Any state"],
-              ["open", "Open"],
-              ["done", "Done"],
-            ] as const
-          ).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => {
-                setStateFilter(key);
-                setShown(PAGE);
-              }}
-              className={segment(stateFilter === key)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
         <span className="ml-auto text-xs text-slate-500">{filtered.length.toLocaleString("en-GB")} shown</span>
       </div>
 
@@ -255,7 +230,7 @@ export default function NotificationsPage() {
                       <span className={`mt-2 h-2 w-2 shrink-0 rounded-full ${unread ? "bg-rose-500" : "bg-transparent"}`} aria-label={unread ? "Unread" : undefined} />
                       <Link href={notificationHref(item)} onClick={() => void markRead(item)} className="min-w-0 flex-1">
                         <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                          <span className={`text-sm ${unread ? "font-semibold text-slate-900" : "font-medium text-slate-700"} ${done ? "line-through decoration-slate-300" : ""}`}>
+                          <span className={`text-sm ${unread ? "font-semibold text-slate-900" : "font-medium text-slate-700"} ${done ? "line-through decoration-slate-900" : ""}`}>
                             {item.name}
                           </span>
                           {done && <span className="rounded-full bg-green-50 px-2 py-0.5 text-[10px] font-semibold text-green-700">Done</span>}

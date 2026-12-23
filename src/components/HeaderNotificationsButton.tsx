@@ -54,6 +54,7 @@ export default function HeaderNotificationsButton() {
       .select(NOTIFICATION_SELECT, { count: "exact" })
       .eq("assigned_user_id", auth.user.id)
       .is("lead_submission_id", null)
+      .neq("status", "completed")
       .order("created_at", { ascending: false })
       .limit(PREVIEW_COUNT);
     setItems(
@@ -117,6 +118,7 @@ export default function HeaderNotificationsButton() {
       .update({ assigned_read_at: now })
       .eq("assigned_user_id", auth.user.id)
       .is("lead_submission_id", null)
+      .neq("status", "completed")
       .is("assigned_read_at", null);
     void refreshOpenTasksCount();
   }

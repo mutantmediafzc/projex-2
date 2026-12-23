@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { addContactToBrevoList } from "@/lib/brevo";
 import { DEAL_STAGE_KEYS, LOST_REASONS, type DealStage } from "@/lib/dealStages";
 import { sendDealStageToMeta } from "@/lib/dealMetaWebhook";
+import { notifyDealWon, notifyNewDeal } from "@/lib/dealNotifications";
 
 const LEAD_STATUSES = DEAL_STAGE_KEYS;
 
@@ -459,6 +460,9 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    await notifyNewDeal(lead.id, currentUser.id);
+    if (body.leadStatus === "won") await notifyDealWon(lead.id, currentUser.id);
+
     await supabaseAdmin.from("campaign_lead_status_history").insert({
       submission_id: lead.id,
       from_status: null,
@@ -879,5 +883,6 @@ export async function PATCH(request: NextRequest) {
   if (update.lead_status !== undefined || update.lost_reason !== undefined) {
     await sendDealStageToMeta(body.id);
   }
+  if (update.lead_status === "won") await notifyDealWon(body.id, currentUser.id);
   return NextResponse.json({ lead: data, history });
 }

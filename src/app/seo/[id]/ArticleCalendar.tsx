@@ -54,6 +54,11 @@ export function StatusChip({ status }: { status: string }) {
   );
 }
 
+const TARGET_KEYS = ["on_page", "linkedin", "gmb", "pr"] as const;
+type TargetKey = (typeof TARGET_KEYS)[number];
+/** Monthly targets per type for one client (social_projects.article_targets). */
+type ArticleTargets = Partial<Record<TargetKey, number>>;
+
 /** Articles & PR tab: one client's articles by month, as a calendar or a list. */
 export default function ArticleCalendar({ client }: { client: ArticleClient }) {
   const [articles, setArticles] = useState<Article[]>([]);
@@ -65,6 +70,42 @@ export default function ArticleCalendar({ client }: { client: ArticleClient }) {
   const [platforms, setPlatforms] = useState<string[]>([]);
   const [editing, setEditing] = useState<Article | null>(null);
   const [creatingOn, setCreatingOn] = useState<string | null | undefined>(undefined);
+  const [targets, setTargets] = useState<ArticleTargets>({});
+  const [targetDraft, setTargetDraft] = useState<Record<TargetKey, string> | null>(null);
+  const [savingTargets, setSavingTargets] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    supabaseClient
+      .from("social_projects")
+      .select("article_targets")
+      .eq("id", client.id)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (!cancelled) setTargets(((data?.article_targets as ArticleTargets | null) ?? {}) as ArticleTargets);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [client.id]);
+
+  async function saveTargets() {
+    if (!targetDraft) return;
+    const next: ArticleTargets = {};
+    for (const key of TARGET_KEYS) {
+      const value = targetDraft[key].trim();
+      if (value !== "" && Number.isFinite(Number(value)) && Number(value) >= 0) next[key] = Math.round(Number(value));
+    }
+    setSavingTargets(true);
+    const { error: saveError } = await supabaseClient.from("social_projects").update({ article_targets: next }).eq("id", client.id);
+    setSavingTargets(false);
+    if (saveError) {
+      setError(saveError.message);
+      return;
+    }
+    setTargets(next);
+    setTargetDraft(null);
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -112,14 +153,19 @@ export default function ArticleCalendar({ client }: { client: ArticleClient }) {
   const platformOptions = ARTICLE_PLATFORMS.map((item) => ({ value: item.key, label: item.label, count: inMonth.filter((article) => (article.platforms ?? []).includes(item.key)).length }));
   const hasFilters = statusFilter !== "all" || types.length > 0 || platforms.length > 0;
   // Month summary: each piece counts once per place it goes out (an on-page article also posted to LinkedIn counts in both).
-  const summary = [
-    { label: "On-page articles", items: inMonth.filter((item) => item.content_type === "on_page" && ((item.platforms ?? []).length === 0 || item.platforms.includes("website"))) },
-    { label: "LinkedIn articles", items: inMonth.filter((item) => (item.platforms ?? []).includes("linkedin")) },
-    { label: "GMB articles", items: inMonth.filter((item) => (item.platforms ?? []).includes("google_business_profile")) },
-    { label: "PRs", items: inMonth.filter((item) => item.content_type === "press_release") },
-  ].map((row) => {
+  const summary = (
+    [
+      { key: "on_page", label: "On-page articles", items: inMonth.filter((item) => item.content_type === "on_page" && ((item.platforms ?? []).length === 0 || item.platforms.includes("website"))) },
+      { key: "linkedin", label: "LinkedIn articles", items: inMonth.filter((item) => (item.platforms ?? []).includes("linkedin")) },
+      { key: "gmb", label: "GMB articles", items: inMonth.filter((item) => (item.platforms ?? []).includes("google_business_profile")) },
+      { key: "pr", label: "PRs", items: inMonth.filter((item) => item.content_type === "press_release") },
+    ] as { key: TargetKey; label: string; items: Article[] }[]
+  ).map((row) => {
     const live = row.items.filter((item) => item.status === "live").length;
-    return { label: row.label, total: row.items.length, live, percent: row.items.length ? Math.round((live / row.items.length) * 100) : null };
+    // The client's monthly target when one is set, otherwise what is planned this month.
+    const target = targets[row.key];
+    const total = typeof target === "number" ? target : row.items.length;
+    return { key: row.key, label: row.label, planned: row.items.length, hasTarget: typeof target === "number", total, live, percent: total ? Math.min(100, Math.round((live / total) * 100)) : null };
   });
 
   function upsert(saved: Article) {
@@ -176,23 +222,64 @@ export default function ArticleCalendar({ client }: { client: ArticleClient }) {
         </div>
       </div>
 
-      {/* How much of the month's plan is live, per type */}
-      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-        {summary.map((row) => (
-          <div key={row.label} className="rounded-2xl border border-slate-200 bg-white px-4 py-3">
-            <div className="flex items-baseline justify-between gap-2">
-              <span className="text-sm text-slate-600">{row.label}</span>
-              <span className="text-sm font-semibold text-slate-900">{row.percent === null ? "–" : `${row.percent}%`}</span>
+      {/* How much of the month's target is live, per type */}
+      <div>
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Monthly targets</span>
+          {targetDraft ? (
+            <div className="flex items-center gap-2">
+              <button type="button" onClick={() => setTargetDraft(null)} className="h-8 rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50">
+                Cancel
+              </button>
+              <button type="button" onClick={() => void saveTargets()} disabled={savingTargets} className="h-8 rounded-lg bg-brand-brown px-3 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50">
+                {savingTargets ? "Saving..." : "Save targets"}
+              </button>
             </div>
-            <p className="mt-1 text-2xl font-semibold text-slate-900">
-              {row.live}
-              <span className="text-base font-normal text-slate-500"> of {row.total} live</span>
-            </p>
-            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100">
-              <div className="h-full rounded-full bg-green-500" style={{ width: `${row.percent ?? 0}%` }} />
+          ) : (
+            <button
+              type="button"
+              onClick={() => setTargetDraft(Object.fromEntries(TARGET_KEYS.map((key) => [key, typeof targets[key] === "number" ? String(targets[key]) : ""])) as Record<TargetKey, string>)}
+              className="h-8 rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            >
+              Edit targets
+            </button>
+          )}
+        </div>
+        <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+          {summary.map((row) => (
+            <div key={row.label} className="rounded-2xl border border-slate-200 bg-white px-4 py-3">
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-sm text-slate-600">{row.label}</span>
+                <span className="text-sm font-semibold text-slate-900">{row.percent === null ? "–" : `${row.percent}%`}</span>
+              </div>
+              {targetDraft ? (
+                <label className="mt-2 flex items-center gap-2 text-sm text-slate-600">
+                  <input
+                    type="number"
+                    min={0}
+                    inputMode="numeric"
+                    value={targetDraft[row.key]}
+                    onChange={(event) => setTargetDraft({ ...targetDraft, [row.key]: event.target.value })}
+                    placeholder={String(row.planned)}
+                    className="h-9 w-20 rounded-lg border border-slate-300 px-2 text-base font-semibold text-slate-900"
+                  />
+                  per month
+                </label>
+              ) : (
+                <p className="mt-1 text-2xl font-semibold text-slate-900">
+                  {row.live}
+                  <span className="text-base font-normal text-slate-500"> of {row.total} live</span>
+                </p>
+              )}
+              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100">
+                <div className="h-full rounded-full bg-green-500" style={{ width: `${row.percent ?? 0}%` }} />
+              </div>
+              {!targetDraft && row.hasTarget && row.planned !== row.total && (
+                <p className="mt-1.5 text-xs text-slate-500">{row.planned} planned</p>
+              )}
             </div>
-          </div>
-        ))}
+          ))}
+        </div>
       </div>
 
       {/* Status cards for the month; clicking one filters */}

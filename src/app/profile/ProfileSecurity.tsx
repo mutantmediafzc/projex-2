@@ -195,13 +195,14 @@ export default function ProfileSecurity() {
       const img = new window.Image();
       img.crossOrigin = "anonymous";
       img.onload = async () => {
-        canvas.width = 256;
-        canvas.height = 256;
+        // Profile pictures are stored small (200x200 WebP) so they load fast everywhere.
+        canvas.width = 200;
+        canvas.height = 200;
         const size = Math.min(img.width, img.height) / zoom;
-        const scale = Math.min(img.width, img.height) / 256;
+        const scale = Math.min(img.width, img.height) / 200;
         const sx = (img.width - size) / 2 - (cropPosition.x * scale / zoom);
         const sy = (img.height - size) / 2 - (cropPosition.y * scale / zoom);
-        ctx.drawImage(img, sx, sy, size, size, 0, 0, 256, 256);
+        ctx.drawImage(img, sx, sy, size, size, 0, 0, 200, 200);
         canvas.toBlob(async (blob) => {
           if (!blob) { setAvatarError("Failed to process image"); setAvatarUploading(false); return; }
           const path = `${user.id}/${Date.now()}.webp`;

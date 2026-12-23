@@ -1,18 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { addContactToBrevoList } from "@/lib/brevo";
+import { DEAL_STAGE_KEYS, LOST_REASONS, type DealStage } from "@/lib/dealStages";
+import { sendDealStageToMeta } from "@/lib/dealMetaWebhook";
 
-const LEAD_STATUSES = [
-  "campaign_leads",
-  "outreach",
-  "audit",
-  "qualified",
-  "call_booked",
-  "proposal_sent",
-  "for_invoicing",
-  "won",
-  "lost",
-] as const;
+const LEAD_STATUSES = DEAL_STAGE_KEYS;
 
 const TASK_TYPES = [
   "todo",
@@ -27,7 +19,7 @@ const TASK_TYPES = [
 const TASK_PRIORITIES = ["low", "medium", "high"] as const;
 const TASK_STATUSES = ["in_progress", "completed"] as const;
 
-type LeadStatus = (typeof LEAD_STATUSES)[number];
+type LeadStatus = DealStage;
 
 async function authenticate(request: NextRequest) {
   const token = request.headers
@@ -53,7 +45,7 @@ export async function GET(request: NextRequest) {
     supabaseAdmin
       .from("campaign_form_submissions")
       .select(
-        "id, form_slug, source_url, website, email, questionnaire, metadata, created_at, lead_status, lead_status_updated_at, assigned_user_id, assigned_at, lead_name, contact_id, company_id, pipeline, amount, close_date",
+        "id, form_slug, source_url, website, email, questionnaire, metadata, created_at, lead_status, lead_status_updated_at, assigned_user_id, assigned_at, lead_name, contact_id, company_id, pipeline, amount, close_date, lost_reason, brevo_deal_id",
       )
       .order("created_at", { ascending: false }),
     supabaseAdmin
@@ -136,8 +128,14 @@ export async function GET(request: NextRequest) {
       (entry) => entry.task_id === task.id,
     ),
   }));
+  const notesResult = await supabaseAdmin
+    .from("deal_notes")
+    .select("id, submission_id, body, author_name, created_at")
+    .order("created_at", { ascending: false });
+  if (notesResult.error) console.error("Unable to load deal notes", notesResult.error);
   const leads = leadsResult.data.map((lead) => ({
     ...lead,
+    notes: (notesResult.data || []).filter((note) => note.submission_id === lead.id),
     status_history: historyResult.data.filter(
       (entry) => entry.submission_id === lead.id,
     ),
@@ -187,6 +185,24 @@ export async function POST(request: NextRequest) {
     body = await request.json();
   } catch {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+  }
+
+  if (body.action === "add_note") {
+    const text = typeof body.notes === "string" ? body.notes.trim() : "";
+    if (typeof body.leadId !== "string" || !body.leadId || !text) {
+      return NextResponse.json({ error: "Write a note first." }, { status: 422 });
+    }
+    const { data: author } = await supabaseAdmin.from("users").select("full_name, email").eq("id", currentUser.id).maybeSingle();
+    const { data: note, error: noteError } = await supabaseAdmin
+      .from("deal_notes")
+      .insert({ submission_id: body.leadId, body: text, author_id: currentUser.id, author_name: author?.full_name || author?.email || currentUser.email || null })
+      .select("id, submission_id, body, author_name, created_at")
+      .single();
+    if (noteError || !note) {
+      console.error("Unable to add deal note", noteError);
+      return NextResponse.json({ error: "Unable to add the note." }, { status: 500 });
+    }
+    return NextResponse.json({ note }, { status: 201 });
   }
 
   if (body.action === "create_lead") {
@@ -606,6 +622,7 @@ export async function PATCH(request: NextRequest) {
     amount?: unknown;
     companyId?: unknown;
     closeDate?: unknown;
+    lostReason?: unknown;
   };
   try {
     body = await request.json();
@@ -648,7 +665,17 @@ export async function PATCH(request: NextRequest) {
     if (previousStatus !== body.status) {
       update.lead_status = body.status as string;
       update.lead_status_updated_at = new Date().toISOString();
+      if (body.status !== "lost") update.lost_reason = null;
     }
+  }
+  if (body.lostReason !== undefined) {
+    if (typeof body.lostReason !== "string" || !(LOST_REASONS as readonly string[]).includes(body.lostReason)) {
+      return NextResponse.json({ error: "Choose why the deal was lost." }, { status: 422 });
+    }
+    update.lost_reason = body.lostReason;
+  }
+  if (update.lead_status === "lost" && update.lost_reason === undefined) {
+    return NextResponse.json({ error: "Choose why the deal was lost." }, { status: 422 });
   }
   if (body.assignedUserId !== undefined) {
     if (
@@ -745,7 +772,7 @@ export async function PATCH(request: NextRequest) {
     .update(update)
     .eq("id", body.id)
     .select(
-      "id, lead_status, lead_status_updated_at, assigned_user_id, assigned_at, amount, company_id, close_date, pipeline",
+      "id, lead_status, lead_status_updated_at, assigned_user_id, assigned_at, amount, company_id, close_date, pipeline, lost_reason",
     )
     .single();
 
@@ -782,7 +809,7 @@ export async function PATCH(request: NextRequest) {
     previousAssignedUserId !== (body.assignedUserId as string | null);
   if (assignmentChanged) {
     const currentStatus =
-      (body.status as string | undefined) || previousStatus || "campaign_leads";
+      (body.status as string | undefined) || previousStatus || "discovery";
     const { data: assignmentHistory, error: assignmentHistoryError } =
       await supabaseAdmin
         .from("campaign_lead_status_history")
@@ -806,6 +833,10 @@ export async function PATCH(request: NextRequest) {
         assignmentHistoryError,
       );
     if (assignmentHistory) history = assignmentHistory;
+  }
+  // Stage changes (and a changed lost reason) on Mutant Leads deals go to Meta through Make.
+  if (update.lead_status !== undefined || update.lost_reason !== undefined) {
+    await sendDealStageToMeta(body.id);
   }
   return NextResponse.json({ lead: data, history });
 }

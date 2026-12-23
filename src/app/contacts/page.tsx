@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { supabaseClient } from "@/lib/supabaseClient";
 import RequireAdmin from "@/components/RequireAdmin";
+import ContactDrawer, { type ContactRecord } from "@/components/ContactDrawer";
 
 type Contact = {
   id: string;
@@ -16,6 +17,7 @@ type Contact = {
   phone: string | null;
   mobile: string | null;
   job_title: string | null;
+  country?: string | null;
   is_primary: boolean;
   notes: string | null;
   created_at: string | null;
@@ -54,18 +56,7 @@ const COLUMNS_STORAGE_KEY = "cream-people-columns";
 const PAGE_SIZES = [25, 50, 100];
 const RECENT_MS = 30 * 24 * 60 * 60 * 1000;
 
-const EMPTY_CONTACT: Omit<Contact, "id" | "created_at"> = {
-  company_id: "",
-  first_name: "",
-  last_name: "",
-  email: null,
-  phone: null,
-  mobile: null,
-  job_title: null,
-  is_primary: false,
-  notes: null,
-  company: null,
-};
+type ContactFields = Omit<Contact, "id" | "created_at">;
 
 function fullName(contact: Pick<Contact, "first_name" | "last_name">) {
   return [contact.first_name ?? "", contact.last_name ?? ""].join(" ").trim() || "Unnamed";
@@ -147,7 +138,7 @@ function csvEscape(value: string) {
   return /[",\n\r]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
 }
 
-const HEADER_ALIASES: Record<string, keyof typeof EMPTY_CONTACT | "company_name" | "full_name"> = {
+const HEADER_ALIASES: Record<string, keyof ContactFields | "company_name" | "full_name"> = {
   "first name": "first_name",
   firstname: "first_name",
   "last name": "last_name",
@@ -208,9 +199,7 @@ export default function PeoplePage() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
 
-  const [editing, setEditing] = useState<(Omit<Contact, "id" | "created_at"> & { id?: string; created_at?: string | null }) | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
+  const [drawer, setDrawer] = useState<{ contactId: string | null; companyId: string | null } | null>(null);
 
   const [importOpen, setImportOpen] = useState(false);
   const [importRows, setImportRows] = useState<ImportRow[] | null>(null);
@@ -225,7 +214,7 @@ export default function PeoplePage() {
       const [contactsRes, companiesRes] = await Promise.all([
         supabaseClient
           .from("contacts")
-          .select("id, company_id, first_name, last_name, email, phone, mobile, job_title, is_primary, notes, created_at, company:companies(id, name)")
+          .select("id, company_id, first_name, last_name, email, phone, mobile, job_title, country, is_primary, notes, created_at, company:companies(id, name)")
           .order("first_name"),
         supabaseClient.from("companies").select("id, name").order("name"),
       ]);
@@ -238,11 +227,7 @@ export default function PeoplePage() {
       // /contacts?edit=<id> (for example from a project page) opens that person's edit panel straight away.
       const editId = new URLSearchParams(window.location.search).get("edit");
       const target = editId ? rows.find((row) => row.id === editId) : null;
-      if (target) {
-        const { company: _company, ...fields } = { ...target, company: Array.isArray(target.company) ? target.company[0] ?? null : target.company };
-        void _company;
-        setEditing({ ...fields });
-      }
+      if (target) setDrawer({ contactId: target.id, companyId: target.company_id });
     }
     void load();
     return () => {
@@ -342,46 +327,14 @@ export default function PeoplePage() {
     URL.revokeObjectURL(url);
   }
 
-  async function saveContact() {
-    if (!editing) return;
-    if (!editing.first_name.trim() || !editing.company_id) {
-      setSaveError("First name and company are required.");
-      return;
-    }
-    setSaving(true);
-    setSaveError(null);
-    const payload = {
-      company_id: editing.company_id,
-      first_name: editing.first_name.trim(),
-      last_name: editing.last_name.trim(),
-      email: editing.email?.trim() || null,
-      phone: editing.phone?.trim() || null,
-      mobile: editing.mobile?.trim() || null,
-      job_title: editing.job_title?.trim() || null,
-      is_primary: editing.is_primary,
-      notes: editing.notes?.trim() || null,
-    };
-    const company = companies.find((item) => item.id === payload.company_id) ?? null;
-
-    if (editing.id) {
-      const { error } = await supabaseClient.from("contacts").update(payload).eq("id", editing.id);
-      if (error) {
-        setSaveError(error.message);
-      } else {
-        const id = editing.id;
-        setContacts((previous) => previous.map((contact) => (contact.id === id ? { ...contact, ...payload, company } : contact)));
-        setEditing(null);
-      }
-    } else {
-      const { data, error } = await supabaseClient.from("contacts").insert(payload).select("id, created_at").single();
-      if (error || !data) {
-        setSaveError(error?.message ?? "Could not create the contact.");
-      } else {
-        setContacts((previous) => [{ ...payload, id: data.id as string, created_at: data.created_at as string, company }, ...previous]);
-        setEditing(null);
-      }
-    }
-    setSaving(false);
+  function handleSaved(record: ContactRecord) {
+    const company = companies.find((item) => item.id === record.company_id) ?? null;
+    setContacts((previous) =>
+      previous.some((contact) => contact.id === record.id)
+        ? previous.map((contact) => (contact.id === record.id ? { ...contact, ...record, company } : contact))
+        : [{ ...record, company }, ...previous],
+    );
+    setDrawer(null);
   }
 
   async function handleImportFile(file: File) {
@@ -491,10 +444,7 @@ export default function PeoplePage() {
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => {
-                setSaveError(null);
-                setEditing({ ...EMPTY_CONTACT, company_id: companyFilter });
-              }}
+              onClick={() => setDrawer({ contactId: null, companyId: companyFilter || null })}
               className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50"
             >
               Create a contact
@@ -752,10 +702,7 @@ export default function PeoplePage() {
                             />
                             <button
                               type="button"
-                              onClick={() => {
-                                setSaveError(null);
-                                setEditing({ ...contact });
-                              }}
+                              onClick={() => setDrawer({ contactId: contact.id, companyId: contact.company_id })}
                               className="truncate text-left font-medium text-slate-900 underline decoration-slate-300 underline-offset-2 hover:decoration-slate-900"
                             >
                               {fullName(contact)}
@@ -836,79 +783,9 @@ export default function PeoplePage() {
         </div>
       </div>
 
-      {/* Create / edit contact (portalled so it sits above the app header) */}
-      {editing && createPortal(
-        <div className="fixed inset-0 z-[99999] flex justify-end bg-black/30" onClick={(event) => event.target === event.currentTarget && setEditing(null)}>
-          <div className="flex h-full w-full max-w-md flex-col bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
-              <h2 className="text-lg font-semibold text-slate-900">{editing.id ? fullName(editing) : "Create a contact"}</h2>
-              <button type="button" onClick={() => setEditing(null)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100" aria-label="Close">
-                ×
-              </button>
-            </div>
-            <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
-              <div className="grid grid-cols-2 gap-3">
-                <Field label="First name *" value={editing.first_name} onChange={(value) => setEditing({ ...editing, first_name: value })} />
-                <Field label="Last name" value={editing.last_name} onChange={(value) => setEditing({ ...editing, last_name: value })} />
-              </div>
-              <label className="block">
-                <span className="mb-1 block text-sm font-medium text-slate-700">Company *</span>
-                <select
-                  value={editing.company_id}
-                  onChange={(event) => setEditing({ ...editing, company_id: event.target.value })}
-                  className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900"
-                >
-                  <option value="">Select a company</option>
-                  {companies.map((company) => (
-                    <option key={company.id} value={company.id}>
-                      {company.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <Field label="Job title" value={editing.job_title ?? ""} onChange={(value) => setEditing({ ...editing, job_title: value })} />
-              <Field label="Email" type="email" value={editing.email ?? ""} onChange={(value) => setEditing({ ...editing, email: value })} />
-              <div className="grid grid-cols-2 gap-3">
-                <Field label="Mobile" type="tel" value={editing.mobile ?? ""} onChange={(value) => setEditing({ ...editing, mobile: value })} />
-                <Field label="Phone" type="tel" value={editing.phone ?? ""} onChange={(value) => setEditing({ ...editing, phone: value })} />
-              </div>
-              <label className="block">
-                <span className="mb-1 block text-sm font-medium text-slate-700">Notes</span>
-                <textarea
-                  value={editing.notes ?? ""}
-                  onChange={(event) => setEditing({ ...editing, notes: event.target.value })}
-                  rows={4}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-brand-olive focus:outline-none"
-                />
-              </label>
-              <label className="flex items-center gap-2 text-sm text-slate-700">
-                <input
-                  type="checkbox"
-                  checked={editing.is_primary}
-                  onChange={(event) => setEditing({ ...editing, is_primary: event.target.checked })}
-                  className="h-4 w-4 rounded border-slate-300"
-                />
-                Primary contact for this company
-              </label>
-              {editing.created_at && <p className="text-xs text-slate-400">Added {formatDate(editing.created_at)}</p>}
-              {saveError && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{saveError}</p>}
-            </div>
-            <div className="flex flex-row-reverse justify-end gap-2 border-t border-slate-200 px-6 py-4">
-              <button type="button" onClick={() => setEditing(null)} className="rounded-full px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100">
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => void saveContact()}
-                disabled={saving}
-                className="rounded-full bg-brand-brown px-5 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
-              >
-                {saving ? "Saving…" : editing.id ? "Save" : "Create contact"}
-              </button>
-            </div>
-          </div>
-        </div>,
-        document.body,
+      {/* Create / edit contact: the same panel as Companies, Deals and Projects */}
+      {drawer && (
+        <ContactDrawer contactId={drawer.contactId} companyId={drawer.companyId} onClose={() => setDrawer(null)} onSaved={handleSaved} />
       )}
 
       {/* Import */}
@@ -982,19 +859,5 @@ export default function PeoplePage() {
         document.body,
       )}
     </RequireAdmin>
-  );
-}
-
-function Field({ label, value, onChange, type = "text" }: { label: string; value: string; onChange: (value: string) => void; type?: string }) {
-  return (
-    <label className="block">
-      <span className="mb-1 block text-sm font-medium text-slate-700">{label}</span>
-      <input
-        type={type}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className="h-10 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 focus:border-brand-olive focus:outline-none"
-      />
-    </label>
   );
 }

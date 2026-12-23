@@ -2,7 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import SearchSelect from "@/components/SearchSelect";
 import { supabaseClient } from "@/lib/supabaseClient";
+import { COUNTRY_NAMES } from "@/lib/countries";
+import { parsePhone } from "@/lib/phone";
+import { syncToBrevo } from "@/lib/brevoSyncClient";
 
 export type ContactRecord = {
   id: string;
@@ -13,12 +17,13 @@ export type ContactRecord = {
   phone: string | null;
   mobile: string | null;
   job_title: string | null;
+  country: string | null;
   is_primary: boolean;
   notes: string | null;
   created_at: string | null;
 };
 
-export const CONTACT_FIELDS = "id, company_id, first_name, last_name, email, phone, mobile, job_title, is_primary, notes, created_at";
+export const CONTACT_FIELDS = "id, company_id, first_name, last_name, email, phone, mobile, job_title, country, is_primary, notes, created_at";
 
 type Draft = Omit<ContactRecord, "id" | "created_at"> & { id?: string; created_at?: string | null };
 
@@ -50,9 +55,9 @@ export default function ContactDrawer({ contactId = null, companyId = null, onCl
   const [draft, setDraft] = useState<Draft | null>(
     contactId
       ? null
-      : { company_id: companyId ?? "", first_name: "", last_name: "", email: null, phone: null, mobile: null, job_title: null, is_primary: false, notes: null },
+      : { company_id: companyId ?? "", first_name: "", last_name: "", email: null, phone: null, mobile: null, job_title: null, country: null, is_primary: false, notes: null },
   );
-  const [companies, setCompanies] = useState<{ id: string; name: string }[]>([]);
+  const [companies, setCompanies] = useState<{ id: string; name: string; country: string | null }[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -67,37 +72,63 @@ export default function ContactDrawer({ contactId = null, companyId = null, onCl
   useEffect(() => {
     let alive = true;
     void Promise.all([
-      supabaseClient.from("companies").select("id, name").order("name"),
+      supabaseClient.from("companies").select("id, name, country").order("name"),
       contactId ? supabaseClient.from("contacts").select(CONTACT_FIELDS).eq("id", contactId).maybeSingle() : Promise.resolve({ data: null, error: null }),
     ]).then(([companiesRes, contactRes]) => {
       if (!alive) return;
-      setCompanies((companiesRes.data ?? []) as { id: string; name: string }[]);
+      const list = (companiesRes.data ?? []) as { id: string; name: string; country: string | null }[];
+      setCompanies(list);
       if (contactId) {
-        if (contactRes.data) setDraft(contactRes.data as ContactRecord);
-        else setError(contactRes.error?.message ?? "Contact not found.");
+        if (contactRes.data) {
+          const record = contactRes.data as ContactRecord;
+          // People saved before Country existed start with their company's country.
+          setDraft(record.country ? record : { ...record, country: list.find((company) => company.id === record.company_id)?.country ?? null });
+        } else setError(contactRes.error?.message ?? "Contact not found.");
+      } else if (companyId) {
+        const country = list.find((company) => company.id === companyId)?.country ?? null;
+        setDraft((previous) => (previous && !previous.country ? { ...previous, country } : previous));
       }
     });
     return () => {
       alive = false;
     };
-  }, [contactId]);
+  }, [contactId, companyId]);
 
   async function save() {
     if (!draft) return;
-    if (!draft.first_name.trim() || !draft.company_id) {
-      setError("First name and company are required.");
+    const missing = [
+      !draft.first_name.trim() && "first name",
+      !draft.last_name.trim() && "last name",
+      !draft.company_id && "company",
+      !draft.country && "country",
+      !draft.email?.trim() && "email",
+      !draft.mobile?.trim() && "mobile",
+    ].filter(Boolean);
+    if (missing.length) {
+      setError(`Add the ${missing.join(", ")}.`);
       return;
     }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(draft.email?.trim() ?? "")) {
+      setError("Enter a valid email address.");
+      return;
+    }
+    const mobile = parsePhone(draft.mobile, draft.country);
+    if (!mobile) {
+      setError(`Enter a valid mobile number for ${draft.country}, or start it with the country code (for example +971 50 123 4567).`);
+      return;
+    }
+    const phone = draft.phone?.trim() ? parsePhone(draft.phone, draft.country)?.display ?? draft.phone.trim() : null;
     setSaving(true);
     setError(null);
     const payload = {
       company_id: draft.company_id,
       first_name: draft.first_name.trim(),
       last_name: draft.last_name.trim(),
-      email: draft.email?.trim() || null,
-      phone: draft.phone?.trim() || null,
-      mobile: draft.mobile?.trim() || null,
+      email: draft.email?.trim().toLowerCase() || null,
+      phone,
+      mobile: mobile.display,
       job_title: draft.job_title?.trim() || null,
+      country: draft.country,
       is_primary: draft.is_primary,
       notes: draft.notes?.trim() || null,
     };
@@ -109,7 +140,17 @@ export default function ContactDrawer({ contactId = null, companyId = null, onCl
       setError(result.error?.message ?? "Could not save the contact.");
       return;
     }
+    void syncToBrevo({ contactId: (result.data as ContactRecord).id });
     onSaved(result.data as ContactRecord);
+  }
+
+  function chooseCompany(nextId: string) {
+    if (!draft) return;
+    const previousCountry = companies.find((company) => company.id === draft.company_id)?.country ?? null;
+    const nextCountry = companies.find((company) => company.id === nextId)?.country ?? null;
+    // Country follows the company unless it was changed by hand.
+    const country = !draft.country || draft.country === previousCountry ? nextCountry ?? draft.country : draft.country;
+    setDraft({ ...draft, company_id: nextId, country });
   }
 
   const name = draft ? [draft.first_name, draft.last_name].filter(Boolean).join(" ") : "";
@@ -129,13 +170,13 @@ export default function ContactDrawer({ contactId = null, companyId = null, onCl
           <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
             <div className="grid grid-cols-2 gap-3">
               <Field label="First name *" value={draft.first_name} onChange={(value) => setDraft({ ...draft, first_name: value })} />
-              <Field label="Last name" value={draft.last_name} onChange={(value) => setDraft({ ...draft, last_name: value })} />
+              <Field label="Last name *" value={draft.last_name} onChange={(value) => setDraft({ ...draft, last_name: value })} />
             </div>
             <label className="block">
               <span className="mb-1 block text-sm font-medium text-slate-700">Company *</span>
               <select
                 value={draft.company_id}
-                onChange={(event) => setDraft({ ...draft, company_id: event.target.value })}
+                onChange={(event) => chooseCompany(event.target.value)}
                 className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900"
               >
                 <option value="">Select a company</option>
@@ -147,9 +188,21 @@ export default function ContactDrawer({ contactId = null, companyId = null, onCl
               </select>
             </label>
             <Field label="Job title" value={draft.job_title ?? ""} onChange={(value) => setDraft({ ...draft, job_title: value })} />
-            <Field label="Email" type="email" value={draft.email ?? ""} onChange={(value) => setDraft({ ...draft, email: value })} />
+            <label className="block">
+              <span className="mb-1 block text-sm font-medium text-slate-700">Country *</span>
+              <SearchSelect
+                value={draft.country}
+                options={COUNTRY_NAMES}
+                onChange={(value) => setDraft({ ...draft, country: value })}
+                placeholder="Search countries"
+                ariaLabel="Country"
+                allowCustom={false}
+                className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 pr-8 text-sm text-slate-900"
+              />
+            </label>
+            <Field label="Email *" type="email" value={draft.email ?? ""} onChange={(value) => setDraft({ ...draft, email: value })} />
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Mobile" type="tel" value={draft.mobile ?? ""} onChange={(value) => setDraft({ ...draft, mobile: value })} />
+              <Field label="Mobile *" type="tel" value={draft.mobile ?? ""} onChange={(value) => setDraft({ ...draft, mobile: value })} />
               <Field label="Phone" type="tel" value={draft.phone ?? ""} onChange={(value) => setDraft({ ...draft, phone: value })} />
             </div>
             <label className="block">

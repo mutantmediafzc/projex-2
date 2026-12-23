@@ -1,6 +1,7 @@
 "use client";
 
 import SearchSelect from "@/components/SearchSelect";
+import { syncToBrevo } from "@/lib/brevoSyncClient";
 import { INDUSTRIES } from "@/lib/industries";
 import { COUNTRY_NAMES } from "@/lib/countries";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -89,6 +90,9 @@ const COMPANY_SELECT =
 const SIZES = ["1-10", "11-50", "51-200", "201-500", "500+"];
 const DAY_MS = 86_400_000;
 const card = "rounded-2xl border border-slate-200 bg-white p-5";
+/** Company fields that are sent to Brevo. */
+const BREVO_COMPANY_FIELDS = ["name", "website", "phone", "industry", "country", "social_linkedin"];
+
 const fieldClass = "mt-1 h-9 w-full rounded-lg border border-slate-300 bg-white px-2 text-sm text-slate-900 focus:border-brand-olive focus:outline-none";
 const actionButton = "flex flex-col items-center gap-1 text-xs font-medium text-brand-olive hover:text-brand-brown disabled:opacity-40";
 
@@ -364,6 +368,11 @@ export default function CompanyDetailPage() {
     }
     setSavedHint(true);
     window.setTimeout(() => setSavedHint(false), 1500);
+    const keys = Object.keys(changes);
+    if (keys.some((key) => BREVO_COMPANY_FIELDS.includes(key))) {
+      // Name, industry and country also show on the company's people in Brevo, so they are re-sent too.
+      void syncToBrevo({ companyId: company.id, withContacts: keys.some((key) => ["name", "industry", "country"].includes(key)) });
+    }
   }
 
   async function addNote() {

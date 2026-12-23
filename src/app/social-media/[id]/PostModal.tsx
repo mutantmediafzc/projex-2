@@ -10,7 +10,7 @@ import BriefBoard from "@/components/BriefBoard";
 import MediaCarousel, { postMedia, type MediaItem } from "@/components/MediaCarousel";
 import { IMAGE_EXTENSIONS, VIDEO_EXTENSIONS, chooseFromDropbox, isDropboxConfigured, isDropboxLink, isVideoFile, toDropboxRawLink } from "@/lib/dropbox";
 import { formatMoney as sharedFormatMoney } from "@/lib/money";
-import { stageProblems, type StageKey } from "@/lib/postStageRules";
+import { STAGE_LABELS, stageProblems, type StageKey } from "@/lib/postStageRules";
 
 
 // Validate image URL exists (returns true if valid, false if 404)
@@ -61,6 +61,8 @@ type Post = {
   assigned_creative_ids: string[];
   created_at: string;
 };
+
+type HistoryItem = { id: string; at: string; who: string; client: boolean; text: string; note: string | null };
 
 type ProjectInfo = {
   id: string;
@@ -150,7 +152,10 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [saving, setSaving] = useState(false);
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
-  const [activeTab, setActiveTab] = useState<"post" | "production">("post");
+  const [activeTab, setActiveTab] = useState<"post" | "production" | "design" | "history">("post");
+  const [staff, setStaff] = useState<{ id: string; name: string; avatar: string | null }[]>([]);
+  const [accountCreativeIds, setAccountCreativeIds] = useState<string[]>([]);
+  const [historyItems, setHistoryItems] = useState<HistoryItem[] | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [captionCopied, setCaptionCopied] = useState(false);
   const [clientCaptionEdit, setClientCaptionEdit] = useState<{ client_name: string; created_at: string; previous_caption: string | null } | null>(null);
@@ -244,6 +249,80 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
   }, [requiresShoot, hoursMonthKey, projectId, post?.id]);
   const hoursLeft = hoursInfo && hoursInfo.allotted !== null ? hoursInfo.allotted - hoursInfo.usedElsewhere - (shootStatus === "cancelled" ? 0 : Number(shootHours || 0)) : null;
   const formatHours = (value: number) => `${Number.isInteger(value) ? value : value.toFixed(1)} ${Math.abs(value) === 1 ? "hour" : "hours"}`;
+
+  // Active staff for the designer picker, and the account's Creatives from Team Management.
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      const [usersRes, teamRes] = await Promise.all([
+        supabaseClient.from("users").select("id, full_name, avatar_url, is_active").order("full_name"),
+        projectId ? supabaseClient.from("social_projects").select("creative_ids").eq("id", projectId).maybeSingle() : Promise.resolve({ data: null }),
+      ]);
+      if (!alive) return;
+      const users = ((usersRes.data ?? []) as { id: string; full_name: string | null; avatar_url: string | null; is_active: boolean | null }[])
+        .filter((user) => user.full_name && user.is_active !== false)
+        .map((user) => ({ id: user.id, name: user.full_name as string, avatar: user.avatar_url }));
+      setStaff(users);
+      const creatives = (((teamRes.data as { creative_ids?: string[] | null } | null)?.creative_ids) ?? []).filter(Boolean);
+      setAccountCreativeIds(creatives);
+      // No designer yet: the account's main Creative takes it.
+      setAssignedCreativeIds((current) => (current.length || !creatives[0] ? current : [creatives[0]]));
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [projectId]);
+
+  // Who did what: team moves and assignments, client replies and caption edits.
+  useEffect(() => {
+    if (activeTab !== "history" || !post?.id) return;
+    let alive = true;
+    void (async () => {
+      const [historyRes, feedbackRes, captionRes] = await Promise.all([
+        supabaseClient.from("social_post_history").select("id, actor_name, event, from_status, to_status, detail, created_at").eq("post_id", post.id),
+        supabaseClient.from("social_content_feedback").select("id, action, client_name, comment, created_at").eq("post_id", post.id),
+        supabaseClient.from("social_post_caption_edits").select("id, client_name, created_at").eq("post_id", post.id),
+      ]);
+      if (!alive) return;
+      const items: HistoryItem[] = [
+        ...((historyRes.data ?? []) as { id: string; actor_name: string | null; event: string; from_status: string | null; to_status: string | null; detail: string | null; created_at: string }[]).map((row) => ({
+          id: `h-${row.id}`,
+          at: row.created_at,
+          who: row.actor_name || "Someone",
+          client: false,
+          text:
+            row.event === "created"
+              ? `created the post in ${STAGE_LABELS[(row.to_status as StageKey) ?? "production"] ?? row.to_status}`
+              : row.event === "moved"
+                ? `moved it from ${STAGE_LABELS[row.from_status as StageKey] ?? row.from_status ?? "?"} to ${STAGE_LABELS[row.to_status as StageKey] ?? row.to_status}`
+                : row.event === "assigned"
+                  ? `assigned the design/editing to ${row.detail || "someone"}`
+                  : row.detail || row.event,
+          note: row.event === "moved" && row.detail ? row.detail : null,
+        })),
+        ...((feedbackRes.data ?? []) as { id: string; action: string; client_name: string; comment: string | null; created_at: string }[]).map((row) => ({
+          id: `f-${row.id}`,
+          at: row.created_at,
+          who: row.client_name || "Client",
+          client: true,
+          text: row.action === "approved" ? "approved the post" : "asked for changes",
+          note: row.comment,
+        })),
+        ...((captionRes.data ?? []) as { id: string; client_name: string; created_at: string }[]).map((row) => ({
+          id: `c-${row.id}`,
+          at: row.created_at,
+          who: row.client_name || "Client",
+          client: true,
+          text: "edited the caption",
+          note: null,
+        })),
+      ].sort((a, b) => b.at.localeCompare(a.at));
+      setHistoryItems(items);
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [activeTab, post?.id]);
 
   const hashtagCount = (caption.match(/#\w+/g) || []).length + (hashtags.match(/#?\w+/g) || []).length;
 
@@ -452,6 +531,20 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
       savedPostId = newPost?.id;
     }
 
+    // History: who created or moved the post, and who changed the designer.
+    if (savedPostId) {
+      const { data: auth } = await supabaseClient.auth.getUser();
+      const me = staff.find((person) => person.id === auth.user?.id);
+      const actor = { post_id: savedPostId, actor_user_id: auth.user?.id ?? null, actor_name: me?.name ?? auth.user?.email ?? null };
+      const rows: Record<string, unknown>[] = [];
+      if (!post) rows.push({ ...actor, event: "created", to_status: workflowStatus });
+      else if (workflowStatus !== oldStatus) rows.push({ ...actor, event: "moved", from_status: oldStatus ?? null, to_status: workflowStatus });
+      const before = (post?.assigned_creative_ids ?? []).join(",");
+      const after = assignedCreativeIds.join(",");
+      if (after && after !== before) rows.push({ ...actor, event: "assigned", detail: assignedCreativeIds.map((id) => staff.find((person) => person.id === id)?.name ?? "someone").join(", ") });
+      if (rows.length) await supabaseClient.from("social_post_history").insert(rows);
+    }
+
     // Send workflow notifications if status changed
     if (savedPostId && workflowStatus !== oldStatus) {
       try {
@@ -529,9 +622,11 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
   ];
   // Production tab dot: green when the shoot is done, red while it is still to do, none when there is no shoot.
   const shootDot = requiresShoot ? (shootStatus === "completed" ? "bg-emerald-500" : "bg-rose-500") : null;
-  const tabs: { key: "post" | "production"; label: string; dot?: string | null; dotTitle?: string }[] = [
+  const tabs: { key: "post" | "production" | "design" | "history"; label: string; dot?: string | null; dotTitle?: string }[] = [
     { key: "post", label: "Post" },
     { key: "production", label: "Production", dot: shootDot, dotTitle: shootStatus === "completed" ? "Shoot completed" : "Shoot not completed" },
+    { key: "design", label: "Design/Editing" },
+    ...(post ? [{ key: "history" as const, label: "History" }] : []),
   ];
 
   return createPortal(
@@ -898,6 +993,89 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
                     </div>
                   </section>
                 </>
+              )}
+
+              {activeTab === "design" && (
+                <section className="space-y-5">
+                  <div>
+                    <label className={label}>Designing and editing by</label>
+                    <div className="flex flex-wrap items-center gap-3">
+                      {assignedCreativeIds[0] && (
+                        <span className="inline-flex items-center gap-2 rounded-full bg-brand-olive-tint py-1 pl-1 pr-3 text-sm font-medium text-brand-brown">
+                          {staff.find((person) => person.id === assignedCreativeIds[0])?.avatar ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={staff.find((person) => person.id === assignedCreativeIds[0])?.avatar ?? ""} alt="" className="h-7 w-7 rounded-full object-cover" />
+                          ) : (
+                            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-brand-olive text-xs font-bold text-white">
+                              {(staff.find((person) => person.id === assignedCreativeIds[0])?.name ?? "?").charAt(0)}
+                            </span>
+                          )}
+                          {staff.find((person) => person.id === assignedCreativeIds[0])?.name ?? "Someone no longer active"}
+                        </span>
+                      )}
+                      <select
+                        value={assignedCreativeIds[0] ?? ""}
+                        onChange={(e) => setAssignedCreativeIds(e.target.value ? [e.target.value] : [])}
+                        className={`${field} w-auto min-w-56`}
+                      >
+                        <option value="">Nobody yet</option>
+                        {accountCreativeIds.length > 0 && (
+                          <optgroup label="Creatives on this account">
+                            {accountCreativeIds.map((id) => (
+                              <option key={id} value={id}>
+                                {staff.find((person) => person.id === id)?.name ?? "Unknown"}
+                              </option>
+                            ))}
+                          </optgroup>
+                        )}
+                        <optgroup label="Everyone">
+                          {staff
+                            .filter((person) => !accountCreativeIds.includes(person.id))
+                            .map((person) => (
+                              <option key={person.id} value={person.id}>
+                                {person.name}
+                              </option>
+                            ))}
+                        </optgroup>
+                      </select>
+                    </div>
+                    <p className="mt-1.5 text-xs text-slate-500">
+                      {accountCreativeIds[0]
+                        ? `Starts with ${staff.find((person) => person.id === accountCreativeIds[0])?.name ?? "the main Creative"}, the account's main Creative in Team Management. Change it to hand the post to someone else.`
+                        : "No Creative is set for this account in Team Management yet. Pick someone here."}
+                    </p>
+                  </div>
+                  <div>
+                    <label className={label}>Notes for the designer</label>
+                    <textarea value={creativeNotes} onChange={(e) => setCreativeNotes(e.target.value)} rows={5} placeholder="Direction, references, sizes" className={area} />
+                  </div>
+                </section>
+              )}
+
+              {activeTab === "history" && (
+                <section>
+                  {historyItems === null ? (
+                    <div className="h-24 animate-pulse rounded-xl bg-slate-100" />
+                  ) : historyItems.length === 0 ? (
+                    <p className="rounded-xl border border-dashed border-slate-300 px-4 py-8 text-center text-sm text-slate-500">Nothing recorded yet. Stage moves, designer changes, client replies and caption edits will show here.</p>
+                  ) : (
+                    <ol className="relative space-y-4 border-l border-slate-200 pl-5">
+                      {historyItems.map((item) => (
+                        <li key={item.id} className="relative">
+                          <span className={`absolute -left-[26px] top-1 h-3 w-3 rounded-full ring-4 ring-white ${item.client ? "bg-blue-500" : "bg-brand-olive"}`} />
+                          <p className="text-sm text-slate-800">
+                            <span className="font-semibold text-slate-900">{item.who}</span>
+                            {item.client && <span className="ml-1 rounded-full bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700">Client</span>} {item.text}
+                          </p>
+                          {item.note && <p className="mt-1 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700">{item.note}</p>}
+                          <p className="mt-0.5 text-xs text-slate-400">
+                            {new Date(item.at).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}
+                          </p>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </section>
               )}
 
               {activeTab === "production" && (

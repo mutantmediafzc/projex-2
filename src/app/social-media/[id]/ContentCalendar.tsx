@@ -231,6 +231,16 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
         .from("social_posts")
         .update(updates)
         .in("id", ids);
+      // History: one line per post that changed stage.
+      if (target) {
+        const { data: auth } = await supabaseClient.auth.getUser();
+        const { data: me } = auth.user ? await supabaseClient.from("users").select("full_name").eq("id", auth.user.id).maybeSingle() : { data: null };
+        const actorName = (me as { full_name?: string | null } | null)?.full_name ?? auth.user?.email ?? null;
+        const rows = chosen
+          .filter((p) => ids.includes(p.id) && p.workflow_status !== target)
+          .map((p) => ({ post_id: p.id, actor_user_id: auth.user?.id ?? null, actor_name: actorName, event: "moved", from_status: p.workflow_status, to_status: target, detail: "Bulk edit" }));
+        if (rows.length) await supabaseClient.from("social_post_history").insert(rows);
+      }
     }
     setPosts((prev) =>
       prev.map((p) => (ids.includes(p.id) ? { ...p, ...updates } : p))

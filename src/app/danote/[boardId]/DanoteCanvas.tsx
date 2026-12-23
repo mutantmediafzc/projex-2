@@ -366,19 +366,53 @@ export default function DanoteCanvas({ boardId }: { boardId: string }) {
     return () => document.removeEventListener('paste', handlePaste);
   }, [editingId, elements, screenToCanvas]);
 
-  const handleWheel = useCallback((e: React.WheelEvent) => {
-    if (e.ctrlKey || e.metaKey) {
-      e.preventDefault();
-      const delta = e.deltaY > 0 ? 0.9 : 1.1;
-      const newScale = Math.min(Math.max(scale * delta, 0.1), 3);
-      const rect = canvasRef.current?.getBoundingClientRect();
-      if (rect) {
-        const mx = e.clientX - rect.left, my = e.clientY - rect.top;
-        setScale(newScale);
-        setOffset({ x: mx - (mx - offset.x) * (newScale / scale), y: my - (my - offset.y) * (newScale / scale) });
-      }
-    } else setOffset((p) => ({ x: p.x - e.deltaX, y: p.y - e.deltaY }));
+  // Pinch or Ctrl/Cmd + scroll zooms the board only, never the page (toolbar and header stay the same size).
+  // React's wheel listener is passive and can't stop the browser zoom, so a native one is used.
+  const viewRef = useRef({ scale, offset });
+  useEffect(() => {
+    viewRef.current = { scale, offset };
   }, [scale, offset]);
+  useEffect(() => {
+    function onWheel(e: WheelEvent) {
+      const canvas = canvasRef.current;
+      const overCanvas = Boolean(canvas && e.target instanceof Node && canvas.contains(e.target));
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+        if (!overCanvas || !canvas) return;
+        const { scale: current, offset: at } = viewRef.current;
+        const factor = Math.exp(-e.deltaY * 0.01);
+        const next = Math.min(Math.max(current * factor, 0.1), 3);
+        const rect = canvas.getBoundingClientRect();
+        const mx = e.clientX - rect.left;
+        const my = e.clientY - rect.top;
+        setScale(next);
+        setOffset({ x: mx - (mx - at.x) * (next / current), y: my - (my - at.y) * (next / current) });
+        return;
+      }
+      if (!overCanvas) return;
+      // Plain scrolling pans, unless it's inside something that scrolls itself (a table, a note).
+      let node = e.target as HTMLElement | null;
+      while (node && node !== canvas) {
+        const style = getComputedStyle(node);
+        if (/(auto|scroll)/.test(style.overflowY) && node.scrollHeight > node.clientHeight) return;
+        node = node.parentElement;
+      }
+      e.preventDefault();
+      setOffset((p) => ({ x: p.x - e.deltaX, y: p.y - e.deltaY }));
+    }
+    // Safari pinch gestures
+    function stopGesture(e: Event) {
+      e.preventDefault();
+    }
+    window.addEventListener("wheel", onWheel, { passive: false });
+    window.addEventListener("gesturestart", stopGesture);
+    window.addEventListener("gesturechange", stopGesture);
+    return () => {
+      window.removeEventListener("wheel", onWheel);
+      window.removeEventListener("gesturestart", stopGesture);
+      window.removeEventListener("gesturechange", stopGesture);
+    };
+  }, []);
 
   const handleCanvasMouseDown = useCallback((e: React.MouseEvent) => {
     // Allow drawing mode to work even if clicking on inner elements
@@ -840,7 +874,7 @@ export default function DanoteCanvas({ boardId }: { boardId: string }) {
         <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleImageUpload} />
       </div>
       <div ref={canvasRef} className={`relative flex-1 overflow-hidden ${drawingMode ? 'cursor-crosshair' : ''}`} style={showGrid ? { backgroundColor: "#f6f1e7", backgroundImage: "radial-gradient(#d6cdbb 1px, transparent 1px)", backgroundSize: `${20 * scale}px ${20 * scale}px`, backgroundPosition: `${offset.x}px ${offset.y}px` } : { backgroundColor: "#f6f1e7" }}
-        onMouseDown={handleCanvasMouseDown} onMouseMove={handleMouseMove} onMouseUp={handleMouseUp} onMouseLeave={handleMouseUp} onWheel={handleWheel} onDragOver={(e) => e.preventDefault()} onDrop={handleDrop}>
+        onMouseDown={handleCanvasMouseDown} onMouseMove={handleMouseMove} onMouseUp={handleMouseUp} onMouseLeave={handleMouseUp} onDragOver={(e) => e.preventDefault()} onDrop={handleDrop}>
         <div style={{ transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})`, transformOrigin: "0 0" }}>
           {elements.filter(el => !el.parent_id).map((el) => <CanvasElement key={el.id} element={el} isSelected={selectedIds.has(el.id)} isEditing={editingId === el.id} onMouseDown={(e) => handleElementMouseDown(e, el)} onDoubleClick={() => !el.locked && setEditingId(el.id)} onContextMenu={(e) => { e.preventDefault(); setContextMenu({ x: e.clientX, y: e.clientY, elementId: el.id }); }} onContentChange={async (c) => { setElements((p) => p.map((e) => e.id === el.id ? { ...e, content: c } : e)); await saveElement({ id: el.id, content: c }); }} onEditEnd={() => setEditingId(null)} onColorChange={async (c) => { setElements((p) => p.map((e) => e.id === el.id ? { ...e, color: c } : e)); await saveElement({ id: el.id, color: c }); }} onMetadataChange={async (meta) => { setElements((p) => p.map((e) => e.id === el.id ? { ...e, metadata: { ...e.metadata, ...meta } } : e)); await saveElement({ id: el.id, metadata: { ...el.metadata, ...meta } }); }} onResizeStart={(e, handle) => handleResizeStart(e, el, handle)} onRotateStart={(e) => handleRotateStart(e, el)} isColumnHovered={el.type === 'column' && hoveredColumnId === el.id} dropInsertIndex={el.type === 'column' && hoveredColumnId === el.id ? dropInsertIndex : undefined} columnChildren={el.type === 'column' ? getColumnChildren(el.id) : undefined} onChildContentChange={async (childId, content) => { setElements((p) => p.map((e) => e.id === childId ? { ...e, content } : e)); await saveElement({ id: childId, content }); }} onChildContextMenu={(e, childId) => { e.preventDefault(); setContextMenu({ x: e.clientX, y: e.clientY, elementId: childId }); }} />)}
         </div>
@@ -1798,7 +1832,6 @@ function CanvasElement({ element, isSelected, isEditing, onMouseDown, onDoubleCl
                         value={cell}
                         rows={1}
                         onChange={(e) => updateCell(rowIdx, colIdx, e.target.value)}
-                        placeholder={colIdx === 0 ? '9:00 AM' : ''}
                         className="block w-full resize-none bg-transparent leading-relaxed focus:outline-none focus:bg-white focus:ring-1 focus:ring-brand-olive rounded px-1 text-black placeholder:text-slate-300 [field-sizing:content]"
                       />
                     </td>

@@ -88,7 +88,7 @@ const WORKFLOW_STEPS: { key: WorkflowStatus; label: string }[] = [
   { key: "creative_approval", label: "Creative Approval" },
   { key: "captions", label: "Copywriting" },
   { key: "final_approval", label: "Client Approval" },
-  { key: "for_publishing", label: "Scheduled" },
+  { key: "for_publishing", label: "For Publishing" },
   { key: "published", label: "Live" },
 ];
 
@@ -153,6 +153,26 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
   const [activeTab, setActiveTab] = useState<"post" | "production">("post");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [captionCopied, setCaptionCopied] = useState(false);
+  const [clientCaptionEdit, setClientCaptionEdit] = useState<{ client_name: string; created_at: string; previous_caption: string | null } | null>(null);
+
+  // The last time the client edited this caption on the shared calendar.
+  useEffect(() => {
+    if (!post?.id) return;
+    let alive = true;
+    void supabaseClient
+      .from("social_post_caption_edits")
+      .select("client_name, created_at, previous_caption")
+      .eq("post_id", post.id)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (alive) setClientCaptionEdit((data as typeof clientCaptionEdit) ?? null);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [post?.id]);
   const captionRef = useRef<HTMLTextAreaElement>(null);
 
   // Sync state when post prop changes (rehydration)
@@ -839,6 +859,20 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
                           </button>
                         </span>
                       </div>
+                      {clientCaptionEdit && (
+                        <p className="mb-1.5 rounded-lg bg-blue-50 px-3 py-1.5 text-xs text-blue-800">
+                          Edited by the client: <span className="font-semibold">{clientCaptionEdit.client_name}</span> on{" "}
+                          {new Date(clientCaptionEdit.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
+                          {clientCaptionEdit.previous_caption ? (
+                            <>
+                              {" · "}
+                              <button type="button" onClick={() => setCaption(clientCaptionEdit.previous_caption ?? "")} className="font-semibold underline hover:no-underline">
+                                Put back our version
+                              </button>
+                            </>
+                          ) : null}
+                        </p>
+                      )}
                       <div className="relative">
                         <textarea ref={captionRef} value={caption} onChange={(e) => setCaption(e.target.value)} rows={8} placeholder="Write the caption" className={area} />
                         <button

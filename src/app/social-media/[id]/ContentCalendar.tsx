@@ -74,7 +74,7 @@ const WORKFLOW_LABELS: Record<WorkflowStatus, string> = {
   creative_approval: "Creative Approval",
   captions: "Copywriting",
   final_approval: "Client Approval",
-  for_publishing: "Scheduled",
+  for_publishing: "For Publishing",
   published: "Live",
 };
 
@@ -1032,7 +1032,7 @@ function BulkEditModal({
               <option value="creative_approval">Creative Approval</option>
               <option value="captions">Copywriting</option>
               <option value="final_approval">Client Approval</option>
-              <option value="for_publishing">Scheduled</option>
+              <option value="for_publishing">For Publishing</option>
               <option value="published">Live</option>
             </select>
           </div>

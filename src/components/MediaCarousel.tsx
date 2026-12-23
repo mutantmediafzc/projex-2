@@ -71,6 +71,9 @@ export default function MediaCarousel({ items, poster, className = "", downloada
                 src={videoPlaybackSrc(item.url)}
                 poster={i === 0 && poster ? assetPreviewSrc(poster, 640) : undefined}
                 controls
+                // Without the download button, the player's own menu doesn't offer a download either.
+                controlsList={downloadable ? undefined : "nodownload"}
+                onContextMenu={downloadable ? undefined : (event) => event.preventDefault()}
                 playsInline
                 preload="metadata"
                 className="block h-auto max-h-[60vh] w-auto max-w-full rounded-xl bg-black"

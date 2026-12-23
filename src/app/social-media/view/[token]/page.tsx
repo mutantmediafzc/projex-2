@@ -22,6 +22,7 @@ type Post = {
 };
 
 type Feedback = { id: string; post_id: string; action: "approved" | "changes_requested"; client_name: string; comment: string | null; created_at: string };
+type CaptionEdit = { id: string; post_id: string; client_name: string; created_at: string };
 
 type Data = {
   /** "seo" when the link belongs to an SEO & GEO client: articles instead of posts. */
@@ -32,6 +33,7 @@ type Data = {
   posts: Post[];
   articles?: SharedArticle[];
   feedback: Feedback[];
+  captionEdits?: CaptionEdit[];
 };
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -263,6 +265,18 @@ export default function SharedCalendarPage({ params }: { params: Promise<{ token
           token={token}
           post={openPost}
           history={(data?.feedback ?? []).filter((item) => item.post_id === openPost.id)}
+          captionEdits={(data?.captionEdits ?? []).filter((item) => item.post_id === openPost.id)}
+          onCaptionSaved={(edit, caption) =>
+            setData((current) =>
+              current
+                ? {
+                    ...current,
+                    captionEdits: [edit, ...(current.captionEdits ?? [])],
+                    posts: current.posts.map((p) => (p.id === edit.post_id ? { ...p, caption } : p)),
+                  }
+                : current,
+            )
+          }
           onClose={() => setOpenId(null)}
           onSaved={(item) =>
             setData((current) =>
@@ -327,7 +341,23 @@ function PostCard({ post, feedback, onOpen, compact = false }: { post: Post; fee
   );
 }
 
-function PostPanel({ token, post, history, onClose, onSaved }: { token: string; post: Post; history: Feedback[]; onClose: () => void; onSaved: (item: Feedback) => void }) {
+function PostPanel({
+  token,
+  post,
+  history,
+  captionEdits,
+  onClose,
+  onSaved,
+  onCaptionSaved,
+}: {
+  token: string;
+  post: Post;
+  history: Feedback[];
+  captionEdits: CaptionEdit[];
+  onClose: () => void;
+  onSaved: (item: Feedback) => void;
+  onCaptionSaved: (edit: CaptionEdit, caption: string) => void;
+}) {
   const [name, setName] = useState(() => {
     try {
       return localStorage.getItem(`cream_share_name_${token}`) ?? "";
@@ -339,7 +369,52 @@ function PostPanel({ token, post, history, onClose, onSaved }: { token: string; 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
+  const [reviewAgain, setReviewAgain] = useState(false);
+  const [editingCaption, setEditingCaption] = useState(false);
+  const [captionDraft, setCaptionDraft] = useState(post.caption ?? "");
+  const [captionBusy, setCaptionBusy] = useState(false);
+  const [captionError, setCaptionError] = useState<string | null>(null);
   const status = clientStatus(post.workflow_status);
+  const latest = history[0];
+  const approved = latest?.action === "approved" && !reviewAgain;
+  const isLive = post.workflow_status === "published";
+  // Replies and caption edits, newest first.
+  const replies = [
+    ...history.map((item) => ({ kind: "feedback" as const, id: item.id, name: item.client_name, at: item.created_at, item })),
+    ...captionEdits.map((item) => ({ kind: "caption" as const, id: item.id, name: item.client_name, at: item.created_at, item: null })),
+  ].sort((a, b) => b.at.localeCompare(a.at));
+
+  function rememberName() {
+    try {
+      localStorage.setItem(`cream_share_name_${token}`, name.trim());
+    } catch {
+      /* private browsing */
+    }
+  }
+
+  async function saveCaption() {
+    setCaptionError(null);
+    if (!name.trim()) {
+      setCaptionError("Add your name first.");
+      return;
+    }
+    setCaptionBusy(true);
+    rememberName();
+    const response = await fetch(`/api/share/calendar/${encodeURIComponent(token)}/caption`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ postId: post.id, name, caption: captionDraft }),
+    });
+    const body = await response.json().catch(() => ({}));
+    setCaptionBusy(false);
+    if (!response.ok) {
+      setCaptionError(body.error ?? "Could not save. Try again.");
+      return;
+    }
+    onCaptionSaved(body.edit as CaptionEdit, body.caption as string);
+    setEditingCaption(false);
+    setSaved("Caption saved. The team has been told.");
+  }
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -352,11 +427,7 @@ function PostPanel({ token, post, history, onClose, onSaved }: { token: string; 
   async function send(action: "approved" | "changes_requested") {
     setError(null);
     setBusy(true);
-    try {
-      localStorage.setItem(`cream_share_name_${token}`, name.trim());
-    } catch {
-      /* private browsing */
-    }
+    rememberName();
     const response = await fetch(`/api/share/calendar/${encodeURIComponent(token)}/feedback`, {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -370,6 +441,7 @@ function PostPanel({ token, post, history, onClose, onSaved }: { token: string; 
     }
     onSaved(body.feedback as Feedback);
     setComment("");
+    setReviewAgain(false);
     setSaved(action === "approved" ? "Approved. Thank you." : "Sent. The team will update this post.");
   }
 
@@ -392,7 +464,7 @@ function PostPanel({ token, post, history, onClose, onSaved }: { token: string; 
 
         <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5">
           {postMedia(post).length ? (
-            <MediaCarousel items={postMedia(post)} poster={post.image_asset_url} downloadable />
+            <MediaCarousel items={postMedia(post)} poster={post.image_asset_url} downloadable={post.workflow_status === "published"} />
           ) : (
             <p className="rounded-xl border border-slate-200 bg-slate-100 py-16 text-center text-sm text-slate-500">The creative is still being made.</p>
           )}
@@ -406,10 +478,50 @@ function PostPanel({ token, post, history, onClose, onSaved }: { token: string; 
             ))}
           </div>
 
-          {post.caption && (
+          {(post.caption || !isLive) && (
             <div>
-              <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-900">Caption</p>
-              <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-800">{post.caption}</p>
+              <div className="mb-1 flex items-center justify-between gap-2">
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-900">Caption</p>
+                {!isLive && !editingCaption && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCaptionDraft(post.caption ?? "");
+                      setCaptionError(null);
+                      setEditingCaption(true);
+                    }}
+                    className="rounded-full border border-slate-300 px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    Edit caption
+                  </button>
+                )}
+              </div>
+              {editingCaption ? (
+                <div className="space-y-2">
+                  <textarea
+                    value={captionDraft}
+                    onChange={(e) => setCaptionDraft(e.target.value)}
+                    rows={8}
+                    className="w-full resize-y rounded-lg border border-slate-300 px-3 py-2 text-sm leading-relaxed text-slate-900 focus:border-brand-olive focus:outline-none"
+                  />
+                  {!name.trim() && (
+                    <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" className="h-10 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
+                  )}
+                  {captionError && <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700">{captionError}</p>}
+                  <div className="flex justify-end gap-2">
+                    <button type="button" onClick={() => setEditingCaption(false)} className="rounded-full border border-slate-300 px-4 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                      Cancel
+                    </button>
+                    <button type="button" disabled={captionBusy} onClick={() => void saveCaption()} className="rounded-full bg-brand-brown px-4 py-1.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50">
+                      {captionBusy ? "Saving..." : "Save caption"}
+                    </button>
+                  </div>
+                </div>
+              ) : post.caption ? (
+                <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-800">{post.caption}</p>
+              ) : (
+                <p className="text-sm text-slate-400">No caption yet.</p>
+              )}
             </div>
           )}
           {post.first_comment && (
@@ -419,16 +531,20 @@ function PostPanel({ token, post, history, onClose, onSaved }: { token: string; 
             </div>
           )}
 
-          {history.length > 0 && (
+          {replies.length > 0 && (
             <div>
               <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-900">Replies</p>
               <ul className="space-y-2">
-                {history.map((item) => (
-                  <li key={item.id} className="rounded-lg border border-slate-200 px-3 py-2 text-sm">
-                    <span className="font-medium text-slate-900">{item.client_name}</span>{" "}
-                    <span className={item.action === "approved" ? "text-green-700" : "text-rose-700"}>{item.action === "approved" ? "approved" : "asked for changes"}</span>
-                    <span className="text-xs text-slate-400"> · {new Date(item.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span>
-                    {item.comment && <p className="mt-1 text-slate-700">{item.comment}</p>}
+                {replies.map((reply) => (
+                  <li key={`${reply.kind}-${reply.id}`} className="rounded-lg border border-slate-200 px-3 py-2 text-sm">
+                    <span className="font-medium text-slate-900">{reply.name}</span>{" "}
+                    {reply.kind === "caption" ? (
+                      <span className="text-blue-700">edited the caption</span>
+                    ) : (
+                      <span className={reply.item.action === "approved" ? "text-green-700" : "text-rose-700"}>{reply.item.action === "approved" ? "approved" : "asked for changes"}</span>
+                    )}
+                    <span className="text-xs text-slate-400"> · {new Date(reply.at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span>
+                    {reply.kind === "feedback" && reply.item.comment && <p className="mt-1 text-slate-700">{reply.item.comment}</p>}
                   </li>
                 ))}
               </ul>
@@ -436,15 +552,50 @@ function PostPanel({ token, post, history, onClose, onSaved }: { token: string; 
           )}
         </div>
 
-        {post.workflow_status !== "published" && (
+        {!isLive && approved && (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-5 py-4">
+            <p className="flex items-center gap-2 text-sm text-slate-700">
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-green-100 text-green-700">
+                <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden>
+                  <path d="M5 13l4 4L19 7" />
+                </svg>
+              </span>
+              <span>
+                <span className="font-semibold text-slate-900">{latest.client_name || "Client"}</span> approved this on{" "}
+                {new Date(latest.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
+              </span>
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setReviewAgain(true);
+                setSaved(null);
+              }}
+              className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50"
+            >
+              Review again
+            </button>
+          </div>
+        )}
+
+        {!isLive && !approved && (
           <div className="space-y-3 border-t border-slate-200 px-5 py-4">
-            <div className="grid gap-2 sm:grid-cols-2">
-              <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" className="h-10 rounded-lg border border-slate-300 px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
-              <input value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Comment (needed for changes)" className="h-10 rounded-lg border border-slate-300 px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
-            </div>
+            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" className="h-10 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
+            <textarea
+              value={comment}
+              onChange={(e) => setComment(e.target.value)}
+              rows={3}
+              placeholder="Comment (needed for changes)"
+              className="w-full resize-y rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none"
+            />
             {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700">{error}</p>}
             {saved && <p className="rounded-lg bg-green-50 px-3 py-2 text-xs text-green-800">{saved}</p>}
             <div className="flex gap-2">
+              {reviewAgain && (
+                <button type="button" onClick={() => setReviewAgain(false)} className="rounded-full px-3 py-2.5 text-sm font-semibold text-slate-500 hover:text-slate-800">
+                  Cancel
+                </button>
+              )}
               <button type="button" disabled={busy} onClick={() => void send("changes_requested")} className="flex-1 rounded-full border border-slate-300 bg-white py-2.5 text-sm font-semibold text-slate-900 hover:bg-slate-50 disabled:opacity-50">
                 Request changes
               </button>

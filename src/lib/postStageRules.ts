@@ -6,8 +6,8 @@
  * Designing/Editing onwards: a post that needs a shoot has the shoot completed.
  * Creative Approval onwards: the creative, and a cover image for Reels.
  * Copywriting onwards: the caption.
- * Scheduled: only by the client approving on the shared calendar.
- * Live: only from Scheduled, and a boosted post needs its budget.
+ * For Publishing: only by the client approving on the shared calendar.
+ * Live: only from For Publishing, and a boosted post needs its budget.
  */
 export type StageKey = "production" | "creatives_approval" | "creative_approval" | "captions" | "final_approval" | "for_publishing" | "published";
 
@@ -19,7 +19,7 @@ export const STAGE_LABELS: Record<StageKey, string> = {
   creative_approval: "Creative Approval",
   captions: "Copywriting",
   final_approval: "Client Approval",
-  for_publishing: "Scheduled",
+  for_publishing: "For Publishing",
   published: "Live",
 };
 
@@ -66,8 +66,8 @@ export function stageProblems(post: StagePostFields, stage: StageKey, from?: Sta
   if (index >= STAGE_ORDER.indexOf("creative_approval") && !post.has_creative) problems.push("Add the creative from Dropbox");
   if (index >= STAGE_ORDER.indexOf("creative_approval") && post.has_creative && (post.content_type ?? "").startsWith("Reel") && !post.has_cover) problems.push("Add the Reel's cover image");
   if (index >= STAGE_ORDER.indexOf("captions") && !post.caption?.trim()) problems.push("Caption is required");
-  if (stage === "for_publishing" && from !== "for_publishing" && from !== "published") problems.push("Only the client's approval on the shared calendar moves a post to Scheduled");
-  if (stage === "published" && from !== "for_publishing" && from !== "published") problems.push("A post can only go Live from Scheduled, after the client approves it");
+  if (stage === "for_publishing" && from !== "for_publishing" && from !== "published") problems.push("Only the client's approval on the shared calendar moves a post to For Publishing");
+  if (stage === "published" && from !== "for_publishing" && from !== "published") problems.push("A post can only go Live from For Publishing, after the client approves it");
   if (stage === "published" && post.post_type === "boosted" && !(post.boost_budget > 0)) problems.push("Set the boost budget before going Live");
   return problems;
 }

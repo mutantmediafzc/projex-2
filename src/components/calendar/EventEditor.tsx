@@ -80,6 +80,7 @@ export default function EventEditor({ event, initialDate, initialTime, staff, cu
   const meetLink = removeMeet ? null : event?.google_meet_link ?? null;
   const [places, setPlaces] = useState<PlaceOption[]>([]);
   const [placesOpen, setPlacesOpen] = useState(false);
+  const [placesConfigured, setPlacesConfigured] = useState(true);
   const placeTimer = useRef<number | null>(null);
 
   // Google Maps place suggestions while typing a location.
@@ -93,7 +94,8 @@ export default function EventEditor({ event, initialDate, initialTime, staff, cu
     placeTimer.current = window.setTimeout(async () => {
       try {
         const response = await fetch(`/api/places?q=${encodeURIComponent(query)}`, { headers: await authHeaders() });
-        const data = (await response.json()) as { places?: PlaceOption[] };
+        const data = (await response.json()) as { places?: PlaceOption[]; configured?: boolean };
+        setPlacesConfigured(data.configured !== false);
         setPlaces(data.places ?? []);
       } catch {
         setPlaces([]);
@@ -403,6 +405,7 @@ export default function EventEditor({ event, initialDate, initialTime, staff, cu
                 </div>
               )}
             </div>
+            {!placesConfigured && <p className="mt-1.5 text-xs text-slate-500">Google Maps search isn&apos;t switched on yet, so type the place yourself.</p>}
           </div>
 
           <div>

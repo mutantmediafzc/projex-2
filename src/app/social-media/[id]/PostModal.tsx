@@ -974,12 +974,28 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
                         <label className={label}>Assets</label>
                         <div className="flex gap-2">
                           <input type="url" value={rawAssetsLink} onChange={(e) => setRawAssetsLink(e.target.value)} placeholder="Choose the assets folder from Dropbox" className={field} />
-                          <DropboxChooseButton compact folderselect label="Choose the assets folder from Dropbox" onChoose={(file) => setRawAssetsLink(file.link)} />
+                          {rawAssetsLink.trim() ? (
+                            // With a folder set, the Dropbox button opens it.
+                            <a
+                              href={rawAssetsLink}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title="Open the assets folder in Dropbox"
+                              className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg border border-[#0061FE]/30 bg-white px-3 text-sm font-semibold text-[#0061FE] hover:bg-[#0061FE]/5"
+                            >
+                              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+                                <path d="M6 2 0 5.9l6 3.9 6-3.9L6 2Zm12 0-6 3.9 6 3.9 6-3.9L18 2ZM0 13.7l6 3.9 6-3.9-6-3.9-6 3.9Zm18-3.9-6 3.9 6 3.9 6-3.9-6-3.9ZM6 18.9l6 3.9 6-3.9-6-3.9-6 3.9Z" />
+                              </svg>
+                              Open in Dropbox
+                            </a>
+                          ) : (
+                            <DropboxChooseButton compact folderselect label="Choose the assets folder from Dropbox" onChoose={(file) => setRawAssetsLink(file.link)} />
+                          )}
                         </div>
-                        {rawAssetsLink && (
-                          <a href={rawAssetsLink} target="_blank" rel="noopener noreferrer" className="mt-1.5 inline-block text-xs font-semibold text-brand-olive hover:underline">
-                            Open assets folder
-                          </a>
+                        {rawAssetsLink.trim() && (
+                          <button type="button" onClick={() => setRawAssetsLink("")} className="mt-1.5 text-xs font-semibold text-slate-500 hover:text-slate-800 hover:underline">
+                            Choose a different folder
+                          </button>
                         )}
                       </div>
                       <div>

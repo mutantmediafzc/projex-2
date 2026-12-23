@@ -131,7 +131,7 @@ export default function DanoteComments({
   const filteredUsers = users.filter(
     (user) =>
       user.id !== currentUser?.id &&
-      user.full_name.toLowerCase().includes(mentionQuery)
+      Boolean(user.full_name) && user.full_name.toLowerCase().includes(mentionQuery)
   );
 
   // Insert mention
@@ -180,7 +180,7 @@ export default function DanoteComments({
     while ((match = mentionRegex.exec(content)) !== null) {
       const mentionedName = match[1].trim();
       const user = users.find(
-        (u) => u.full_name.toLowerCase() === mentionedName.toLowerCase()
+        (u) => (u.full_name ?? "").toLowerCase() === mentionedName.toLowerCase()
       );
       if (user) mentions.push(user.id);
     }

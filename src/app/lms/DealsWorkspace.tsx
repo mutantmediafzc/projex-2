@@ -23,8 +23,6 @@ import { DEAL_STAGES, LOST_REASONS, type DealStage } from "@/lib/dealStages";
 
 const COLUMNS = DEAL_STAGES;
 type LeadStatus = DealStage;
-const LAST_PIPELINE_KEY = "cream.deals.lastPipeline";
-
 // Brand stage colour for each deal column (Mutant Leads pipeline stages).
 const COLUMN_STAGE: Record<LeadStatus, PipelineStageKey> = {
   discovery: "discovery",
@@ -254,26 +252,8 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
   const [lostPrompt, setLostPrompt] = useState<{ id: string; reason: string } | null>(null);
   const [assigneeFilter, setAssigneeFilter] = useState("all");
   const [sourceFilter, setSourceFilter] = useState("all");
-  const [pipelineFilter, setPipelineFilterState] = useState("all");
-  // Opens on the pipeline last viewed in this browser (read after mount so server and browser render the same).
-  useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(LAST_PIPELINE_KEY);
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      if (saved) setPipelineFilterState(saved);
-    } catch {
-      // Storage unavailable: start on all pipelines.
-    }
-  }, []);
-  const setPipelineFilter = (pipeline: string) => {
-    setPipelineFilterState(pipeline);
-    try {
-      window.localStorage.setItem(LAST_PIPELINE_KEY, pipeline);
-    } catch {
-      // Storage unavailable: the choice just isn't remembered.
-    }
-  };
-  const [pipelineMenuOpen, setPipelineMenuOpen] = useState(false);
+  // One pipeline: every deal lives in All Deals.
+  const pipelineFilter = "all";
   const [filterMenuOpen, setFilterMenuOpen] = useState(false);
   const [overdueOnly, setOverdueOnly] = useState(false);
   const [boardView, setBoardView] = useState<"cards" | "list">("cards");
@@ -395,16 +375,6 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
       Array.from(new Set(leads.map((lead) => lead.form_slug))).sort((a, b) =>
         sourceLabel(a).localeCompare(sourceLabel(b)),
       ),
-    [leads],
-  );
-  const pipelineOptions = useMemo(
-    () =>
-      Array.from(
-        new Set([
-          "Mutant Leads",
-          ...leads.map((lead) => lead.pipeline).filter(Boolean),
-        ]),
-      ).sort((a, b) => a.localeCompare(b)),
     [leads],
   );
   const taskToEdit = useMemo(
@@ -712,43 +682,11 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
       <div className="mb-4 space-y-4">
         {/* Title: pipeline + create */}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="relative flex items-baseline gap-3">
-            <h1 className="text-2xl font-semibold text-slate-900">
-              {pipelineFilter === "all" ? "All pipelines" : pipelineFilter}
-            </h1>
-            <button
-              type="button"
-              onClick={() => setPipelineMenuOpen((open) => !open)}
-              className="text-sm font-semibold text-brand-olive hover:underline"
-            >
-              Change ▾
-            </button>
-            {pipelineMenuOpen && (
-              <div className="absolute left-0 top-10 z-30 w-64 rounded-xl border border-slate-200 bg-white p-1 shadow-lg">
-                {["all", ...pipelineOptions].map((pipeline) => (
-                  <button
-                    key={pipeline}
-                    type="button"
-                    onClick={() => {
-                      setPipelineFilter(pipeline);
-                      setPipelineMenuOpen(false);
-                    }}
-                    className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50"
-                  >
-                    {pipeline === "all" ? "All pipelines" : pipeline}
-                    <span className="text-xs text-slate-400">
-                      {pipeline === "all" ? leads.length : leads.filter((lead) => pipelineLabel(lead) === pipeline).length}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
+          <h1 className="text-2xl font-semibold text-slate-900">All Deals</h1>
           <button
             type="button"
             onClick={() => {
               setCreateLeadError("");
-              if (pipelineFilter !== "all") setNewPipeline(pipelineFilter);
               setCreateLeadOpen(true);
             }}
             className="rounded-full bg-brand-brown px-5 py-2 text-sm font-semibold text-white hover:opacity-90"
@@ -946,7 +884,7 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
                 boardBodyRef.current.scrollLeft = event.currentTarget.scrollLeft;
               }
             }}
-            className="overflow-x-auto"
+            className="overflow-x-auto scrollbar-hide"
           >
             <div className="flex min-w-max">
               {COLUMNS.map(([status, label]) => (
@@ -971,7 +909,14 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
               ))}
             </div>
           </div>
-          <div ref={boardBodyRef} className="overflow-x-hidden border-t border-slate-200" aria-label="Deal stages">
+          <div
+            ref={boardBodyRef}
+            onScroll={(event) => {
+              if (boardHeaderRef.current) boardHeaderRef.current.scrollLeft = event.currentTarget.scrollLeft;
+            }}
+            className="overflow-x-auto border-t border-slate-200"
+            aria-label="Deal stages"
+          >
             <div className="flex min-w-max items-stretch">
               {COLUMNS.map(([status, label]) => (
                 <section
@@ -1274,22 +1219,6 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
                       </option>
                     ))}
                   </select>
-                </label>
-                <label className="block text-sm font-semibold text-slate-700">
-                  Pipeline <span className="text-rose-500">*</span>
-                  <input
-                    required
-                    list="lms-pipeline-options"
-                    value={newPipeline}
-                    onChange={(event) => setNewPipeline(event.target.value)}
-                    placeholder="Enter or select a pipeline"
-                    className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 font-normal"
-                  />
-                  <datalist id="lms-pipeline-options">
-                    {pipelineOptions.map((pipeline) => (
-                      <option key={pipeline} value={pipeline} />
-                    ))}
-                  </datalist>
                 </label>
                 <label className="block text-sm font-semibold text-slate-700">
                   Deal stage <span className="text-rose-500">*</span>

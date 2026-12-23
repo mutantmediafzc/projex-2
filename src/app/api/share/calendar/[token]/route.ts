@@ -41,6 +41,9 @@ export async function GET(request: NextRequest, context: { params: Promise<{ tok
   const { data: feedback } = ids.length
     ? await supabaseAdmin.from("social_content_feedback").select("id, post_id, action, client_name, comment, created_at").in("post_id", ids).order("created_at", { ascending: false })
     : { data: [] };
+  const { data: captionEdits } = ids.length
+    ? await supabaseAdmin.from("social_post_caption_edits").select("id, post_id, client_name, created_at").in("post_id", ids).order("created_at", { ascending: false })
+    : { data: [] };
 
   const company = Array.isArray(project?.company) ? project?.company[0] : project?.company;
   return NextResponse.json({
@@ -54,6 +57,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ tok
       media_urls: Array.isArray(post.media_urls) ? post.media_urls.filter((item: { url?: unknown }) => typeof item?.url === "string") : [],
     })),
     feedback: feedback ?? [],
+    captionEdits: captionEdits ?? [],
   });
 }
 

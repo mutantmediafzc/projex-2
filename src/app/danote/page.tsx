@@ -1,147 +1,180 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { supabaseClient } from "@/lib/supabaseClient";
-import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { supabaseClient } from "@/lib/supabaseClient";
 
 type Board = {
   id: string;
   name: string;
-  description: string | null;
-  created_at: string;
+  folder_id: string | null;
+  position: number;
+  thumbnail_color: string | null;
   updated_at: string;
-  thumbnail_color: string;
-  project_id: string | null;
-  project?: { id: string; name: string } | null;
+  cards: number;
 };
 
-type Project = {
-  id: string;
-  name: string;
-};
+type Folder = { id: string; name: string; position: number };
 
-const BOARD_COLORS = [
-  "from-violet-500 to-purple-500",
-  "from-cyan-500 to-teal-500",
-  "from-pink-500 to-rose-500",
-  "from-amber-500 to-orange-500",
-  "from-emerald-500 to-green-500",
-  "from-blue-500 to-indigo-500",
-];
+const UNSORTED = "unsorted";
 
-export default function DanotePage() {
+/** Soft tile colours for the board icons, picked from the board id so each board keeps its colour. */
+const TILE_COLOURS = ["#E8D9C5", "#D9E3CF", "#E9CFCF", "#D3DDE6", "#E6DDB8", "#DCD3E4"];
+function tileColour(id: string) {
+  let hash = 0;
+  for (const char of id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  return TILE_COLOURS[hash % TILE_COLOURS.length];
+}
+
+function BoardGlyph({ className = "h-5 w-5" }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z" />
+    </svg>
+  );
+}
+
+async function fetchBoardsAndFolders(): Promise<{ boards: Board[]; folders: Folder[] }> {
+  const [{ data: boardRows }, { data: folderRows }] = await Promise.all([
+    supabaseClient.from("danote_boards").select("id, name, folder_id, position, thumbnail_color, updated_at, danote_elements(count)").order("position").order("updated_at", { ascending: false }),
+    supabaseClient.from("danote_folders").select("id, name, position").order("position"),
+  ]);
+  return {
+    boards: ((boardRows ?? []) as (Omit<Board, "cards"> & { danote_elements?: { count: number }[] })[]).map((row) => ({
+      id: row.id,
+      name: row.name,
+      folder_id: row.folder_id,
+      position: row.position ?? 0,
+      thumbnail_color: row.thumbnail_color,
+      updated_at: row.updated_at,
+      cards: row.danote_elements?.[0]?.count ?? 0,
+    })),
+    folders: (folderRows ?? []) as Folder[],
+  };
+}
+
+export default function BoardsPage() {
   const router = useRouter();
   const [boards, setBoards] = useState<Board[]>([]);
+  const [folders, setFolders] = useState<Folder[]>([]);
   const [loading, setLoading] = useState(true);
-  const [showNewModal, setShowNewModal] = useState(false);
-  const [newBoardName, setNewBoardName] = useState("");
-  const [newBoardDesc, setNewBoardDesc] = useState("");
-  const [creating, setCreating] = useState(false);
-  const [showLinkModal, setShowLinkModal] = useState<string | null>(null);
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
-  const [linking, setLinking] = useState(false);
+  const [search, setSearch] = useState("");
+  const [editingFolder, setEditingFolder] = useState<string | null>(null);
+  const [folderName, setFolderName] = useState("");
+  const [drag, setDrag] = useState<{ kind: "board" | "folder"; id: string } | null>(null);
+  const [dropAt, setDropAt] = useState<{ folder: string; index: number } | null>(null);
+  const [folderDropAt, setFolderDropAt] = useState<number | null>(null);
+  const [menuFor, setMenuFor] = useState<string | null>(null);
 
   useEffect(() => {
-    loadBoards();
+    let alive = true;
+    void fetchBoardsAndFolders().then(({ boards: boardList, folders: folderList }) => {
+      if (!alive) return;
+      setBoards(boardList);
+      setFolders(folderList);
+      setLoading(false);
+    });
+    return () => {
+      alive = false;
+    };
   }, []);
 
-  async function loadBoards() {
-    setLoading(true);
-    const { data } = await supabaseClient
-      .from("danote_boards")
-      .select("*, projects:project_id(id, name)")
-      .order("updated_at", { ascending: false });
-    if (data) {
-      const mapped = data.map((b: any) => ({
-        ...b,
-        project: b.projects || null,
-      }));
-      setBoards(mapped as Board[]);
+  const term = search.trim().toLowerCase();
+  const columns = useMemo(() => {
+    const byFolder = new Map<string, Board[]>();
+    for (const board of boards) {
+      if (term && !board.name.toLowerCase().includes(term)) continue;
+      const key = board.folder_id && folders.some((f) => f.id === board.folder_id) ? board.folder_id : UNSORTED;
+      byFolder.set(key, [...(byFolder.get(key) ?? []), board]);
     }
-    setLoading(false);
-  }
+    for (const list of byFolder.values()) list.sort((a, b) => a.position - b.position);
+    return byFolder;
+  }, [boards, folders, term]);
 
-  async function loadProjects() {
+  const unsorted = columns.get(UNSORTED) ?? [];
+
+  async function newBoard(folderId: string | null) {
+    const {
+      data: { user },
+    } = await supabaseClient.auth.getUser();
+    const siblings = boards.filter((b) => (b.folder_id ?? null) === folderId);
+    const position = siblings.length ? Math.max(...siblings.map((b) => b.position)) + 1 : 0;
     const { data } = await supabaseClient
-      .from("projects")
-      .select("id, name")
-      .order("name");
-    if (data) setProjects(data as Project[]);
-  }
-
-  async function openLinkModal(boardId: string) {
-    const board = boards.find((b) => b.id === boardId);
-    setSelectedProjectId(board?.project_id || null);
-    setShowLinkModal(boardId);
-    if (projects.length === 0) await loadProjects();
-  }
-
-  async function linkBoardToProject() {
-    if (!showLinkModal) return;
-    setLinking(true);
-    await supabaseClient
       .from("danote_boards")
-      .update({ project_id: selectedProjectId })
-      .eq("id", showLinkModal);
-    setBoards((prev) =>
-      prev.map((b) =>
-        b.id === showLinkModal
-          ? { ...b, project_id: selectedProjectId, project: projects.find((p) => p.id === selectedProjectId) || null }
-          : b
-      )
-    );
-    setShowLinkModal(null);
-    setLinking(false);
-  }
-
-  /** New boards start as "Untitled" and open straight away; click the title on the board to rename it. */
-  async function createUntitled() {
-    if (creating) return;
-    setCreating(true);
-    const { data: { user } } = await supabaseClient.auth.getUser();
-    const randomColor = BOARD_COLORS[Math.floor(Math.random() * BOARD_COLORS.length)];
-    const { data, error } = await supabaseClient
-      .from("danote_boards")
-      .insert({ name: "Untitled", user_id: user?.id, thumbnail_color: randomColor })
+      .insert({ name: "Untitled", user_id: user?.id, folder_id: folderId, position, thumbnail_color: "from-brand-olive to-brand-olive" })
       .select("id")
       .single();
-    setCreating(false);
-    if (!error && data) router.push(`/danote/${(data as { id: string }).id}`);
+    if (data) router.push(`/danote/${(data as { id: string }).id}`);
   }
 
-  async function createBoard() {
-    if (!newBoardName.trim()) return;
-    setCreating(true);
-    
-    const { data: { user } } = await supabaseClient.auth.getUser();
-    const randomColor = BOARD_COLORS[Math.floor(Math.random() * BOARD_COLORS.length)];
-    
-    const { data, error } = await supabaseClient
-      .from("danote_boards")
-      .insert({
-        name: newBoardName.trim(),
-        description: newBoardDesc.trim() || null,
-        user_id: user?.id,
-        thumbnail_color: randomColor,
-      })
-      .select()
-      .single();
-
-    if (!error && data) {
-      setBoards((prev) => [data as Board, ...prev]);
-      setNewBoardName("");
-      setNewBoardDesc("");
-      setShowNewModal(false);
+  async function newFolder() {
+    const position = folders.length ? Math.max(...folders.map((f) => f.position)) + 1 : 0;
+    const { data } = await supabaseClient.from("danote_folders").insert({ name: "Untitled", position }).select("id, name, position").single();
+    if (data) {
+      setFolders((prev) => [...prev, data as Folder]);
+      setEditingFolder((data as Folder).id);
+      setFolderName("Untitled");
     }
-    setCreating(false);
   }
 
-  async function deleteBoard(boardId: string) {
-    if (!confirm("Are you sure you want to delete this board?")) return;
-    await supabaseClient.from("danote_boards").delete().eq("id", boardId);
-    setBoards((prev) => prev.filter((b) => b.id !== boardId));
+  async function renameFolder(id: string) {
+    const name = folderName.trim() || "Untitled";
+    setEditingFolder(null);
+    setFolders((prev) => prev.map((f) => (f.id === id ? { ...f, name } : f)));
+    await supabaseClient.from("danote_folders").update({ name }).eq("id", id);
+  }
+
+  async function deleteFolder(folder: Folder) {
+    setMenuFor(null);
+    const count = boards.filter((b) => b.folder_id === folder.id).length;
+    if (!confirm(count ? `Delete the folder "${folder.name}"? Its ${count} boards move to Unsorted.` : `Delete the folder "${folder.name}"?`)) return;
+    setFolders((prev) => prev.filter((f) => f.id !== folder.id));
+    setBoards((prev) => prev.map((b) => (b.folder_id === folder.id ? { ...b, folder_id: null } : b)));
+    await supabaseClient.from("danote_folders").delete().eq("id", folder.id);
+  }
+
+  async function deleteBoard(board: Board) {
+    setMenuFor(null);
+    if (!confirm(`Delete the board "${board.name}"? This can't be undone.`)) return;
+    setBoards((prev) => prev.filter((b) => b.id !== board.id));
+    await supabaseClient.from("danote_boards").delete().eq("id", board.id);
+  }
+
+  /** Drop a board into a folder at a position; renumbers that folder so the order sticks. */
+  async function moveBoard(boardId: string, folderKey: string, index: number) {
+    const folderId = folderKey === UNSORTED ? null : folderKey;
+    const moving = boards.find((b) => b.id === boardId);
+    if (!moving) return;
+    const list = boards.filter((b) => (b.folder_id ?? null) === folderId && b.id !== boardId).sort((a, b) => a.position - b.position);
+    list.splice(Math.min(index, list.length), 0, { ...moving, folder_id: folderId });
+    const updates = list.map((b, position) => ({ ...b, folder_id: folderId, position }));
+    setBoards((prev) => prev.map((b) => updates.find((u) => u.id === b.id) ?? b));
+    await Promise.all(
+      updates
+        .filter((u) => {
+          const before = boards.find((b) => b.id === u.id);
+          return !before || before.position !== u.position || (before.folder_id ?? null) !== folderId;
+        })
+        .map((u) => supabaseClient.from("danote_boards").update({ folder_id: folderId, position: u.position }).eq("id", u.id)),
+    );
+  }
+
+  async function moveFolder(folderId: string, index: number) {
+    const list = folders.filter((f) => f.id !== folderId);
+    const moving = folders.find((f) => f.id === folderId);
+    if (!moving) return;
+    list.splice(Math.min(index, list.length), 0, moving);
+    const updates = list.map((f, position) => ({ ...f, position }));
+    setFolders(updates);
+    await Promise.all(
+      updates.filter((u) => folders.find((f) => f.id === u.id)?.position !== u.position).map((u) => supabaseClient.from("danote_folders").update({ position: u.position }).eq("id", u.id)),
+    );
+  }
+
+  function endDrag() {
+    setDrag(null);
+    setDropAt(null);
+    setFolderDropAt(null);
   }
 
   if (loading) {
@@ -152,202 +185,192 @@ export default function DanotePage() {
     );
   }
 
-  return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Boards</h1>
-          <p className="text-sm text-slate-500">Visual collaboration boards for creative work</p>
-        </div>
-        <button
-          onClick={() => void createUntitled()}
-          className="inline-flex items-center gap-2 rounded-full bg-brand-brown px-5 py-2.5 text-sm font-medium text-white hover:opacity-90"
-        >
-          <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M12 5v14M5 12h14" />
-          </svg>
-          New Board
-        </button>
+  const renderColumn = (key: string, title: string, list: Board[], folder: Folder | null, folderIndex: number) => (
+    <div
+      key={key}
+      className={`relative flex w-64 shrink-0 flex-col rounded-sm border bg-white shadow-sm ${drag?.kind === "board" && dropAt?.folder === key ? "border-brand-olive" : "border-slate-200"}`}
+      onDragOver={(e) => {
+        if (drag?.kind === "folder" && folder) {
+          e.preventDefault();
+          const rect = e.currentTarget.getBoundingClientRect();
+          setFolderDropAt(e.clientX < rect.left + rect.width / 2 ? folderIndex : folderIndex + 1);
+          return;
+        }
+        if (drag?.kind !== "board") return;
+        e.preventDefault();
+        if (dropAt?.folder !== key) setDropAt({ folder: key, index: list.length });
+      }}
+      onDrop={(e) => {
+        e.preventDefault();
+        if (drag?.kind === "board" && dropAt) void moveBoard(drag.id, dropAt.folder, dropAt.index);
+        if (drag?.kind === "folder" && folderDropAt !== null) void moveFolder(drag.id, folderDropAt > folders.findIndex((f) => f.id === drag.id) ? folderDropAt - 1 : folderDropAt);
+        endDrag();
+      }}
+    >
+      {drag?.kind === "folder" && folderDropAt === folderIndex && folder && <div className="absolute -left-2.5 top-0 h-full w-1 rounded bg-brand-olive" />}
+      {drag?.kind === "folder" && folderDropAt === folderIndex + 1 && folder && <div className="absolute -right-2.5 top-0 h-full w-1 rounded bg-brand-olive" />}
+
+      {/* Folder title: drag it to reorder folders, click to rename */}
+      <div
+        className={`group/head relative px-3 pb-2 pt-4 text-center ${folder ? "cursor-grab active:cursor-grabbing" : ""}`}
+        draggable={!!folder && editingFolder !== folder.id}
+        onDragStart={(e) => {
+          if (!folder) return;
+          e.dataTransfer.effectAllowed = "move";
+          setDrag({ kind: "folder", id: folder.id });
+        }}
+        onDragEnd={endDrag}
+      >
+        {folder && editingFolder === folder.id ? (
+          <input
+            autoFocus
+            value={folderName}
+            onChange={(e) => setFolderName(e.target.value)}
+            onFocus={(e) => e.target.select()}
+            onBlur={() => void renameFolder(folder.id)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") void renameFolder(folder.id);
+              if (e.key === "Escape") setEditingFolder(null);
+            }}
+            className="w-full rounded border border-brand-olive px-2 py-0.5 text-center font-serif text-base font-bold text-slate-900 focus:outline-none"
+          />
+        ) : (
+          <h2
+            className={`truncate font-serif text-base font-bold text-slate-900 ${folder ? "cursor-text" : ""}`}
+            onClick={() => {
+              if (!folder) return;
+              setEditingFolder(folder.id);
+              setFolderName(folder.name);
+            }}
+            title={folder ? "Click to rename" : undefined}
+          >
+            {title}
+          </h2>
+        )}
+        <p className="text-[11px] text-slate-500">
+          {list.length} {list.length === 1 ? "board" : "boards"}
+        </p>
+        {folder && (
+          <div className="absolute right-1.5 top-2">
+            <button
+              onClick={() => setMenuFor(menuFor === `f:${folder.id}` ? null : `f:${folder.id}`)}
+              className="flex h-6 w-6 items-center justify-center rounded text-slate-400 opacity-0 hover:bg-slate-100 hover:text-slate-700 group-hover/head:opacity-100"
+              aria-label="Folder options"
+            >
+              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" /></svg>
+            </button>
+            {menuFor === `f:${folder.id}` && (
+              <div className="absolute right-0 z-20 mt-1 w-40 rounded-lg border border-slate-200 bg-white py-1 text-left text-sm shadow-lg">
+                <button className="block w-full px-3 py-1.5 text-left hover:bg-slate-50" onClick={() => { setMenuFor(null); setEditingFolder(folder.id); setFolderName(folder.name); }}>Rename</button>
+                <button className="block w-full px-3 py-1.5 text-left text-red-600 hover:bg-red-50" onClick={() => void deleteFolder(folder)}>Delete folder</button>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
-      {/* Boards Grid */}
-      {boards.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/50 py-16">
-          <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-brand-olive-tint text-brand-olive">
-            <svg className="h-8 w-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-              <rect x="3" y="3" width="7" height="7" rx="1" />
-              <rect x="14" y="3" width="7" height="7" rx="1" />
-              <rect x="3" y="14" width="7" height="7" rx="1" />
-              <rect x="14" y="14" width="7" height="7" rx="1" />
-            </svg>
+      {/* Boards in the folder */}
+      <div className="flex flex-col gap-1.5 px-2 pb-2">
+        {list.map((board, index) => (
+          <div key={board.id}>
+            {drag?.kind === "board" && dropAt?.folder === key && dropAt.index === index && <div className="mb-1.5 h-0.5 rounded bg-brand-olive" />}
+            <div
+              draggable
+              onDragStart={(e) => {
+                e.dataTransfer.effectAllowed = "move";
+                setDrag({ kind: "board", id: board.id });
+              }}
+              onDragEnd={endDrag}
+              onDragOver={(e) => {
+                if (drag?.kind !== "board") return;
+                e.preventDefault();
+                e.stopPropagation();
+                const rect = e.currentTarget.getBoundingClientRect();
+                const at = e.clientY < rect.top + rect.height / 2 ? index : index + 1;
+                if (dropAt?.folder !== key || dropAt.index !== at) setDropAt({ folder: key, index: at });
+              }}
+              onClick={() => router.push(`/danote/${board.id}`)}
+              className={`group/board relative flex cursor-pointer items-center gap-2.5 rounded border border-slate-100 bg-white p-2 transition hover:border-slate-300 hover:shadow-sm ${drag?.id === board.id ? "opacity-40" : ""}`}
+            >
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-slate-700" style={{ backgroundColor: tileColour(board.id) }}>
+                <BoardGlyph className="h-4 w-4" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="line-clamp-2 text-[13px] font-medium leading-snug text-slate-900">{board.name}</p>
+                <p className="text-[11px] text-slate-500">
+                  {board.cards} {board.cards === 1 ? "card" : "cards"}
+                </p>
+              </div>
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  void deleteBoard(board);
+                }}
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-slate-300 opacity-0 hover:bg-red-50 hover:text-red-500 group-hover/board:opacity-100"
+                aria-label="Delete board"
+                title="Delete board"
+              >
+                <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /></svg>
+              </button>
+            </div>
           </div>
-          <h3 className="mb-1 text-lg font-semibold text-slate-900">No boards yet</h3>
-          <p className="mb-4 text-sm text-slate-500">Create your first visual collaboration board</p>
-          <button
-            onClick={() => void createUntitled()}
-            className="inline-flex items-center gap-2 rounded-full bg-brand-brown px-5 py-2.5 text-sm font-medium text-white hover:opacity-90"
-          >
-            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-              <path d="M12 5v14M5 12h14" />
-            </svg>
-            Create Board
+        ))}
+        {drag?.kind === "board" && dropAt?.folder === key && dropAt.index >= list.length && <div className="h-0.5 rounded bg-brand-olive" />}
+        {!list.length && !term && <p className="py-4 text-center text-xs text-slate-400">Drag boards here</p>}
+        <button
+          onClick={() => void newBoard(folder?.id ?? null)}
+          className="mt-1 flex items-center justify-center gap-1.5 rounded py-1.5 text-xs font-medium text-slate-500 hover:bg-brand-olive-tint hover:text-brand-olive"
+        >
+          <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
+          New board
+        </button>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="flex h-[calc(100vh-7rem)] flex-col" onClick={() => menuFor && setMenuFor(null)}>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Boards</h1>
+          <p className="text-sm text-slate-500">
+            {boards.length} boards in {folders.length} folders
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search boards"
+            className="w-56 rounded-full border border-slate-200 bg-white px-4 py-2 text-sm focus:border-brand-olive focus:outline-none"
+          />
+          <button onClick={() => void newFolder()} className="rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:border-brand-olive hover:text-brand-olive">
+            New folder
+          </button>
+          <button onClick={() => void newBoard(null)} className="inline-flex items-center gap-2 rounded-full bg-brand-brown px-5 py-2 text-sm font-medium text-white hover:opacity-90">
+            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
+            New board
           </button>
         </div>
-      ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {boards.map((board) => (
-            <div
-              key={board.id}
-              className="group relative overflow-hidden rounded-2xl border border-slate-200/50 bg-white shadow-lg shadow-slate-200/30 transition-all hover:shadow-xl hover:shadow-slate-200/40"
-            >
-              <Link href={`/danote/${board.id}`}>
-                <div className={`h-32 bg-gradient-to-br ${board.thumbnail_color || 'from-cyan-500 to-teal-500'} relative overflow-hidden`}>
-                  {/* Decorative elements */}
-                  <div className="absolute top-4 left-4 h-8 w-12 rounded bg-white/20" />
-                  <div className="absolute top-4 right-4 h-8 w-8 rounded bg-white/20" />
-                  <div className="absolute bottom-4 left-4 h-16 w-20 rounded bg-white/20" />
-                  <div className="absolute bottom-4 right-8 h-10 w-10 rounded bg-white/20" />
-                </div>
-                <div className="p-4">
-                  <h3 className="font-semibold text-slate-900 truncate">{board.name}</h3>
-                  {board.description && (
-                    <p className="mt-1 text-xs text-slate-500 line-clamp-2">{board.description}</p>
-                  )}
-                  <p className="mt-2 text-xs text-slate-400">
-                    Updated {new Date(board.updated_at).toLocaleDateString()}
-                  </p>
-                </div>
-              </Link>
-              {board.project && (
-                <div className="absolute top-2 left-2 rounded-lg bg-emerald-500/90 px-2 py-1 text-[10px] font-medium text-white shadow-sm">
-                  {board.project.name}
-                </div>
-              )}
-              <div className="absolute top-2 right-2 flex gap-1 opacity-0 transition-all group-hover:opacity-100">
-                <button
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    openLinkModal(board.id);
-                  }}
-                  className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/90 text-slate-400 shadow-sm transition-all hover:text-brand-olive"
-                  title="Link to project"
-                >
-                  <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
-                    <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
-                  </svg>
-                </button>
-                <button
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    deleteBoard(board.id);
-                  }}
-                  className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/90 text-slate-400 shadow-sm transition-all hover:text-red-500"
-                >
-                  <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
-                  </svg>
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+      </div>
 
-      {/* New Board Modal */}
-      {showNewModal && (
-        <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/50 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
-            <h2 className="mb-4 text-lg font-semibold text-slate-900">Create New Board</h2>
-            <div className="space-y-4">
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-700">
-                  Board Name *
-                </label>
-                <input
-                  type="text"
-                  value={newBoardName}
-                  onChange={(e) => setNewBoardName(e.target.value)}
-                  placeholder="e.g., Q1 Campaign Moodboard"
-                  className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none"
-                />
-              </div>
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-700">
-                  Description
-                </label>
-                <textarea
-                  value={newBoardDesc}
-                  onChange={(e) => setNewBoardDesc(e.target.value)}
-                  placeholder="Optional description..."
-                  rows={3}
-                  className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none resize-none"
-                />
-              </div>
-            </div>
-            <div className="mt-6 flex justify-end gap-3">
-              <button
-                onClick={() => setShowNewModal(false)}
-                className="rounded-full px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={createBoard}
-                disabled={creating || !newBoardName.trim()}
-                className="rounded-full bg-brand-brown px-5 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
-              >
-                {creating ? "Creating..." : "Create Board"}
-              </button>
-            </div>
-          </div>
+      {/* Folders side by side on a dotted canvas, like Milanote's home */}
+      <div
+        className="min-h-0 flex-1 overflow-auto rounded-2xl border border-slate-200 p-5"
+        style={{ backgroundColor: "#f5efe4", backgroundImage: "radial-gradient(#d6cdbd 1px, transparent 1px)", backgroundSize: "22px 22px" }}
+      >
+        <div className="flex items-start gap-5">
+          {(unsorted.length > 0 || drag?.kind === "board") && renderColumn(UNSORTED, "Unsorted", unsorted, null, -1)}
+          {folders.map((folder, index) => renderColumn(folder.id, folder.name, columns.get(folder.id) ?? [], folder, index))}
+          <button
+            onClick={() => void newFolder()}
+            className="flex h-24 w-64 shrink-0 items-center justify-center gap-2 rounded-sm border-2 border-dashed border-slate-300 text-sm font-medium text-slate-500 hover:border-brand-olive hover:text-brand-olive"
+          >
+            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
+            New folder
+          </button>
         </div>
-      )}
-
-      {/* Link to Project Modal */}
-      {showLinkModal && (
-        <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/50 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
-            <h2 className="mb-4 text-lg font-semibold text-slate-900">Link Board to Project</h2>
-            <p className="mb-4 text-sm text-slate-500">Connect this board to a project for better organization.</p>
-            <div>
-              <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-700">
-                Select Project
-              </label>
-              <select
-                value={selectedProjectId || ""}
-                onChange={(e) => setSelectedProjectId(e.target.value || null)}
-                className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm text-slate-900 focus:border-brand-olive focus:outline-none"
-              >
-                <option value="">No project (standalone board)</option>
-                {projects.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="mt-6 flex justify-end gap-3">
-              <button
-                onClick={() => setShowLinkModal(null)}
-                className="rounded-full px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={linkBoardToProject}
-                disabled={linking}
-                className="rounded-full bg-brand-brown px-5 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
-              >
-                {linking ? "Saving..." : "Save"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      </div>
     </div>
   );
 }

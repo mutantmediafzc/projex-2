@@ -6,6 +6,7 @@ import Link from "next/link";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { PLATFORM_ICONS, EMOJI_LIST } from "./socialMediaUtils";
 import DropboxChooseButton from "@/components/DropboxChooseButton";
+import BriefBoard from "@/components/BriefBoard";
 import MediaCarousel, { postMedia, type MediaItem } from "@/components/MediaCarousel";
 import { IMAGE_EXTENSIONS, VIDEO_EXTENSIONS, chooseFromDropbox, isDropboxConfigured, isDropboxLink, isVideoFile, toDropboxRawLink } from "@/lib/dropbox";
 import { formatMoney as sharedFormatMoney } from "@/lib/money";
@@ -139,8 +140,11 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
   const [creativeNotes, setCreativeNotes] = useState(post?.creative_notes || "");
   const [assignedCreativeIds, setAssignedCreativeIds] = useState<string[]>(post?.assigned_creative_ids || []);
   
-  // Danote board association
+  // Danote board association (the shoot brief)
   const [danoteBoardId, setDanoteBoardId] = useState(post?.danote_board_id || "");
+  const [briefOpen, setBriefOpen] = useState(false);
+  const [briefBusy, setBriefBusy] = useState(false);
+  const [briefError, setBriefError] = useState<string | null>(null);
   
   // UI state
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
@@ -274,6 +278,37 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
   const updatePlatformBudget = (platform: string, budget: number) => {
     setPlatformBudgets(prev => ({ ...prev, [platform]: budget }));
   };
+
+  /** Opens the post's brief board, making it first if there isn't one. Old written shoot notes go on the new board as a note. */
+  async function openBrief() {
+    if (danoteBoardId) {
+      setBriefOpen(true);
+      return;
+    }
+    setBriefBusy(true);
+    setBriefError(null);
+    const { data: auth } = await supabaseClient.auth.getUser();
+    const name = `${subject.trim() || "Untitled post"}: shoot brief`;
+    const { data: board, error } = await supabaseClient
+      .from("danote_boards")
+      .insert({ name, description: projectInfo?.name ?? null, user_id: auth.user?.id ?? null, thumbnail_color: "from-brand-olive to-brand-olive" })
+      .select("id")
+      .single();
+    if (error || !board) {
+      setBriefBusy(false);
+      setBriefError(error?.message ?? "Could not make the brief board.");
+      return;
+    }
+    const boardId = (board as { id: string }).id;
+    if (shootNotes.trim()) {
+      await supabaseClient.from("danote_elements").insert({ board_id: boardId, type: "note", x: 80, y: 80, width: 320, height: 200, content: shootNotes.trim(), color: "#ffffff", locked: false, z_index: 1, metadata: {} });
+    }
+    // Saved posts get the board straight away; a new post keeps it when it is created.
+    if (post?.id) await supabaseClient.from("social_posts").update({ danote_board_id: boardId }).eq("id", post.id);
+    setDanoteBoardId(boardId);
+    setBriefBusy(false);
+    setBriefOpen(true);
+  }
 
   async function handleSubmit() {
     // What this stage needs before it can be saved
@@ -467,6 +502,10 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
   ];
 
   return createPortal(
+    <>
+    {briefOpen && danoteBoardId && (
+      <BriefBoard boardId={danoteBoardId} title={subject.trim() || "Shoot brief"} clientName={projectInfo?.company?.name ?? projectInfo?.name ?? null} onClose={() => setBriefOpen(false)} />
+    )}
     <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/40 p-2 sm:p-6" onClick={(event) => event.target === event.currentTarget && onClose()}>
       <div className="flex h-full max-h-[920px] w-full max-w-6xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
         {/* Header */}
@@ -882,7 +921,29 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
                       </div>
                       <div>
                         <label className={label}>Brief</label>
-                        <textarea value={shootNotes} onChange={(e) => setShootNotes(e.target.value)} rows={4} placeholder="Locations, people, props, shot list" className={area} />
+                        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-brand-cream/60 px-4 py-3">
+                          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white text-brand-olive shadow-sm">
+                            <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                              <rect x="3" y="3" width="7" height="9" rx="1" />
+                              <rect x="14" y="3" width="7" height="5" rx="1" />
+                              <rect x="14" y="12" width="7" height="9" rx="1" />
+                              <rect x="3" y="16" width="7" height="5" rx="1" />
+                            </svg>
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <p className="text-sm font-medium text-slate-900">{danoteBoardId ? "Shoot brief board" : "No brief yet"}</p>
+                            <p className="text-xs text-slate-500">{danoteBoardId ? "Notes, references, shot list and videos on one board." : "Make a board for notes, references, shot list and videos."}</p>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={briefBusy}
+                            onClick={() => void openBrief()}
+                            className="inline-flex h-9 items-center rounded-full bg-brand-brown px-4 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
+                          >
+                            {briefBusy ? "Opening..." : danoteBoardId ? "View/Edit Brief" : "Add Brief"}
+                          </button>
+                        </div>
+                        {briefError && <p className="mt-1.5 text-xs text-rose-600">{briefError}</p>}
                       </div>
                     </>
                   )}
@@ -941,7 +1002,8 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
         </div>
       </div>
 
-    </div>,
+    </div>
+    </>,
     document.body,
   );
 }

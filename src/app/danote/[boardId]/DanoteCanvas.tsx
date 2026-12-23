@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { supabaseClient } from "@/lib/supabaseClient";
 import DanoteComments from "./DanoteComments";
+import { IMAGE_EXTENSIONS, VIDEO_EXTENSIONS, chooseFromDropbox, isVideoFile, toDropboxRawLink } from "@/lib/dropbox";
 
 type ElementType = "note" | "text-header" | "text-paragraph" | "text-sentence" | "image" | "todo" | "color-swatch" | "column" | "rectangle" | "circle" | "line" | "arrow" | "container" | "audio" | "video" | "table";
 
@@ -681,6 +682,39 @@ export default function DanoteCanvas({ boardId }: { boardId: string }) {
     saveElement({ id, content: "" });
   }
 
+  /** Adds images (and videos, as links) picked from Dropbox in the middle of the view. */
+  async function addFromDropbox() {
+    try {
+      const files = await chooseFromDropbox({ extensions: [...IMAGE_EXTENSIONS, ...VIDEO_EXTENSIONS], multiselect: true });
+      if (!files.length) return;
+      const rect = canvasRef.current?.getBoundingClientRect();
+      const centre = rect ? screenToCanvas(rect.left + rect.width / 2, rect.top + rect.height / 2) : { x: 0, y: 0 };
+      let maxZ = elements.length > 0 ? Math.max(...elements.map((el) => el.z_index)) + 1 : 1;
+      const rows = files.map((file, index) => {
+        const url = toDropboxRawLink(file.link);
+        const video = isVideoFile(file.name);
+        const defaults = video ? ELEMENT_DEFAULTS.video : ELEMENT_DEFAULTS.image;
+        return {
+          board_id: boardId,
+          type: video ? "video" : "image",
+          x: centre.x - defaults.width / 2 + index * 30,
+          y: centre.y - defaults.height / 2 + index * 30,
+          width: defaults.width,
+          height: defaults.height,
+          content: url,
+          color: video ? defaults.color : "transparent",
+          locked: false,
+          z_index: maxZ++,
+          metadata: video ? { url, platform: "file" } : {},
+        };
+      });
+      const { data, error } = await supabaseClient.from("danote_elements").insert(rows).select();
+      if (!error && data) setElements((prev) => [...prev, ...(data as BoardElement[])]);
+    } catch {
+      // Dropbox closed or not configured: nothing to add.
+    }
+  }
+
   async function handleImageUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -738,68 +772,74 @@ export default function DanoteCanvas({ boardId }: { boardId: string }) {
 
   return (
     <div className="flex flex-1 overflow-hidden">
-      <div className="w-56 flex-shrink-0 border-r border-slate-200 bg-white p-3">
-        <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Elements</p>
-        <div className="space-y-2">
-          {sidebarItems.map((item) => (
-            <div key={item.type} draggable onDragStart={() => setSidebarDragType(item.type)} className="flex cursor-grab items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 transition-all hover:border-cyan-300 hover:bg-cyan-50 active:cursor-grabbing">
-              <svg className="h-4 w-4 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={item.icon} /></svg>
-              {item.label}
-            </div>
-          ))}
-          <button onClick={() => fileInputRef.current?.click()} disabled={uploading} className="flex w-full items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 transition-all hover:border-cyan-300 hover:bg-cyan-50 disabled:opacity-60 disabled:cursor-not-allowed">
-            {uploading ? (
-              <div className="h-4 w-4 animate-spin rounded-full border-2 border-slate-300 border-t-cyan-500" />
-            ) : (
-              <svg className="h-4 w-4 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="8.5" cy="8.5" r="1.5" /><path d="M21 15l-5-5L5 21" /></svg>
-            )}
-            {uploading ? "Uploading..." : "Upload Image"}
+      {/* Milanote-style toolbar: click to add in the middle of the view, or drag onto the board */}
+      <div className="flex w-[76px] flex-shrink-0 flex-col items-center gap-1 overflow-y-auto border-r border-slate-200 bg-white py-3">
+        {[...sidebarItems, ...textItems].map((item) => (
+          <button
+            key={item.type}
+            type="button"
+            draggable
+            onDragStart={() => setSidebarDragType(item.type)}
+            onClick={() => {
+              const rect = canvasRef.current?.getBoundingClientRect();
+              const pos = rect ? screenToCanvas(rect.left + rect.width / 2, rect.top + rect.height / 2) : { x: 0, y: 0 };
+              void addElement(item.type, pos.x, pos.y);
+            }}
+            title={`Add ${item.label.toLowerCase()} (or drag it onto the board)`}
+            className="flex w-16 cursor-grab flex-col items-center gap-1 rounded-lg px-1 py-1.5 text-[10px] font-medium text-slate-600 hover:bg-brand-olive-tint hover:text-brand-brown active:cursor-grabbing"
+          >
+            <span className="flex h-8 w-9 items-center justify-center rounded-md border border-slate-200 bg-white shadow-sm">
+              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={item.icon} /></svg>
+            </span>
+            <span className="leading-tight">{item.label.replace(" Card", "").replace("To-Do List", "To-do").replace("Color Swatch", "Colour")}</span>
           </button>
-          <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleImageUpload} />
-        </div>
-        <div className="mt-4">
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Text</p>
-          <div className="grid grid-cols-3 gap-1">
-            {textItems.map((item) => (
-              <div key={item.type} draggable onDragStart={() => setSidebarDragType(item.type)} className="flex cursor-grab flex-col items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-[10px] text-slate-600 transition-all hover:border-cyan-300 hover:bg-cyan-50 active:cursor-grabbing">
-                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={item.icon} /></svg>
-                {item.label}
-              </div>
-            ))}
-          </div>
-        </div>
-        <div className="mt-4">
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Shapes & Arrows</p>
-          <div className="grid grid-cols-2 gap-2">
-            {shapeItems.map((item) => (
-              <button
-                key={item.type}
-                onClick={() => setDrawingMode(drawingMode === item.type ? null : item.type)}
-                className={`flex flex-col items-center gap-1 rounded-lg border px-2 py-2 text-xs transition-all ${drawingMode === item.type ? 'border-cyan-500 bg-cyan-50 text-cyan-700' : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-cyan-300 hover:bg-cyan-50'}`}
-              >
-                <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={item.icon} /></svg>
-                {item.label}
-              </button>
-            ))}
-          </div>
-          {drawingMode && (
-            <p className="mt-2 text-xs text-cyan-600">Click and drag on canvas to draw</p>
-          )}
-        </div>
-        <div className="mt-6">
-          <label className="flex items-center gap-2 text-sm text-slate-600"><input type="checkbox" checked={showGrid} onChange={(e) => setShowGrid(e.target.checked)} className="rounded border-slate-300" />Show Grid</label>
-          <p className="mt-3 text-xs text-slate-400">Zoom: {Math.round(scale * 100)}%</p>
-          <div className="mt-2 flex gap-2">
-            <button onClick={() => setScale((s) => Math.min(s + 0.1, 3))} className="rounded bg-slate-100 px-2 py-1 text-xs hover:bg-slate-200">+</button>
-            <button onClick={() => setScale((s) => Math.max(s - 0.1, 0.1))} className="rounded bg-slate-100 px-2 py-1 text-xs hover:bg-slate-200">-</button>
-            <button onClick={() => { setScale(1); setOffset({ x: 0, y: 0 }); }} className="rounded bg-slate-100 px-2 py-1 text-xs hover:bg-slate-200">Reset</button>
-          </div>
-        </div>
-        <div className="mt-6 border-t border-slate-200 pt-4 text-xs text-slate-400">
-          <strong>Shortcuts:</strong><br />Shift+Drag: Pan<br />Ctrl+A: Select all<br />Ctrl+D: Duplicate<br />Ctrl+V: Paste Image<br />Delete: Remove
-        </div>
+        ))}
+        <div className="my-1 h-px w-10 bg-slate-200" />
+        {shapeItems.map((item) => (
+          <button
+            key={item.type}
+            type="button"
+            onClick={() => setDrawingMode(drawingMode === item.type ? null : item.type)}
+            title={`Draw a ${item.label.toLowerCase()}: click, then drag on the board`}
+            className={`flex w-16 flex-col items-center gap-1 rounded-lg px-1 py-1.5 text-[10px] font-medium ${drawingMode === item.type ? "bg-brand-olive text-white" : "text-slate-600 hover:bg-brand-olive-tint hover:text-brand-brown"}`}
+          >
+            <span className={`flex h-8 w-9 items-center justify-center rounded-md border shadow-sm ${drawingMode === item.type ? "border-brand-olive bg-brand-olive" : "border-slate-200 bg-white"}`}>
+              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={item.icon} /></svg>
+            </span>
+            <span className="leading-tight">{item.label}</span>
+          </button>
+        ))}
+        <div className="my-1 h-px w-10 bg-slate-200" />
+        <button
+          type="button"
+          onClick={() => fileInputRef.current?.click()}
+          disabled={uploading}
+          title="Upload an image from your computer"
+          className="flex w-16 flex-col items-center gap-1 rounded-lg px-1 py-1.5 text-[10px] font-medium text-slate-600 hover:bg-brand-olive-tint hover:text-brand-brown disabled:opacity-50"
+        >
+          <span className="flex h-8 w-9 items-center justify-center rounded-md border border-slate-200 bg-white shadow-sm">
+            {uploading ? (
+              <span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-300 border-t-brand-olive" />
+            ) : (
+              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="8.5" cy="8.5" r="1.5" /><path d="M21 15l-5-5L5 21" /></svg>
+            )}
+          </span>
+          <span className="leading-tight">{uploading ? "Uploading" : "Image"}</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => void addFromDropbox()}
+          title="Add images or videos from Dropbox"
+          className="flex w-16 flex-col items-center gap-1 rounded-lg px-1 py-1.5 text-[10px] font-medium text-slate-600 hover:bg-brand-olive-tint hover:text-brand-brown"
+        >
+          <span className="flex h-8 w-9 items-center justify-center rounded-md border border-slate-200 bg-white shadow-sm">
+            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M6 2l6 3.75L6 9.5 0 5.75 6 2zm12 0l6 3.75-6 3.75-6-3.75L18 2zM0 13.25L6 9.5l6 3.75L6 17 0 13.25zm18-3.75l6 3.75L18 17l-6-3.75 6-3.75zM6 18.25l6-3.75 6 3.75L12 22l-6-3.75z" /></svg>
+          </span>
+          <span className="leading-tight">Dropbox</span>
+        </button>
+        <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleImageUpload} />
       </div>
-      <div ref={canvasRef} className={`relative flex-1 overflow-hidden ${drawingMode ? 'cursor-crosshair' : ''}`} style={{ background: showGrid ? "repeating-linear-gradient(0deg, transparent, transparent 19px, #e2e8f0 19px, #e2e8f0 20px), repeating-linear-gradient(90deg, transparent, transparent 19px, #e2e8f0 19px, #e2e8f0 20px)" : "#f8fafc" }}
+      <div ref={canvasRef} className={`relative flex-1 overflow-hidden ${drawingMode ? 'cursor-crosshair' : ''}`} style={showGrid ? { backgroundColor: "#f6f1e7", backgroundImage: "radial-gradient(#d6cdbb 1px, transparent 1px)", backgroundSize: `${20 * scale}px ${20 * scale}px`, backgroundPosition: `${offset.x}px ${offset.y}px` } : { backgroundColor: "#f6f1e7" }}
         onMouseDown={handleCanvasMouseDown} onMouseMove={handleMouseMove} onMouseUp={handleMouseUp} onMouseLeave={handleMouseUp} onWheel={handleWheel} onDragOver={(e) => e.preventDefault()} onDrop={handleDrop}>
         <div style={{ transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})`, transformOrigin: "0 0" }}>
           {elements.filter(el => !el.parent_id).map((el) => <CanvasElement key={el.id} element={el} isSelected={selectedIds.has(el.id)} isEditing={editingId === el.id} onMouseDown={(e) => handleElementMouseDown(e, el)} onDoubleClick={() => !el.locked && setEditingId(el.id)} onContextMenu={(e) => { e.preventDefault(); setContextMenu({ x: e.clientX, y: e.clientY, elementId: el.id }); }} onContentChange={async (c) => { setElements((p) => p.map((e) => e.id === el.id ? { ...e, content: c } : e)); await saveElement({ id: el.id, content: c }); }} onEditEnd={() => setEditingId(null)} onColorChange={async (c) => { setElements((p) => p.map((e) => e.id === el.id ? { ...e, color: c } : e)); await saveElement({ id: el.id, color: c }); }} onMetadataChange={async (meta) => { setElements((p) => p.map((e) => e.id === el.id ? { ...e, metadata: { ...e.metadata, ...meta } } : e)); await saveElement({ id: el.id, metadata: { ...el.metadata, ...meta } }); }} onResizeStart={(e, handle) => handleResizeStart(e, el, handle)} onRotateStart={(e) => handleRotateStart(e, el)} isColumnHovered={el.type === 'column' && hoveredColumnId === el.id} dropInsertIndex={el.type === 'column' && hoveredColumnId === el.id ? dropInsertIndex : undefined} columnChildren={el.type === 'column' ? getColumnChildren(el.id) : undefined} onChildContentChange={async (childId, content) => { setElements((p) => p.map((e) => e.id === childId ? { ...e, content } : e)); await saveElement({ id: childId, content }); }} onChildContextMenu={(e, childId) => { e.preventDefault(); setContextMenu({ x: e.clientX, y: e.clientY, elementId: childId }); }} />)}
@@ -847,10 +887,24 @@ export default function DanoteCanvas({ boardId }: { boardId: string }) {
           </div>;
         })()}
         
-        {/* Floating comments button - positioned below header */}
+        {drawingMode && (
+          <p className="pointer-events-none absolute left-1/2 top-4 z-30 -translate-x-1/2 rounded-full bg-brand-brown px-3 py-1.5 text-xs font-medium text-white shadow">Click and drag on the board to draw</p>
+        )}
+
+        {/* Zoom and grid */}
+        <div className="absolute bottom-4 right-4 z-30 flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2 py-1 text-xs text-slate-600 shadow-sm" onMouseDown={(e) => e.stopPropagation()}>
+          <button type="button" onClick={() => setScale((v) => Math.max(v - 0.1, 0.1))} className="h-7 w-7 rounded-full hover:bg-slate-100" aria-label="Zoom out">−</button>
+          <button type="button" onClick={() => { setScale(1); setOffset({ x: 0, y: 0 }); }} className="min-w-12 rounded-full px-2 py-1 font-medium hover:bg-slate-100" title="Reset zoom">{Math.round(scale * 100)}%</button>
+          <button type="button" onClick={() => setScale((v) => Math.min(v + 0.1, 3))} className="h-7 w-7 rounded-full hover:bg-slate-100" aria-label="Zoom in">+</button>
+          <span className="mx-1 h-4 w-px bg-slate-200" />
+          <button type="button" onClick={() => setShowGrid((v) => !v)} className={`rounded-full px-2 py-1 font-medium ${showGrid ? "text-brand-olive" : "text-slate-400"} hover:bg-slate-100`}>Grid</button>
+        </div>
+
+        {/* Comments */}
         <button
           onClick={() => setShowComments(!showComments)}
-          className="fixed top-24 right-6 p-3 bg-gradient-to-br from-cyan-500 to-teal-500 text-white rounded-full shadow-lg hover:shadow-xl transition-all z-30"
+          onMouseDown={(e) => e.stopPropagation()}
+          className="absolute top-4 right-4 p-3 bg-brand-olive text-white rounded-full shadow-lg hover:shadow-xl transition-all z-30"
           title="Comments"
         >
           <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -877,7 +931,7 @@ function ColumnChildElement({ child, onContentChange, onMetadataChange, onContex
   // Image element
   if (child.type === 'image') {
     return (
-      <div className="relative bg-white rounded-lg shadow-sm border border-slate-200 overflow-hidden group cursor-pointer hover:ring-2 hover:ring-cyan-300" style={{ minHeight: 80 }} onContextMenu={onContextMenu}>
+      <div className="relative bg-white rounded-lg shadow-sm border border-slate-200 overflow-hidden group cursor-pointer hover:ring-2 hover:ring-brand-olive" style={{ minHeight: 80 }} onContextMenu={onContextMenu}>
         {child.content ? (
           <img src={child.content} alt="" className="w-full h-auto object-cover" style={{ maxHeight: 200 }} />
         ) : (
@@ -890,7 +944,7 @@ function ColumnChildElement({ child, onContentChange, onMetadataChange, onContex
   // Text header
   if (child.type === 'text-header') {
     return (
-      <div className="bg-white rounded-lg shadow-sm border border-slate-200 p-3 cursor-pointer hover:ring-2 hover:ring-cyan-300" onDoubleClick={() => setIsChildEditing(true)} onContextMenu={onContextMenu}>
+      <div className="bg-white rounded-lg shadow-sm border border-slate-200 p-3 cursor-pointer hover:ring-2 hover:ring-brand-olive" onDoubleClick={() => setIsChildEditing(true)} onContextMenu={onContextMenu}>
         {isChildEditing ? (
           <input autoFocus type="text" defaultValue={child.content} onBlur={(e) => { onContentChange(e.target.value); setIsChildEditing(false); }} onKeyDown={(e) => e.key === 'Enter' && setIsChildEditing(false)} className="w-full bg-transparent text-xl font-bold text-slate-900 focus:outline-none" />
         ) : (
@@ -903,7 +957,7 @@ function ColumnChildElement({ child, onContentChange, onMetadataChange, onContex
   // Text paragraph
   if (child.type === 'text-paragraph') {
     return (
-      <div className="bg-white rounded-lg shadow-sm border border-slate-200 p-3 cursor-pointer hover:ring-2 hover:ring-cyan-300" onDoubleClick={() => setIsChildEditing(true)} onContextMenu={onContextMenu}>
+      <div className="bg-white rounded-lg shadow-sm border border-slate-200 p-3 cursor-pointer hover:ring-2 hover:ring-brand-olive" onDoubleClick={() => setIsChildEditing(true)} onContextMenu={onContextMenu}>
         {isChildEditing ? (
           <textarea autoFocus defaultValue={child.content} onBlur={(e) => { onContentChange(e.target.value); setIsChildEditing(false); }} className="w-full bg-transparent text-sm text-slate-700 focus:outline-none resize-none min-h-[60px]" />
         ) : (
@@ -916,7 +970,7 @@ function ColumnChildElement({ child, onContentChange, onMetadataChange, onContex
   // Text sentence
   if (child.type === 'text-sentence') {
     return (
-      <div className="bg-white rounded-lg shadow-sm border border-slate-200 p-2 cursor-pointer hover:ring-2 hover:ring-cyan-300" onDoubleClick={() => setIsChildEditing(true)} onContextMenu={onContextMenu}>
+      <div className="bg-white rounded-lg shadow-sm border border-slate-200 p-2 cursor-pointer hover:ring-2 hover:ring-brand-olive" onDoubleClick={() => setIsChildEditing(true)} onContextMenu={onContextMenu}>
         {isChildEditing ? (
           <input autoFocus type="text" defaultValue={child.content} onBlur={(e) => { onContentChange(e.target.value); setIsChildEditing(false); }} onKeyDown={(e) => e.key === 'Enter' && setIsChildEditing(false)} className="w-full bg-transparent text-sm text-slate-600 focus:outline-none" />
         ) : (
@@ -930,7 +984,7 @@ function ColumnChildElement({ child, onContentChange, onMetadataChange, onContex
   if (child.type === 'audio') {
     const meta = child.metadata || {};
     return (
-      <div className="bg-gradient-to-br from-violet-500 to-purple-600 rounded-lg shadow-sm p-3 text-white cursor-pointer hover:ring-2 hover:ring-cyan-300" onContextMenu={onContextMenu}>
+      <div className="bg-gradient-to-br from-violet-500 to-purple-600 rounded-lg shadow-sm p-3 text-white cursor-pointer hover:ring-2 hover:ring-brand-olive" onContextMenu={onContextMenu}>
         <div className="flex items-center gap-2 mb-2">
           <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center">
             <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>
@@ -950,7 +1004,7 @@ function ColumnChildElement({ child, onContentChange, onMetadataChange, onContex
   // Note element
   if (child.type === 'note') {
     return (
-      <div className="rounded-lg shadow-sm p-3 cursor-pointer hover:ring-2 hover:ring-cyan-300" style={{ backgroundColor: child.color }} onDoubleClick={() => setIsChildEditing(true)} onContextMenu={onContextMenu}>
+      <div className="rounded-lg shadow-sm p-3 cursor-pointer hover:ring-2 hover:ring-brand-olive" style={{ backgroundColor: child.color }} onDoubleClick={() => setIsChildEditing(true)} onContextMenu={onContextMenu}>
         {isChildEditing ? (
           <textarea autoFocus defaultValue={child.content} onBlur={(e) => { onContentChange(e.target.value); setIsChildEditing(false); }} className="w-full bg-transparent text-sm text-slate-700 focus:outline-none resize-none min-h-[40px]" />
         ) : (
@@ -964,7 +1018,7 @@ function ColumnChildElement({ child, onContentChange, onMetadataChange, onContex
   if (child.type === 'container') {
     const meta = child.metadata || {};
     return (
-      <div className="bg-slate-800 rounded-lg shadow-sm overflow-hidden cursor-pointer hover:ring-2 hover:ring-cyan-300" onContextMenu={onContextMenu}>
+      <div className="bg-slate-800 rounded-lg shadow-sm overflow-hidden cursor-pointer hover:ring-2 hover:ring-brand-olive" onContextMenu={onContextMenu}>
         <div className="px-3 py-2 border-b border-slate-700">
           <div className="text-white font-medium text-sm">{child.content || 'Scene'}</div>
           {meta.subtitle && <div className="text-slate-400 text-xs">{meta.subtitle}</div>}
@@ -1003,17 +1057,17 @@ function CanvasElement({ element, isSelected, isEditing, onMouseDown, onDoubleCl
     };
     return <>
       {handles.map((h) => (
-        <div key={h} className="absolute w-2 h-2 bg-white border-2 border-cyan-500 rounded-sm z-50" style={{ ...posMap[h], cursor: cursorMap[h] }} onMouseDown={(e) => onResizeStart(e, h)} />
+        <div key={h} className="absolute w-2 h-2 bg-white border-2 border-brand-olive rounded-sm z-50" style={{ ...posMap[h], cursor: cursorMap[h] }} onMouseDown={(e) => onResizeStart(e, h)} />
       ))}
       {/* Rotation handle - appears above the element */}
       {isRotatable && (
         <div 
-          className="absolute left-1/2 -translate-x-1/2 w-3 h-3 bg-cyan-500 border-2 border-white rounded-full z-50 cursor-grab" 
+          className="absolute left-1/2 -translate-x-1/2 w-3 h-3 bg-brand-olive border-2 border-white rounded-full z-50 cursor-grab" 
           style={{ top: -24 }} 
           onMouseDown={onRotateStart}
           title="Rotate"
         >
-          <div className="absolute left-1/2 -translate-x-1/2 w-px h-4 bg-cyan-500" style={{ top: 10 }} />
+          <div className="absolute left-1/2 -translate-x-1/2 w-px h-4 bg-brand-olive" style={{ top: 10 }} />
         </div>
       )}
     </>;
@@ -1030,7 +1084,7 @@ function CanvasElement({ element, isSelected, isEditing, onMouseDown, onDoubleCl
     transform: rotation ? `rotate(${rotation}deg)` : undefined,
     transformOrigin: 'center center'
   };
-  const sel = isSelected ? "ring-2 ring-cyan-500 ring-offset-2" : "";
+  const sel = isSelected ? "ring-2 ring-brand-olive ring-offset-2" : "";
 
   if (element.type === "note") {
     const [noteTextareaRef, setNoteTextareaRef] = useState<HTMLTextAreaElement | null>(null);
@@ -1212,7 +1266,7 @@ function CanvasElement({ element, isSelected, isEditing, onMouseDown, onDoubleCl
             <svg className="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
           </button>
         </div>)}
-          <button onClick={(e) => { e.stopPropagation(); addNewItem(); }} className="mt-1 text-xs text-cyan-600 hover:underline">+ Add item</button>
+          <button onClick={(e) => { e.stopPropagation(); addNewItem(); }} className="mt-1 text-xs text-brand-olive hover:underline">+ Add item</button>
         </div></div></div>;
   }
 
@@ -1351,7 +1405,7 @@ function CanvasElement({ element, isSelected, isEditing, onMouseDown, onDoubleCl
                     onColorChange(hexInput);
                   }
                 }}
-                className="px-3 py-1 bg-cyan-500 text-white rounded text-xs hover:bg-cyan-600"
+                className="px-3 py-1 bg-brand-olive text-white rounded text-xs hover:bg-brand-olive"
               >
                 Apply
               </button>
@@ -1363,7 +1417,7 @@ function CanvasElement({ element, isSelected, isEditing, onMouseDown, onDoubleCl
                 <button
                   key={c}
                   onClick={() => { onColorChange(c); setHexInput(c); }}
-                  className={`w-6 h-6 rounded-full border-2 ${element.color === c ? 'border-cyan-500' : 'border-slate-200'}`}
+                  className={`w-6 h-6 rounded-full border-2 ${element.color === c ? 'border-brand-olive' : 'border-slate-200'}`}
                   style={{ backgroundColor: c }}
                 />
               ))}
@@ -1401,7 +1455,7 @@ function CanvasElement({ element, isSelected, isEditing, onMouseDown, onDoubleCl
           backgroundColor: element.color,
           transition: isColumnHovered ? 'border-color 0.2s, box-shadow 0.2s' : undefined
         }} 
-        className={`rounded-2xl border-2 ${isColumnHovered ? 'border-cyan-400 shadow-lg shadow-cyan-100' : 'border-dashed border-slate-300'} ${sel}`} 
+        className={`rounded-2xl border-2 ${isColumnHovered ? 'border-brand-olive shadow-lg shadow-brand-olive-tint' : 'border-dashed border-slate-300'} ${sel}`} 
         onMouseDown={onMouseDown} 
         onDoubleClick={onDoubleClick} 
         onContextMenu={onContextMenu}
@@ -1426,7 +1480,7 @@ function CanvasElement({ element, isSelected, isEditing, onMouseDown, onDoubleCl
               <div key={child.id}>
                 {/* Insert indicator */}
                 {isColumnHovered && dropInsertIndex === idx && (
-                  <div className="h-1 bg-cyan-400 rounded-full mb-2 animate-pulse" />
+                  <div className="h-1 bg-brand-olive rounded-full mb-2 animate-pulse" />
                 )}
                 {/* Render child based on type */}
                 <ColumnChildElement 
@@ -1440,7 +1494,7 @@ function CanvasElement({ element, isSelected, isEditing, onMouseDown, onDoubleCl
           )}
           {/* Insert indicator at end */}
           {isColumnHovered && dropInsertIndex === children.length && (
-            <div className="h-1 bg-cyan-400 rounded-full animate-pulse" />
+            <div className="h-1 bg-brand-olive rounded-full animate-pulse" />
           )}
         </div>
         <ResizeHandles />
@@ -1587,7 +1641,9 @@ function CanvasElement({ element, isSelected, isEditing, onMouseDown, onDoubleCl
         onDoubleClick={onDoubleClick}
         onContextMenu={onContextMenu}
       >
-        {embedUrl ? (
+        {platform === "file" && videoUrl ? (
+          <video src={videoUrl} controls playsInline preload="metadata" className="h-full w-full bg-black object-contain" onMouseDown={(e) => e.stopPropagation()} />
+        ) : embedUrl ? (
           <iframe 
             src={embedUrl}
             className="w-full h-full border-0"
@@ -1628,7 +1684,7 @@ function CanvasElement({ element, isSelected, isEditing, onMouseDown, onDoubleCl
               )}
               {platform && <p className="text-xs text-slate-400 mt-1 capitalize">{platform}</p>}
               {videoUrl && (
-                <a href={videoUrl} target="_blank" rel="noopener noreferrer" className="text-[10px] text-cyan-400 hover:underline truncate block mt-2 max-w-full">
+                <a href={videoUrl} target="_blank" rel="noopener noreferrer" className="text-[10px] text-brand-olive hover:underline truncate block mt-2 max-w-full">
                   Open in new tab →
                 </a>
               )}
@@ -1707,7 +1763,7 @@ function CanvasElement({ element, isSelected, isEditing, onMouseDown, onDoubleCl
             </button>
             <button 
               onClick={(e) => { e.stopPropagation(); addRow(); }}
-              className="text-[10px] px-2 py-0.5 bg-cyan-100 hover:bg-cyan-200 rounded text-cyan-700"
+              className="text-[10px] px-2 py-0.5 bg-brand-olive-tint hover:bg-brand-olive rounded text-brand-olive"
             >
               + Row
             </button>
@@ -1725,7 +1781,7 @@ function CanvasElement({ element, isSelected, isEditing, onMouseDown, onDoubleCl
                       type="text" 
                       value={header}
                       onChange={(e) => updateHeader(idx, e.target.value)}
-                      className="w-full bg-transparent focus:outline-none focus:bg-white focus:ring-1 focus:ring-cyan-300 rounded px-1 text-black"
+                      className="w-full bg-transparent focus:outline-none focus:bg-white focus:ring-1 focus:ring-brand-olive rounded px-1 text-black"
                     />
                   </th>
                 ))}
@@ -1742,7 +1798,7 @@ function CanvasElement({ element, isSelected, isEditing, onMouseDown, onDoubleCl
                         value={cell}
                         onChange={(e) => updateCell(rowIdx, colIdx, e.target.value)}
                         placeholder={colIdx === 0 ? '9:00 AM' : ''}
-                        className="w-full bg-transparent focus:outline-none focus:bg-white focus:ring-1 focus:ring-cyan-300 rounded px-1 text-black placeholder:text-slate-300"
+                        className="w-full bg-transparent focus:outline-none focus:bg-white focus:ring-1 focus:ring-brand-olive rounded px-1 text-black placeholder:text-slate-300"
                       />
                     </td>
                   ))}
@@ -1788,7 +1844,7 @@ function CanvasElement({ element, isSelected, isEditing, onMouseDown, onDoubleCl
               <span className="text-[10px] font-medium text-slate-500 w-10">Fill:</span>
               <div className="flex gap-1">
                 {SHAPE_COLORS.map((c) => (
-                  <button key={c.value} onClick={() => onMetadataChange({ fillColor: c.value })} className={`h-4 w-4 rounded-full border ${fillColor === c.value ? 'ring-2 ring-cyan-500 ring-offset-1' : 'border-slate-300'}`} style={{ backgroundColor: c.value === 'transparent' ? 'white' : c.value, backgroundImage: c.value === 'transparent' ? 'linear-gradient(45deg, #ccc 25%, transparent 25%), linear-gradient(-45deg, #ccc 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #ccc 75%), linear-gradient(-45deg, transparent 75%, #ccc 75%)' : 'none', backgroundSize: '6px 6px', backgroundPosition: '0 0, 0 3px, 3px -3px, -3px 0px' }} />
+                  <button key={c.value} onClick={() => onMetadataChange({ fillColor: c.value })} className={`h-4 w-4 rounded-full border ${fillColor === c.value ? 'ring-2 ring-brand-olive ring-offset-1' : 'border-slate-300'}`} style={{ backgroundColor: c.value === 'transparent' ? 'white' : c.value, backgroundImage: c.value === 'transparent' ? 'linear-gradient(45deg, #ccc 25%, transparent 25%), linear-gradient(-45deg, #ccc 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #ccc 75%), linear-gradient(-45deg, transparent 75%, #ccc 75%)' : 'none', backgroundSize: '6px 6px', backgroundPosition: '0 0, 0 3px, 3px -3px, -3px 0px' }} />
                 ))}
               </div>
             </div>
@@ -1796,7 +1852,7 @@ function CanvasElement({ element, isSelected, isEditing, onMouseDown, onDoubleCl
               <span className="text-[10px] font-medium text-slate-500 w-10">Stroke:</span>
               <div className="flex gap-1">
                 {SHAPE_COLORS.map((c) => (
-                  <button key={c.value} onClick={() => onMetadataChange({ strokeColor: c.value })} className={`h-4 w-4 rounded-full border ${strokeColor === c.value ? 'ring-2 ring-cyan-500 ring-offset-1' : 'border-slate-300'}`} style={{ backgroundColor: c.value === 'transparent' ? 'white' : c.value, backgroundImage: c.value === 'transparent' ? 'linear-gradient(45deg, #ccc 25%, transparent 25%), linear-gradient(-45deg, #ccc 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #ccc 75%), linear-gradient(-45deg, transparent 75%, #ccc 75%)' : 'none', backgroundSize: '6px 6px', backgroundPosition: '0 0, 0 3px, 3px -3px, -3px 0px' }} />
+                  <button key={c.value} onClick={() => onMetadataChange({ strokeColor: c.value })} className={`h-4 w-4 rounded-full border ${strokeColor === c.value ? 'ring-2 ring-brand-olive ring-offset-1' : 'border-slate-300'}`} style={{ backgroundColor: c.value === 'transparent' ? 'white' : c.value, backgroundImage: c.value === 'transparent' ? 'linear-gradient(45deg, #ccc 25%, transparent 25%), linear-gradient(-45deg, #ccc 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #ccc 75%), linear-gradient(-45deg, transparent 75%, #ccc 75%)' : 'none', backgroundSize: '6px 6px', backgroundPosition: '0 0, 0 3px, 3px -3px, -3px 0px' }} />
                 ))}
               </div>
             </div>
@@ -1831,7 +1887,7 @@ function CanvasElement({ element, isSelected, isEditing, onMouseDown, onDoubleCl
               <span className="text-[10px] font-medium text-slate-500 w-10">Fill:</span>
               <div className="flex gap-1">
                 {SHAPE_COLORS.map((c) => (
-                  <button key={c.value} onClick={() => onMetadataChange({ fillColor: c.value })} className={`h-4 w-4 rounded-full border ${fillColor === c.value ? 'ring-2 ring-cyan-500 ring-offset-1' : 'border-slate-300'}`} style={{ backgroundColor: c.value === 'transparent' ? 'white' : c.value, backgroundImage: c.value === 'transparent' ? 'linear-gradient(45deg, #ccc 25%, transparent 25%), linear-gradient(-45deg, #ccc 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #ccc 75%), linear-gradient(-45deg, transparent 75%, #ccc 75%)' : 'none', backgroundSize: '6px 6px', backgroundPosition: '0 0, 0 3px, 3px -3px, -3px 0px' }} />
+                  <button key={c.value} onClick={() => onMetadataChange({ fillColor: c.value })} className={`h-4 w-4 rounded-full border ${fillColor === c.value ? 'ring-2 ring-brand-olive ring-offset-1' : 'border-slate-300'}`} style={{ backgroundColor: c.value === 'transparent' ? 'white' : c.value, backgroundImage: c.value === 'transparent' ? 'linear-gradient(45deg, #ccc 25%, transparent 25%), linear-gradient(-45deg, #ccc 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #ccc 75%), linear-gradient(-45deg, transparent 75%, #ccc 75%)' : 'none', backgroundSize: '6px 6px', backgroundPosition: '0 0, 0 3px, 3px -3px, -3px 0px' }} />
                 ))}
               </div>
             </div>
@@ -1839,7 +1895,7 @@ function CanvasElement({ element, isSelected, isEditing, onMouseDown, onDoubleCl
               <span className="text-[10px] font-medium text-slate-500 w-10">Stroke:</span>
               <div className="flex gap-1">
                 {SHAPE_COLORS.map((c) => (
-                  <button key={c.value} onClick={() => onMetadataChange({ strokeColor: c.value })} className={`h-4 w-4 rounded-full border ${strokeColor === c.value ? 'ring-2 ring-cyan-500 ring-offset-1' : 'border-slate-300'}`} style={{ backgroundColor: c.value === 'transparent' ? 'white' : c.value, backgroundImage: c.value === 'transparent' ? 'linear-gradient(45deg, #ccc 25%, transparent 25%), linear-gradient(-45deg, #ccc 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #ccc 75%), linear-gradient(-45deg, transparent 75%, #ccc 75%)' : 'none', backgroundSize: '6px 6px', backgroundPosition: '0 0, 0 3px, 3px -3px, -3px 0px' }} />
+                  <button key={c.value} onClick={() => onMetadataChange({ strokeColor: c.value })} className={`h-4 w-4 rounded-full border ${strokeColor === c.value ? 'ring-2 ring-brand-olive ring-offset-1' : 'border-slate-300'}`} style={{ backgroundColor: c.value === 'transparent' ? 'white' : c.value, backgroundImage: c.value === 'transparent' ? 'linear-gradient(45deg, #ccc 25%, transparent 25%), linear-gradient(-45deg, #ccc 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #ccc 75%), linear-gradient(-45deg, transparent 75%, #ccc 75%)' : 'none', backgroundSize: '6px 6px', backgroundPosition: '0 0, 0 3px, 3px -3px, -3px 0px' }} />
                 ))}
               </div>
             </div>
@@ -1897,7 +1953,7 @@ function CanvasElement({ element, isSelected, isEditing, onMouseDown, onDoubleCl
           <>
             {/* Start endpoint handle */}
             <div 
-              className="absolute w-4 h-4 bg-white border-2 border-cyan-500 rounded-full cursor-move z-10 hover:bg-cyan-100"
+              className="absolute w-4 h-4 bg-white border-2 border-brand-olive rounded-full cursor-move z-10 hover:bg-brand-olive-tint"
               style={{ left: startX - minX - 8, top: startY - minY - 8 }}
               onMouseDown={(e) => {
                 e.stopPropagation();
@@ -1928,7 +1984,7 @@ function CanvasElement({ element, isSelected, isEditing, onMouseDown, onDoubleCl
             />
             {/* End endpoint handle */}
             <div 
-              className="absolute w-4 h-4 bg-white border-2 border-cyan-500 rounded-full cursor-move z-10 hover:bg-cyan-100"
+              className="absolute w-4 h-4 bg-white border-2 border-brand-olive rounded-full cursor-move z-10 hover:bg-brand-olive-tint"
               style={{ left: endX - minX - 8, top: endY - minY - 8 }}
               onMouseDown={(e) => {
                 e.stopPropagation();
@@ -1963,7 +2019,7 @@ function CanvasElement({ element, isSelected, isEditing, onMouseDown, onDoubleCl
                 <span className="text-[10px] font-medium text-slate-500 w-10">Color:</span>
                 <div className="flex gap-1">
                   {SHAPE_COLORS.filter(c => c.value !== 'transparent').map((c) => (
-                    <button key={c.value} onClick={() => onMetadataChange({ strokeColor: c.value })} className={`h-4 w-4 rounded-full border ${strokeColor === c.value ? 'ring-2 ring-cyan-500 ring-offset-1' : 'border-slate-300'}`} style={{ backgroundColor: c.value }} />
+                    <button key={c.value} onClick={() => onMetadataChange({ strokeColor: c.value })} className={`h-4 w-4 rounded-full border ${strokeColor === c.value ? 'ring-2 ring-brand-olive ring-offset-1' : 'border-slate-300'}`} style={{ backgroundColor: c.value }} />
                   ))}
                 </div>
               </div>
@@ -2041,7 +2097,7 @@ function CanvasElement({ element, isSelected, isEditing, onMouseDown, onDoubleCl
           <>
             {/* Start endpoint handle */}
             <div 
-              className="absolute w-4 h-4 bg-white border-2 border-cyan-500 rounded-full cursor-move z-10 hover:bg-cyan-100"
+              className="absolute w-4 h-4 bg-white border-2 border-brand-olive rounded-full cursor-move z-10 hover:bg-brand-olive-tint"
               style={{ left: startX - minX + padding - 8, top: startY - minY + padding - 8 }}
               onMouseDown={(e) => {
                 e.stopPropagation();
@@ -2071,7 +2127,7 @@ function CanvasElement({ element, isSelected, isEditing, onMouseDown, onDoubleCl
             />
             {/* End endpoint handle (arrow tip) */}
             <div 
-              className="absolute w-4 h-4 bg-cyan-500 border-2 border-white rounded-full cursor-move z-10 hover:bg-cyan-600"
+              className="absolute w-4 h-4 bg-brand-olive border-2 border-white rounded-full cursor-move z-10 hover:bg-brand-olive"
               style={{ left: endX - minX + padding - 8, top: endY - minY + padding - 8 }}
               onMouseDown={(e) => {
                 e.stopPropagation();
@@ -2105,7 +2161,7 @@ function CanvasElement({ element, isSelected, isEditing, onMouseDown, onDoubleCl
                 <span className="text-[10px] font-medium text-slate-500 w-10">Color:</span>
                 <div className="flex gap-1">
                   {SHAPE_COLORS.filter(c => c.value !== 'transparent').map((c) => (
-                    <button key={c.value} onClick={() => onMetadataChange({ strokeColor: c.value })} className={`h-4 w-4 rounded-full border ${strokeColor === c.value ? 'ring-2 ring-cyan-500 ring-offset-1' : 'border-slate-300'}`} style={{ backgroundColor: c.value }} />
+                    <button key={c.value} onClick={() => onMetadataChange({ strokeColor: c.value })} className={`h-4 w-4 rounded-full border ${strokeColor === c.value ? 'ring-2 ring-brand-olive ring-offset-1' : 'border-slate-300'}`} style={{ backgroundColor: c.value }} />
                   ))}
                 </div>
               </div>

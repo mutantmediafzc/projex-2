@@ -1039,10 +1039,6 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
                       ? `Starts with ${staff.find((person) => person.id === accountCreativeIds[0])?.name ?? "the main Creative"}, the account's main Creative in Team Management. Saved with the post.`
                       : "No Creative is set for this account in Team Management yet. Assign someone here."}
                   </p>
-                  <div>
-                    <label className={label}>Notes for the designer</label>
-                    <textarea value={creativeNotes} onChange={(e) => setCreativeNotes(e.target.value)} rows={5} placeholder="Direction, references, sizes" className={area} />
-                  </div>
                 </section>
               )}
 

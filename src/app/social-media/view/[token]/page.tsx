@@ -264,7 +264,18 @@ export default function SharedCalendarPage({ params }: { params: Promise<{ token
           post={openPost}
           history={(data?.feedback ?? []).filter((item) => item.post_id === openPost.id)}
           onClose={() => setOpenId(null)}
-          onSaved={(item) => setData((current) => (current ? { ...current, feedback: [item, ...current.feedback] } : current))}
+          onSaved={(item) =>
+            setData((current) =>
+              current
+                ? {
+                    ...current,
+                    feedback: [item, ...current.feedback],
+                    // An approval moves a post waiting on review to Scheduled, as the server does.
+                    posts: current.posts.map((p) => (p.id === item.post_id && item.action === "approved" && p.workflow_status === "final_approval" ? { ...p, workflow_status: "for_publishing" } : p)),
+                  }
+                : current,
+            )
+          }
         />
       )}
     </div>
@@ -308,7 +319,7 @@ function PostCard({ post, feedback, onOpen, compact = false }: { post: Post; fee
         </div>
         {!compact && (
           <span className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${feedback ? (feedback.action === "approved" ? "bg-green-100 text-green-800" : "bg-rose-100 text-rose-700") : status.tone}`}>
-            {feedback ? (feedback.action === "approved" ? "You approved this" : "Changes requested") : status.label}
+            {feedback ? (feedback.action === "approved" ? `${feedback.client_name || "Client"} approved this` : `${feedback.client_name || "Client"} asked for changes`) : status.label}
           </span>
         )}
       </div>

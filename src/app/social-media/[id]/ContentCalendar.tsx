@@ -215,6 +215,7 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
                 shoot_status: p.shoot_status,
                 raw_assets_link: p.raw_assets_link,
                 has_creative: Boolean(p.image_asset_url || isVideoFile(p.video_url) || (Array.isArray(p.media_urls) && p.media_urls.length)),
+                has_cover: Boolean(p.image_asset_url),
                 boost_budget: Object.values(p.platform_budgets || {}).reduce((sum, value) => sum + (Number(value) || 0), 0),
               },
               target,

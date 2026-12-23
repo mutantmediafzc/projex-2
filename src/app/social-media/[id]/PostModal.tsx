@@ -269,6 +269,17 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
     }
   }
 
+  /** Picks the video's cover image from Dropbox. */
+  async function pickCover() {
+    setPickError(null);
+    try {
+      const [file] = await chooseFromDropbox({ extensions: IMAGE_EXTENSIONS, multiselect: false });
+      if (file) setImageAssetUrl(toDropboxRawLink(file.link));
+    } catch (error) {
+      setPickError(error instanceof Error ? error.message : "Could not open Dropbox.");
+    }
+  }
+
   function removeCreative() {
     setMediaUrls([]);
     setImageAssetUrl("");
@@ -324,6 +335,7 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
         shoot_status: shootStatus,
         raw_assets_link: rawAssetsLink,
         has_creative: Boolean(imageAssetUrl || videoIsFile || mediaUrls.length),
+        has_cover: Boolean(imageAssetUrl),
         boost_budget: totalBudget,
       },
       workflowStatus as StageKey,
@@ -473,6 +485,7 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
         shoot_status: shootStatus,
         raw_assets_link: rawAssetsLink,
         has_creative: Boolean(imageAssetUrl || videoIsFile || mediaUrls.length),
+        has_cover: Boolean(imageAssetUrl),
         boost_budget: totalBudget,
       },
       stepKey as StageKey,
@@ -638,18 +651,34 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
             )}
             {pickError && <p className="mt-2 text-xs text-rose-600">{pickError}</p>}
             {videoIsFile && !mediaUrls.length && (
-              <p className="mt-2 text-xs text-slate-500">
+              <div className={`mt-3 flex items-center gap-3 rounded-xl border px-3 py-2.5 ${imageAssetUrl ? "border-slate-200 bg-white" : "border-amber-200 bg-amber-50"}`}>
                 {imageAssetUrl ? (
-                  <>
-                    Cover image set.{" "}
-                    <button type="button" onClick={() => setImageAssetUrl("")} className="font-semibold text-rose-600 hover:underline">
-                      Remove cover
-                    </button>
-                  </>
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={imageAssetUrl} alt="" className="h-14 w-11 shrink-0 rounded-md border border-slate-200 object-cover" />
                 ) : (
-                  "Pick an image with Replace to use it as the cover."
+                  <span className="flex h-14 w-11 shrink-0 items-center justify-center rounded-md border border-dashed border-amber-300 text-amber-500">
+                    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+                      <rect x="3" y="3" width="18" height="18" rx="2" />
+                      <circle cx="8.5" cy="8.5" r="1.5" />
+                      <path d="M21 15l-5-5L5 21" />
+                    </svg>
+                  </span>
                 )}
-              </p>
+                <div className="min-w-0 flex-1 text-xs">
+                  <p className="font-semibold text-slate-900">Cover image</p>
+                  <p className={imageAssetUrl ? "text-slate-500" : "text-amber-800"}>{imageAssetUrl ? "Shown before the video plays." : "Required for Reels from Creative Approval on."}</p>
+                </div>
+                <div className="flex shrink-0 flex-col items-end gap-1 text-xs">
+                  <button type="button" onClick={() => void pickCover()} className="rounded-full border border-slate-300 bg-white px-3 py-1 font-semibold text-slate-900 hover:bg-slate-50">
+                    {imageAssetUrl ? "Change cover" : "Add cover"}
+                  </button>
+                  {imageAssetUrl && (
+                    <button type="button" onClick={() => setImageAssetUrl("")} className="font-semibold text-rose-600 hover:underline">
+                      Remove
+                    </button>
+                  )}
+                </div>
+              </div>
             )}
           </aside>
 

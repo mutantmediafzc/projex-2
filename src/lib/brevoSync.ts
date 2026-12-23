@@ -108,28 +108,51 @@ async function markCompany(id: string, fields: Record<string, unknown>) {
   await supabaseAdmin.from("companies").update(fields).eq("id", id);
 }
 
+function isDomainTaken(result: BrevoResult) {
+  return result.status === 409 && /domain/i.test(result.body);
+}
+
+/** The Brevo company that already holds this domain (Brevo allows one company per domain). */
+async function companyByDomain(domain: string) {
+  const result = await brevo("GET", `/companies?filters=${encodeURIComponent(JSON.stringify({ "attributes.domain": domain }))}&limit=1`);
+  const items = (result.json as { items?: { id?: string }[] } | null)?.items ?? [];
+  return items[0]?.id ? String(items[0].id) : null;
+}
+
 async function pushCompany(company: CompanyRow): Promise<string> {
-  const phone = parsePhone(company.phone, company.country);
+  const domain = domainOf(company.website);
   const attributes: Record<string, unknown> = {
-    domain: domainOf(company.website),
     industry: company.industry ?? "",
     website: company.website ?? "",
     linkedin: company.social_linkedin ?? "",
   };
-  // Brevo takes a company phone as the national number plus its dialling code (countryCode).
-  const withPhone = phone ? { attributes: { ...attributes, phone_number: phone.national }, countryCode: phone.callingCode } : { attributes };
-  const send = async (payload: Record<string, unknown>) => {
-    if (company.brevo_company_id) {
-      const updated = await brevo("PATCH", `/companies/${company.brevo_company_id}`, { name: company.name, ...payload });
-      if (updated.status !== 404) return { result: updated, id: company.brevo_company_id };
-    }
-    const created = await brevo("POST", "/companies", { name: company.name, ...payload });
-    return { result: created, id: (created.json as { id?: string } | null)?.id ?? null };
+  const withDomain = domain ? { ...attributes, domain } : attributes;
+
+  const update = async (id: string) => {
+    let result = await brevo("PATCH", `/companies/${id}`, { name: company.name, attributes: withDomain });
+    // Re-sending a domain Brevo already has on file can come back as "taken"; the rest still needs saving.
+    if (isDomainTaken(result)) result = await brevo("PATCH", `/companies/${id}`, { name: company.name, attributes });
+    return result;
   };
-  let { result, id } = await send(withPhone);
-  if (phone && result.status === 400 && /phone/i.test(result.body)) ({ result, id } = await send({ attributes }));
-  if (result.status >= 300 || !id) throw new Error(errorText(result));
-  return String(id);
+
+  if (company.brevo_company_id) {
+    const updated = await update(company.brevo_company_id);
+    if (updated.status < 300) return company.brevo_company_id;
+    if (updated.status !== 404) throw new Error(errorText(updated));
+  }
+  const created = await brevo("POST", "/companies", { name: company.name, attributes: withDomain });
+  const id = (created.json as { id?: string } | null)?.id;
+  if (created.status < 300 && id) return String(id);
+  if (domain && isDomainTaken(created)) {
+    // The company is already in Brevo under this domain: use that one rather than making a copy.
+    const existing = await companyByDomain(domain);
+    if (existing) {
+      const updated = await update(existing);
+      if (updated.status >= 300) throw new Error(errorText(updated));
+      return existing;
+    }
+  }
+  throw new Error(errorText(created));
 }
 
 /** Creates or updates the company in Brevo; with withContacts, re-syncs its people (their industry list and company name follow the company). */

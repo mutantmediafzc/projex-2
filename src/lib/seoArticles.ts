@@ -24,6 +24,11 @@ export type Article = {
   author_id: string | null;
   /** Author name as typed on the card. */
   author: string | null;
+  /** The author's job title, shown with their name. */
+  author_title: string | null;
+  /** Media contact for press releases. */
+  contact_phone: string | null;
+  contact_email: string | null;
   /** When someone confirmed it was submitted to Google, Bing and Yandex for indexing (set on going Live). */
   indexing_confirmed_at: string | null;
   created_at: string;
@@ -31,7 +36,7 @@ export type Article = {
 };
 
 export const ARTICLE_FIELDS =
-  "id, project_id, publication_type, content_type, platforms, status, scheduled_date, scheduled_time, title, title_ar, content, content_ar, faqs, faqs_ar, image_url, author_id, author, indexing_confirmed_at, created_at, updated_at";
+  "id, project_id, publication_type, content_type, platforms, status, scheduled_date, scheduled_time, title, title_ar, content, content_ar, faqs, faqs_ar, image_url, author_id, author, author_title, contact_phone, contact_email, indexing_confirmed_at, created_at, updated_at";
 
 export const ARTICLE_STATUSES: { key: ArticleStatus; label: string; chip: string; dot: string; hint: string }[] = [
   { key: "draft", label: "Draft", chip: "bg-slate-100 text-slate-700 ring-slate-200", dot: "bg-slate-400", hint: "Being written" },

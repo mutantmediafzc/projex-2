@@ -92,6 +92,9 @@ export default function ArticleModal({
     article?.platforms ?? ["website"],
   );
   const [author, setAuthor] = useState(article?.author ?? "");
+  const [authorTitle, setAuthorTitle] = useState(article?.author_title ?? "");
+  const [contactPhone, setContactPhone] = useState(article?.contact_phone ?? "");
+  const [contactEmail, setContactEmail] = useState(article?.contact_email ?? "");
   const [imageUrl, setImageUrl] = useState(article?.image_url ?? "");
   const [title, setTitle] = useState(article?.title ?? "");
   const [titleAr, setTitleAr] = useState(article?.title_ar ?? "");
@@ -197,6 +200,10 @@ export default function ArticleModal({
       platforms,
       publication_type: legacyPublicationType(contentType, platforms),
       author: author.trim() || null,
+      author_title: authorTitle.trim() || null,
+      // The media contact only applies to press releases.
+      contact_phone: contentType === "press_release" ? contactPhone.trim() || null : null,
+      contact_email: contentType === "press_release" ? contactEmail.trim() || null : null,
       image_url: imageUrl || null,
       title: title.trim(),
       title_ar: titleAr.trim() || null,
@@ -593,15 +600,54 @@ export default function ArticleModal({
                       })}
                     </div>
                   </div>
-                  <div className="sm:max-w-md">
-                    <label className={label}>Author</label>
-                    <input
-                      value={author}
-                      onChange={(event) => setAuthor(event.target.value)}
-                      placeholder="Name shown as the author"
-                      className={field}
-                    />
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div>
+                      <label className={label} htmlFor="article-author">Author</label>
+                      <input
+                        id="article-author"
+                        value={author}
+                        onChange={(event) => setAuthor(event.target.value)}
+                        placeholder="Name shown as the author"
+                        className={field}
+                      />
+                    </div>
+                    <div>
+                      <label className={label} htmlFor="article-author-title">Job title</label>
+                      <input
+                        id="article-author-title"
+                        value={authorTitle}
+                        onChange={(event) => setAuthorTitle(event.target.value)}
+                        placeholder="e.g. Marketing Manager"
+                        className={field}
+                      />
+                    </div>
                   </div>
+                  {contentType === "press_release" && (
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <div>
+                        <label className={label} htmlFor="article-contact-phone">Phone number</label>
+                        <input
+                          id="article-contact-phone"
+                          type="tel"
+                          value={contactPhone}
+                          onChange={(event) => setContactPhone(event.target.value)}
+                          placeholder="Media contact phone"
+                          className={field}
+                        />
+                      </div>
+                      <div>
+                        <label className={label} htmlFor="article-contact-email">Email</label>
+                        <input
+                          id="article-contact-email"
+                          type="email"
+                          value={contactEmail}
+                          onChange={(event) => setContactEmail(event.target.value)}
+                          placeholder="Media contact email"
+                          className={field}
+                        />
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
             ) : (

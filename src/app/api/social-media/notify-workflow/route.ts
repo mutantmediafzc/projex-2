@@ -120,7 +120,7 @@ export async function POST(request: NextRequest) {
       creatives_approval: "Designing/Editing Tab",
       creative_approval: "Creative Approval Tab",
       captions: "Copywriting Tab",
-      final_approval: "Final Approval Tab",
+      final_approval: "Client Approval Tab",
       for_publishing: "Scheduled Tab",
       published: "Live",
     };

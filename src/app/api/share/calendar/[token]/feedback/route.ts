@@ -70,7 +70,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ to
     return NextResponse.json({ feedback: data });
   }
 
-  const { data: post } = await supabaseAdmin.from("social_posts").select("id, subject").eq("id", postId).eq("project_id", link.project_id).maybeSingle();
+  const { data: post } = await supabaseAdmin.from("social_posts").select("id, subject, workflow_status").eq("id", postId).eq("project_id", link.project_id).maybeSingle();
   if (!post) return NextResponse.json({ error: "This post isn't part of the shared calendar." }, { status: 404 });
 
   const { data, error: insertError } = await supabaseAdmin
@@ -79,6 +79,10 @@ export async function POST(request: NextRequest, context: { params: Promise<{ to
     .select("id, post_id, action, client_name, comment, created_at")
     .single();
   if (insertError) return NextResponse.json({ error: "Could not save your reply. Try again." }, { status: 500 });
+  // A client approval moves a post waiting on Client Approval straight to Scheduled.
+  if (action === "approved" && post.workflow_status === "final_approval") {
+    await supabaseAdmin.from("social_posts").update({ workflow_status: "for_publishing" }).eq("id", postId).eq("workflow_status", "final_approval");
+  }
   await notifyReply(link.project_id, "social", postId, post.subject as string, action, name, comment);
   return NextResponse.json({ feedback: data });
 }

@@ -116,8 +116,8 @@ export async function POST(request: NextRequest) {
     // Create tasks/notifications for each user
     const notifications = [];
     const statusLabels: Record<string, string> = {
-      production: "Production Tab",
-      creatives_approval: "Creative Development Tab",
+      production: "Shoot Tab",
+      creatives_approval: "Designing/Editing Tab",
       creative_approval: "Creative Approval Tab",
       captions: "Copywriting Tab",
       final_approval: "Final Approval Tab",

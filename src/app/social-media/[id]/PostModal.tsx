@@ -48,6 +48,8 @@ type Post = {
   shoot_date: string | null;
   shoot_time: string | null;
   shoot_count: number;
+  requires_shoot?: boolean | null;
+  shoot_hours?: number | null;
   raw_assets_link: string | null;
   shoot_notes: string | null;
   creative_notes: string | null;
@@ -79,8 +81,8 @@ type Props = {
 };
 
 const WORKFLOW_STEPS: { key: WorkflowStatus; label: string }[] = [
-  { key: "production", label: "Production" },
-  { key: "creatives_approval", label: "Creative Development" },
+  { key: "production", label: "Shoot" },
+  { key: "creatives_approval", label: "Designing/Editing" },
   { key: "creative_approval", label: "Creative Approval" },
   { key: "captions", label: "Copywriting" },
   { key: "final_approval", label: "Final Approval" },
@@ -127,13 +129,14 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
   const [shootCount, setShootCount] = useState(post?.shoot_count || 0);
   const [rawAssetsLink, setRawAssetsLink] = useState(post?.raw_assets_link || "");
   const [shootNotes, setShootNotes] = useState(post?.shoot_notes || "");
+  // null means not chosen yet: Reels and long-form video then default to needing a shoot.
+  const [requiresShootChoice, setRequiresShootChoice] = useState<boolean | null>(post?.requires_shoot ?? null);
+  const [shootHours, setShootHours] = useState<string>(post?.shoot_hours != null ? String(post.shoot_hours) : "");
+  const [hoursInfo, setHoursInfo] = useState<{ month: string; allotted: number | null; usedElsewhere: number } | null>(null);
   
   // Creatives
   const [creativeNotes, setCreativeNotes] = useState(post?.creative_notes || "");
   const [assignedCreativeIds, setAssignedCreativeIds] = useState<string[]>(post?.assigned_creative_ids || []);
-  const [creativeSearch, setCreativeSearch] = useState("");
-  const [showCreativeSuggestions, setShowCreativeSuggestions] = useState(false);
-  const [allUsers, setAllUsers] = useState<{ id: string; name: string }[]>([]);
   
   // Danote board association
   const [danoteBoardId, setDanoteBoardId] = useState(post?.danote_board_id || "");
@@ -142,7 +145,7 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [saving, setSaving] = useState(false);
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
-  const [activeTab, setActiveTab] = useState<"post" | "shoot" | "creative">("post");
+  const [activeTab, setActiveTab] = useState<"post" | "production">("post");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const captionRef = useRef<HTMLTextAreaElement>(null);
 
@@ -170,21 +173,51 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
       setShootCount(post.shoot_count || 0);
       setRawAssetsLink(post.raw_assets_link || "");
       setShootNotes(post.shoot_notes || "");
+      setRequiresShootChoice(post.requires_shoot ?? null);
+      setShootHours(post.shoot_hours != null ? String(post.shoot_hours) : "");
       setCreativeNotes(post.creative_notes || "");
       setAssignedCreativeIds(post.assigned_creative_ids || []);
       setDanoteBoardId(post.danote_board_id || "");
     }
   }, [post]);
 
-  // Fetch all users for Assigned Creatives
-  useEffect(() => {
-    async function fetchUsers() {
-      const { data } = await supabaseClient.from("users").select("id, full_name").order("full_name");
-      if (data) setAllUsers(data.map((u: any) => ({ id: u.id, name: u.full_name || u.id })));
-    }
-    fetchUsers();
-  }, []);
 
+
+  const requiresShoot = requiresShootChoice ?? ["Reel (9:16)", "Long-Form Video (16:9)"].includes(contentType);
+  const hoursMonthKey = (shootDate || scheduledDate || "").slice(0, 7);
+
+  // Shoot hours left this month: the calendar's allowance less the hours booked on its other shoots.
+  useEffect(() => {
+    if (!requiresShoot || !hoursMonthKey || !projectId) return;
+    let alive = true;
+    const [year, month] = hoursMonthKey.split("-").map(Number);
+    const first = `${hoursMonthKey}-01`;
+    const next = month === 12 ? `${year + 1}-01-01` : `${year}-${String(month + 1).padStart(2, "0")}-01`;
+    void (async () => {
+      const [allowanceRes, postsRes] = await Promise.all([
+        supabaseClient.from("shoot_hour_allowances").select("hours").eq("social_project_id", projectId).eq("month", first).maybeSingle(),
+        supabaseClient
+          .from("social_posts")
+          .select("id, shoot_hours")
+          .eq("project_id", projectId)
+          .eq("requires_shoot", true)
+          .neq("shoot_status", "cancelled")
+          .gte("shoot_date", first)
+          .lt("shoot_date", next),
+      ]);
+      if (!alive) return;
+      const usedElsewhere = ((postsRes.data ?? []) as { id: string; shoot_hours: number | null }[])
+        .filter((row) => row.id !== post?.id)
+        .reduce((sum, row) => sum + Number(row.shoot_hours || 0), 0);
+      const label = new Date(year, month - 1, 1).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+      setHoursInfo({ month: label, allotted: allowanceRes.data ? Number((allowanceRes.data as { hours: number }).hours) : null, usedElsewhere });
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [requiresShoot, hoursMonthKey, projectId, post?.id]);
+  const hoursLeft = hoursInfo && hoursInfo.allotted !== null ? hoursInfo.allotted - hoursInfo.usedElsewhere - (shootStatus === "cancelled" ? 0 : Number(shootHours || 0)) : null;
+  const formatHours = (value: number) => `${Number.isInteger(value) ? value : value.toFixed(1)} ${Math.abs(value) === 1 ? "hour" : "hours"}`;
 
   const hashtagCount = (caption.match(/#\w+/g) || []).length + (hashtags.match(/#?\w+/g) || []).length;
 
@@ -246,6 +279,7 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
     if (!scheduledDate) errors.push("Date is required");
     if (!contentType) errors.push("Content Type is required");
     if (!subject.trim()) errors.push("Subject is required");
+    if (!postType) errors.push("Post Type is required");
     if (platforms.length === 0) errors.push("At least one platform is required");
     
     if (errors.length > 0) {
@@ -286,6 +320,8 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
       shoot_date: shootDate || null,
       shoot_time: shootTime || null,
       shoot_count: shootCount,
+      requires_shoot: requiresShoot,
+      shoot_hours: requiresShoot && shootHours !== "" ? Number(shootHours) : null,
       raw_assets_link: rawAssetsLink || null,
       shoot_notes: shootNotes || null,
       creative_notes: creativeNotes || null,
@@ -371,8 +407,7 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
   }
 
   // Workflow rules (unchanged): what has to be done before a post can move past a stage.
-  const PRODUCTION_CONTENT_TYPES = ["Reel (9:16)", "Long-Form Video (16:9)"];
-  const requiresProduction = PRODUCTION_CONTENT_TYPES.includes(contentType);
+  const requiresProduction = requiresShoot;
   const totalBudget = Object.values(platformBudgets).reduce((sum, b) => sum + (b || 0), 0);
   function stepBlockedReason(stepKey: WorkflowStatus): string {
     const afterProduction = ["creatives_approval", "creative_approval", "captions", "final_approval", "for_publishing", "published"];
@@ -400,10 +435,9 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
     { key: "completed", label: "Completed" },
     { key: "cancelled", label: "Cancelled" },
   ];
-  const tabs: { key: "post" | "shoot" | "creative"; label: string; note?: string }[] = [
+  const tabs: { key: "post" | "production"; label: string; note?: string }[] = [
     { key: "post", label: "Post" },
-    { key: "shoot", label: "Shoot", note: requiresProduction ? shootStatuses.find((item) => item.key === shootStatus)?.label : undefined },
-    { key: "creative", label: "Creative", note: assignedCreativeIds.length ? String(assignedCreativeIds.length) : undefined },
+    { key: "production", label: "Production", note: requiresShoot ? shootStatuses.find((item) => item.key === shootStatus)?.label : "No shoot" },
   ];
 
   return createPortal(
@@ -602,7 +636,9 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
                         </select>
                       </div>
                       <div>
-                        <label className={label}>Post type</label>
+                        <label className={label}>
+                          Post type <span className="text-rose-500">*</span>
+                        </label>
                         <div className="flex h-10 overflow-hidden rounded-lg border border-slate-300">
                           {(["organic", "boosted"] as PostType[]).map((type) => (
                             <button
@@ -705,133 +741,86 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
                         )}
                       </div>
                     </div>
-                    <div>
-                      <label className={label}>First comment</label>
-                      <input type="text" value={firstComment} onChange={(e) => setFirstComment(e.target.value)} placeholder="Posted as the first comment" className={field} />
-                    </div>
                   </section>
                 </>
               )}
 
-              {activeTab === "shoot" && (
+              {activeTab === "production" && (
                 <section className="space-y-4">
-                  {requiresProduction && (shootStatus !== "completed" || !rawAssetsLink) && (
-                    <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
-                      {contentType} needs a shoot. Mark it completed and add the raw assets link before it can leave Production.
-                    </p>
-                  )}
                   <div>
-                    <label className={label}>Shoot status</label>
-                    <div className="grid grid-cols-2 overflow-hidden rounded-lg border border-slate-300 sm:grid-cols-4">
-                      {shootStatuses.map((item) => (
+                    <label className={label}>Requires a shoot?</label>
+                    <div className="grid w-full max-w-xs grid-cols-2 overflow-hidden rounded-lg border border-slate-300">
+                      {[
+                        { value: true, text: "Yes" },
+                        { value: false, text: "No" },
+                      ].map((option) => (
                         <button
-                          key={item.key}
+                          key={option.text}
                           type="button"
-                          onClick={() => setShootStatus(item.key)}
-                          className={`h-10 text-sm font-medium ${shootStatus === item.key ? "bg-brand-olive text-white" : "bg-white text-slate-600 hover:bg-slate-50"}`}
+                          onClick={() => setRequiresShootChoice(option.value)}
+                          className={`h-10 text-sm font-medium ${requiresShoot === option.value ? "bg-brand-olive text-white" : "bg-white text-slate-600 hover:bg-slate-50"}`}
                         >
-                          {item.label}
+                          {option.text}
                         </button>
                       ))}
                     </div>
                   </div>
-                  <div className="grid gap-3 sm:grid-cols-3">
-                    <div>
-                      <label className={label}>Shoot date</label>
-                      <input type="date" value={shootDate} onChange={(e) => setShootDate(e.target.value)} className={field} />
-                    </div>
-                    <div>
-                      <label className={label}>Shoot time</label>
-                      <input type="time" value={shootTime} onChange={(e) => setShootTime(e.target.value)} className={field} />
-                    </div>
-                    <div>
-                      <label className={label}>Shots</label>
-                      <input type="number" min="0" value={shootCount} onChange={(e) => setShootCount(Number(e.target.value))} className={field} />
-                    </div>
-                  </div>
-                  <div>
-                    <label className={label}>Raw assets link</label>
-                    <div className="flex gap-2">
-                      <input type="url" value={rawAssetsLink} onChange={(e) => setRawAssetsLink(e.target.value)} placeholder="Folder link, or choose it from Dropbox" className={field} />
-                      <DropboxChooseButton compact folderselect label="Choose the raw assets folder from Dropbox" onChoose={(file) => setRawAssetsLink(file.link)} />
-                    </div>
-                    {rawAssetsLink && (
-                      <a href={rawAssetsLink} target="_blank" rel="noopener noreferrer" className="mt-1.5 inline-block text-xs font-semibold text-brand-olive hover:underline">
-                        Open raw assets
-                      </a>
-                    )}
-                  </div>
-                  <div>
-                    <label className={label}>Shoot notes</label>
-                    <textarea value={shootNotes} onChange={(e) => setShootNotes(e.target.value)} rows={4} placeholder="Locations, people, props, shot list" className={area} />
-                  </div>
-                </section>
-              )}
 
-              {activeTab === "creative" && (
-                <section className="space-y-4">
-                  <div>
-                    <label className={label}>Assigned creatives</label>
-                    {assignedCreativeIds.length > 0 && (
-                      <div className="mb-2 flex flex-wrap gap-1.5">
-                        {assignedCreativeIds.map((id) => {
-                          const user = allUsers.find((u) => u.id === id);
-                          return (
-                            <span key={id} className="inline-flex items-center gap-1 rounded-full bg-brand-olive-tint px-2.5 py-1 text-xs font-medium text-brand-brown">
-                              {user?.name || id}
-                              <button type="button" aria-label={`Remove ${user?.name || "creative"}`} onClick={() => setAssignedCreativeIds((prev) => prev.filter((x) => x !== id))} className="ml-0.5 hover:text-slate-900">
-                                ×
-                              </button>
-                            </span>
-                          );
-                        })}
-                      </div>
-                    )}
-                    <div className="relative">
-                      <input
-                        type="text"
-                        value={creativeSearch}
-                        onChange={(e) => {
-                          setCreativeSearch(e.target.value);
-                          setShowCreativeSuggestions(true);
-                        }}
-                        onFocus={() => setShowCreativeSuggestions(true)}
-                        placeholder="Search people to assign"
-                        className={field}
-                      />
-                      {showCreativeSuggestions && creativeSearch && (
-                        <>
-                          <div className="fixed inset-0 z-10" onClick={() => setShowCreativeSuggestions(false)} />
-                          <div className="absolute z-20 mt-1 max-h-48 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-lg">
-                            {allUsers
-                              .filter((u) => u.name.toLowerCase().includes(creativeSearch.toLowerCase()) && !assignedCreativeIds.includes(u.id))
-                              .slice(0, 8)
-                              .map((u) => (
-                                <button
-                                  key={u.id}
-                                  type="button"
-                                  className="flex w-full items-center px-3 py-2 text-left text-sm text-slate-800 hover:bg-brand-cream"
-                                  onClick={() => {
-                                    setAssignedCreativeIds((prev) => [...prev, u.id]);
-                                    setCreativeSearch("");
-                                    setShowCreativeSuggestions(false);
-                                  }}
-                                >
-                                  {u.name}
-                                </button>
-                              ))}
-                            {allUsers.filter((u) => u.name.toLowerCase().includes(creativeSearch.toLowerCase()) && !assignedCreativeIds.includes(u.id)).length === 0 && (
-                              <div className="px-3 py-2 text-sm text-slate-400">No one found</div>
-                            )}
-                          </div>
-                        </>
+                  {requiresShoot && (
+                    <>
+                      {(shootStatus !== "completed" || !rawAssetsLink) && (
+                        <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">This post needs a shoot. Mark it completed and add the assets folder before it can leave Shoot.</p>
                       )}
-                    </div>
-                  </div>
-                  <div>
-                    <label className={label}>Creative notes</label>
-                    <textarea value={creativeNotes} onChange={(e) => setCreativeNotes(e.target.value)} rows={6} placeholder="Direction, references, sizes for the creative team" className={area} />
-                  </div>
+                      <div>
+                        <label className={label}>Status</label>
+                        <div className="grid grid-cols-2 overflow-hidden rounded-lg border border-slate-300 sm:grid-cols-4">
+                          {shootStatuses.map((item) => (
+                            <button
+                              key={item.key}
+                              type="button"
+                              onClick={() => setShootStatus(item.key)}
+                              className={`h-10 text-sm font-medium ${shootStatus === item.key ? "bg-brand-olive text-white" : "bg-white text-slate-600 hover:bg-slate-50"}`}
+                            >
+                              {item.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <div>
+                          <label className={label}>Shoot date</label>
+                          <input type="date" value={shootDate} onChange={(e) => setShootDate(e.target.value)} className={field} />
+                        </div>
+                        <div>
+                          <label className={label}>Hours</label>
+                          <input type="number" min="0" step="0.5" value={shootHours} onChange={(e) => setShootHours(e.target.value)} placeholder="0" className={field} />
+                          {hoursInfo && (
+                            <p className={`mt-1.5 text-xs ${hoursLeft !== null && hoursLeft < 0 ? "font-semibold text-rose-600" : "text-slate-500"}`}>
+                              {hoursInfo.allotted === null
+                                ? `No shoot hours set for ${hoursInfo.month}. Set them in the Shoot Hours tab.`
+                                : `${formatHours(hoursLeft ?? 0)} of ${formatHours(hoursInfo.allotted)} left in ${hoursInfo.month}${hoursLeft !== null && hoursLeft < 0 ? " (over the allowance)" : ""}`}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                      <div>
+                        <label className={label}>Assets</label>
+                        <div className="flex gap-2">
+                          <input type="url" value={rawAssetsLink} onChange={(e) => setRawAssetsLink(e.target.value)} placeholder="Choose the assets folder from Dropbox" className={field} />
+                          <DropboxChooseButton compact folderselect label="Choose the assets folder from Dropbox" onChoose={(file) => setRawAssetsLink(file.link)} />
+                        </div>
+                        {rawAssetsLink && (
+                          <a href={rawAssetsLink} target="_blank" rel="noopener noreferrer" className="mt-1.5 inline-block text-xs font-semibold text-brand-olive hover:underline">
+                            Open assets folder
+                          </a>
+                        )}
+                      </div>
+                      <div>
+                        <label className={label}>Brief</label>
+                        <textarea value={shootNotes} onChange={(e) => setShootNotes(e.target.value)} rows={4} placeholder="Locations, people, props, shot list" className={area} />
+                      </div>
+                    </>
+                  )}
                 </section>
               )}
             </div>

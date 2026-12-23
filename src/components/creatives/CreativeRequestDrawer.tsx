@@ -54,7 +54,7 @@ function clean(value: string | null | undefined) {
 
 /**
  * Add a creative request (or edit an ad creative / branding request).
- * Social Media requests become a post in the client's Social Media calendar under Production;
+ * Social Media requests become a post in the client's Social Media calendar under Shoot;
  * Performance Marketing requests go to ad_creatives; Branding requests go to branding_requests.
  */
 export default function CreativeRequestDrawer({ request, companyId = null, projectId = null, date = null, campaignId = null, defaultType = null, onClose, onSaved }: Props) {
@@ -236,7 +236,7 @@ export default function CreativeRequestDrawer({ request, companyId = null, proje
     setError(null);
 
     if (isSocial) {
-      // Social Media request: a new post in the client's Social Media calendar, under Production.
+      // Social Media request: a new post in the client's Social Media calendar, under Shoot.
       const { data: calendars } = await supabaseClient.from("social_projects").select("id, status").eq("company_id", company).eq("service", "social");
       const calendar = ((calendars ?? []) as { id: string; status: string | null }[]).sort((a, b) => Number(b.status === "active") - Number(a.status === "active"))[0];
       if (!calendar) {
@@ -381,7 +381,7 @@ export default function CreativeRequestDrawer({ request, companyId = null, proje
                 </button>
               ))}
             </div>
-            {isSocial && <span className="mt-1.5 block text-xs text-slate-500">Adds a post to this client&apos;s Social Media calendar under Production.</span>}
+            {isSocial && <span className="mt-1.5 block text-xs text-slate-500">Adds a post to this client&apos;s Social Media calendar under Shoot.</span>}
             {type === "performance_marketing" && !editing && <span className="mt-1.5 block text-xs text-slate-500">Adds an ad creative to this client&apos;s Performance Marketing project.</span>}
             {type === "branding" && !editing && <span className="mt-1.5 block text-xs text-slate-500">Adds a branding request to this client&apos;s Branding project.</span>}
           </div>

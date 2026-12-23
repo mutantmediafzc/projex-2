@@ -4,6 +4,7 @@ import { use, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { supabaseClient } from "@/lib/supabaseClient";
+import ShootHours from "@/components/ShootHours";
 import CampaignDrawer from "@/components/performance/CampaignDrawer";
 import CreativeRequestDrawer from "@/components/creatives/CreativeRequestDrawer";
 import { CAMPAIGN_SELECT, STATUS_PILL, campaignStatus, money, objectiveMeta, platformMeta, totalBudget, type AdCampaign } from "@/lib/campaigns";
@@ -36,6 +37,7 @@ export default function PerformanceMarketingProjectPage({ params }: { params: Pr
   const { projectId } = use(params);
   const [project, setProject] = useState<Project | null>(null);
   const [campaigns, setCampaigns] = useState<AdCampaign[]>([]);
+  const [tab, setTab] = useState<"campaigns" | "shoot-hours">("campaigns");
   const [creatives, setCreatives] = useState<CreativeItem[]>([]);
   const [owners, setOwners] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
@@ -175,8 +177,28 @@ export default function PerformanceMarketingProjectPage({ params }: { params: Pr
         </div>
       </div>
 
+      <div className="flex gap-1 border-b border-slate-200">
+        {[
+          { id: "campaigns" as const, label: "Campaigns" },
+          { id: "shoot-hours" as const, label: "Shoot Hours" },
+        ].map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => setTab(item.id)}
+            className={`-mb-px border-b-2 px-3 py-2.5 text-sm font-medium transition-colors ${tab === item.id ? "border-brand-olive text-brand-olive" : "border-transparent text-slate-500 hover:text-slate-800"}`}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+
       {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
 
+      {tab === "shoot-hours" && <ShootHours projectId={projectId} />}
+
+      {tab === "campaigns" && (
+      <>
       <section className="space-y-3">
         <h2 className="text-xl font-semibold text-slate-900">Campaign list</h2>
         {loading ? (
@@ -280,6 +302,8 @@ export default function PerformanceMarketingProjectPage({ params }: { params: Pr
           <h2 className="font-semibold text-slate-900">Not in a campaign</h2>
           <CreativeList items={unassigned} campaignId={null} />
         </section>
+      )}
+      </>
       )}
 
       {campaignDrawer && (

@@ -1,5 +1,6 @@
 "use client";
 
+import ShootHours from "@/components/ShootHours";
 import { useEffect, useState, use, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -34,10 +35,20 @@ type SocialProject = {
 
 const TABS = [
   { id: "calendar", label: "Content Calendar", icon: CalendarIcon },
+  { id: "shoot-hours", label: "Shoot Hours", icon: ClockIcon },
   { id: "analytics", label: "Strategies & KPIs", icon: ChartIcon },
   { id: "quarterly", label: "Reports", icon: ReportIcon },
   { id: "client", label: "Share Calendar", icon: LinkIcon },
 ];
+
+function ClockIcon() {
+  return (
+    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
+    </svg>
+  );
+}
 
 function CalendarIcon() {
   return (
@@ -507,6 +518,7 @@ export default function SocialProjectPage({ params }: { params: Promise<{ id: st
         {activeTab === "calendar" && (
           <ContentCalendar projectId={project.id} projectName={clientName} platforms={project.platforms} brandColor={project.brand_color} company={project.company} />
         )}
+        {activeTab === "shoot-hours" && <ShootHours socialProjectId={project.id} />}
         {activeTab === "analytics" && (
           <div className="space-y-6">
             <AnalyticsKPIs projectId={project.id} platforms={project.platforms} />

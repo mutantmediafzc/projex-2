@@ -55,7 +55,7 @@ export const NOTIFICATION_DEFINITIONS: NotificationDefinition[] = [
   {
     key: "social.creatives_approval",
     group: "Social media posts",
-    label: "Post moved to Creative Development",
+    label: "Post moved to Designing/Editing",
     description: "The post needs its creative made.",
     roleOptions: SOCIAL_ROLES,
     people: true,

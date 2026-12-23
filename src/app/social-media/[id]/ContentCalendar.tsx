@@ -68,8 +68,8 @@ const WORKFLOW_COLORS: Record<WorkflowStatus, { bg: string; text: string; border
 };
 
 const WORKFLOW_LABELS: Record<WorkflowStatus, string> = {
-  production: "Production",
-  creatives_approval: "Creative Development",
+  production: "Shoot",
+  creatives_approval: "Designing/Editing",
   creative_approval: "Creative Approval",
   captions: "Copywriting",
   final_approval: "Final Approval",
@@ -977,8 +977,8 @@ function BulkEditModal({
               className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-black focus:border-brand-olive focus:outline-none"
             >
               <option value="">Keep current status</option>
-              <option value="production">Production</option>
-              <option value="creatives_approval">Creative Development</option>
+              <option value="production">Shoot</option>
+              <option value="creatives_approval">Designing/Editing</option>
               <option value="creative_approval">Creative Approval</option>
               <option value="captions">Copywriting</option>
               <option value="final_approval">Final Approval</option>

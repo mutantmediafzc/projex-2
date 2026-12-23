@@ -87,8 +87,8 @@ const WORKFLOW_COLORS: Record<WorkflowStatus, { bg: string; text: string; border
 };
 
 const WORKFLOW_LABELS: Record<WorkflowStatus, string> = {
-  production: "Production",
-  creatives_approval: "Creative Development",
+  production: "Shoot",
+  creatives_approval: "Designing/Editing",
   creative_approval: "Creative Approval",
   captions: "Copywriting",
   final_approval: "Final Approval",
@@ -219,7 +219,7 @@ export default function ContentCalendar2026() {
       .select(`
         id, project_id, platforms, subject, caption, media_urls, scheduled_date, scheduled_time,
         status, workflow_status, hashtags, post_type, content_type, image_asset_url, video_url,
-        first_comment, shoot_status, shoot_date, shoot_time, shoot_count, raw_assets_link, shoot_notes,
+        first_comment, shoot_status, shoot_date, shoot_time, shoot_count, requires_shoot, shoot_hours, raw_assets_link, shoot_notes,
         creative_notes, danote_board_id, platform_budgets, published_urls, assigned_creative_ids, created_at, creative_brief,
         project:social_projects!inner(id, name, brand_color, status, company:companies(id, name, logo_url))
       `)

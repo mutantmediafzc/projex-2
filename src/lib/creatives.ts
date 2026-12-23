@@ -16,8 +16,8 @@ export type CreativeStatus = "production" | "creatives_approval" | "creative_app
 export type RequestStatus = "production" | "creatives_approval" | "creative_approval" | "final_approval" | "completed";
 
 export const CREATIVE_STATUSES: { value: CreativeStatus; label: string; dot: string; count: string; ring: string; card: string; pill: string }[] = [
-  { value: "production", label: "Production", dot: "bg-orange-500", count: "bg-orange-100 text-orange-700", ring: "border-orange-300 ring-orange-300", card: "border-orange-200 bg-orange-50", pill: "bg-orange-50 text-orange-700 ring-orange-200" },
-  { value: "creatives_approval", label: "Creative Development", dot: "bg-blue-500", count: "bg-blue-100 text-blue-700", ring: "border-blue-300 ring-blue-300", card: "border-blue-200 bg-blue-50", pill: "bg-blue-50 text-blue-700 ring-blue-200" },
+  { value: "production", label: "Shoot", dot: "bg-orange-500", count: "bg-orange-100 text-orange-700", ring: "border-orange-300 ring-orange-300", card: "border-orange-200 bg-orange-50", pill: "bg-orange-50 text-orange-700 ring-orange-200" },
+  { value: "creatives_approval", label: "Designing/Editing", dot: "bg-blue-500", count: "bg-blue-100 text-blue-700", ring: "border-blue-300 ring-blue-300", card: "border-blue-200 bg-blue-50", pill: "bg-blue-50 text-blue-700 ring-blue-200" },
   { value: "creative_approval", label: "Creative Approval", dot: "bg-amber-500", count: "bg-amber-100 text-amber-700", ring: "border-amber-300 ring-amber-300", card: "border-amber-200 bg-amber-50", pill: "bg-amber-50 text-amber-700 ring-amber-200" },
   { value: "captions", label: "Copywriting", dot: "bg-slate-500", count: "bg-slate-100 text-slate-700", ring: "border-slate-300 ring-slate-300", card: "border-slate-200 bg-slate-50", pill: "bg-slate-50 text-slate-700 ring-slate-200" },
   { value: "final_approval", label: "Final Approval", dot: "bg-purple-500", count: "bg-purple-100 text-purple-700", ring: "border-purple-300 ring-purple-300", card: "border-purple-200 bg-purple-50", pill: "bg-purple-50 text-purple-700 ring-purple-200" },
@@ -131,7 +131,7 @@ export type CreativeItem = {
 export const SOCIAL_POST_SELECT = `
   id, project_id, platforms, subject, caption, media_urls, scheduled_date, scheduled_time,
   status, workflow_status, hashtags, post_type, content_type, image_asset_url, video_url,
-  first_comment, shoot_status, shoot_date, shoot_time, shoot_count, raw_assets_link, shoot_notes,
+  first_comment, shoot_status, shoot_date, shoot_time, shoot_count, requires_shoot, shoot_hours, raw_assets_link, shoot_notes,
   creative_notes, danote_board_id, platform_budgets, published_urls, assigned_creative_ids, created_at, creative_brief,
   project:social_projects!inner(id, name, brand_color, status, service, company_id, company:companies(id, name, logo_url))`;
 

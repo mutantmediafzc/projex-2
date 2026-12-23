@@ -43,7 +43,7 @@ const STATUS_PILL: Record<string, string> = {
 
 /** Post workflow stages grouped the way the teams talk about them (labels match the client calendar). */
 const STAGES: { key: string; label: string; statuses: string[]; chip: string }[] = [
-  { key: "production", label: "Production", statuses: ["production"], chip: "bg-orange-50 text-orange-700 ring-orange-200" },
+  { key: "production", label: "Shoot", statuses: ["production"], chip: "bg-orange-50 text-orange-700 ring-orange-200" },
   { key: "creative", label: "Creative", statuses: ["creatives_approval", "creative_approval"], chip: "bg-blue-50 text-blue-700 ring-blue-200" },
   { key: "approval", label: "Copy & approval", statuses: ["captions", "final_approval"], chip: "bg-fuchsia-50 text-fuchsia-700 ring-fuchsia-200" },
   { key: "scheduled", label: "Scheduled", statuses: ["for_publishing"], chip: "bg-green-50 text-green-700 ring-green-200" },

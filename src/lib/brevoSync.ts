@@ -109,21 +109,26 @@ async function markCompany(id: string, fields: Record<string, unknown>) {
 }
 
 async function pushCompany(company: CompanyRow): Promise<string> {
-  const attributes = {
+  const phone = parsePhone(company.phone, company.country);
+  const attributes: Record<string, unknown> = {
     domain: domainOf(company.website),
     industry: company.industry ?? "",
     website: company.website ?? "",
-    phone_number: parsePhone(company.phone, company.country)?.e164 ?? company.phone ?? "",
     linkedin: company.social_linkedin ?? "",
   };
-  if (company.brevo_company_id) {
-    const updated = await brevo("PATCH", `/companies/${company.brevo_company_id}`, { name: company.name, attributes });
-    if (updated.status >= 200 && updated.status < 300) return company.brevo_company_id;
-    if (updated.status !== 404) throw new Error(errorText(updated));
-  }
-  const created = await brevo("POST", "/companies", { name: company.name, attributes });
-  const id = (created.json as { id?: string } | null)?.id;
-  if (created.status >= 300 || !id) throw new Error(errorText(created));
+  // Brevo takes a company phone as the national number plus its dialling code (countryCode).
+  const withPhone = phone ? { attributes: { ...attributes, phone_number: phone.national }, countryCode: phone.callingCode } : { attributes };
+  const send = async (payload: Record<string, unknown>) => {
+    if (company.brevo_company_id) {
+      const updated = await brevo("PATCH", `/companies/${company.brevo_company_id}`, { name: company.name, ...payload });
+      if (updated.status !== 404) return { result: updated, id: company.brevo_company_id };
+    }
+    const created = await brevo("POST", "/companies", { name: company.name, ...payload });
+    return { result: created, id: (created.json as { id?: string } | null)?.id ?? null };
+  };
+  let { result, id } = await send(withPhone);
+  if (phone && result.status === 400 && /phone/i.test(result.body)) ({ result, id } = await send({ attributes }));
+  if (result.status >= 300 || !id) throw new Error(errorText(result));
   return String(id);
 }
 

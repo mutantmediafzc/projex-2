@@ -11,5 +11,10 @@ export function parsePhone(raw: string | null | undefined, countryName?: string 
   const country = countryName ? (COUNTRY_ISO[countryName] as CountryCode | undefined) : undefined;
   const parsed = parsePhoneNumberFromString(text, country);
   if (!parsed || !parsed.isValid()) return null;
-  return { e164: parsed.number as string, display: parsed.formatInternational() };
+  return {
+    e164: parsed.number as string,
+    display: parsed.formatInternational(),
+    national: parsed.nationalNumber as string,
+    callingCode: Number(parsed.countryCallingCode),
+  };
 }

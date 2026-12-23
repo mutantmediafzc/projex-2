@@ -299,6 +299,8 @@ export default function CalendarPage() {
         const { data, error } = await supabaseClient
           .from("users")
           .select("id, full_name, email")
+          // Active staff only: deactivated people don't get a calendar here.
+          .or("is_active.is.null,is_active.eq.true")
           .order("full_name", { ascending: true });
 
         if (!isMounted) return;

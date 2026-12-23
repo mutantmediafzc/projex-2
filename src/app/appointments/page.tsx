@@ -652,9 +652,9 @@ export default function CalendarPage() {
   }
 
   return (
-    <div className="flex h-[calc(100vh-96px)] gap-4 px-0 pb-4 pt-2 sm:px-1 lg:px-2">
+    <div className="flex min-h-[calc(100vh-96px)] gap-4 px-0 pb-4 pt-2 sm:px-1 lg:px-2">
       {/* Left sidebar similar to Google Calendar */}
-      <aside className="hidden w-64 flex-shrink-0 flex-col overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-700 md:flex">
+      <aside className="hidden w-64 flex-shrink-0 flex-col self-start overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-700 md:flex">
         <div className="mb-3">
           <button
             type="button"

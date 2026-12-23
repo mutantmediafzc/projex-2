@@ -12,6 +12,7 @@ export default function FilterPopover({
   selected,
   onChange,
   searchable = false,
+  pill = false,
 }: {
   label: string;
   noun: string;
@@ -19,6 +20,8 @@ export default function FilterPopover({
   selected: string[];
   onChange: (next: string[]) => void;
   searchable?: boolean;
+  /** Rounded-full button, to sit with pill-shaped filters. */
+  pill?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -47,7 +50,7 @@ export default function FilterPopover({
       ? label
       : selected.length === 1
         ? options.find((option) => option.value === selected[0])?.label ?? `1 ${noun}`
-        : `${selected.length} ${noun}s`;
+        : `${selected.length} ${noun.endsWith("s") ? `${noun}es` : `${noun}s`}`;
 
   return (
     <div ref={ref} className="relative">
@@ -55,7 +58,7 @@ export default function FilterPopover({
         type="button"
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
-        className={`inline-flex h-9 max-w-64 items-center gap-2 rounded-lg border bg-white px-3 text-sm font-medium ${
+        className={`inline-flex h-9 max-w-64 items-center gap-2 border bg-white px-3 text-sm font-medium ${pill ? "rounded-full" : "rounded-lg"} ${
           selected.length > 0 ? "border-brand-olive text-brand-brown" : "border-slate-300 text-slate-900"
         }`}
       >
@@ -70,7 +73,7 @@ export default function FilterPopover({
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder={`Search ${noun}s`}
+              placeholder={`Search ${noun.endsWith("s") ? `${noun}es` : `${noun}s`}`}
               autoFocus
               className="mb-2 h-9 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 placeholder-slate-400 focus:border-brand-olive focus:outline-none"
             />

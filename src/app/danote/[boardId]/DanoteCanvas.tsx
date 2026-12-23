@@ -1732,123 +1732,14 @@ function CanvasElement({ element, isSelected, isEditing, onMouseDown, onDoubleCl
 
   // Table element (Schedule/Sheet)
   if (element.type === "table") {
-    // Parse table data from content or use default
-    let tableData: { headers: string[]; rows: string[][] } = {
-      headers: ['Time', 'Activity', 'Person', 'Notes'],
-      rows: [
-        ['9:00 AM', '', '', ''],
-        ['10:00 AM', '', '', ''],
-        ['11:00 AM', '', '', ''],
-      ]
-    };
-    
-    try {
-      if (element.content) {
-        tableData = JSON.parse(element.content);
-      }
-    } catch {}
-    
-    const updateCell = (rowIdx: number, colIdx: number, value: string) => {
-      const newRows = [...tableData.rows];
-      newRows[rowIdx] = [...newRows[rowIdx]];
-      newRows[rowIdx][colIdx] = value;
-      onContentChange(JSON.stringify({ ...tableData, rows: newRows }));
-    };
-    
-    const updateHeader = (colIdx: number, value: string) => {
-      const newHeaders = [...tableData.headers];
-      newHeaders[colIdx] = value;
-      onContentChange(JSON.stringify({ ...tableData, headers: newHeaders }));
-    };
-    
-    const addRow = () => {
-      const newRow = tableData.headers.map(() => '');
-      onContentChange(JSON.stringify({ ...tableData, rows: [...tableData.rows, newRow] }));
-    };
-    
-    const addColumn = () => {
-      const newHeaders = [...tableData.headers, `Column ${tableData.headers.length + 1}`];
-      const newRows = tableData.rows.map(row => [...row, '']);
-      onContentChange(JSON.stringify({ headers: newHeaders, rows: newRows }));
-    };
-    
-    const deleteRow = (idx: number) => {
-      if (tableData.rows.length <= 1) return;
-      const newRows = tableData.rows.filter((_, i) => i !== idx);
-      onContentChange(JSON.stringify({ ...tableData, rows: newRows }));
-    };
-    
     return (
-      <div 
-        style={{ ...base, backgroundColor: element.color }} 
-        className={`rounded-xl shadow-lg overflow-hidden border border-slate-200 ${sel}`} 
+      <div
+        style={{ ...base, backgroundColor: element.color }}
+        className={`flex flex-col rounded-xl shadow-lg overflow-hidden border border-slate-200 ${sel}`}
         onMouseDown={onMouseDown}
         onContextMenu={onContextMenu}
       >
-        {/* Table header */}
-        <div className="bg-slate-50 border-b border-slate-200 px-3 py-2 flex items-center justify-between">
-          <span className="text-xs font-semibold text-slate-600">📊 Table / Schedule</span>
-          <div className="flex gap-1">
-            <button 
-              onClick={(e) => { e.stopPropagation(); addColumn(); }}
-              className="text-[10px] px-2 py-0.5 bg-slate-200 hover:bg-slate-300 rounded text-slate-600"
-            >
-              + Column
-            </button>
-            <button 
-              onClick={(e) => { e.stopPropagation(); addRow(); }}
-              className="text-[10px] px-2 py-0.5 bg-brand-olive-tint hover:bg-brand-olive rounded text-brand-olive"
-            >
-              + Row
-            </button>
-          </div>
-        </div>
-        
-        {/* Table content */}
-        <div className="overflow-auto" style={{ maxHeight: element.height - 40 }}>
-          <table className="w-full border-collapse text-xs">
-            <thead>
-              <tr className="bg-slate-100">
-                {tableData.headers.map((header, idx) => (
-                  <th key={idx} className="border-b border-r border-slate-200 px-2 py-1.5 text-left font-semibold text-slate-700">
-                    <input 
-                      type="text" 
-                      value={header}
-                      onChange={(e) => updateHeader(idx, e.target.value)}
-                      className="w-full bg-transparent focus:outline-none focus:bg-white focus:ring-1 focus:ring-brand-olive rounded px-1 text-black"
-                    />
-                  </th>
-                ))}
-                <th className="w-6 border-b border-slate-200" />
-              </tr>
-            </thead>
-            <tbody>
-              {tableData.rows.map((row, rowIdx) => (
-                <tr key={rowIdx} className="hover:bg-slate-50 group">
-                  {row.map((cell, colIdx) => (
-                    <td key={colIdx} className="border-b border-r border-slate-200 px-2 py-1 align-top">
-                      {/* Wraps and grows with the text, like Milanote tables */}
-                      <textarea
-                        value={cell}
-                        rows={1}
-                        onChange={(e) => updateCell(rowIdx, colIdx, e.target.value)}
-                        className="block w-full resize-none bg-transparent leading-relaxed focus:outline-none focus:bg-white focus:ring-1 focus:ring-brand-olive rounded px-1 text-black placeholder:text-slate-300 [field-sizing:content]"
-                      />
-                    </td>
-                  ))}
-                  <td className="border-b border-slate-200 w-6 text-center">
-                    <button 
-                      onClick={(e) => { e.stopPropagation(); deleteRow(rowIdx); }}
-                      className="opacity-0 group-hover:opacity-100 text-red-400 hover:text-red-600 transition-opacity"
-                    >
-                      ×
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <TableCard content={element.content} onContentChange={onContentChange} />
         <ResizeHandles />
       </div>
     );
@@ -2213,4 +2104,250 @@ function CanvasElement({ element, isSelected, isEditing, onMouseDown, onDoubleCl
   }
 
   return null;
+}
+
+
+type TableData = { headers: string[]; rows: string[][]; colWidths?: number[] };
+
+const DEFAULT_TABLE: TableData = {
+  headers: ["Time", "Activity", "Person", "Notes"],
+  rows: [
+    ["", "", "", ""],
+    ["", "", "", ""],
+    ["", "", "", ""],
+  ],
+};
+
+/** Board table: text wraps in every cell, columns are resized by dragging their edge, rows are reordered by dragging their handle. */
+function TableCard({ content, onContentChange }: { content: string; onContentChange: (value: string) => void }) {
+  const parse = (value: string): TableData => {
+    try {
+      const parsed = JSON.parse(value) as TableData;
+      if (Array.isArray(parsed.headers) && Array.isArray(parsed.rows)) return parsed;
+    } catch {
+      /* not a table yet */
+    }
+    return DEFAULT_TABLE;
+  };
+  const [data, setData] = useState<TableData>(() => parse(content));
+  const [dragRow, setDragRow] = useState<number | null>(null);
+  const [overRow, setOverRow] = useState<number | null>(null);
+  const latest = useRef(data);
+
+  useEffect(() => {
+    latest.current = data;
+  }, [data]);
+
+  // Someone else's change (or a reload) replaces what is shown, unless a column is being resized.
+  const resizing = useRef(false);
+  useEffect(() => {
+    if (!resizing.current) setData(parse(content));
+  }, [content]);
+
+  const widths = data.headers.map((_, i) => data.colWidths?.[i] ?? 200);
+
+  function save(next: TableData) {
+    setData(next);
+    onContentChange(JSON.stringify(next));
+  }
+
+  const updateCell = (rowIdx: number, colIdx: number, value: string) =>
+    save({ ...data, rows: data.rows.map((row, r) => (r === rowIdx ? row.map((cell, c) => (c === colIdx ? value : cell)) : row)) });
+  const updateHeader = (colIdx: number, value: string) => save({ ...data, headers: data.headers.map((h, c) => (c === colIdx ? value : h)) });
+  const addRow = () => save({ ...data, rows: [...data.rows, data.headers.map(() => "")] });
+  const addColumn = () => save({ headers: [...data.headers, `Column ${data.headers.length + 1}`], rows: data.rows.map((row) => [...row, ""]), colWidths: [...widths, 200] });
+  const deleteRow = (idx: number) => {
+    if (data.rows.length <= 1) return;
+    save({ ...data, rows: data.rows.filter((_, i) => i !== idx) });
+  };
+  const deleteColumn = (idx: number) => {
+    if (data.headers.length <= 1) return;
+    save({ headers: data.headers.filter((_, i) => i !== idx), rows: data.rows.map((row) => row.filter((_, i) => i !== idx)), colWidths: widths.filter((_, i) => i !== idx) });
+  };
+  const moveRow = (from: number, to: number) => {
+    if (from === to) return;
+    const rows = [...data.rows];
+    const [moved] = rows.splice(from, 1);
+    rows.splice(to, 0, moved);
+    save({ ...data, rows });
+  };
+
+  function startColumnResize(event: React.MouseEvent, colIdx: number) {
+    event.preventDefault();
+    event.stopPropagation();
+    resizing.current = true;
+    const startX = event.clientX;
+    const startWidth = widths[colIdx];
+    // The board may be zoomed: measure the zoom from the header cell's on-screen size.
+    const th = (event.currentTarget as HTMLElement).parentElement;
+    const zoom = th && th.offsetWidth ? th.getBoundingClientRect().width / th.offsetWidth : 1;
+    function onMove(move: MouseEvent) {
+      const next = Math.max(60, Math.round(startWidth + (move.clientX - startX) / (zoom || 1)));
+      setData((current) => {
+        const colWidths = current.headers.map((_, i) => current.colWidths?.[i] ?? 200);
+        colWidths[colIdx] = next;
+        return { ...current, colWidths };
+      });
+    }
+    function onUp() {
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+      resizing.current = false;
+      onContentChange(JSON.stringify(latest.current));
+    }
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+  }
+
+  return (
+    <>
+      <div className="flex shrink-0 items-center justify-between border-b border-slate-200 bg-slate-50 px-3 py-2">
+        <span className="text-xs font-semibold text-slate-600">Table</span>
+        <div className="flex gap-1">
+          <button
+            onMouseDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation();
+              addColumn();
+            }}
+            className="rounded bg-slate-200 px-2 py-0.5 text-[10px] text-slate-600 hover:bg-slate-300"
+          >
+            + Column
+          </button>
+          <button
+            onMouseDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation();
+              addRow();
+            }}
+            className="rounded bg-brand-olive-tint px-2 py-0.5 text-[10px] text-brand-olive hover:bg-brand-olive hover:text-white"
+          >
+            + Row
+          </button>
+        </div>
+      </div>
+
+      <div className="min-h-0 flex-1 overflow-auto">
+        <table className="table-fixed border-collapse text-xs" style={{ width: widths.reduce((sum, w) => sum + w, 0) + 48 }}>
+          <colgroup>
+            <col style={{ width: 20 }} />
+            {widths.map((w, i) => (
+              <col key={i} style={{ width: w }} />
+            ))}
+            <col style={{ width: 28 }} />
+          </colgroup>
+          <thead>
+            <tr className="bg-slate-100">
+              <th className="border-b border-slate-200" />
+              {data.headers.map((header, idx) => (
+                <th key={idx} className="group/th relative border-b border-r border-slate-200 px-2 py-1.5 text-left font-semibold text-slate-700">
+                  <div className="flex items-center gap-1">
+                    <input
+                      type="text"
+                      value={header}
+                      onChange={(e) => updateHeader(idx, e.target.value)}
+                      className="min-w-0 flex-1 rounded bg-transparent px-1 text-black focus:bg-white focus:outline-none focus:ring-1 focus:ring-brand-olive"
+                    />
+                    {data.headers.length > 1 && (
+                      <button
+                        onMouseDown={(e) => e.stopPropagation()}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          deleteColumn(idx);
+                        }}
+                        title="Delete column"
+                        className="text-red-400 opacity-0 transition-opacity hover:text-red-600 group-hover/th:opacity-100"
+                      >
+                        ×
+                      </button>
+                    )}
+                  </div>
+                  {/* Drag this edge to resize the column */}
+                  <span
+                    onMouseDown={(e) => startColumnResize(e, idx)}
+                    title="Drag to resize"
+                    className="absolute -right-1 top-0 z-10 h-full w-2 cursor-col-resize hover:bg-brand-olive/40"
+                  />
+                </th>
+              ))}
+              <th className="border-b border-slate-200" />
+            </tr>
+          </thead>
+          <tbody>
+            {data.rows.map((row, rowIdx) => (
+              <tr
+                key={rowIdx}
+                onDragOver={(e) => {
+                  if (dragRow === null) return;
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setOverRow(rowIdx);
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  if (dragRow !== null) moveRow(dragRow, rowIdx);
+                  setDragRow(null);
+                  setOverRow(null);
+                }}
+                className={`group hover:bg-slate-50 ${dragRow === rowIdx ? "opacity-40" : ""} ${overRow === rowIdx && dragRow !== null && dragRow !== rowIdx ? "outline outline-2 -outline-offset-2 outline-brand-olive" : ""}`}
+              >
+                <td className="border-b border-slate-200 align-top">
+                  {/* Drag this handle to move the row */}
+                  <span
+                    draggable
+                    onMouseDown={(e) => e.stopPropagation()}
+                    onDragStart={(e) => {
+                      e.stopPropagation();
+                      e.dataTransfer.effectAllowed = "move";
+                      e.dataTransfer.setData("text/plain", String(rowIdx));
+                      setDragRow(rowIdx);
+                    }}
+                    onDragEnd={() => {
+                      setDragRow(null);
+                      setOverRow(null);
+                    }}
+                    title="Drag to move the row"
+                    className="mt-1.5 flex h-5 w-5 cursor-grab items-center justify-center text-slate-300 opacity-0 transition-opacity hover:text-slate-600 active:cursor-grabbing group-hover:opacity-100"
+                  >
+                    <svg className="h-3 w-3" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+                      <circle cx="9" cy="6" r="1.6" />
+                      <circle cx="15" cy="6" r="1.6" />
+                      <circle cx="9" cy="12" r="1.6" />
+                      <circle cx="15" cy="12" r="1.6" />
+                      <circle cx="9" cy="18" r="1.6" />
+                      <circle cx="15" cy="18" r="1.6" />
+                    </svg>
+                  </span>
+                </td>
+                {row.map((cell, colIdx) => (
+                  <td key={colIdx} className="border-b border-r border-slate-200 px-2 py-1 align-top">
+                    <textarea
+                      value={cell}
+                      rows={1}
+                      onChange={(e) => updateCell(rowIdx, colIdx, e.target.value)}
+                      className="block w-full resize-none whitespace-pre-wrap break-words rounded bg-transparent px-1 leading-relaxed text-black focus:bg-white focus:outline-none focus:ring-1 focus:ring-brand-olive [field-sizing:content]"
+                    />
+                  </td>
+                ))}
+                <td className="border-b border-slate-200 text-center align-top">
+                  <button
+                    onMouseDown={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      deleteRow(rowIdx);
+                    }}
+                    title="Delete row"
+                    className="mt-1 text-red-400 opacity-0 transition-opacity hover:text-red-600 group-hover:opacity-100"
+                  >
+                    ×
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
 }

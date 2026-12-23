@@ -287,6 +287,9 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
         caption,
         requires_shoot: requiresShoot,
         shoot_status: shootStatus,
+        raw_assets_link: rawAssetsLink,
+        has_creative: Boolean(imageAssetUrl || videoIsFile || mediaUrls.length),
+        boost_budget: totalBudget,
       },
       workflowStatus as StageKey,
       (post?.workflow_status as StageKey | undefined) ?? null,
@@ -433,6 +436,9 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
         caption,
         requires_shoot: requiresShoot,
         shoot_status: shootStatus,
+        raw_assets_link: rawAssetsLink,
+        has_creative: Boolean(imageAssetUrl || videoIsFile || mediaUrls.length),
+        boost_budget: totalBudget,
       },
       stepKey as StageKey,
       workflowStatus as StageKey,
@@ -816,7 +822,7 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
                   {requiresShoot && (
                     <>
                       {(shootStatus !== "completed" || !rawAssetsLink) && (
-                        <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">This post needs a shoot. Mark it completed and add the assets folder before it can leave Shoot.</p>
+                        <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">This post needs a shoot. Add the assets folder, then mark it completed, before it can leave Shoot.</p>
                       )}
                       <div>
                         <label className={label}>Status</label>
@@ -826,7 +832,9 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
                               key={item.key}
                               type="button"
                               onClick={() => setShootStatus(item.key)}
-                              className={`h-10 text-sm font-medium ${shootStatus === item.key ? "bg-brand-olive text-white" : "bg-white text-slate-600 hover:bg-slate-50"}`}
+                              disabled={item.key === "completed" && !rawAssetsLink.trim()}
+                              title={item.key === "completed" && !rawAssetsLink.trim() ? "Add the assets folder first" : undefined}
+                              className={`h-10 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-40 ${shootStatus === item.key ? "bg-brand-olive text-white" : "bg-white text-slate-600 hover:bg-slate-50"}`}
                             >
                               {item.label}
                             </button>

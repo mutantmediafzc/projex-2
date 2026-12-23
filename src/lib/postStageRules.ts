@@ -2,9 +2,11 @@
  * What a social media post needs before it can be saved in each stage.
  *
  * Every stage: Date, Content type, Post type, Platforms, Subject.
+ * A shoot can only be marked completed once its assets folder is added.
  * Designing/Editing onwards: a post that needs a shoot has the shoot completed.
+ * Creative Approval onwards: the creative.
  * Copywriting onwards: the caption.
- * Live: only from Scheduled.
+ * Live: only from Scheduled, and a boosted post needs its budget.
  */
 export type StageKey = "production" | "creatives_approval" | "creative_approval" | "captions" | "final_approval" | "for_publishing" | "published";
 
@@ -29,6 +31,11 @@ export type StagePostFields = {
   caption: string | null | undefined;
   requires_shoot: boolean | null | undefined;
   shoot_status: string | null | undefined;
+  raw_assets_link: string | null | undefined;
+  /** An image, video or carousel slides are attached. */
+  has_creative: boolean;
+  /** The boost budget across all platforms. */
+  boost_budget: number;
 };
 
 const SHOOT_CONTENT_TYPES = ["Reel (9:16)", "Long-Form Video (16:9)"];
@@ -48,10 +55,14 @@ export function stageProblems(post: StagePostFields, stage: StageKey, from?: Sta
   if (!post.subject?.trim()) problems.push("Subject is required");
 
   const index = STAGE_ORDER.indexOf(stage);
-  if (index >= STAGE_ORDER.indexOf("creatives_approval") && postNeedsShoot(post) && post.shoot_status !== "completed") {
+  const needsShoot = postNeedsShoot(post);
+  if (needsShoot && post.shoot_status === "completed" && !post.raw_assets_link?.trim()) problems.push("Add the assets folder before marking the shoot completed");
+  if (index >= STAGE_ORDER.indexOf("creatives_approval") && needsShoot && post.shoot_status !== "completed") {
     problems.push("Mark the shoot completed in the Production tab");
   }
+  if (index >= STAGE_ORDER.indexOf("creative_approval") && !post.has_creative) problems.push("Add the creative from Dropbox");
   if (index >= STAGE_ORDER.indexOf("captions") && !post.caption?.trim()) problems.push("Caption is required");
   if (stage === "published" && from && from !== "for_publishing" && from !== "published") problems.push("A post can only go Live from Scheduled");
+  if (stage === "published" && post.post_type === "boosted" && !(post.boost_budget > 0)) problems.push("Set the boost budget before going Live");
   return problems;
 }

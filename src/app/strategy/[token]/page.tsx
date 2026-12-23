@@ -56,7 +56,7 @@ const WORKFLOW_LABELS: Record<string, string> = {
   creatives_approval: "Designing/Editing",
   creative_approval: "Creative Approval",
   captions: "Copywriting",
-  final_approval: "Final Approval",
+  final_approval: "Client Approval",
   for_publishing: "Scheduled",
   published: "Live",
 };

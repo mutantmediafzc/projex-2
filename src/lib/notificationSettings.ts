@@ -82,7 +82,7 @@ export const NOTIFICATION_DEFINITIONS: NotificationDefinition[] = [
   {
     key: "social.final_approval",
     group: "Social media posts",
-    label: "Post moved to Final Approval",
+    label: "Post moved to Client Approval",
     description: "The post is ready for the final sign-off.",
     roleOptions: SOCIAL_ROLES,
     people: true,

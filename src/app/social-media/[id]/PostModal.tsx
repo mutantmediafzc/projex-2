@@ -9,6 +9,7 @@ import DropboxChooseButton from "@/components/DropboxChooseButton";
 import MediaCarousel, { postMedia, type MediaItem } from "@/components/MediaCarousel";
 import { IMAGE_EXTENSIONS, VIDEO_EXTENSIONS, chooseFromDropbox, isDropboxConfigured, isDropboxLink, isVideoFile, toDropboxRawLink } from "@/lib/dropbox";
 import { formatMoney as sharedFormatMoney } from "@/lib/money";
+import { stageProblems, type StageKey } from "@/lib/postStageRules";
 
 
 // Validate image URL exists (returns true if valid, false if 404)
@@ -85,7 +86,7 @@ const WORKFLOW_STEPS: { key: WorkflowStatus; label: string }[] = [
   { key: "creatives_approval", label: "Designing/Editing" },
   { key: "creative_approval", label: "Creative Approval" },
   { key: "captions", label: "Copywriting" },
-  { key: "final_approval", label: "Final Approval" },
+  { key: "final_approval", label: "Client Approval" },
   { key: "for_publishing", label: "Scheduled" },
   { key: "published", label: "Live" },
 ];
@@ -147,6 +148,7 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
   const [activeTab, setActiveTab] = useState<"post" | "production">("post");
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [captionCopied, setCaptionCopied] = useState(false);
   const captionRef = useRef<HTMLTextAreaElement>(null);
 
   // Sync state when post prop changes (rehydration)
@@ -274,13 +276,25 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
   };
 
   async function handleSubmit() {
-    // Validate mandatory fields
-    const errors: string[] = [];
-    if (!scheduledDate) errors.push("Date is required");
-    if (!contentType) errors.push("Content Type is required");
-    if (!subject.trim()) errors.push("Subject is required");
-    if (!postType) errors.push("Post Type is required");
-    if (platforms.length === 0) errors.push("At least one platform is required");
+    // What this stage needs before it can be saved
+    const errors = stageProblems(
+      {
+        scheduled_date: scheduledDate,
+        content_type: contentType,
+        post_type: postType,
+        platforms,
+        subject,
+        caption,
+        requires_shoot: requiresShoot,
+        shoot_status: shootStatus,
+      },
+      workflowStatus as StageKey,
+      (post?.workflow_status as StageKey | undefined) ?? null,
+    );
+    if (requiresShoot && Number(shootHours || 0) > 0 && shootStatus !== "cancelled") {
+      if (!hoursInfo || hoursInfo.allotted === null) errors.push("This client has no shoot hours set for that month. Set them in the Shoot Hours tab first");
+      else if (hoursLeft !== null && hoursLeft < 0) errors.push(`Only ${formatHours(hoursInfo.allotted - hoursInfo.usedElsewhere)} of shoot hours are left that month`);
+    }
     
     if (errors.length > 0) {
       setValidationErrors(errors);
@@ -407,19 +421,23 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
   }
 
   // Workflow rules (unchanged): what has to be done before a post can move past a stage.
-  const requiresProduction = requiresShoot;
   const totalBudget = Object.values(platformBudgets).reduce((sum, b) => sum + (b || 0), 0);
   function stepBlockedReason(stepKey: WorkflowStatus): string {
-    const afterProduction = ["creatives_approval", "creative_approval", "captions", "final_approval", "for_publishing", "published"];
-    if (workflowStatus === "production" && afterProduction.includes(stepKey) && requiresProduction && (shootStatus !== "completed" || !rawAssetsLink)) {
-      return "Complete the shoot and add the raw assets link first";
-    }
-    const afterCreatives = ["creative_approval", "captions", "final_approval", "for_publishing", "published"];
-    if (workflowStatus === "creatives_approval" && afterCreatives.includes(stepKey) && !imageAssetUrl && !videoIsFile && !mediaUrls.length) return "Choose the creative from Dropbox first";
-    const afterCaptions = ["final_approval", "for_publishing", "published"];
-    if (workflowStatus === "captions" && afterCaptions.includes(stepKey) && !caption.trim()) return "Add the caption first";
-    if (workflowStatus === "for_publishing" && stepKey === "published" && postType === "boosted" && totalBudget === 0) return "Set the boost budget first";
-    return "";
+    const problems = stageProblems(
+      {
+        scheduled_date: scheduledDate,
+        content_type: contentType,
+        post_type: postType,
+        platforms,
+        subject,
+        caption,
+        requires_shoot: requiresShoot,
+        shoot_status: shootStatus,
+      },
+      stepKey as StageKey,
+      workflowStatus as StageKey,
+    );
+    return problems[0] ?? "";
   }
   const currentStepIndex = WORKFLOW_STEPS.findIndex((step) => step.key === workflowStatus);
   const nextStep = WORKFLOW_STEPS[currentStepIndex + 1];
@@ -435,9 +453,11 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
     { key: "completed", label: "Completed" },
     { key: "cancelled", label: "Cancelled" },
   ];
-  const tabs: { key: "post" | "production"; label: string; note?: string }[] = [
+  // Production tab dot: green when the shoot is done, red while it is still to do, none when there is no shoot.
+  const shootDot = requiresShoot ? (shootStatus === "completed" ? "bg-emerald-500" : "bg-rose-500") : null;
+  const tabs: { key: "post" | "production"; label: string; dot?: string | null; dotTitle?: string }[] = [
     { key: "post", label: "Post" },
-    { key: "production", label: "Production", note: requiresShoot ? shootStatuses.find((item) => item.key === shootStatus)?.label : "No shoot" },
+    { key: "production", label: "Production", dot: shootDot, dotTitle: shootStatus === "completed" ? "Shoot completed" : "Shoot not completed" },
   ];
 
   return createPortal(
@@ -601,7 +621,7 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
                   }`}
                 >
                   {tab.label}
-                  {tab.note && <span className="ml-1.5 rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">{tab.note}</span>}
+                  {tab.dot && <span title={tab.dotTitle} aria-label={tab.dotTitle} className={`ml-2 inline-block h-2.5 w-2.5 rounded-full align-middle ${tab.dot}`} />}
                 </button>
               ))}
             </div>
@@ -713,9 +733,36 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
                     <div>
                       <div className="mb-1.5 flex items-center justify-between">
                         <label className="text-xs font-medium text-slate-600">Caption</label>
-                        <span className="text-xs text-slate-400">
-                          {caption.length.toLocaleString("en-GB")} characters
-                          {hashtagCount > 0 ? ` · ${hashtagCount} hashtags` : ""}
+                        <span className="flex items-center gap-2 text-xs text-slate-400">
+                          <span>
+                            {caption.length.toLocaleString("en-GB")} characters
+                            {hashtagCount > 0 ? ` · ${hashtagCount} hashtags` : ""}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={!caption}
+                            onClick={() => {
+                              void navigator.clipboard.writeText(caption).then(() => {
+                                setCaptionCopied(true);
+                                setTimeout(() => setCaptionCopied(false), 1500);
+                              });
+                            }}
+                            title={captionCopied ? "Copied" : "Copy caption"}
+                            aria-label="Copy caption"
+                            className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-1.5 py-1 font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-40"
+                          >
+                            {captionCopied ? (
+                              <svg className="h-3.5 w-3.5 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden>
+                                <path d="M5 13l4 4L19 7" />
+                              </svg>
+                            ) : (
+                              <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+                                <rect x="9" y="9" width="11" height="11" rx="2" />
+                                <path d="M5 15V5a2 2 0 0 1 2-2h10" />
+                              </svg>
+                            )}
+                            {captionCopied ? "Copied" : "Copy"}
+                          </button>
                         </span>
                       </div>
                       <div className="relative">
@@ -793,7 +840,17 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
                         </div>
                         <div>
                           <label className={label}>Hours</label>
-                          <input type="number" min="0" step="0.5" value={shootHours} onChange={(e) => setShootHours(e.target.value)} placeholder="0" className={field} />
+                          <input
+                            type="number"
+                            min="0"
+                            step="0.5"
+                            max={hoursInfo && hoursInfo.allotted !== null ? Math.max(0, hoursInfo.allotted - hoursInfo.usedElsewhere) : undefined}
+                            value={shootHours}
+                            disabled={!hoursInfo || hoursInfo.allotted === null}
+                            onChange={(e) => setShootHours(e.target.value)}
+                            placeholder={!hoursInfo ? "Pick a shoot date first" : hoursInfo.allotted === null ? "No shoot hours this month" : "0"}
+                            className={`${field} disabled:cursor-not-allowed disabled:bg-slate-50`}
+                          />
                           {hoursInfo && (
                             <p className={`mt-1.5 text-xs ${hoursLeft !== null && hoursLeft < 0 ? "font-semibold text-rose-600" : "text-slate-500"}`}>
                               {hoursInfo.allotted === null

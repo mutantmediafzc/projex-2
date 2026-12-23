@@ -6,6 +6,7 @@ import { supabaseClient } from "@/lib/supabaseClient";
 import PostModal from "./PostModal";
 import { PLATFORM_ICONS } from "./socialMediaUtils";
 import FilterPopover from "@/components/FilterPopover";
+import { STAGE_LABELS, stageProblems, type StageKey } from "@/lib/postStageRules";
 import { assetPreviewSrc, fallBackToFullImage, isVideoFile } from "@/lib/dropbox";
 
 // Helper to properly encode image URLs with spaces in path
@@ -72,7 +73,7 @@ const WORKFLOW_LABELS: Record<WorkflowStatus, string> = {
   creatives_approval: "Designing/Editing",
   creative_approval: "Creative Approval",
   captions: "Copywriting",
-  final_approval: "Final Approval",
+  final_approval: "Client Approval",
   for_publishing: "Scheduled",
   published: "Live",
 };
@@ -127,6 +128,7 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
   const [selectedContentTypes, setSelectedContentTypes] = useState<string[]>([]);
   const [expandedDays, setExpandedDays] = useState<Set<number>>(new Set());
   const [selectedPosts, setSelectedPosts] = useState<Set<string>>(new Set());
+  const [bulkNotice, setBulkNotice] = useState<string | null>(null);
   const [selectionMode, setSelectionMode] = useState(false);
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; post: Post } | null>(null);
   const [showBulkEditModal, setShowBulkEditModal] = useState(false);
@@ -194,13 +196,48 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
   }
 
   async function bulkUpdatePosts(updates: { scheduled_date?: string; workflow_status?: WorkflowStatus }) {
-    const ids = Array.from(selectedPosts);
-    await supabaseClient
-      .from("social_posts")
-      .update(updates)
-      .in("id", ids);
+    // Posts missing what the new stage needs keep their current stage.
+    const chosen = posts.filter((p) => selectedPosts.has(p.id));
+    const target = updates.workflow_status as StageKey | undefined;
+    const blocked = target
+      ? chosen.filter((p) => {
+          const row = p as unknown as Record<string, unknown>;
+          return (
+            stageProblems(
+              {
+                scheduled_date: updates.scheduled_date ?? p.scheduled_date,
+                content_type: p.content_type,
+                post_type: p.post_type,
+                platforms: p.platforms,
+                subject: p.subject,
+                caption: p.caption,
+                requires_shoot: (row.requires_shoot as boolean | null | undefined) ?? null,
+                shoot_status: p.shoot_status,
+              },
+              target,
+              p.workflow_status as StageKey,
+            ).length > 0
+          );
+        })
+      : [];
+    const blockedIds = new Set(blocked.map((p) => p.id));
+    const ids = chosen.filter((p) => !blockedIds.has(p.id)).map((p) => p.id);
+    if (ids.length) {
+      await supabaseClient
+        .from("social_posts")
+        .update(updates)
+        .in("id", ids);
+    }
     setPosts((prev) =>
-      prev.map((p) => (selectedPosts.has(p.id) ? { ...p, ...updates } : p))
+      prev.map((p) => (ids.includes(p.id) ? { ...p, ...updates } : p))
+    );
+    setBulkNotice(
+      blocked.length && target
+        ? `${blocked.length} ${blocked.length === 1 ? "post was" : "posts were"} not moved to ${STAGE_LABELS[target]} because ${blocked.length === 1 ? "it is" : "they are"} missing what that stage needs (open the post to see what): ${blocked
+            .slice(0, 5)
+            .map((p) => p.subject || "Untitled")
+            .join(", ")}${blocked.length > 5 ? "…" : ""}`
+        : null,
     );
     setSelectedPosts(new Set());
     setSelectionMode(false);
@@ -425,6 +462,15 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
           </button>
         </div>
       </div>
+
+      {bulkNotice && (
+        <div className="flex items-start justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
+          <span>{bulkNotice}</span>
+          <button type="button" onClick={() => setBulkNotice(null)} className="text-xs font-semibold hover:underline">
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {/* Selection actions */}
       {selectionMode && (
@@ -981,7 +1027,7 @@ function BulkEditModal({
               <option value="creatives_approval">Designing/Editing</option>
               <option value="creative_approval">Creative Approval</option>
               <option value="captions">Copywriting</option>
-              <option value="final_approval">Final Approval</option>
+              <option value="final_approval">Client Approval</option>
               <option value="for_publishing">Scheduled</option>
               <option value="published">Live</option>
             </select>

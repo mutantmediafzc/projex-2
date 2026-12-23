@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { supabaseClient } from "@/lib/supabaseClient";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 type Board = {
   id: string;
@@ -30,6 +31,7 @@ const BOARD_COLORS = [
 ];
 
 export default function DanotePage() {
+  const router = useRouter();
   const [boards, setBoards] = useState<Board[]>([]);
   const [loading, setLoading] = useState(true);
   const [showNewModal, setShowNewModal] = useState(false);
@@ -94,6 +96,21 @@ export default function DanotePage() {
     setLinking(false);
   }
 
+  /** New boards start as "Untitled" and open straight away; click the title on the board to rename it. */
+  async function createUntitled() {
+    if (creating) return;
+    setCreating(true);
+    const { data: { user } } = await supabaseClient.auth.getUser();
+    const randomColor = BOARD_COLORS[Math.floor(Math.random() * BOARD_COLORS.length)];
+    const { data, error } = await supabaseClient
+      .from("danote_boards")
+      .insert({ name: "Untitled", user_id: user?.id, thumbnail_color: randomColor })
+      .select("id")
+      .single();
+    setCreating(false);
+    if (!error && data) router.push(`/danote/${(data as { id: string }).id}`);
+  }
+
   async function createBoard() {
     if (!newBoardName.trim()) return;
     setCreating(true);
@@ -144,7 +161,7 @@ export default function DanotePage() {
           <p className="text-sm text-slate-500">Visual collaboration boards for creative work</p>
         </div>
         <button
-          onClick={() => setShowNewModal(true)}
+          onClick={() => void createUntitled()}
           className="inline-flex items-center gap-2 rounded-full bg-brand-brown px-5 py-2.5 text-sm font-medium text-white hover:opacity-90"
         >
           <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -168,7 +185,7 @@ export default function DanotePage() {
           <h3 className="mb-1 text-lg font-semibold text-slate-900">No boards yet</h3>
           <p className="mb-4 text-sm text-slate-500">Create your first visual collaboration board</p>
           <button
-            onClick={() => setShowNewModal(true)}
+            onClick={() => void createUntitled()}
             className="inline-flex items-center gap-2 rounded-full bg-brand-brown px-5 py-2.5 text-sm font-medium text-white hover:opacity-90"
           >
             <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">

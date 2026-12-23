@@ -461,7 +461,7 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
     setBriefBusy(true);
     setBriefError(null);
     const { data: auth } = await supabaseClient.auth.getUser();
-    const name = subject.trim() || "Untitled post";
+    const name = "Untitled";
     const { data: board, error } = await supabaseClient
       .from("danote_boards")
       .insert({ name, description: projectInfo?.name ?? null, user_id: auth.user?.id ?? null, thumbnail_color: "from-brand-olive to-brand-olive" })
@@ -478,6 +478,7 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
     }
     // Saved posts get the board straight away; a new post keeps it when it is created.
     if (post?.id) await supabaseClient.from("social_posts").update({ danote_board_id: boardId }).eq("id", post.id);
+    setBoardName("Untitled");
     setDanoteBoardId(boardId);
     setBriefBusy(false);
     setBriefOpen(true);
@@ -715,7 +716,13 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
   return createPortal(
     <>
     {briefOpen && danoteBoardId && (
-      <BriefBoard boardId={danoteBoardId} title={subject.trim() || "Shoot brief"} clientName={projectInfo?.company?.name ?? projectInfo?.name ?? null} onClose={() => setBriefOpen(false)} />
+      <BriefBoard
+        boardId={danoteBoardId}
+        title={boardName ?? "Untitled"}
+        clientName={projectInfo?.company?.name ?? projectInfo?.name ?? null}
+        onClose={() => setBriefOpen(false)}
+        onRename={(name) => setBoardName(name)}
+      />
     )}
     <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/40 p-2 sm:p-6" onClick={(event) => event.target === event.currentTarget && onClose()}>
       <div className="flex h-full max-h-[920px] w-full max-w-6xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">

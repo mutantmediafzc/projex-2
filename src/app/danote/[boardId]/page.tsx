@@ -97,8 +97,8 @@ export default function BoardPage() {
             ) : (
               <h1 
                 className="font-semibold text-slate-900 cursor-pointer hover:bg-slate-100 px-2 py-0.5 rounded -ml-2"
-                onDoubleClick={() => { setEditName(board.name); setIsEditingName(true); }}
-                title="Double-click to rename"
+                onClick={() => { setEditName(board.name); setIsEditingName(true); }}
+                title="Click to rename"
               >
                 {board.name}
               </h1>

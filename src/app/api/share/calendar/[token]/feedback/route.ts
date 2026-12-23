@@ -79,7 +79,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ to
     .select("id, post_id, action, client_name, comment, created_at")
     .single();
   if (insertError) return NextResponse.json({ error: "Could not save your reply. Try again." }, { status: 500 });
-  // A client approval moves a post waiting on Client Approval straight to Scheduled.
+  // A client approval moves a post waiting on Client Approval straight to For Publishing.
   if (action === "approved" && post.workflow_status === "final_approval") {
     await supabaseAdmin.from("social_posts").update({ workflow_status: "for_publishing" }).eq("id", postId).eq("workflow_status", "final_approval");
   }

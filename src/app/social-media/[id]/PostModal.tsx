@@ -88,7 +88,7 @@ const WORKFLOW_STEPS: { key: WorkflowStatus; label: string }[] = [
   { key: "creative_approval", label: "Creative Approval" },
   { key: "captions", label: "Copywriting" },
   { key: "final_approval", label: "Client Approval" },
-  { key: "for_publishing", label: "Scheduled" },
+  { key: "for_publishing", label: "For Publishing" },
   { key: "published", label: "Live" },
 ];
 

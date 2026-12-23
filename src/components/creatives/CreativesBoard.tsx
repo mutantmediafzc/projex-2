@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import FilterPopover from "@/components/FilterPopover";
+import CreativesListTable from "@/components/creatives/CreativesListTable";
 import CreativesCalendar from "@/components/creatives/CreativesCalendar";
 import CreativeRequestDrawer from "@/components/creatives/CreativeRequestDrawer";
 import PostModal from "@/app/social-media/[id]/PostModal";
@@ -11,12 +12,8 @@ import { loadCreativeItems, loadUserNames } from "@/lib/creativesData";
 import {
   CREATIVE_STATUSES,
   CREATIVE_TYPES,
-  DONE_STATUSES,
   creativePeriod,
-  creativeStatusMeta,
   creativeTypeMeta,
-  formatCreativeDate,
-  isCreativeOverdue,
   type CreativeItem,
 } from "@/lib/creatives";
 
@@ -42,7 +39,7 @@ export default function CreativesBoard({ companyId = null }: Props) {
     const now = new Date();
     return new Date(now.getFullYear(), now.getMonth(), 1);
   });
-  // Empty selections mean: every type, every client, and open (not Live or Completed) items.
+  // Empty selections mean every type, every client and every status, as on the Social Media calendar.
   const [types, setTypes] = useState<string[]>([]);
   const [statuses, setStatuses] = useState<string[]>([]);
   const [clients, setClients] = useState<string[]>([]);
@@ -76,7 +73,7 @@ export default function CreativesBoard({ companyId = null }: Props) {
     () =>
       items.filter(
         (item) =>
-          (statuses.length ? statuses.includes(item.status) : !DONE_STATUSES.includes(item.status)) &&
+          (!statuses.length || statuses.includes(item.status)) &&
           (!types.length || types.includes(creativeTypeMeta(item.kind).value)) &&
           (!clients.length || (item.companyId && clients.includes(item.companyId))),
       ),
@@ -84,7 +81,12 @@ export default function CreativesBoard({ companyId = null }: Props) {
   );
 
   const typeOptions = CREATIVE_TYPES.map((type) => ({ value: type.value, label: type.label, dot: type.dot, count: items.filter((item) => item.kind === type.kind).length }));
-  const statusOptions = CREATIVE_STATUSES.map((status) => ({ value: status.value, label: status.label, dot: status.dot, count: items.filter((item) => item.status === status.value).length }));
+  // Social media has no Completed stage, so it is left out of the cards and the filter.
+  const boardStatuses = CREATIVE_STATUSES.filter((status) => status.value !== "completed");
+  const monthKey = `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, "0")}`;
+  // The list shows the month picked in the header, like the calendar.
+  const listItems = useMemo(() => visible.filter((item) => item.date?.startsWith(monthKey)), [visible, monthKey]);
+  const statusOptions = boardStatuses.map((status) => ({ value: status.value, label: status.label, dot: status.dot, count: items.filter((item) => item.status === status.value).length }));
   const clientOptions = useMemo(() => {
     const map = new Map<string, { label: string; count: number }>();
     items.forEach((item) => {
@@ -124,8 +126,6 @@ export default function CreativesBoard({ companyId = null }: Props) {
     </button>
   );
 
-  const th = "whitespace-nowrap border-b border-slate-200 px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-900";
-  const td = "border-b border-slate-100 px-4 py-2.5";
 
   return (
     <div className="space-y-4">
@@ -189,7 +189,7 @@ export default function CreativesBoard({ companyId = null }: Props) {
 
       {/* One card per status for the current period; clicking a card filters the calendar */}
       <div className="flex flex-wrap gap-2">
-        {CREATIVE_STATUSES.map((status) => {
+        {boardStatuses.map((status) => {
           const count = periodItems.filter((item) => item.status === status.value).length;
           const active = statuses.length === 1 && statuses[0] === status.value;
           return (
@@ -215,7 +215,7 @@ export default function CreativesBoard({ companyId = null }: Props) {
           {!companyId && <FilterPopover label="All clients" noun="client" options={clientOptions} selected={clients} onChange={setClients} searchable />}
           <FilterPopover label="All types" noun="type" options={typeOptions} selected={types} onChange={setTypes} />
           {/* The all-clients calendar filters by status with the cards above. */}
-          {companyId && <FilterPopover label="Open" noun="status" options={statusOptions} selected={statuses} onChange={setStatuses} />}
+          {companyId && <FilterPopover label="All statuses" noun="status" options={statusOptions} selected={statuses} onChange={setStatuses} />}
           {hasFilters && (
             <button
               type="button"
@@ -249,63 +249,13 @@ export default function CreativesBoard({ companyId = null }: Props) {
       ) : view === "calendar" ? (
         <CreativesCalendar month={month} items={visible} showClient={!companyId} onOpen={open} onAdd={(date) => setDrawer({ item: null, date })} />
       ) : (
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-          <div className="overflow-x-auto">
-            <table className="w-full border-separate border-spacing-0 text-sm">
-              <thead>
-                <tr>
-                  <th className={th}>Creative</th>
-                  {!companyId && <th className={th}>Client</th>}
-                  <th className={th}>Type</th>
-                  <th className={th}>Status</th>
-                  <th className={th}>Date</th>
-                  <th className={th}>Request owner</th>
-                </tr>
-              </thead>
-              <tbody>
-                {visible.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="px-4 py-12 text-center text-sm text-slate-500">
-                      {items.length === 0 ? "No creatives yet." : "Nothing matches these filters."}
-                    </td>
-                  </tr>
-                ) : (
-                  visible.map((item) => {
-                    const statusMeta = creativeStatusMeta(item.status);
-                    const typeMeta = creativeTypeMeta(item.kind);
-                    const overdue = isCreativeOverdue(item);
-                    return (
-                      <tr key={item.key} onClick={() => open(item)} className="group cursor-pointer hover:bg-slate-50">
-                        <td className={td}>
-                          <span className="block font-medium text-slate-900 group-hover:text-brand-olive group-hover:underline">{item.title}</span>
-                          <span className="block text-xs text-slate-500">
-                            {item.isRequest ? "Request" : "Planned post"}
-                            {item.reference ? ` · ${item.reference}` : ""}
-                            {item.projectName ? ` · ${item.projectName}` : ""}
-                            {item.contentType ? ` · ${item.contentType}` : ""}
-                          </span>
-                        </td>
-                        {!companyId && <td className={`${td} whitespace-nowrap text-slate-700`}>{item.companyName}</td>}
-                        <td className={`${td} whitespace-nowrap text-slate-700`}>
-                          <span className={`mr-1.5 inline-block h-2 w-2 rounded-full ${typeMeta.dot}`} />
-                          {typeMeta.label}
-                        </td>
-                        <td className={td}>
-                          <span className={`whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ${statusMeta.pill}`}>{statusMeta.label}</span>
-                        </td>
-                        <td className={`${td} whitespace-nowrap ${overdue ? "font-semibold text-rose-600" : "text-slate-700"}`}>
-                          {item.date ? formatCreativeDate(item.date) : <span className="text-slate-400">Not set</span>}
-                          {overdue ? " · overdue" : ""}
-                        </td>
-                        <td className={`${td} whitespace-nowrap text-slate-700`}>{item.ownerId ? owners[item.ownerId] ?? "Unknown" : <span className="text-slate-400">None</span>}</td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <CreativesListTable
+          items={listItems}
+          owners={owners}
+          showClient={!companyId}
+          onOpen={open}
+          emptyText={items.length === 0 ? "No creatives yet." : hasFilters ? "Nothing matches these filters this month." : "Nothing scheduled this month."}
+        />
       )}
 
       {drawer && (

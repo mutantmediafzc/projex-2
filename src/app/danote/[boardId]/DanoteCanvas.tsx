@@ -1115,7 +1115,7 @@ function ColumnChildElement({ child, onContentChange, onMetadataChange, onContex
     return (
       <div className="relative bg-white rounded-lg shadow-sm border border-slate-200 overflow-hidden group cursor-pointer hover:ring-2 hover:ring-brand-olive" style={{ minHeight: 80 }} onContextMenu={onContextMenu}>
         {child.content ? (
-          <img src={child.content} alt="" className="w-full h-auto object-cover" style={{ maxHeight: 200 }} />
+          <img src={child.content} alt="" className="w-full h-auto object-contain" draggable={false} />
         ) : (
           <div className="flex items-center justify-center h-20 bg-slate-50 text-slate-400 text-xs">No image</div>
         )}
@@ -1143,7 +1143,7 @@ function ColumnChildElement({ child, onContentChange, onMetadataChange, onContex
         {isChildEditing ? (
           <textarea autoFocus defaultValue={child.content} onBlur={(e) => { onContentChange(e.target.value); setIsChildEditing(false); }} className="w-full bg-transparent text-sm text-slate-700 focus:outline-none resize-none min-h-[60px]" />
         ) : (
-          <p className="text-sm text-slate-700 whitespace-pre-wrap">{child.content || <span className="text-slate-400">Add paragraph...</span>}</p>
+          <p className="text-sm text-slate-700 whitespace-pre-wrap [overflow-wrap:anywhere]">{child.content ? <Linkified text={child.content} /> : <span className="text-slate-400">Add paragraph...</span>}</p>
         )}
       </div>
     );
@@ -1190,7 +1190,10 @@ function ColumnChildElement({ child, onContentChange, onMetadataChange, onContex
         {isChildEditing ? (
           <textarea autoFocus defaultValue={child.content} onBlur={(e) => { onContentChange(e.target.value); setIsChildEditing(false); }} className="w-full bg-transparent text-sm text-slate-700 focus:outline-none resize-none min-h-[40px]" />
         ) : (
-          <p className="text-sm text-slate-700 whitespace-pre-wrap">{child.content || <span className="text-slate-400">Note...</span>}</p>
+          <>
+            <p className="text-sm leading-relaxed text-slate-700 whitespace-pre-wrap [overflow-wrap:anywhere]">{child.content ? <FormattedText text={child.content} /> : <span className="text-slate-400">Note...</span>}</p>
+            <CardImages images={child.metadata?.images} />
+          </>
         )}
       </div>
     );
@@ -1212,6 +1215,30 @@ function ColumnChildElement({ child, onContentChange, onMetadataChange, onContex
     );
   }
   
+  // Table inside a column
+  if (child.type === 'table') {
+    return (
+      <div className="flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm" onContextMenu={onContextMenu}>
+        <TableCard content={child.content} onContentChange={onContentChange} />
+      </div>
+    );
+  }
+
+  // Video inside a column
+  if (child.type === 'video') {
+    const url = (child.metadata?.url as string | undefined) || child.content;
+    const embed = child.metadata?.embedUrl as string | undefined;
+    return (
+      <div className="overflow-hidden rounded-lg border border-slate-200 bg-black shadow-sm" onContextMenu={onContextMenu}>
+        {embed ? (
+          <iframe src={embed} className="aspect-video w-full border-0" allowFullScreen title="Video" />
+        ) : (
+          <video src={url} controls playsInline preload="metadata" className="w-full" onMouseDown={(e) => e.stopPropagation()} />
+        )}
+      </div>
+    );
+  }
+
   // Default fallback
   return (
     <div className="bg-white rounded-lg shadow-sm border border-slate-200 p-2 text-xs text-slate-600">
@@ -1308,7 +1335,7 @@ function CanvasElement({ element, isSelected, isEditing, onMouseDown, onDoubleCl
         if (part.startsWith('__') && part.endsWith('__')) {
           return <u key={idx}>{part.slice(2, -2)}</u>;
         }
-        return part;
+        return <Linkified key={idx} text={part} />;
       });
     };
     
@@ -1351,7 +1378,7 @@ function CanvasElement({ element, isSelected, isEditing, onMouseDown, onDoubleCl
           />
         </>
       ) : (
-        <div className="h-full w-full overflow-auto p-3 text-sm text-slate-700 whitespace-pre-wrap">{renderFormattedText(element.content)}</div>
+        <div className="h-full w-full overflow-auto p-3 text-sm text-slate-700 whitespace-pre-wrap [overflow-wrap:anywhere]">{renderFormattedText(element.content)}<CardImages images={element.metadata?.images} /></div>
       )}
       {isSelected && <div className="absolute -bottom-8 left-0 flex gap-1">{NOTE_COLORS.map((c) => <button key={c.value} onClick={() => onColorChange(c.value)} className="h-5 w-5 rounded-full border-2 border-white shadow" style={{ backgroundColor: c.value }} />)}</div>}
       <ResizeHandles />
@@ -1370,7 +1397,7 @@ function CanvasElement({ element, isSelected, isEditing, onMouseDown, onDoubleCl
   if (element.type === "text-paragraph") {
     return <div style={base} className={sel} onMouseDown={onMouseDown} onDoubleClick={onDoubleClick} onContextMenu={onContextMenu}>
       {isEditing ? <textarea autoFocus defaultValue={element.content} onBlur={(e) => { onContentChange(e.target.value); onEditEnd(); }} onKeyDown={(e) => e.key === "Escape" && onEditEnd()} className="h-full w-full resize-none bg-transparent text-sm leading-relaxed text-black focus:outline-none" placeholder="Add paragraph text..." />
-        : <div className="text-sm leading-relaxed text-slate-700 whitespace-pre-wrap">{element.content || <span className="text-slate-400">Double-click to add paragraph...</span>}</div>}
+        : <div className="text-sm leading-relaxed text-slate-700 whitespace-pre-wrap [overflow-wrap:anywhere]">{element.content ? <Linkified text={element.content} /> : <span className="text-slate-400">Double-click to add paragraph...</span>}</div>}
     </div>;
   }
 
@@ -1627,35 +1654,38 @@ function CanvasElement({ element, isSelected, isEditing, onMouseDown, onDoubleCl
     const children = columnChildren || [];
     const headerHeight = 48;
     const padding = 8;
-    const childrenHeight = children.reduce((sum, child) => sum + (child.height > 200 ? 100 : child.height) + padding, 0);
-    // Use element.height as the primary value, only expand if content requires it
-    const minContentHeight = headerHeight + childrenHeight + padding * 2 + 60;
-    const dynamicHeight = Math.max(element.height, minContentHeight);
+    // Grows with its cards, like a Milanote column; the saved height is the minimum.
+    void headerHeight;
+    void padding;
     
     return (
       <div 
         style={{ 
           ...base, 
-          height: dynamicHeight, 
-          backgroundColor: element.color,
+          height: "auto",
+          minHeight: Math.min(element.height, 160),
+          backgroundColor: element.color && element.color !== "#f8fafc" ? element.color : "#ffffff",
           transition: isColumnHovered ? 'border-color 0.2s, box-shadow 0.2s' : undefined
         }} 
-        className={`rounded-2xl border-2 ${isColumnHovered ? 'border-brand-olive shadow-lg shadow-brand-olive-tint' : 'border-dashed border-slate-300'} ${sel}`} 
+        className={`rounded-sm border shadow-sm ${isColumnHovered ? 'border-brand-olive shadow-lg shadow-brand-olive-tint' : 'border-slate-200'} ${sel}`} 
         onMouseDown={onMouseDown} 
         onDoubleClick={onDoubleClick} 
         onContextMenu={onContextMenu}
       >
         {/* Header */}
-        <div className="border-b border-slate-200 px-4 py-3">
+        <div className="px-4 pb-3 pt-5 text-center">
           {isEditing ? (
             <input autoFocus type="text" defaultValue={element.content} onBlur={(e) => { onContentChange(e.target.value); onEditEnd(); }} className="w-full bg-transparent font-semibold text-slate-700 focus:outline-none" />
           ) : (
-            <h3 className="font-semibold text-slate-700">{element.content || "Untitled Column"}</h3>
+            <>
+              <h3 className="font-serif text-lg font-bold uppercase tracking-wide text-slate-900">{element.content || "Untitled Column"}</h3>
+              <p className="mt-0.5 text-xs text-slate-500">{children.length} {children.length === 1 ? "card" : "cards"}</p>
+            </>
           )}
         </div>
         
         {/* Children area with flex layout */}
-        <div className="p-2 flex flex-col gap-2 min-h-[60px]">
+        <div className="px-2 pb-2 flex flex-col gap-3 min-h-[60px]">
           {children.length === 0 ? (
             <div className="text-center text-xs text-slate-400 py-4">
               {isColumnHovered ? '📥 Drop here' : 'Drop cards here'}
@@ -2500,5 +2530,65 @@ function TableCard({ content, onContentChange }: { content: string; onContentCha
         </table>
       </div>
     </>
+  );
+}
+
+
+/** Text with web addresses turned into links that open in a new tab (clicking one doesn't start a drag). */
+function Linkified({ text }: { text: string }) {
+  const parts = text.split(/(https?:\/\/[^\s<>"']+)/g);
+  return (
+    <>
+      {parts.map((part, index) =>
+        /^https?:\/\//.test(part) ? (
+          <a
+            key={index}
+            href={part}
+            target="_blank"
+            rel="noopener noreferrer"
+            onMouseDown={(event) => event.stopPropagation()}
+            onDoubleClick={(event) => event.stopPropagation()}
+            className="text-brand-olive underline decoration-brand-olive/40 underline-offset-2 hover:decoration-brand-olive"
+          >
+            {part}
+          </a>
+        ) : (
+          part
+        ),
+      )}
+    </>
+  );
+}
+
+
+/** Note text: **bold**, *italic*, __underline__, and web addresses as links. */
+function FormattedText({ text }: { text: string }) {
+  const parts = text.split(/(\*\*[^*]+\*\*|\*[^*\s][^*]*\*|__[^_]+__)/g);
+  return (
+    <>
+      {parts.map((part, idx) => {
+        if (part.startsWith("**") && part.endsWith("**") && part.length > 4) return <strong key={idx}><Linkified text={part.slice(2, -2)} /></strong>;
+        if (part.startsWith("__") && part.endsWith("__") && part.length > 4) return <u key={idx}><Linkified text={part.slice(2, -2)} /></u>;
+        if (part.startsWith("*") && part.endsWith("*") && part.length > 2) return <em key={idx}><Linkified text={part.slice(1, -1)} /></em>;
+        return <Linkified key={idx} text={part} />;
+      })}
+    </>
+  );
+}
+
+/** Pictures attached to a card (e.g. CAM A / CAM B frames), side by side. */
+function CardImages({ images }: { images?: unknown }) {
+  const list = Array.isArray(images) ? (images as { url?: string; label?: string }[]).filter((item) => item && item.url) : [];
+  if (!list.length) return null;
+  return (
+    <div className={`mt-3 grid gap-3 ${list.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}>
+      {list.map((item, index) => (
+        <figure key={index} className="min-w-0">
+          {item.label && <figcaption className="mb-1 text-xs text-slate-600">{item.label}</figcaption>}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={item.url} alt={item.label ?? ""} className="w-full rounded border border-slate-200 object-cover" draggable={false} />
+        </figure>
+      ))}
+    </div>
   );
 }

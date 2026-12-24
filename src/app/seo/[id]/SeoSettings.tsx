@@ -33,6 +33,17 @@ const card = "rounded-2xl border border-slate-200 bg-white p-5";
 const input = "h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-brand-olive focus:outline-none";
 const label = "mb-1 block text-xs font-medium text-slate-600";
 
+/** A field label with a green dot when it's filled in and a red one when it's still missing. */
+function FieldLabel({ text, filled }: { text: string; filled: boolean }) {
+  return (
+    <span className="mb-1 flex items-center gap-1.5 text-xs font-medium text-slate-600">
+      <span className={`h-2 w-2 rounded-full ${filled ? "bg-green-600" : "bg-rose-500"}`} aria-hidden />
+      {text}
+      {!filled && <span className="sr-only">(missing)</span>}
+    </span>
+  );
+}
+
 /** Settings tab: the client's website, Google properties, competitors and AI questions, used by reports and any SEO & GEO work. */
 export default function SeoSettings({ clientId }: { clientId: string }) {
   const [settings, setSettings] = useState<Settings>({ gsc_property: "", ga4_property_id: "", website: "", competitors: [], ai_prompts: [], tracked_searches: [] });
@@ -231,7 +242,7 @@ export default function SeoSettings({ clientId }: { clientId: string }) {
         <p className="mb-3 text-sm font-semibold text-slate-900">Website and Google properties</p>
         <div className="grid gap-3 lg:grid-cols-3">
           <div>
-            <span className={label}>Website</span>
+            <FieldLabel text="Website" filled={Boolean(settings.website.trim())} />
             <input
               className={input}
               value={settings.website}
@@ -241,7 +252,7 @@ export default function SeoSettings({ clientId }: { clientId: string }) {
             />
           </div>
           <div>
-            <span className={label}>Search Console property</span>
+            <FieldLabel text="Search Console property" filled={Boolean(settings.gsc_property.trim())} />
             {google?.searchConsole.length ? (
               <select className={input} value={settings.gsc_property} onChange={(e) => void save({ ...settings, gsc_property: e.target.value })}>
                 <option value="">Choose…</option>
@@ -264,7 +275,7 @@ export default function SeoSettings({ clientId }: { clientId: string }) {
             )}
           </div>
           <div>
-            <span className={label}>GA4 property</span>
+            <FieldLabel text="GA4 property" filled={Boolean(settings.ga4_property_id.trim())} />
             {google?.analytics.length ? (
               <select className={input} value={settings.ga4_property_id} onChange={(e) => void save({ ...settings, ga4_property_id: e.target.value })}>
                 <option value="">Choose…</option>

@@ -1,6 +1,6 @@
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { buildReport, shiftMonth, type MonthData, type Article, type LinkGraph } from "@/lib/seoReportModel";
-import { domainOf } from "@/lib/authorityIndex";
+import { authorityFor, domainOf } from "@/lib/authorityIndex";
 import { ruleVerdict } from "@/lib/linkSpam";
 
 /** Server-only: load everything a client's report month needs and build the model. */
@@ -25,6 +25,13 @@ export async function loadReport(clientId: string, month: string) {
   const targets = (client.data?.article_targets as Record<string, Record<string, number>> | null)?.[month] ?? {};
   const competitorDomains = ((settings.data?.competitors as string[] | null) ?? []).map(domainOf).filter(Boolean);
   const graph = await loadGraph([domain, ...competitorDomains].filter(Boolean));
+  // Competitor scores are read live, so a competitor added after the pull shows its score as soon as
+  // the daily job has loaded it (same release only, so older months keep what they reported).
+  const snap = months[month]?.authority as { release?: string | null; domains?: unknown[] } | undefined;
+  if (snap && domain) {
+    const live = await authorityFor([domain, ...competitorDomains]);
+    if (live.release && live.release === snap.release) (months[month] as unknown as { authority: unknown }).authority = { ...snap, domains: live.domains };
+  }
   const model = buildReport({
     month,
     months,

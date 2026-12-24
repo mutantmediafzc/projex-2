@@ -1,5 +1,6 @@
 "use client";
 
+import SearchSelect from "@/components/SearchSelect";
 import { useEffect, useRef, useState } from "react";
 import { supabaseClient } from "@/lib/supabaseClient";
 
@@ -44,6 +45,14 @@ function FieldLabel({ text, filled }: { text: string; filled: boolean }) {
 }
 
 /** Settings tab: the client's website, Google properties, competitors and AI questions, used by reports and any SEO & GEO work. */
+/** The live site for a Search Console property: sc-domain:volley.ae -> https://volley.ae/, URL-prefix properties as they are. */
+function siteFromProperty(property: string) {
+  const p = property.trim();
+  if (!p) return "";
+  if (p.startsWith("sc-domain:")) return `https://${p.slice("sc-domain:".length)}/`;
+  return /^https?:\/\//.test(p) ? p : "";
+}
+
 export default function SeoSettings({ clientId }: { clientId: string }) {
   const [settings, setSettings] = useState<Settings>({ gsc_property: "", ga4_property_id: "", website: "", competitors: [], ai_prompts: [], tracked_searches: [] });
   // The latest settings, so several quick adds in a row don't overwrite each other.
@@ -241,34 +250,24 @@ export default function SeoSettings({ clientId }: { clientId: string }) {
         <p className="mb-3 text-sm font-semibold text-slate-900">Website and Google properties</p>
         <div className="grid gap-3 lg:grid-cols-3">
           <div>
-            <FieldLabel text="Website" filled={Boolean(settings.website.trim())} />
-            <input
-              className={input}
-              value={settings.website}
-              onChange={(e) => setSettings({ ...settings, website: e.target.value })}
-              onBlur={() => void save(settings)}
-              placeholder="https://creamcrm.io/"
-            />
-          </div>
-          <div>
             <FieldLabel text="Search Console property" filled={Boolean(settings.gsc_property.trim())} />
             {google?.searchConsole.length ? (
-              <select className={input} value={settings.gsc_property} onChange={(e) => void save({ ...settings, gsc_property: e.target.value })}>
-                <option value="">Choose…</option>
-                {[...google.searchConsole]
-                  .sort((a, b) => a.siteUrl.replace(/^(sc-domain:|https?:\/\/(www\.)?)/, "").localeCompare(b.siteUrl.replace(/^(sc-domain:|https?:\/\/(www\.)?)/, "")))
-                  .map((p) => (
-                    <option key={p.siteUrl} value={p.siteUrl}>
-                      {p.siteUrl}
-                    </option>
-                  ))}
-              </select>
+              <SearchSelect
+                value={settings.gsc_property || null}
+                options={[...google.searchConsole].map((p) => p.siteUrl).sort((a, b) => a.replace(/^(sc-domain:|https?:\/\/(www\.)?)/, "").localeCompare(b.replace(/^(sc-domain:|https?:\/\/(www\.)?)/, "")))}
+                onChange={(value) => void save({ ...settings, gsc_property: value ?? "", website: settings.website.trim() || siteFromProperty(value ?? "") })}
+                placeholder="Search properties"
+                emptyLabel="Choose…"
+                ariaLabel="Search Console property"
+                allowCustom={false}
+                className={input}
+              />
             ) : (
               <input
                 className={input}
                 value={settings.gsc_property}
                 onChange={(e) => setSettings({ ...settings, gsc_property: e.target.value })}
-                onBlur={() => void save(settings)}
+                onBlur={() => void save({ ...settings, website: settings.website.trim() || siteFromProperty(settings.gsc_property) })}
                 placeholder="sc-domain:creamcrm.io"
               />
             )}
@@ -276,16 +275,16 @@ export default function SeoSettings({ clientId }: { clientId: string }) {
           <div>
             <FieldLabel text="GA4 property" filled={Boolean(settings.ga4_property_id.trim())} />
             {google?.analytics.length ? (
-              <select className={input} value={settings.ga4_property_id} onChange={(e) => void save({ ...settings, ga4_property_id: e.target.value })}>
-                <option value="">Choose…</option>
-                {[...google.analytics]
-                  .sort((a, b) => a.name.localeCompare(b.name))
-                  .map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name} ({p.id})
-                    </option>
-                  ))}
-              </select>
+              <SearchSelect
+                value={google.analytics.find((p) => p.id === settings.ga4_property_id) ? `${google.analytics.find((p) => p.id === settings.ga4_property_id)!.name} (${settings.ga4_property_id})` : settings.ga4_property_id || null}
+                options={[...google.analytics].sort((a, b) => a.name.localeCompare(b.name)).map((p) => `${p.name} (${p.id})`)}
+                onChange={(value) => void save({ ...settings, ga4_property_id: value?.match(/\((\d+)\)$/)?.[1] ?? "" })}
+                placeholder="Search properties"
+                emptyLabel="Choose…"
+                ariaLabel="GA4 property"
+                allowCustom={false}
+                className={input}
+              />
             ) : (
               <input
                 className={input}
@@ -295,6 +294,17 @@ export default function SeoSettings({ clientId }: { clientId: string }) {
                 placeholder="412345678"
               />
             )}
+          </div>
+          <div>
+            <FieldLabel text="Website" filled={Boolean(settings.website.trim())} />
+            <input
+              className={input}
+              value={settings.website}
+              onChange={(e) => setSettings({ ...settings, website: e.target.value })}
+              onBlur={() => void save(settings)}
+              placeholder="https://creamcrm.io/"
+            />
+            <p className="mt-1 text-xs text-slate-500">Filled from the Search Console property. Change it only if the live site is elsewhere.</p>
           </div>
         </div>
       </section>

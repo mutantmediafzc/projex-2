@@ -423,14 +423,14 @@ export default function SeoSettings({ clientId }: { clientId: string }) {
               <p className="mb-3 text-xs text-slate-500">Asked every month to check whether AI answers name the client.</p>
             </div>
             <button type="button" disabled={suggesting} onClick={() => void suggestQuestions()} className="shrink-0 rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 hover:bg-slate-50 disabled:opacity-50">
-              {suggesting ? "Reading the website and searches…" : "Suggest questions"}
+              {suggesting ? "Reading the website and report data…" : "Suggest questions"}
             </button>
           </div>
           {suggestError && <p className="mb-3 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{suggestError}</p>}
           {suggestions && (
             <div className="mb-3 rounded-xl border border-dashed border-brand-olive/50 bg-slate-50 p-3">
               <div className="mb-2 flex items-center justify-between">
-                <p className="text-xs font-semibold text-slate-600">Suggested from this client&apos;s website and Search Console searches. Add the ones you want.</p>
+                <p className="text-xs font-semibold text-slate-600">Suggested from this client&apos;s website, searches, tracked searches and AI report data. Add the ones you want.</p>
                 <button type="button" onClick={() => setSuggestions(null)} className="text-xs font-semibold text-slate-500 hover:text-slate-800">
                   Close
                 </button>

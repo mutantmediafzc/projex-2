@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { sendSeoMonthlyReminders } from "@/lib/seoMonthlyReminders";
 
-/** 1st of each month, 08:00 Dubai (vercel.json): report and content plan reminders for the month just ended. */
+/** 1st and 4th of each month, 08:00 Dubai (vercel.json): content plan (1st) and report (4th) reminders for the month just ended. */
 async function run(request: NextRequest) {
   const secret = process.env.CRON_SECRET;
   if (secret && request.headers.get("authorization") !== `Bearer ${secret}`) {

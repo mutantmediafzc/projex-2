@@ -115,7 +115,7 @@ function Note({ text }: { text?: string }) {
 }
 
 function Pill({ d }: { d: string }) {
-  const map: Record<string, string> = { UP: "bg-emerald-50 text-emerald-700", DOWN: "bg-rose-50 text-rose-700", NEW: "bg-sky-50 text-sky-700", BASELINE: "bg-sky-50 text-sky-700", CHECK: "bg-amber-50 text-amber-700" };
+  const map: Record<string, string> = { UP: "bg-emerald-50 text-green-600", DOWN: "bg-rose-50 text-rose-700", NEW: "bg-sky-50 text-sky-700", BASELINE: "bg-sky-50 text-sky-700", CHECK: "bg-amber-50 text-amber-700" };
   return <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold tracking-wide ${map[d] ?? "bg-slate-100 text-slate-600"}`}>{d}</span>;
 }
 
@@ -149,7 +149,7 @@ function Kpi({ icon, tile, circle, label, now, before, shown, prev, note }: { ic
       <p className="relative mt-3 text-3xl font-semibold text-slate-900 tabular-nums print:mt-1.5 print:text-xl">{shown ?? fmt(now)}</p>
       <p className="relative mt-1 text-xs print:text-[8px]">
         {diff !== null && diff !== 0 ? (
-          <span className={`font-semibold ${diff > 0 ? "text-emerald-700" : "text-rose-600"}`}>
+          <span className={`font-semibold ${diff > 0 ? "text-green-600" : "text-rose-600"}`}>
             {diff > 0 ? "▲" : "▼"} {Math.abs(diff).toLocaleString("en-GB")} {prev ? `vs ${prev}` : ""}
             {before ? ` (${change(now, before)})` : ""}
           </span>
@@ -167,7 +167,7 @@ function Trend({ now, before, lowerIsBetter, children }: { now?: number | null; 
   if (now == null || before == null || now === before) return <>{children}</>;
   const better = lowerIsBetter ? now < before : now > before;
   return (
-    <span className={`font-semibold ${better ? "text-emerald-700" : "text-rose-600"}`}>
+    <span className={`font-semibold ${better ? "text-green-600" : "text-rose-600"}`}>
       {children}
       <span className="ml-0.5 text-[10px]">{better ? "▲" : "▼"}</span>
     </span>
@@ -180,7 +180,7 @@ function Chg({ now, before, lowerIsBetter, text }: { now?: number | null; before
   const label = text ?? change(now, before);
   if (now === before) return <span className="text-slate-500">{label || "–"}</span>;
   const better = lowerIsBetter ? now < before : now > before;
-  return <span className={`font-semibold ${better ? "text-emerald-700" : "text-rose-600"}`}>{better ? "▲" : "▼"} {label}</span>;
+  return <span className={`font-semibold ${better ? "text-green-600" : "text-rose-600"}`}>{better ? "▲" : "▼"} {label}</span>;
 }
 
 /** This month's clicks · impressions · position, each coloured against last month. */
@@ -192,6 +192,13 @@ const cmpNow = (t: { c: number; i: number; p?: number } | null | undefined, b: {
       {!b && <span className="ml-1.5 rounded-full bg-sky-50 px-1.5 py-0.5 text-[10px] font-bold text-sky-700">NEW</span>}
     </span>
   );
+};
+
+/** The same page can appear as bidllc.ae and www.bidllc.ae: combine them by path. */
+const mergePages = (pages: { url: string; i: number }[]) => {
+  const by = new Map<string, number>();
+  for (const p of pages) by.set(path(p.url), (by.get(path(p.url)) ?? 0) + p.i);
+  return [...by.entries()].map(([pathName, i]) => ({ path: pathName, i })).sort((a, b) => b.i - a.i);
 };
 
 const cmp = (t: { c: number; i: number; p?: number } | null | undefined) => (t ? `${fmt(t.c)} · ${fmt(t.i)} · ${t.p ?? "–"}` : "Not shown");
@@ -221,6 +228,7 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
   const [editingTitle, setEditingTitle] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const [allTermsOpen, setAllTermsOpen] = useState(false);
+  const [started, setStarted] = useState(false);
   const competitorInput = useRef<HTMLInputElement>(null);
   const [competitorTarget, setCompetitorTarget] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -303,6 +311,7 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
   async function generate() {
     setError(null);
     setFailures({});
+    setStarted(true);
     setPending([...GROUPS, "narrative"]);
     const failed: Record<string, string> = {};
     await Promise.all(
@@ -468,13 +477,15 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
       fmt(t.i),
       t.before ?? "–",
       t.p,
-      moved === null ? <Pill key="n" d="NEW" /> : moved === 0 ? "–" : <span key="m" className={moved > 0 ? "font-semibold text-emerald-700" : "font-semibold text-rose-600"}>{moved > 0 ? `▲ ${moved}` : `▼ ${Math.abs(moved)}`}</span>,
+      moved === null ? <Pill key="n" d="NEW" /> : moved === 0 ? "–" : <span key="m" className={moved > 0 ? "font-semibold text-green-600" : "font-semibold text-rose-600"}>{moved > 0 ? `▲ ${moved}` : `▼ ${Math.abs(moved)}`}</span>,
     ];
   };
   const busy = pending.length > 0;
   const writing = pending.includes("narrative");
-  const generatedAny = !!(m.range || m.traffic || m.crawl || m.ai || m.links || m.authority);
-  const st = (groups: string[], has: boolean): Status => (groups.some((x) => pending.includes(x)) ? "loading" : has || generatedAny ? "ready" : "empty");
+  // A new report stays empty until Generate report is clicked, even if this month's data was pulled before.
+  const hideData = saved?.kpi.draft === true && !started;
+  const generatedAny = !hideData && !!(m.range || m.traffic || m.crawl || m.ai || m.links || m.authority);
+  const st = (groups: string[], has: boolean): Status => (groups.some((x) => pending.includes(x)) ? "loading" : hideData ? "empty" : has || generatedAny ? "ready" : "empty");
   const shownFailures = Object.entries(failures).filter(([k]) => !(k === "links" && m.links));
   const reportTitle = title ?? defaultTitle(client, month);
 
@@ -608,7 +619,7 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
         {pending.some((x) => x !== "uploads") && (
           <div className="mt-4 flex flex-wrap gap-2">
             {[...GROUPS, "narrative"].map((key) => (
-              <span key={key} className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${pending.includes(key) ? "bg-slate-100 text-slate-600" : failures[key] ? "bg-amber-50 text-amber-700" : "bg-emerald-50 text-emerald-700"}`}>
+              <span key={key} className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${pending.includes(key) ? "bg-slate-100 text-slate-600" : failures[key] ? "bg-amber-50 text-amber-700" : "bg-emerald-50 text-green-600"}`}>
                 {pending.includes(key) ? <span className="h-3 w-3 animate-spin rounded-full border-2 border-slate-300 border-t-brand-brown" /> : failures[key] ? "!" : "✓"}
                 {GROUP_LABEL[key]}
               </span>
@@ -680,7 +691,7 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
             <Kpi icon="spark" tile="bg-brand-olive" circle="bg-brand-olive-tint/60" label="Times AI answers cited the site" now={g.citations[1]} before={g.citations[0]} prev={prevShort} />
             <Kpi icon="ai" tile="bg-amber-500" circle="bg-amber-100/70" label="Impressions in Google AI features" now={g.aiImpressions[1]} before={g.aiImpressions[0]} prev={prevShort} />
             <Kpi icon="pages" tile="bg-blue-500" circle="bg-blue-100/70" label="Pages shown in AI answers" now={g.aiPages[1]} before={g.aiPages[0]} prev={prevShort} />
-            <Kpi icon="chat" tile="bg-orange-500" circle="bg-orange-100/70" label="AI questions that name the client" shown={m.aiAnswers ? `${m.aiAnswers.answers.filter((a) => a.named).length} of ${m.aiAnswers.answers.length}` : "–"} note="Questions buyers ask AI assistants" />
+            <Kpi icon="chat" tile="bg-orange-500" circle="bg-orange-100/70" label="Questions people asked that showed the site" now={m.askedCount[1]} before={m.askedCount[0]} prev={prevShort} />
             <Kpi icon="click" tile="bg-brand-olive" circle="bg-brand-olive-tint/60" label="Google clicks" now={g.clicks[1]} before={g.clicks[0]} prev={prevShort} />
             <Kpi icon="search" tile="bg-amber-500" circle="bg-amber-100/70" label="Search terms showing the site" now={g.terms[1]} before={g.terms[0]} prev={prevShort} />
             <Kpi icon="lead" tile="bg-blue-500" circle="bg-blue-100/70" label="Leads and website clicks" now={(g.leads[1] ?? 0) + (g.websiteClicks[1] ?? 0)} before={g.leads[0] != null || g.websiteClicks[0] != null ? (g.leads[0] ?? 0) + (g.websiteClicks[0] ?? 0) : null} prev={prevShort} note={`${fmt(g.leads[1])} leads · ${fmt(g.websiteClicks[1])} WhatsApp, email, call and social clicks`} />
@@ -743,7 +754,7 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
         </Page>
 
         {/* AI citations */}
-        <Page id="ai" kicker="AI Search" title="Cited in AI Answers" section="AI Search" n={m.citations ? ++n : n} client={client} status={pending.includes("uploads") ? "loading" : "ready"} className={m.citations ? "" : "no-print"}>
+        <Page id="ai" kicker="AI Search" title="Cited in AI Answers" section="AI Search" n={m.citations ? ++n : n} client={client} status={pending.includes("uploads") ? "loading" : hideData ? "empty" : "ready"} className={m.citations ? "" : "no-print"}>
           {m.citations ? (
             <>
               <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -780,12 +791,23 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
             <Stat value={`${fmt(g.aiImpressions[0])} → ${fmt(g.aiImpressions[1])}`} label="Impressions in Google AI features (AI Overviews and AI Mode)" />
             <Stat value={fmt(m.ai?.pageCount)} label="Pages shown in AI features" />
             <Stat value={fmt(m.ai?.arabicPageCount)} label={`Arabic pages shown (${fmt(m.ai?.arabicImpressions)} impr.)`} />
-            <Stat value={m.aiAnswers ? `${m.aiAnswers.answers.filter((a) => a.named).length} of ${m.aiAnswers.answers.length}` : "–"} label="AI questions that name the client" dark />
+            <Stat value={fmt(m.askedCount[1])} label="Questions people asked that showed the site" dark />
           </div>
           <div className="grid gap-4 lg:grid-cols-2">
-            <Table head={["Top pages in Google AI features", "Impr."]} align={["l", "r"]} rows={(m.ai?.pages ?? []).slice(0, 8).map((p) => [path(p.url), fmt(p.i)])} />
-            {pending.includes("answers") ? <div className="space-y-2 rounded-xl border border-slate-100 p-3"><TextLines lines={5} /></div> : <Table head={["Question asked to an AI assistant", "Named?"]} rows={(m.aiAnswers?.answers ?? []).slice(0, 8).map((a) => [a.prompt, a.named === null ? "Error" : a.named ? "Named" : `Not yet${a.competitorsNamed.length ? `; names ${a.competitorsNamed.join(", ")}` : ""}`])} />}
+            <Table head={["Top pages in Google AI features", "Impr."]} align={["l", "r"]} rows={mergePages(m.ai?.pages ?? []).slice(0, 8).map((p) => [p.path, fmt(p.i)])} />
+            {m.aiQueries.length ? (
+              <Table head={["What people searched that showed the site in AI answers", "Impr."]} align={["l", "r"]} rows={m.aiQueries.slice(0, 8).map((t) => [t.q, fmt(t.i)])} />
+            ) : (
+              <Table head={["Questions people asked Google that showed the site", "Impr.", "Position"]} align={["l", "r", "r"]} rows={m.askedSearches.slice(0, 8).map((t) => [t.q, fmt(t.i), t.p])} />
+            )}
           </div>
+          {pending.includes("answers") ? (
+            <div className="mt-4 space-y-2 rounded-xl border border-slate-100 p-3"><TextLines lines={4} /></div>
+          ) : m.aiAnswers?.answers.length ? (
+            <div className="mt-4">
+              <Table head={["Question asked to an AI assistant", "Named?"]} rows={m.aiAnswers.answers.slice(0, 8).map((a) => [a.prompt, a.named === null ? "Error" : a.named ? "Named" : `Not yet${a.competitorsNamed.length ? `; names ${a.competitorsNamed.join(", ")}` : ""}`])} />
+            </div>
+          ) : null}
           <Note text={notes.ai} />
         </Page>
 
@@ -906,8 +928,8 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
           <Page id="authority" kicker="Links" title="Websites Linking to the Site" section="Links" n={++n} client={client} status={st(["links"], !!m.links)}>
             <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
               <Stat value={fmt(m.links?.cleanLinkingDomains)} label={`Websites linking (excluding spam)${m.linksBefore ? `, from ${fmt(m.linksBefore.cleanLinkingDomains)}` : ""}`} />
-              <Stat value={fmt(m.links?.newDomains.length)} label="New linking websites this month" />
-              <Stat value={fmt(m.links?.lostDomains.length)} label="Linking websites lost" />
+              <Stat value={m.linksFromGraph ? "–" : fmt(m.links?.newDomains.length)} label="New linking websites this month" />
+              <Stat value={m.linksFromGraph ? "–" : fmt(m.links?.lostDomains.length)} label="Linking websites lost" />
               <Stat value={fmt(m.links?.spamDomains)} label="Spam domains found, added to the disavow file" dark />
             </div>
             <div className="grid gap-4 lg:grid-cols-2">
@@ -927,6 +949,9 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
                   .map((d) => [d.domain, d.reason])}
               />
             </div>
+            {m.linksFromGraph && m.graphRelease && (
+              <p className="rp-note mt-2 text-xs text-slate-500">Linking websites found in the public web link graph ({m.graphRelease.replace(/^cc-main-/, "")}), refreshed about every three months.</p>
+            )}
             <Note text={notes.links} />
           </Page>
         )}
@@ -974,7 +999,7 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
 
         {/* Authority plan */}
         {(m.linkGap || nar?.authorityPlan?.length || writing) && (
-          <Page kicker="Links and Authority" title="How to Raise the Authority Index" section="Links and Authority" n={++n} client={client} status={writing && !nar?.authorityPlan ? "loading" : "ready"}>
+          <Page kicker="Links and Authority" title="How to Raise the Authority Index" section="Links and Authority" n={++n} client={client} status={writing && !nar?.authorityPlan ? "loading" : hideData ? "empty" : "ready"}>
             <div className="grid gap-5 lg:grid-cols-2">
               <div>
                 <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Five actions for next month</p>
@@ -1005,9 +1030,9 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
                     rows={m.linkGap.domains.slice(0, 12).map((d) => [d.domain, d.competitors.join(", "), fmt(d.links)])}
                   />
                 ) : (
-                  <p className="rounded-xl bg-slate-50 px-4 py-6 text-center text-sm text-slate-500 no-print">Upload a competitor&apos;s backlinks above to list the websites that link to them but not to {client}.</p>
+                  <p className="rounded-xl bg-slate-50 px-4 py-6 text-center text-sm text-slate-500 no-print">No competitor links yet. They fill in automatically from the web link graph, or upload a competitor&apos;s backlinks above.</p>
                 )}
-                {m.linkGap && <p className="rp-note mt-2 text-xs text-slate-500">{fmt(m.linkGap.total)} websites link to {m.linkGap.competitorsChecked.join(" or ")} but not to {client}, spam left out.</p>}
+                {m.linkGap && <p className="rp-note mt-2 text-xs text-slate-500">{fmt(m.linkGap.total)} websites link to {m.linkGap.competitorsChecked.join(" or ")} but not to {client}, spam left out{m.graphRelease ? `, from the public web link graph (${m.graphRelease.replace(/^cc-main-/, "")})` : ""}.</p>}
               </div>
             </div>
           </Page>

@@ -1,0 +1,69 @@
+name: Linking websites (Common Crawl web graph)
+
+# For every client and competitor domain in Cream, finds the websites that link to it in the latest
+# Common Crawl domain-level web graph (released about every three months) and sends them to Cream.
+on:
+  schedule:
+    - cron: "41 4 * * 2" # Tuesdays; does nothing unless a new release is out
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Only report, don't send to Cream"
+        type: boolean
+        default: false
+
+jobs:
+  links:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - name: Find linking websites
+        env:
+          CREAM_URL: https://www.creamcrm.io
+          CREAM_SECRET: ${{ secrets.CREAM_CRON_SECRET }}
+          FORCE: ${{ github.event_name == 'workflow_dispatch' }}
+          DRY_RUN: ${{ inputs.dry_run == true }}
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y -qq mawk pigz > /dev/null
+          INFO=$(curl -fsS -H "Authorization: Bearer $CREAM_SECRET" "$CREAM_URL/api/seo/authority/domains")
+          echo "$INFO" | jq -r '.domains[]' | sort -u > domains.txt
+          LOADED=$(echo "$INFO" | jq -r '.linksRelease // ""')
+          RELEASE=$(curl -fsSL https://index.commoncrawl.org/graphinfo.json | jq -r '.[0].id')
+          echo "Latest release: $RELEASE (loaded: ${LOADED:-none}), domains: $(wc -l < domains.txt)"
+          if [ "$RELEASE" = "$LOADED" ] && [ "$FORCE" != "true" ] && [ "$DRY_RUN" != "true" ]; then echo "Up to date"; exit 0; fi
+          BASE="https://data.commoncrawl.org/projects/hyperlinkgraph/$RELEASE/domain/$RELEASE-domain"
+          # bidllc.ae -> ae.bidllc, as in the graph
+          mawk -F. '{out=$NF; for(i=NF-1;i>=1;i--) out=out"."$i; print out"\t"$0}' domains.txt > want.tsv
+
+          start=$(date +%s)
+          # 1) ids of our domains
+          curl -fsSL --retry 5 "$BASE-vertices.txt.gz" | pigz -dc \
+            | mawk -F'\t' -v OFS='\t' 'NR==FNR { want[$1]=$2; next } ($2 in want) { print $1, want[$2] }' want.tsv - > ids.tsv
+          echo "Found $(wc -l < ids.tsv) of $(wc -l < domains.txt) domains in the graph ($(( $(date +%s) - start ))s)"
+
+          # 2) every edge pointing at one of them (from_id, to_id)
+          curl -fsSL --retry 5 "$BASE-edges.txt.gz" | pigz -dc \
+            | mawk -F'\t' -v OFS='\t' 'NR==FNR { id[$1]=1; next } ($2 in id) { print $1, $2 }' ids.tsv - > edges.tsv
+          echo "Links found: $(wc -l < edges.tsv) ($(( $(date +%s) - start ))s)"
+
+          # 3) names of the linking domains
+          cut -f1 edges.tsv | sort -u > from.txt
+          curl -fsSL --retry 5 "$BASE-vertices.txt.gz" | pigz -dc \
+            | mawk -F'\t' -v OFS='\t' 'NR==FNR { need[$1]=1; next } ($1 in need) { n=split($2,p,"."); out=p[n]; for(i=n-1;i>=1;i--) out=out"."p[i]; print $1, out }' from.txt - > names.tsv
+          echo "Named $(wc -l < names.tsv) linking domains ($(( $(date +%s) - start ))s)"
+
+          # target domain <TAB> linking domain
+          mawk -F'\t' -v OFS='\t' '
+            FILENAME=="ids.tsv" { target[$1]=$2; next }
+            FILENAME=="names.tsv" { name[$1]=$2; next }
+            { print target[$2], name[$1] }
+          ' ids.tsv names.tsv edges.tsv | sort -u > pairs.tsv
+          cut -f1 pairs.tsv | sort | uniq -c | sort -rn
+          jq -Rn --arg release "$RELEASE" '
+            [inputs | split("\t")] | group_by(.[0]) | map({domain: .[0][0], linking: map(.[1])}) | {release: $release, sites: .}
+          ' pairs.tsv > payload.json
+          echo "Payload: $(du -h payload.json | cut -f1)"
+          head -c 1500 payload.json; echo
+          if [ "$DRY_RUN" = "true" ]; then echo "Dry run, not sent"; exit 0; fi
+          curl -fsS -X POST -H "Authorization: Bearer $CREAM_SECRET" -H "Content-Type: application/json" --data @payload.json "$CREAM_URL/api/seo/link-graph/import"

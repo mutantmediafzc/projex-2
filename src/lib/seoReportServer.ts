@@ -1,5 +1,7 @@
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
-import { buildReport, shiftMonth, type MonthData, type Article } from "@/lib/seoReportModel";
+import { buildReport, shiftMonth, type MonthData, type Article, type LinkGraph } from "@/lib/seoReportModel";
+import { domainOf } from "@/lib/authorityIndex";
+import { ruleVerdict } from "@/lib/linkSpam";
 
 /** Server-only: load everything a client's report month needs and build the model. */
 export async function loadReport(clientId: string, month: string) {
@@ -21,6 +23,8 @@ export async function loadReport(clientId: string, month: string) {
   const website = (settings.data?.website as string | null) ?? "";
   const domain = website.replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/.*$/, "");
   const targets = (client.data?.article_targets as Record<string, Record<string, number>> | null)?.[month] ?? {};
+  const competitorDomains = ((settings.data?.competitors as string[] | null) ?? []).map(domainOf).filter(Boolean);
+  const graph = await loadGraph([domain, ...competitorDomains].filter(Boolean));
   const model = buildReport({
     month,
     months,
@@ -28,6 +32,7 @@ export async function loadReport(clientId: string, month: string) {
     target: targets.on_page ?? null,
     brandNames: [clientName, domain, domain.split(".")[0]].filter((n) => n && n.length > 2),
     domain,
+    graph,
   });
   const extra = months[month] as { narrative?: Narrative; manual?: Record<string, unknown> } | undefined;
   return { model, clientName, logo: company?.logo_url ?? null, website, domain, narrative: extra?.narrative ?? null, manual: extra?.manual ?? null };
@@ -42,3 +47,14 @@ export type Narrative = {
   focus: string;
   authorityPlan?: { action: string; target: string; why: string }[];
 };
+
+/** The latest web graph release's linking websites for these domains, with the spam rules applied. */
+async function loadGraph(domains: string[]): Promise<LinkGraph | null> {
+  if (!domains.length) return null;
+  const { data: latest } = await supabaseAdmin.from("seo_link_graph").select("release").in("domain", domains).order("release", { ascending: false }).limit(1).maybeSingle();
+  if (!latest) return null;
+  const { data: rows } = await supabaseAdmin.from("seo_link_graph").select("domain, linking").eq("release", latest.release).in("domain", domains);
+  const sites: LinkGraph["sites"] = {};
+  for (const r of rows ?? []) sites[r.domain as string] = ((r.linking as string[]) ?? []).map((d) => ({ domain: d, ...ruleVerdict(d, 1, []) }));
+  return { release: latest.release as string, sites };
+}

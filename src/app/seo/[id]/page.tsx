@@ -389,7 +389,7 @@ export default function SeoClientPage({ params }: { params: Promise<{ id: string
             <StrategyLinkManager projectId={project.id} projectName={clientName} />
           </div>
         )}
-        {activeTab === "quarterly" && <SeoReports projectId={project.id} />}
+        {activeTab === "quarterly" && <SeoReports projectId={project.id} clientName={clientName} />}
         {activeTab === "settings" && <SeoSettings clientId={project.id} />}
         {activeTab === "client" && <ClientAccess projectId={project.id} projectName={clientName} viewPath="/seo/view" itemNoun="article" />}
       </div>

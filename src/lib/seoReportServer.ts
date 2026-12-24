@@ -27,6 +27,7 @@ export async function loadReport(clientId: string, month: string) {
     articles: (articles.data ?? []) as Article[],
     target: targets.on_page ?? null,
     brandNames: [clientName, domain, domain.split(".")[0]].filter((n) => n && n.length > 2),
+    domain,
   });
   const extra = months[month] as { narrative?: Narrative; manual?: Record<string, unknown> } | undefined;
   return { model, clientName, logo: company?.logo_url ?? null, website, domain, narrative: extra?.narrative ?? null, manual: extra?.manual ?? null };
@@ -39,4 +40,5 @@ export type Narrative = {
   findings: { movement: string; direction: "UP" | "DOWN" | "NEW" | "LEVEL" | "CHECK"; found: string; impact: string }[];
   priorities: { title: string; detail: string }[];
   focus: string;
+  authorityPlan?: { action: string; target: string; why: string }[];
 };

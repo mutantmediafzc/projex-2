@@ -4,7 +4,7 @@ import { createContext, use, useCallback, useContext, useEffect, useRef, useStat
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import MonthPicker from "@/components/MonthPicker";
-import { parseLinksCsv } from "@/lib/linksCsv";
+import { parseLinksCsv, readBingFile, type AiDaily, type AiPage, type AiQuery } from "@/lib/linksCsv";
 import { defaultTitle } from "@/lib/seoReportTitle";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { change, fmt, monthName, shiftMonth, type ReportModel } from "@/lib/seoReportModel";
@@ -176,6 +176,9 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
   const [editingTitle, setEditingTitle] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const [allTermsOpen, setAllTermsOpen] = useState(false);
+  const competitorInput = useRef<HTMLInputElement>(null);
+  const [competitorTarget, setCompetitorTarget] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const loadSeq = useRef(0);
   const shownSeq = useRef(0);
 
@@ -316,21 +319,57 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
     }
   }
 
-  async function uploadLinks(files: File[]) {
+  /** Reads each Bing or Search Console file, works out which export it is, and files it. */
+  async function uploadFiles(files: File[]) {
     if (!files.length) return;
     setError(null);
-    setPending((items) => [...items, "links"]);
+    setNotice(null);
+    setPending((items) => [...items, "uploads"]);
+    const daily: AiDaily[] = [];
+    let pages: AiPage[] = [];
+    let queries: AiQuery[] = [];
+    const filed: string[] = [];
     try {
       for (const file of files) {
-        const parsed = parseLinksCsv(await file.text());
-        if (!parsed.rows.length) throw new Error(`${file.name} has no linking websites Cream can read.`);
-        await call(`/api/seo/${id}/links-upload`, { method: "POST", body: JSON.stringify({ month, source: parsed.source, rows: parsed.rows }) });
+        const read = readBingFile(await file.text());
+        if (read.kind === "links") {
+          await call(`/api/seo/${id}/links-upload`, { method: "POST", body: JSON.stringify({ month, source: read.source, rows: read.rows }) });
+          filed.push(`${file.name}: ${read.rows.length} linking websites`);
+        } else if (read.kind === "ai_daily") {
+          daily.push(...read.rows);
+          filed.push(`${file.name}: ${read.rows.length} days of AI citations`);
+        } else if (read.kind === "ai_pages") {
+          pages = read.rows;
+          filed.push(`${file.name}: ${read.rows.length} cited pages`);
+        } else if (read.kind === "ai_queries") {
+          queries = read.rows;
+          filed.push(`${file.name}: ${read.rows.length} grounding queries`);
+        } else throw new Error(`${file.name} isn't a file Cream recognises. Use the CSV downloads from Bing Backlinks, Bing AI Performance or Search Console Links.`);
       }
+      if (daily.length || pages.length || queries.length) await call(`/api/seo/${id}/ai-citations-upload`, { method: "POST", body: JSON.stringify({ month, daily, pages, queries }) });
       setFailures((f) => Object.fromEntries(Object.entries(f).filter(([k]) => k !== "links")));
+      setNotice(`Added ${filed.join("; ")}. Click Rewrite summary to include them in the written sections.`);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Upload failed");
     }
-    done("links");
+    done("uploads");
+    await load();
+  }
+
+  async function uploadCompetitor(competitor: string, files: File[]) {
+    if (!files.length) return;
+    setError(null);
+    setPending((items) => [...items, "uploads"]);
+    try {
+      const rows = files.length ? (await Promise.all(files.map(async (f) => parseLinksCsv(await f.text()).rows))).flat() : [];
+      if (!rows.length) throw new Error("That file has no linking websites Cream can read. Use Bing's Backlinks To Any Site download for the competitor.");
+      await call(`/api/seo/${id}/competitor-links-upload`, { method: "POST", body: JSON.stringify({ month, competitor, rows }) });
+      setNotice(`Added ${rows.length} websites linking to ${competitor}. Click Rewrite summary to update the Authority plan.`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Upload failed");
+    }
+    done("uploads");
+    setCompetitorTarget(null);
     await load();
   }
 
@@ -478,9 +517,10 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
 
         <div className="mt-4 flex flex-wrap items-center gap-2">
           <MonthPicker value={month} disabled={busy} onChange={(next) => void changeMonth(next)} className="w-52" />
-          <input ref={fileInput} type="file" accept=".csv,text/csv" multiple className="hidden" onChange={(event) => { void uploadLinks(Array.from(event.target.files ?? [])); event.target.value = ""; }} />
-          <button type="button" disabled={busy} onClick={() => fileInput.current?.click()} title="Bing Webmaster: Backlinks, Domains, Download all. Search Console: Links, Top linking sites, Export." className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50 disabled:opacity-50">
-            {pending.includes("links") && !pending.includes("search") ? "Checking links…" : "Upload backlinks"}
+          <input ref={fileInput} type="file" accept=".csv,text/csv" multiple className="hidden" onChange={(event) => { void uploadFiles(Array.from(event.target.files ?? [])); event.target.value = ""; }} />
+          <input ref={competitorInput} type="file" accept=".csv,text/csv" multiple className="hidden" onChange={(event) => { if (competitorTarget) void uploadCompetitor(competitorTarget, Array.from(event.target.files ?? [])); event.target.value = ""; }} />
+          <button type="button" disabled={busy} onClick={() => fileInput.current?.click()} title="CSV downloads: Bing Backlinks (Domains, Download all), Bing AI Performance (chart Download, and Download all for Pages and Grounding Queries), Search Console Links (Top linking sites)." className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50 disabled:opacity-50">
+            {pending.includes("uploads") ? "Reading files…" : "Upload Bing files"}
           </button>
           {m.links && m.links.spamDomains > 0 && (
             <button
@@ -520,7 +560,7 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
           )}
         </div>
 
-        {busy && (
+        {pending.some((x) => x !== "uploads") && (
           <div className="mt-4 flex flex-wrap gap-2">
             {[...GROUPS, "narrative"].map((key) => (
               <span key={key} className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${pending.includes(key) ? "bg-slate-100 text-slate-600" : failures[key] ? "bg-amber-50 text-amber-700" : "bg-emerald-50 text-emerald-700"}`}>
@@ -540,6 +580,7 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
             ))}
           </ul>
         )}
+        {notice && <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{notice}</p>}
         {error && <p className="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
       </div>
 
@@ -592,10 +633,11 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
         <Page id="overview" kicker={`${now} · compared with ${monthName(m.prev)}`} title="Overview" section="Overview" n={++n} client={client} status={st(["search"], !!m.range)}>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <ScoreCard title="AI Search">
+              <ScoreRow label="Citations in Copilot and Bing AI" now={g.citations[1]} before={g.citations[0]} />
               <ScoreRow label="Impressions in Google AI features" now={g.aiImpressions[1]} before={g.aiImpressions[0]} />
               <ScoreRow label="Pages shown in AI features" now={g.aiPages[1]} before={g.aiPages[0]} />
               <ScoreRow label="AI questions naming the client" shown={m.aiAnswers ? `${m.aiAnswers.answers.filter((a) => a.named).length} of ${m.aiAnswers.answers.length}` : "–"} />
-              <ScoreRow label="AI readiness" shown={crawl?.scores ? `${crawl.scores.aiReadiness}%` : "–"} />
+
             </ScoreCard>
             <ScoreCard title="Google Search">
               <ScoreRow label="Clicks" now={g.clicks[1]} before={g.clicks[0]} />
@@ -642,6 +684,7 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
               ["Search terms in the top 10", fmt(g.top10[0]), fmt(g.top10[1]), change(g.top10[1], g.top10[0]), <Pill key="f" d={dirOf(g.top10[0], g.top10[1])} />],
               ["Search terms in the top 3", fmt(g.top3[0]), fmt(g.top3[1]), change(g.top3[1], g.top3[0]), <Pill key="g" d={dirOf(g.top3[0], g.top3[1])} />],
               ["Arabic search terms", fmt(g.arabic[0]), fmt(g.arabic[1]), change(g.arabic[1], g.arabic[0]), <Pill key="h" d={dirOf(g.arabic[0], g.arabic[1])} />],
+              ["Citations in Microsoft Copilot and Bing AI answers", fmt(g.citations[0]), fmt(g.citations[1]), change(g.citations[1], g.citations[0]), <Pill key="z" d={dirOf(g.citations[0], g.citations[1])} />],
               ["Impressions in Google AI features", fmt(g.aiImpressions[0]), fmt(g.aiImpressions[1]), change(g.aiImpressions[1], g.aiImpressions[0]), <Pill key="i" d={dirOf(g.aiImpressions[0], g.aiImpressions[1])} />],
               ["Pages shown in Google AI features", fmt(g.aiPages[0]), fmt(g.aiPages[1]), change(g.aiPages[1], g.aiPages[0]), <Pill key="j" d={dirOf(g.aiPages[0], g.aiPages[1])} />],
               ["Website visits (GA4)", fmt(g.sessions[0]), fmt(g.sessions[1]), change(g.sessions[1], g.sessions[0]), <Pill key="k" d={dirOf(g.sessions[0], g.sessions[1])} />],
@@ -671,8 +714,40 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
           <Note text={notes.deliverables} />
         </Page>
 
+        {/* AI citations */}
+        <Page id="ai" kicker="AI Search" title="Cited in AI Answers: Microsoft Copilot and Bing" section="AI Search" n={m.citations ? ++n : n} client={client} status={pending.includes("uploads") ? "loading" : "ready"} className={m.citations ? "" : "no-print"}>
+          {m.citations ? (
+            <>
+              <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <Stat value={`${fmt(g.citations[0])} → ${fmt(g.citations[1])}`} label={`Times AI answers cited the site (${prevShort} to ${nowShort})`} dark />
+                <Stat value={fmt(m.citations.daily.filter((d) => d.citations > 0).length)} label={`Days in ${nowShort} with at least one citation`} />
+                <Stat value={fmt(m.citations.pages?.length)} label="Pages cited as a source" />
+                <Stat value={fmt(m.citations.queries?.length)} label="Searches that led AI to the site" />
+              </div>
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Citations per day</p>
+              <div className="mb-4 flex h-28 items-end gap-[3px] print:h-[26mm]">
+                {(() => {
+                  const max = Math.max(...m.citations.daily.map((d) => d.citations), 1);
+                  return m.citations.daily.map((d) => (
+                    <div key={d.date} title={`${d.date}: ${d.citations} citations`} className="rp-bar-now flex-1 rounded-t bg-brand-olive" style={{ height: `${Math.max((d.citations / max) * 100, d.citations ? 4 : 1)}%`, opacity: d.citations ? 1 : 0.25 }} />
+                  ));
+                })()}
+              </div>
+              <div className="grid gap-4 lg:grid-cols-2">
+                <Table head={["Most cited pages", "Citations"]} align={["l", "r"]} rows={(m.citations.pages ?? []).slice(0, 8).map((p) => [path(p.url), fmt(p.citations)])} />
+                <Table head={["Search that led AI to the site", "Citations", "Share"]} align={["l", "r", "r"]} rows={(m.citations.queries ?? []).slice(0, 8).map((q) => [q.q, fmt(q.citations), q.share ?? "–"])} />
+              </div>
+              <Note text={notes.citations} />
+            </>
+          ) : (
+            <p className="rounded-xl bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">
+              No AI citation data for {now} yet. In Bing Webmaster Tools, AI Performance, set the dates to {now}, then download the chart (Download) and the Pages and Grounding Queries lists (Download all) as CSV, and add them with Upload Bing files.
+            </p>
+          )}
+        </Page>
+
         {/* AI search */}
-        <Page id="ai" kicker="AI Search" title="AI Search Visibility" section="AI Search" n={++n} client={client} status={st(["ai", "answers"], !!m.ai)}>
+        <Page kicker="AI Search" title="AI Search Visibility" section="AI Search" n={++n} client={client} status={st(["ai", "answers"], !!m.ai)}>
           <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Stat value={`${fmt(g.aiImpressions[0])} → ${fmt(g.aiImpressions[1])}`} label="Impressions in Google AI features (AI Overviews and AI Mode)" />
             <Stat value={fmt(m.ai?.pageCount)} label="Pages shown in AI features" />
@@ -844,7 +919,69 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
             <p className="rp-note mt-2 text-xs text-slate-500">
               Authority Index compares link strength on the same basis for every website, from the Common Crawl web graph{m.authority?.release ? ` (${m.authority.release.replace(/^cc-main-/, "")})` : ""}. Change is since the previous release.
             </p>
+            <div className="no-print mt-4 flex flex-wrap items-center gap-2 rounded-xl bg-slate-50 px-4 py-3">
+              <span className="text-xs text-slate-600">Competitor backlinks for the link gap (Bing, Backlinks To Any Site, Download all):</span>
+              {(m.authority?.domains ?? []).slice(1).map((d) => {
+                const have = m.linkGap?.competitorsChecked.includes(d.domain);
+                return (
+                  <button
+                    key={d.domain}
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      setCompetitorTarget(d.domain);
+                      competitorInput.current?.click();
+                    }}
+                    className={`rounded-full border px-3 py-1 text-xs font-semibold disabled:opacity-50 ${have ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-slate-300 bg-white text-slate-900 hover:bg-slate-50"}`}
+                  >
+                    {have ? "✓ " : "Upload "}
+                    {d.domain}
+                  </button>
+                );
+              })}
+            </div>
             <Note text={notes.competitors} />
+          </Page>
+        )}
+
+        {/* Authority plan */}
+        {(m.linkGap || nar?.authorityPlan?.length || writing) && (
+          <Page kicker="Links and Authority" title="How to Raise the Authority Index" section="Links and Authority" n={++n} client={client} status={writing && !nar?.authorityPlan ? "loading" : "ready"}>
+            <div className="grid gap-5 lg:grid-cols-2">
+              <div>
+                <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Five actions for next month</p>
+                {writing ? (
+                  <TextLines lines={6} />
+                ) : (
+                  <ol className="space-y-2">
+                    {(nar?.authorityPlan ?? []).map((a, i) => (
+                      <li key={i} className="flex gap-3 border-b border-slate-100 pb-2">
+                        <span className="rp-accent text-lg font-bold text-brand-olive">{i + 1}</span>
+                        <div>
+                          <p className="text-sm font-semibold text-slate-900">
+                            {a.action} <span className="font-normal text-slate-500">· {a.target}</span>
+                          </p>
+                          <p className="text-sm text-slate-600 print:text-[9px]">{a.why}</p>
+                        </div>
+                      </li>
+                    ))}
+                    {!nar?.authorityPlan?.length && <li className="text-sm text-slate-400">Written by Claude when you click Rewrite summary.</li>}
+                  </ol>
+                )}
+              </div>
+              <div>
+                {m.linkGap ? (
+                  <Table
+                    head={[`Linking to competitors, not to ${client}`, "Competitors", "Links"]}
+                    align={["l", "l", "r"]}
+                    rows={m.linkGap.domains.slice(0, 12).map((d) => [d.domain, d.competitors.join(", "), fmt(d.links)])}
+                  />
+                ) : (
+                  <p className="rounded-xl bg-slate-50 px-4 py-6 text-center text-sm text-slate-500 no-print">Upload a competitor&apos;s backlinks above to list the websites that link to them but not to {client}.</p>
+                )}
+                {m.linkGap && <p className="rp-note mt-2 text-xs text-slate-500">{fmt(m.linkGap.total)} websites link to {m.linkGap.competitorsChecked.join(" or ")} but not to {client}, spam left out.</p>}
+              </div>
+            </div>
           </Page>
         )}
 

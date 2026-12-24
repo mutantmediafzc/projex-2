@@ -39,6 +39,24 @@ export default function SeoSettings({ clientId }: { clientId: string }) {
   const [google, setGoogle] = useState<GoogleStatus | null>(null);
   const [newCompetitor, setNewCompetitor] = useState("");
   const [newQuestion, setNewQuestion] = useState("");
+  const [suggestions, setSuggestions] = useState<string[] | null>(null);
+  const [suggesting, setSuggesting] = useState(false);
+  const [suggestError, setSuggestError] = useState<string | null>(null);
+
+  async function suggestQuestions() {
+    setSuggesting(true);
+    setSuggestError(null);
+    try {
+      const { data } = await supabaseClient.auth.getSession();
+      const res = await fetch(`/api/seo/${clientId}/suggest-questions`, { method: "POST", headers: { Authorization: `Bearer ${data.session?.access_token ?? ""}` } });
+      const payload = (await res.json().catch(() => ({}))) as { questions?: string[]; error?: string };
+      if (!res.ok) throw new Error(payload.error ?? "Could not suggest questions");
+      setSuggestions(payload.questions ?? []);
+    } catch (e) {
+      setSuggestError(e instanceof Error ? e.message : "Could not suggest questions");
+    }
+    setSuggesting(false);
+  }
 
   useEffect(() => {
     let alive = true;
@@ -254,8 +272,46 @@ export default function SeoSettings({ clientId }: { clientId: string }) {
 
         {/* AI questions */}
         <section className={card}>
-          <p className="text-sm font-semibold text-slate-900">AI questions</p>
-          <p className="mb-3 text-xs text-slate-500">Asked every month to check whether AI answers name the client.</p>
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-sm font-semibold text-slate-900">AI questions</p>
+              <p className="mb-3 text-xs text-slate-500">Asked every month to check whether AI answers name the client.</p>
+            </div>
+            <button type="button" disabled={suggesting} onClick={() => void suggestQuestions()} className="shrink-0 rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 hover:bg-slate-50 disabled:opacity-50">
+              {suggesting ? "Claude is reading the searches…" : "Suggest questions"}
+            </button>
+          </div>
+          {suggestError && <p className="mb-3 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{suggestError}</p>}
+          {suggestions && (
+            <div className="mb-3 rounded-xl border border-dashed border-brand-olive/50 bg-slate-50 p-3">
+              <div className="mb-2 flex items-center justify-between">
+                <p className="text-xs font-semibold text-slate-600">Suggested from this client&apos;s Search Console searches. Add the ones you want.</p>
+                <button type="button" onClick={() => setSuggestions(null)} className="text-xs font-semibold text-slate-500 hover:text-slate-800">
+                  Close
+                </button>
+              </div>
+              <ul className="space-y-1.5">
+                {suggestions.map((q) => (
+                  <li key={q} className="flex items-center gap-3 rounded-lg bg-white px-3 py-2">
+                    <span className="min-w-0 flex-1 text-sm text-slate-900" dir="auto">
+                      {q}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSuggestions((items) => (items ?? []).filter((x) => x !== q));
+                        if (!settings.ai_prompts.includes(q)) void save({ ...settings, ai_prompts: [...settings.ai_prompts, q] });
+                      }}
+                      className="shrink-0 rounded-full bg-brand-brown px-3 py-1 text-xs font-semibold text-white hover:opacity-90"
+                    >
+                      + Add
+                    </button>
+                  </li>
+                ))}
+                {suggestions.length === 0 && <li className="text-sm text-slate-400">All added.</li>}
+              </ul>
+            </div>
+          )}
           <form
             className="flex gap-2"
             onSubmit={(e) => {

@@ -20,7 +20,12 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (!model.glance.impressions[1]) return NextResponse.json({ error: "Pull this month's data first." }, { status: 422 });
   const { allTerms, ...compact } = model;
   const links = compact.links ? { ...compact.links, domains: compact.links.domains.slice(0, 20) } : null;
-  const facts = { client: clientName, domain, ...compact, links, linksBefore: null, termSample: allTerms.slice(0, 60) };
+  const cit = compact.citations;
+  const citations = cit
+    ? { total: cit.total, previousMonth: compact.citationsBefore?.total ?? null, daysWithCitations: cit.daily.filter((d) => d.citations > 0).length, topPages: (cit.pages ?? []).slice(0, 10), groundingQueries: (cit.queries ?? []).slice(0, 15) }
+    : null;
+  const linkGap = compact.linkGap ? { ...compact.linkGap, domains: compact.linkGap.domains.slice(0, 25) } : null;
+  const facts = { client: clientName, domain, ...compact, citations, citationsBefore: null, linkGap, links, linksBefore: null, termSample: allTerms.slice(0, 60) };
 
   const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
   const ask = () => client.messages.create({
@@ -30,7 +35,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       "You write the written sections of Mutant Media's monthly SEO & GEO report for a client. Mutant Media is a Dubai creative and growth agency.",
       "Use only the figures provided. Never invent numbers. Plain language a business owner understands. British English. Never use em dashes.",
       "Each note is 2 to 3 sentences starting with what changed and why it matters, naming exact figures and search terms.",
-      "Return only JSON with keys: summary (one paragraph, 3 to 4 sentences), bottomLine (2 to 3 sentences), notes { deliverables, search, sixMonths, keywords, pages, traffic, ai, aiHealth, health, links, competitors }, findings [5 to 7 of { movement, direction: UP|DOWN|NEW|LEVEL|CHECK, found, impact }], priorities [exactly 5 of { title, detail }], focus (one sentence for next month).",
+      "AI visibility comes first. The summary, the bottom line, the first findings and the first two priorities lead with AI: citations in Microsoft Copilot and Bing (citations), whether AI answers name the client (aiAnswers), and impressions and pages in Google AI features (ai), before Google clicks and traffic. Where a source has no data, leave it out rather than guessing, and never mention tools, uploads or internal setup: the client reads this.",
+      "authorityPlan is 5 specific actions to raise the Authority Index, each naming a real website from linkGap.domains (sites linking to competitors but not the client), or, if linkGap is empty, a named type of site relevant to the client's industry in the UAE. Each has action (what to do), target (the website or site type) and why (one sentence).",
+      "Return only JSON with keys: summary (one paragraph, 3 to 4 sentences), bottomLine (2 to 3 sentences), notes { citations, deliverables, search, sixMonths, keywords, pages, traffic, ai, aiHealth, health, links, competitors }, findings [5 to 7 of { movement, direction: UP|DOWN|NEW|LEVEL|CHECK, found, impact }], priorities [exactly 5 of { title, detail }], authorityPlan [exactly 5 of { action, target, why }], focus (one sentence for next month).",
     ].join("\n"),
     messages: [{ role: "user", content: `Report month ${month}. Figures (JSON):\n${JSON.stringify(facts)}` }],
   });

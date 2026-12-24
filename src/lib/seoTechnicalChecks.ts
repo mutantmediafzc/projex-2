@@ -94,6 +94,7 @@ export const MONTHLY_CHECK_GROUPS: TechnicalCheckGroup[] = [
     title: "Content and authority",
     intro: "Articles and PR are tracked in Articles & PR.",
     items: [
+      { key: "operation-rank", label: "Operation Rank: Search Console and GA4 content gap and question audit run, fixes approved" },
       { key: "content-refresh", label: "Pages losing position in Search Console refreshed" },
       { key: "new-faqs", label: "FAQ blocks added for new question searches from Search Console" },
       { key: "backlinks-review", label: "Backlinks earned this month logged; lost and toxic links reviewed" },

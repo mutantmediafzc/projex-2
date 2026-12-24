@@ -3,7 +3,7 @@ import { searchConsoleMonth, searchConsoleAiMonth } from "@/lib/google/searchCon
 import { analyticsMonth } from "@/lib/google/analytics";
 import { crawlSite } from "@/lib/seoCrawler";
 import { authorityFor, domainOf, monthlyIndex } from "@/lib/authorityIndex";
-import { bingInboundLinks, bingSites } from "@/lib/bingWebmaster";
+import { bingInboundLinks } from "@/lib/bingWebmaster";
 import { reviewBorderline, ruleVerdict, type LinkingDomain } from "@/lib/linkSpam";
 import { aiAnswerCheck } from "@/lib/aiAnswerCheck";
 
@@ -60,7 +60,13 @@ export async function pullClientMonth(clientId: string, month: string) {
     jobs.push(save("crawl", () => crawlSite(settings.website as string)));
     jobs.push(
       (async () => {
-        await save("links", () => linksFor(clientId, month, settings.website as string));
+        try {
+          const links = await linksFor(clientId, month, settings.website as string);
+          if (links) await save("links", async () => links);
+          else results.links = "Bing's API returned no links: upload the backlinks export when creating the report";
+        } catch (error) {
+          results.links = error instanceof Error ? error.message : String(error);
+        }
         await save("authority", () => authorityMonth(clientId, month, settings.website as string, (settings.competitors as string[]) ?? []));
       })(),
     );
@@ -109,25 +115,35 @@ export async function pullAllClients(month: string) {
   return out;
 }
 
-/** Linking domains from Bing, grouped by domain, with Cream's spam verdicts and new or lost compared with last month. */
+type DomainTally = Map<string, { links: number; anchors: Set<string> }>;
+
+/** Linking domains from Bing's API. Returns null when Bing's API has none (the team uploads the backlinks export instead). */
 async function linksFor(clientId: string, month: string, website: string) {
   const site = website.endsWith("/") ? website : `${website}/`;
-  const { links, linkedPages, totalLinks, firstRaw } = await bingInboundLinks(site);
-  const debug = links.length ? null : { siteUrl: site, sites: await bingSites().catch((e) => String(e)), firstRaw };
+  const { links } = await bingInboundLinks(site);
+  if (!links.length) return null;
   const own = domainOf(website);
-  const byDomain = new Map<string, { links: number; anchors: Set<string> }>();
+  const tally: DomainTally = new Map();
   for (const l of links) {
     const d = domainOf(l.source);
     if (!d || d === own || d.endsWith(`.${own}`)) continue;
-    const entry = byDomain.get(d) ?? { links: 0, anchors: new Set<string>() };
+    const entry = tally.get(d) ?? { links: 0, anchors: new Set<string>() };
     entry.links++;
     if (l.anchor) entry.anchors.add(l.anchor.slice(0, 80));
-    byDomain.set(d, entry);
+    tally.set(d, entry);
   }
-  let domains: LinkingDomain[] = [...byDomain.entries()].map(([domain, v]) => {
-    const anchors = [...v.anchors].slice(0, 5);
-    return { domain, links: v.links, anchors, ...ruleVerdict(domain, v.links, anchors) };
-  });
+  return buildLinks(clientId, month, website, tally, ["Bing Webmaster Tools API"]);
+}
+
+/** Spam verdicts, new and lost compared with last month, and totals for a month's linking domains. */
+export async function buildLinks(clientId: string, month: string, website: string, tally: DomainTally, sources: string[]) {
+  const own = domainOf(website);
+  let domains: LinkingDomain[] = [...tally.entries()]
+    .filter(([d]) => d && d !== own && !d.endsWith(`.${own}`))
+    .map(([domain, v]) => {
+      const anchors = [...v.anchors].slice(0, 5);
+      return { domain, links: v.links, anchors, ...ruleVerdict(domain, v.links, anchors) };
+    });
   const { data: client } = await supabaseAdmin.from("social_projects").select("name").eq("id", clientId).maybeSingle();
   domains = await reviewBorderline((client?.name as string) ?? own, website, domains);
   domains.sort((a, b) => b.links - a.links);
@@ -136,20 +152,44 @@ async function linksFor(clientId: string, month: string, website: string) {
   const { data: prev } = await supabaseAdmin.from("seo_monthly_data").select("data").eq("client_id", clientId).eq("month", `${prevMonth}-01`).eq("source", "links").is("error", null).maybeSingle();
   const before = new Set(((prev?.data as { domains?: { domain: string }[] } | null)?.domains ?? []).map((d) => d.domain));
   const now = new Set(domains.map((d) => d.domain));
-  const clean = domains.filter((d) => d.verdict !== "spam");
   return {
-    source: "Bing Webmaster Tools",
-    linkedPages,
-    totalLinks,
+    sources,
+    totalLinks: domains.reduce((s, d) => s + d.links, 0),
     linkingDomains: domains.length,
-    cleanLinkingDomains: clean.length,
+    cleanLinkingDomains: domains.filter((d) => d.verdict !== "spam").length,
     spamDomains: domains.filter((d) => d.verdict === "spam").length,
     checkDomains: domains.filter((d) => d.verdict === "check").length,
     newDomains: prev ? [...now].filter((d) => !before.has(d)) : [],
     lostDomains: prev ? [...before].filter((d) => !now.has(d)) : [],
     domains,
-    debug,
   };
+}
+
+/** Saves uploaded linking domains (Bing backlinks export, Search Console "Top linking sites"), merged with any already saved this month, then refreshes the Authority Index. */
+export async function saveUploadedLinks(clientId: string, month: string, rows: { domain: string; links: number }[], sourceLabel: string) {
+  const { data: settings } = await supabaseAdmin.from("seo_report_settings").select("website, competitors").eq("client_id", clientId).maybeSingle();
+  if (!settings?.website) throw new Error("Add this client's website in the Settings tab first.");
+  const { data: existing } = await supabaseAdmin.from("seo_monthly_data").select("data").eq("client_id", clientId).eq("month", `${month}-01`).eq("source", "links").is("error", null).maybeSingle();
+  const old = existing?.data as { sources?: string[]; domains?: { domain: string; links: number; anchors: string[] }[] } | null;
+  const tally: DomainTally = new Map();
+  for (const d of old?.domains ?? []) tally.set(d.domain, { links: d.links, anchors: new Set(d.anchors ?? []) });
+  for (const r of rows) {
+    const d = domainOf(r.domain);
+    if (!d || !d.includes(".")) continue;
+    const entry = tally.get(d) ?? { links: 0, anchors: new Set<string>() };
+    entry.links = Math.max(entry.links, Math.round(r.links) || 1);
+    tally.set(d, entry);
+  }
+  const sources = [...new Set([...(old?.sources ?? []), sourceLabel])];
+  const links = await buildLinks(clientId, month, settings.website as string, tally, sources);
+  await supabaseAdmin
+    .from("seo_monthly_data")
+    .upsert({ client_id: clientId, month: `${month}-01`, source: "links", data: links, error: null, fetched_at: new Date().toISOString() }, { onConflict: "client_id,month,source" });
+  const authority = await authorityMonth(clientId, month, settings.website as string, (settings.competitors as string[]) ?? []);
+  await supabaseAdmin
+    .from("seo_monthly_data")
+    .upsert({ client_id: clientId, month: `${month}-01`, source: "authority", data: authority, error: null, fetched_at: new Date().toISOString() }, { onConflict: "client_id,month,source" });
+  return { linkingDomains: links.linkingDomains, spamDomains: links.spamDomains, index: authority.index };
 }
 
 /** Authority Index for the client (monthly, moved by its linking domains) and its competitors (per Common Crawl release). */

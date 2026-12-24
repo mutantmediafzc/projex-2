@@ -3,7 +3,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { loadReport } from "@/lib/seoReportServer";
 
-export const maxDuration = 120;
+export const maxDuration = 300;
 
 const MODEL = process.env.CLAUDE_MODEL || "claude-sonnet-5-5";
 
@@ -23,9 +23,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const facts = { client: clientName, domain, ...compact, links, linksBefore: null, termSample: allTerms.slice(0, 60) };
 
   const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
-  const response = await client.messages.create({
+  const ask = () => client.messages.create({
     model: MODEL,
-    max_tokens: 4000,
+    max_tokens: 10000,
     system: [
       "You write the written sections of Mutant Media's monthly SEO & GEO report for a client. Mutant Media is a Dubai creative and growth agency.",
       "Use only the figures provided. Never invent numbers. Plain language a business owner understands. British English. Never use em dashes.",
@@ -34,14 +34,19 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     ].join("\n"),
     messages: [{ role: "user", content: `Report month ${month}. Figures (JSON):\n${JSON.stringify(facts)}` }],
   });
-  const text = response.content.map((b) => (b.type === "text" ? b.text : "")).join("");
-  const json = text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1);
-  let narrative: unknown;
-  try {
-    narrative = JSON.parse(json);
-  } catch {
-    return NextResponse.json({ error: "Claude's draft could not be read. Try again." }, { status: 502 });
-  }
+  const read = (response: Awaited<ReturnType<typeof ask>>) => {
+    const text = response.content.map((b) => (b.type === "text" ? b.text : "")).join("");
+    const json = text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1).replace(/,\s*([}\]])/g, "$1");
+    try {
+      return JSON.parse(json) as unknown;
+    } catch {
+      return null;
+    }
+  };
+  // One retry: a long month (many linking websites, findings) occasionally comes back cut short or malformed.
+  let narrative = read(await ask());
+  if (!narrative) narrative = read(await ask());
+  if (!narrative) return NextResponse.json({ error: "Claude's draft could not be read. Try again." }, { status: 502 });
   await supabaseAdmin
     .from("seo_monthly_data")
     .upsert({ client_id: id, month: `${month}-01`, source: "narrative", data: narrative as object, error: null, fetched_at: new Date().toISOString() }, { onConflict: "client_id,month,source" });

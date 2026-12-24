@@ -29,6 +29,7 @@ type Row = {
   name: string;
   status: string | null;
   dueDate: string | null;
+  calendarName: string | null;
   company: { id: string; name: string; logo_url: string | null } | null;
 };
 
@@ -79,7 +80,7 @@ export default function ServiceProjectsList({ projectType, requestTable, request
     let alive = true;
     async function load() {
       const [projectsRes, requestsRes, campaignsRes] = await Promise.all([
-        supabaseClient.from("projects").select("id, name, status, due_date, project_type, project_types, is_archived, company:companies(id, name, logo_url)").eq("is_archived", false),
+        supabaseClient.from("projects").select("id, name, calendar_name, status, due_date, project_type, project_types, is_archived, company:companies(id, name, logo_url)").eq("is_archived", false),
         supabaseClient.from(requestTable).select("project_id, status, final_due"),
         showCampaigns
           ? supabaseClient.from("marketing_campaigns").select("project_id, name, is_active, start_date").order("start_date", { ascending: false, nullsFirst: false })
@@ -93,6 +94,7 @@ export default function ServiceProjectsList({ projectType, requestTable, request
         list.push({
           id: row.id as string,
           name: row.name as string,
+          calendarName: (row.calendar_name as string | null) ?? null,
           status: (row.status as string | null) ?? null,
           dueDate: (row.due_date as string | null) ?? null,
           company: ((Array.isArray(row.company) ? row.company[0] : row.company) as Row["company"]) ?? null,
@@ -135,6 +137,7 @@ export default function ServiceProjectsList({ projectType, requestTable, request
         !term ||
         row.name.toLowerCase().includes(term) ||
         (row.company?.name ?? "").toLowerCase().includes(term) ||
+        (row.calendarName ?? "").toLowerCase().includes(term) ||
         (campaigns[row.id] ?? []).some((campaign) => campaign.name.toLowerCase().includes(term)),
     );
   }, [rows, search, campaigns]);
@@ -229,7 +232,7 @@ export default function ServiceProjectsList({ projectType, requestTable, request
                       <td className={td}>
                         <div className="flex items-center gap-3">
                           <ClientLogo company={row.company} />
-                          <span className="truncate font-medium text-slate-900">{row.company?.name ?? "No client"}</span>
+                          <span className="truncate font-medium text-slate-900">{row.calendarName?.trim() || row.company?.name || "No client"}</span>
                         </div>
                       </td>
                       <td className={td}>

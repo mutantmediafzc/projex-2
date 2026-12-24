@@ -60,7 +60,7 @@ export default function EmailAllClientsCalendar() {
     let cancelled = false;
     supabaseClient
       .from("social_projects")
-      .select(`id, name, brand_color, logo_url, status, company:companies(logo_url), ${TEAM_FIELDS.join(", ")}`)
+      .select(`id, name, calendar_name, brand_color, logo_url, status, company:companies(name, logo_url), ${TEAM_FIELDS.join(", ")}`)
       .eq("service", "email")
       .in("status", ["active", "paused"])
       .order("name")
@@ -76,10 +76,11 @@ export default function EmailAllClientsCalendar() {
         setClientsLoaded(true);
         setClients(
           visible.map((row) => {
-            const company = (Array.isArray(row.company) ? row.company[0] : row.company) as { logo_url: string | null } | null;
+            const company = (Array.isArray(row.company) ? row.company[0] : row.company) as { name: string | null; logo_url: string | null } | null;
             return {
               id: row.id as string,
-              name: row.name as string,
+              // Calendar name if set, else the company name, else the list's own name.
+              name: (row.calendar_name as string | null)?.trim() || company?.name || (row.name as string),
               brand_color: row.brand_color as string | null,
               logo_url: company?.logo_url || (row.logo_url as string | null),
               status: row.status as string | null,

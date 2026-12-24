@@ -284,7 +284,7 @@ export default function SeoClientPage({ params }: { params: Promise<{ id: string
             {showPlatforms && (
               <div className="absolute right-0 top-11 z-50 w-80 rounded-2xl border border-slate-200 bg-white shadow-xl">
                 <div className="border-b border-slate-200 px-4 py-3">
-                  <p className="text-sm font-semibold text-slate-900">Client settings</p>
+                  <p className="text-sm font-semibold text-slate-900">Calendar settings</p>
                   <p className="text-xs text-slate-500">Status saves as soon as you pick it.</p>
                 </div>
 
@@ -306,7 +306,7 @@ export default function SeoClientPage({ params }: { params: Promise<{ id: string
                         </button>
                       ))}
                     </div>
-                    <p className="mt-1.5 text-[11px] text-slate-500">Paused and completed clients move off the Active list.</p>
+                    <p className="mt-1.5 text-[11px] text-slate-500">Paused and completed calendars move off the Active list.</p>
                   </div>
 
                 </div>
@@ -324,7 +324,7 @@ export default function SeoClientPage({ params }: { params: Promise<{ id: string
                       <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
                         <path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2" />
                       </svg>
-                      Delete this client
+                      Delete this calendar
                     </button>
                   </div>
                 )}
@@ -378,7 +378,7 @@ export default function SeoClientPage({ params }: { params: Promise<{ id: string
                 <path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2" />
               </svg>
             </div>
-            <h3 className="text-lg font-semibold text-slate-900">Delete this client?</h3>
+            <h3 className="text-lg font-semibold text-slate-900">Delete this calendar?</h3>
             <p className="mt-2 text-sm text-slate-600">
               This permanently deletes <strong>{clientName}</strong> from SEO &amp; GEO with all its articles. It can&apos;t be undone.
             </p>

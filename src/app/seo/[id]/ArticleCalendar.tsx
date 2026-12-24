@@ -1,5 +1,6 @@
 "use client";
 
+import ArticleKind from "@/components/seo/ArticleKind";
 import { useEffect, useMemo, useState } from "react";
 import { supabaseClient } from "@/lib/supabaseClient";
 import FilterPopover from "@/components/FilterPopover";
@@ -17,7 +18,6 @@ import {
   monthKey,
   monthLabel,
   shiftMonth,
-  articleKind,
   statusMeta,
 } from "@/lib/seoArticles";
 
@@ -426,7 +426,7 @@ function ArticleRow({ article, writer, onOpen }: { article: Article; writer?: st
         <div className="mb-1.5 flex flex-wrap items-center gap-2">
           {overdue && <OverdueBadge size="md" />}
           <StatusChip status={article.status} />
-          <span className="text-xs font-medium text-slate-500">{articleKind(article, false)}</span>
+          <ArticleKind contentType={article.content_type} platforms={article.platforms} />
         </div>
         <p className="truncate text-sm font-semibold text-slate-900">{article.title || "Untitled"}</p>
         <p className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-slate-500">

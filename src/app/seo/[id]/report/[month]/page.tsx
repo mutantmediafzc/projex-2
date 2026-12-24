@@ -8,16 +8,14 @@ import type { Narrative } from "@/lib/seoReportServer";
 
 type Payload = { model: ReportModel; clientName: string; website: string; domain: string; narrative: Narrative | null };
 
-const C = { bg: "#F4EEE4", ink: "#2B1D16", olive: "#5D6137", gold: "#C7A15E", line: "#E2D8C8", head: "#E9DFCF", muted: "#7A6E63" };
-
-function Page({ kicker, title, section, n, client, children, dark }: { kicker?: string; title?: string; section: string; n: number; client: string; children: React.ReactNode; dark?: boolean }) {
+function Page({ kicker, title, section, n, client, children }: { kicker?: string; title?: string; section: string; n: number; client: string; children: React.ReactNode }) {
   return (
-    <section className="report-page" style={{ background: dark ? C.ink : C.bg, color: dark ? "#F4EEE4" : C.ink }}>
-      <div className="flex h-full flex-col px-[5%] pb-[2.5%] pt-[4%]">
-        {kicker && <p style={{ color: dark ? C.gold : C.olive }} className="text-[11px] font-bold uppercase tracking-[0.25em]">{kicker}</p>}
-        {title && <h2 className="mb-4 mt-1 text-[30px] font-bold leading-tight">{title}</h2>}
-        <div className="min-h-0 flex-1">{children}</div>
-        <div className="mt-3 flex justify-between border-t pt-2 text-[10px]" style={{ borderColor: dark ? "#4a3a30" : C.line, color: dark ? "#b9ab9b" : C.muted }}>
+    <section className="report-page mb-4 rounded-2xl border border-slate-200 bg-white p-5">
+      <div className="rp-inner flex flex-col">
+        {kicker && <p className="rp-kicker text-xs font-semibold uppercase tracking-wide text-slate-500">{kicker}</p>}
+        {title && <h2 className="rp-title mb-4 mt-1 text-lg font-semibold text-slate-900">{title}</h2>}
+        <div className="rp-body min-h-0 flex-1">{children}</div>
+        <div className="rp-footer hidden justify-between">
           <span>Mutant Media × {client}</span>
           <span>
             {section} · {n}
@@ -28,61 +26,57 @@ function Page({ kicker, title, section, n, client, children, dark }: { kicker?: 
   );
 }
 
-function Stat({ value, label, accent = C.olive }: { value: string; label: string; accent?: string }) {
+function Stat({ value, label, dark }: { value: string; label: string; dark?: boolean }) {
   return (
-    <div className="border bg-white px-3 py-2.5" style={{ borderColor: C.line, borderTop: `4px solid ${accent}` }}>
-      <p className="text-[22px] font-bold leading-none">{value}</p>
-      <p className="mt-1.5 text-[9px] uppercase leading-snug tracking-wider" style={{ color: C.muted }}>
-        {label}
-      </p>
+    <div className={`rp-stat rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 ${dark ? "rp-stat-dark" : ""}`}>
+      <p className="rp-stat-value text-xl font-bold leading-none text-slate-900">{value}</p>
+      <p className="rp-stat-label mt-1.5 text-[11px] leading-snug text-slate-500">{label}</p>
     </div>
   );
 }
 
 function Table({ head, rows, align }: { head: string[]; rows: (string | number | null | React.ReactNode)[][]; align?: ("l" | "r")[] }) {
   return (
-    <table className="w-full border-collapse text-[11px]">
-      <thead>
-        <tr style={{ background: C.head }}>
-          {head.map((h, i) => (
-            <th key={i} className={`px-2 py-1.5 font-semibold ${align?.[i] === "r" ? "text-right" : "text-left"}`}>
-              {h}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((r, i) => (
-          <tr key={i} className="border-b" style={{ borderColor: C.line }}>
-            {r.map((c, j) => (
-              <td key={j} className={`px-2 py-1 ${align?.[j] === "r" ? "text-right tabular-nums" : ""}`} dir="auto">
-                {c ?? "–"}
-              </td>
+    <div className="rp-table-wrap overflow-x-auto rounded-xl border border-slate-200">
+      <table className="rp-table w-full border-collapse text-xs">
+        <thead>
+          <tr className="bg-slate-50 text-slate-600">
+            {head.map((h, i) => (
+              <th key={i} className={`px-3 py-2 font-semibold ${align?.[i] === "r" ? "text-right" : "text-left"}`}>
+                {h}
+              </th>
             ))}
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {rows.map((r, i) => (
+            <tr key={i} className="border-t border-slate-100">
+              {r.map((c, j) => (
+                <td key={j} className={`px-3 py-1.5 text-slate-800 ${align?.[j] === "r" ? "text-right tabular-nums" : ""}`} dir="auto">
+                  {c ?? "–"}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
 function Note({ text }: { text?: string }) {
   if (!text) return null;
   return (
-    <p className="mt-2 text-[10.5px] leading-relaxed" style={{ color: C.muted }}>
-      <strong style={{ color: C.ink }}>What this means: </strong>
+    <p className="rp-note mt-3 text-sm leading-relaxed text-slate-600">
+      <strong className="text-slate-900">What this means: </strong>
       {text}
     </p>
   );
 }
 
 function Pill({ d }: { d: string }) {
-  const map: Record<string, string> = { UP: "#E3F1E4", DOWN: "#F6E3DF", NEW: "#E2ECF6", LEVEL: "#ECE7DE", CHECK: "#F7EFD9", BASELINE: "#E2ECF6" };
-  return (
-    <span className="rounded px-2 py-0.5 text-[9px] font-bold tracking-wider" style={{ background: map[d] ?? "#ECE7DE" }}>
-      {d}
-    </span>
-  );
+  const map: Record<string, string> = { UP: "bg-emerald-50 text-emerald-700", DOWN: "bg-rose-50 text-rose-700", NEW: "bg-sky-50 text-sky-700", BASELINE: "bg-sky-50 text-sky-700", CHECK: "bg-amber-50 text-amber-700" };
+  return <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold tracking-wide ${map[d] ?? "bg-slate-100 text-slate-600"}`}>{d}</span>;
 }
 
 const cmp = (t: { c: number; i: number; p?: number } | null | undefined) => (t ? `${fmt(t.c)} · ${fmt(t.i)} · ${t.p ?? "–"}` : "Not shown");
@@ -160,46 +154,73 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
   return (
     <div className="report-root">
       <style>{`
-        .report-page { width: 100%; aspect-ratio: 16 / 9; margin: 0 auto 24px; box-shadow: 0 2px 12px rgba(0,0,0,.08); overflow: hidden; font-family: Lato, "Helvetica Neue", Arial, sans-serif; }
         @media print {
           @page { size: 297mm 167mm; margin: 0; }
           body * { visibility: hidden; }
           .report-root, .report-root * { visibility: visible; }
-          .report-root { position: absolute; left: 0; top: 0; width: 297mm; }
+          .report-root { position: absolute; left: 0; top: 0; width: 297mm; font-family: Lato, "Helvetica Neue", Arial, sans-serif; }
           .no-print { display: none !important; }
-          .report-page { width: 297mm; height: 167mm; aspect-ratio: auto; margin: 0; box-shadow: none; page-break-after: always; break-after: page; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+          .print-only { display: block !important; }
+          .report-page { width: 297mm; height: 167mm; margin: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important; overflow: hidden; background: #F4EEE4 !important; color: #2B1D16; page-break-after: always; break-after: page; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+          .report-page.print-only { background: #2B1D16 !important; color: #F4EEE4; }
+          .rp-inner { height: 100%; padding: 9mm 14mm 5mm; }
+          .rp-kicker { color: #5D6137 !important; font-size: 9px; letter-spacing: .25em; font-weight: 700; }
+          .rp-title { color: #2B1D16 !important; font-size: 25px !important; font-weight: 700 !important; margin-bottom: 10px !important; }
+          .rp-footer { display: flex !important; margin-top: 8px; padding-top: 5px; border-top: 1px solid #E2D8C8; font-size: 8px; color: #7A6E63; }
+          .rp-stat { background: #fff !important; border: 1px solid #E2D8C8 !important; border-top: 4px solid #5D6137 !important; border-radius: 0 !important; }
+          .rp-stat-dark { border-top-color: #2B1D16 !important; }
+          .rp-stat-value { color: #2B1D16 !important; font-size: 19px !important; }
+          .rp-stat-label { color: #7A6E63 !important; font-size: 8px !important; text-transform: uppercase; letter-spacing: .06em; }
+          .rp-table-wrap { border: 0 !important; border-radius: 0 !important; overflow: visible !important; }
+          .rp-table { font-size: 9.5px !important; }
+          .rp-table thead tr { background: #E9DFCF !important; color: #2B1D16 !important; }
+          .rp-table td, .rp-table th { padding: 3px 6px !important; color: #2B1D16 !important; }
+          .rp-table tbody tr { border-color: #E2D8C8 !important; }
+          .rp-note { font-size: 9px !important; color: #7A6E63 !important; margin-top: 6px !important; }
+          .rp-box { background: #2B1D16 !important; color: #F4EEE4 !important; border-radius: 0 !important; border: 0 !important; }
+          .rp-box * { color: #F4EEE4 !important; }
+          .rp-box .rp-box-kicker { color: #C7A15E !important; }
+          .rp-accent { color: #5D6137 !important; }
+          .rp-bar { background: #BFB39F !important; }
+          .rp-bar-now { background: #5D6137 !important; }
         }
       `}</style>
 
-      <div className="no-print mx-auto mb-4 flex max-w-[1000px] flex-wrap items-center gap-2">
-        <Link href={`/seo/${id}`} className="text-sm text-slate-500 hover:underline">
-          ← {client}
-        </Link>
-        <span className="flex-1" />
-        <button type="button" disabled={!!busy} onClick={() => void run("pull", `/api/seo/${id}/report-data`)} className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold disabled:opacity-50">
+      <div className="no-print mx-auto mb-4 flex max-w-5xl flex-wrap items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <Link href={`/seo/${id}`} className="text-sm text-slate-500 hover:underline">
+            ← {client}
+          </Link>
+          <h1 className="mt-1 text-xl font-semibold text-slate-900">SEO &amp; GEO Monthly Report · {now}</h1>
+          <p className="text-sm text-slate-500">
+            Compared with {monthName(m.prev)}
+            {m.range ? ` · Google data ${m.range.startDate} to ${m.range.endDate}` : " · no Google data pulled yet"}
+          </p>
+        </div>
+        <button type="button" disabled={!!busy} onClick={() => void run("pull", `/api/seo/${id}/report-data`)} className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50 disabled:opacity-50">
           {busy === "pull" ? "Pulling from Google…" : "Refresh data"}
         </button>
-        <button type="button" disabled={!!busy} onClick={() => void run("write", `/api/seo/${id}/report-narrative`)} className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold disabled:opacity-50">
+        <button type="button" disabled={!!busy} onClick={() => void run("write", `/api/seo/${id}/report-narrative`)} className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50 disabled:opacity-50">
           {busy === "write" ? "Claude is writing…" : nar ? "Rewrite summary" : "Write summary"}
         </button>
-        <button type="button" onClick={() => window.print()} className="rounded-full bg-brand-brown px-4 py-2 text-sm font-semibold text-white">
+        <button type="button" onClick={() => window.print()} className="rounded-full bg-brand-brown px-5 py-2 text-sm font-semibold text-white hover:opacity-90">
           Download PDF
         </button>
         {error && <p className="w-full rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
       </div>
 
-      <div className="mx-auto max-w-[1000px]">
+      <div className="mx-auto max-w-5xl">
         {/* Cover */}
-        <section className="report-page" style={{ background: C.ink, color: "#F4EEE4" }}>
+        <section className="report-page print-only hidden" style={{ background: "#2B1D16", color: "#F4EEE4" }}>
           <div className="flex h-full flex-col justify-between px-[6%] py-[8%]">
             <div className="mt-[6%]">
-              <div className="mb-4 h-1 w-16" style={{ background: C.gold }} />
-              <p className="text-[11px] font-bold uppercase tracking-[0.3em]" style={{ color: C.gold }}>
+              <div className="mb-4 h-1 w-16" style={{ background: "#C7A15E" }} />
+              <p className="text-[11px] font-bold uppercase tracking-[0.3em]" style={{ color: "#C7A15E" }}>
                 Prepared for {client}
               </p>
               <h1 className="mt-2 text-[40px] font-bold">SEO &amp; GEO Monthly Report</h1>
               <p className="mt-5 max-w-[70%] text-[13px] leading-relaxed text-[#d8ccbd]">
-                {now} performance for {domain}: what we delivered, Google search, AI visibility, website traffic, new keywords, website and AI health and competitors, compared with {monthName(m.prev)}, with a six-month view.
+                {now} performance for {domain || client}: what we delivered, Google search, AI visibility, website traffic, new keywords, website and AI health and competitors, compared with {monthName(m.prev)}, with a six-month view.
               </p>
             </div>
             <div className="flex justify-between border-t border-[#4a3a30] pt-3 text-[10px] text-[#b9ab9b]">
@@ -216,11 +237,11 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
 
         {/* Deliverables */}
         <Page kicker="Deliverables" title={`What We Delivered in ${monthName(m.month, false).split(" ")[0]}`} section="Deliverables" n={++n} client={client}>
-          <div className="mb-3 grid grid-cols-4 gap-3">
+          <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Stat value={`${m.deliverables.filter((d) => d.content_type !== "press_release").length}${m.target ? ` of ${m.target}` : ""}`} label={`Articles published in ${nowShort}${m.target ? ` (monthly target: ${m.target})` : ""}`} />
             <Stat value={String(m.deliverables.filter((d) => d.content_type === "press_release").length)} label="News releases published" />
             <Stat value={fmt(sc?.sitemapPages)} label="Pages live, all in the sitemap" />
-            <Stat value={fmt(g.terms[1])} label="Search terms showing the site" accent={C.ink} />
+            <Stat value={fmt(g.terms[1])} label="Search terms showing the site" dark />
           </div>
           <Table
             head={["Published", "Article or news release", "Type", "Google (clicks · impressions · position)"]}
@@ -232,24 +253,20 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
 
         {/* Executive summary */}
         <Page title="Executive Summary" section="Executive Summary" n={++n} client={client}>
-          <div className="grid h-full grid-cols-2 gap-6">
+          <div className="grid h-full gap-6 lg:grid-cols-2">
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-[0.2em]" style={{ color: C.olive }}>
-                Where things stand
-              </p>
-              <p className="mt-2 text-[12px] leading-relaxed">{nar?.summary ?? "Click Write summary to draft this section from the figures."}</p>
-              <div className="mt-4 grid grid-cols-4 gap-2">
+              <p className="rp-kicker text-xs font-semibold uppercase tracking-wide text-slate-500">Where things stand</p>
+              <p className="mt-2 text-sm leading-relaxed text-slate-700 print:text-[11px]">{nar?.summary ?? "Click Write summary to draft this section from the figures."}</p>
+              <div className="mt-4 grid grid-cols-2 gap-2 lg:grid-cols-4">
                 <Stat value={fmt(g.clicks[1])} label={`Google clicks (from ${fmt(g.clicks[0])})`} />
                 <Stat value={fmt(g.impressions[1])} label={`Google impressions (from ${fmt(g.impressions[0])})`} />
                 <Stat value={fmt(m.newTermCount)} label={`New search terms in ${nowShort}`} />
                 <Stat value={fmt(g.aiImpressions[1])} label={`Impressions in Google AI features (from ${fmt(g.aiImpressions[0])})`} />
               </div>
             </div>
-            <div className="p-6" style={{ background: C.ink, color: "#F4EEE4" }}>
-              <p className="text-[11px] font-bold uppercase tracking-[0.2em]" style={{ color: C.gold }}>
-                The bottom line
-              </p>
-              <p className="mt-3 text-[16px] leading-relaxed">{nar?.bottomLine ?? ""}</p>
+            <div className="rp-box rounded-xl border border-slate-200 bg-slate-50 p-5">
+              <p className="rp-box-kicker text-xs font-semibold uppercase tracking-wide text-slate-500">The bottom line</p>
+              <p className="mt-3 text-base leading-relaxed text-slate-900 print:text-[14px]">{nar?.bottomLine ?? "Written by Claude from the figures when you click Write summary."}</p>
             </div>
           </div>
         </Page>
@@ -280,7 +297,7 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
 
         {/* Google search */}
         <Page kicker="Google Search" title={`Google Search: ${prevShort} vs ${nowShort}`} section="Google Search" n={++n} client={client}>
-          <div className="mb-3 grid grid-cols-4 gap-3">
+          <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Stat value={`${fmt(g.clicks[0])} → ${fmt(g.clicks[1])}`} label="Clicks" />
             <Stat value={`${fmt(g.impressions[0])} → ${fmt(g.impressions[1])}`} label="Impressions" />
             <Stat value={`${g.ctr[0] ?? "–"}% → ${g.ctr[1] ?? "–"}%`} label="Average CTR" />
@@ -296,14 +313,14 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
 
         {/* Six months */}
         <Page kicker="Six-Month Traffic" title="Six Months of Search Traffic" section="Six-Month Traffic" n={++n} client={client}>
-          <div className="mb-3 flex h-[34%] items-end gap-3">
+          <div className="mb-4 flex h-40 items-end gap-3 print:h-[34%]">
             {m.six.map((s) => {
               const max = Math.max(...m.six.map((x) => x.impressions ?? 0), 1);
               return (
                 <div key={s.month} className="flex flex-1 flex-col items-center justify-end">
-                  <span className="text-[10px] font-semibold">{fmt(s.impressions)}</span>
-                  <div className="w-full" style={{ height: `${((s.impressions ?? 0) / max) * 100}%`, minHeight: 2, background: s.month === m.month ? C.olive : "#BFB39F" }} />
-                  <span className="mt-1 text-[10px]" style={{ color: C.muted }}>
+                  <span className="text-xs font-semibold text-slate-700">{fmt(s.impressions)}</span>
+                  <div className={`w-full rounded-t-md ${s.month === m.month ? "rp-bar-now bg-brand-olive" : "rp-bar bg-slate-200"}`} style={{ height: `${((s.impressions ?? 0) / max) * 100}%`, minHeight: 2 }} />
+                  <span className="mt-1 text-xs text-slate-500">
                     {monthName(s.month, true)}
                   </span>
                 </div>
@@ -320,13 +337,13 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
 
         {/* Keywords */}
         <Page kicker="New Keywords" title={`New Keywords in ${now.split(" ")[0]}`} section="New Keywords" n={++n} client={client}>
-          <div className="mb-3 grid grid-cols-4 gap-3">
+          <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Stat value={fmt(m.newTermCount)} label={`Search terms with impressions in ${nowShort} and none in ${prevShort}`} />
             <Stat value={fmt(m.newTermsTop10)} label="Of the new terms already in Google's top 10" />
             <Stat value={fmt(m.newTermsArabic)} label="Of the new terms are Arabic" />
             <Stat value={`${fmt(g.top10[0])} → ${fmt(g.top10[1])}`} label="Terms in the top 10" />
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid gap-4 lg:grid-cols-2">
             <Table head={["New search term", "Impr.", "Position"]} align={["l", "r", "r"]} rows={m.newTerms.slice(0, 11).map((t) => [t.q, fmt(t.i), t.p])} />
             <Table head={["Terms that moved up", prevShort, nowShort]} align={["l", "r", "r"]} rows={m.climbers.slice(0, 11).map((t) => [t.q, t.before, t.now])} />
           </div>
@@ -341,7 +358,7 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
 
         {/* Traffic */}
         <Page kicker="Website Traffic" title="Where Visitors Came From" section="Website Traffic" n={++n} client={client}>
-          <div className="grid grid-cols-[3fr_2fr] gap-5">
+          <div className="grid gap-5 lg:grid-cols-[3fr_2fr]">
             <Table
               head={["Channel", "Visits", "Engaged", "Average time"]}
               align={["l", "r", "r", "r"]}
@@ -369,13 +386,13 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
 
         {/* AI search */}
         <Page kicker="AI Search" title="AI Search Visibility" section="AI Search" n={++n} client={client}>
-          <div className="mb-3 grid grid-cols-4 gap-3">
+          <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Stat value={`${fmt(g.aiImpressions[0])} → ${fmt(g.aiImpressions[1])}`} label="Impressions in Google AI features (AI Overviews and AI Mode)" />
             <Stat value={fmt(m.ai?.pageCount)} label="Pages shown in AI features" />
             <Stat value={fmt(m.ai?.arabicPageCount)} label={`Arabic pages shown (${fmt(m.ai?.arabicImpressions)} impr.)`} />
-            <Stat value={m.aiAnswers ? `${m.aiAnswers.answers.filter((a) => a.named).length} of ${m.aiAnswers.answers.length}` : "–"} label="AI questions where Claude names the client" accent={C.ink} />
+            <Stat value={m.aiAnswers ? `${m.aiAnswers.answers.filter((a) => a.named).length} of ${m.aiAnswers.answers.length}` : "–"} label="AI questions where Claude names the client" dark />
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid gap-4 lg:grid-cols-2">
             <Table head={["Top pages in Google AI features", "Impr."]} align={["l", "r"]} rows={(m.ai?.pages ?? []).slice(0, 8).map((p) => [path(p.url), fmt(p.i)])} />
             <Table head={["Question asked (Claude, Dubai)", "Named?"]} rows={(m.aiAnswers?.answers ?? []).slice(0, 8).map((a) => [a.prompt, a.named === null ? "Error" : a.named ? "Named" : `Not yet${a.competitorsNamed.length ? `; names ${a.competitorsNamed.join(", ")}` : ""}`])} />
           </div>
@@ -384,7 +401,7 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
 
         {/* AI search health */}
         <Page kicker="AI Search" title="AI Search Health" section="AI Search" n={++n} client={client}>
-          <div className="grid grid-cols-[3fr_2fr] gap-5">
+          <div className="grid gap-5 lg:grid-cols-[3fr_2fr]">
             <Table
               head={["Check", "Result", "Status"]}
               rows={[
@@ -404,12 +421,12 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
 
         {/* Website health */}
         <Page kicker="Website Health" title="Website Health" section="Website Health" n={++n} client={client}>
-          <div className="grid grid-cols-[1fr_3fr] gap-5">
-            <div className="flex flex-col items-center justify-center bg-white p-4" style={{ border: `1px solid ${C.line}` }}>
-              <p className="text-[44px] font-bold" style={{ color: C.olive }}>
+          <div className="grid gap-5 lg:grid-cols-[1fr_3fr]">
+            <div className="rp-stat flex flex-col items-center justify-center rounded-xl border border-slate-200 bg-slate-50 p-4">
+              <p className="rp-accent text-4xl font-bold text-brand-olive">
                 {crawl?.scores ? `${crawl.scores.websiteHealth}%` : "–"}
               </p>
-              <p className="text-center text-[10px] uppercase tracking-wider" style={{ color: C.muted }}>
+              <p className="rp-stat-label text-center text-xs text-slate-500">
                 Website health, Cream site check
               </p>
             </div>
@@ -458,21 +475,21 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
           <Page kicker="Next Steps" title={`Priorities for ${monthName(shiftMonth(m.month, 1)).split(" ")[0]}`} section="Next Steps" n={++n} client={client}>
             <div className="space-y-2">
               {nar.priorities.map((p, i) => (
-                <div key={i} className="flex gap-4 border-b pb-2" style={{ borderColor: C.line }}>
-                  <span className="text-[22px] font-bold" style={{ color: C.olive }}>
+                <div key={i} className="flex gap-4 border-b border-slate-100 pb-2">
+                  <span className="rp-accent text-xl font-bold text-brand-olive">
                     {i + 1}
                   </span>
                   <div>
-                    <p className="text-[13px] font-bold">{p.title}</p>
-                    <p className="text-[11px]" style={{ color: C.muted }}>
+                    <p className="text-sm font-semibold text-slate-900">{p.title}</p>
+                    <p className="text-sm text-slate-600 print:text-[10px]">
                       {p.detail}
                     </p>
                   </div>
                 </div>
               ))}
             </div>
-            <p className="mt-3 text-[11px]">
-              <strong>Our focus: </strong>
+            <p className="mt-3 text-sm text-slate-700 print:text-[10px]">
+              <strong className="text-slate-900">Our focus: </strong>
               {nar.focus}
             </p>
           </Page>
@@ -481,7 +498,7 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
         {/* Appendix: every term */}
         {appendix.map((chunk, i) => (
           <Page key={i} kicker={`Appendix · ${i + 1} of ${appendix.length}`} title={i === 0 ? `Every Search Term ${client} Ranks For` : undefined} section="Keyword Appendix" n={++n} client={client}>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid gap-4 lg:grid-cols-2">
               {[chunk.slice(0, 17), chunk.slice(17)].map((half, j) => (
                 <Table key={j} head={["Search term", `Impr. ${nowShort}`, `Pos. ${prevShort}`, `Pos. ${nowShort}`]} align={["l", "r", "r", "r"]} rows={half.map((t) => [t.q, fmt(t.i), t.before ?? "New", t.p])} />
               ))}
@@ -490,9 +507,9 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
         ))}
 
         {/* Closing */}
-        <section className="report-page" style={{ background: C.ink, color: "#F4EEE4" }}>
+        <section className="report-page print-only hidden" style={{ background: "#2B1D16", color: "#F4EEE4" }}>
           <div className="flex h-full flex-col items-start justify-center px-[6%]">
-            <div className="mb-4 h-1 w-16" style={{ background: C.gold }} />
+            <div className="mb-4 h-1 w-16" style={{ background: "#C7A15E" }} />
             <p className="max-w-[70%] text-[26px] font-bold leading-snug">Let&apos;s make sure they find {client} first.</p>
             <p className="mt-6 text-[11px] text-[#b9ab9b]">Prepared by Mutant Media · info@mutant.ae · www.mutant.ae</p>
           </div>

@@ -153,10 +153,10 @@ export default function SeoSettings({ clientId }: { clientId: string }) {
       const { data } = await supabaseClient.auth.getSession();
       const res = await fetch(`/api/seo/${clientId}/suggest-tracked`, { method: "POST", headers: { Authorization: `Bearer ${data.session?.access_token ?? ""}` } });
       const payload = (await res.json().catch(() => ({}))) as { searches?: Tracked[]; error?: string };
-      if (!res.ok) throw new Error(payload.error ?? "Could not suggest searches");
+      if (!res.ok) throw new Error(payload.error ?? "Could not suggest keywords");
       setTrackedSuggestions(payload.searches ?? []);
     } catch (e) {
-      setTrackedError(e instanceof Error ? e.message : "Could not suggest searches");
+      setTrackedError(e instanceof Error ? e.message : "Could not suggest keywords");
     }
     setSuggestingTracked(false);
   }
@@ -318,12 +318,12 @@ export default function SeoSettings({ clientId }: { clientId: string }) {
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="text-sm font-semibold text-slate-900">
-                Tracked searches <span className="font-normal text-slate-500">({settings.tracked_searches.length} of about 40)</span>
+                Tracked keywords <span className="font-normal text-slate-500">({settings.tracked_searches.length} of about 40)</span>
               </p>
-              <p className="mb-3 text-xs text-slate-500">The money searches reported every month as how many are in Google&apos;s top 10 and top 3. English and Arabic, each with the page that should rank.</p>
+              <p className="mb-3 text-xs text-slate-500">The money keywords reported every month as how many are in Google&apos;s top 10 and top 3. English and Arabic, each with the page that should rank.</p>
             </div>
             <button type="button" disabled={suggestingTracked} onClick={() => void suggestTracked()} className="shrink-0 rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 hover:bg-slate-50 disabled:opacity-50">
-              {suggestingTracked ? "Reading the website and searches…" : "Suggest searches"}
+              {suggestingTracked ? "Reading the website and searches…" : "Suggest keywords"}
             </button>
           </div>
           {trackedError && <p className="mb-3 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{trackedError}</p>}
@@ -385,7 +385,7 @@ export default function SeoSettings({ clientId }: { clientId: string }) {
           >
             <input className={input} value={newTracked} onChange={(e) => setNewTracked(e.target.value)} placeholder="architectural model makers dubai" dir="auto" />
             <input className={input} value={newTrackedPage} onChange={(e) => setNewTrackedPage(e.target.value)} placeholder="Page that should rank (https://…)" />
-            <button type="submit" aria-label="Add tracked search" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-brown text-lg font-semibold text-white hover:opacity-90">
+            <button type="submit" aria-label="Add tracked keyword" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-brown text-lg font-semibold text-white hover:opacity-90">
               +
             </button>
           </form>
@@ -403,7 +403,7 @@ export default function SeoSettings({ clientId }: { clientId: string }) {
                 </span>
                 <button
                   type="button"
-                  aria-label="Remove tracked search"
+                  aria-label="Remove tracked keyword"
                   onClick={() => void save({ ...latest.current, tracked_searches: latest.current.tracked_searches.filter((x) => x.q !== t.q) })}
                   className="rounded-full p-1 text-slate-400 hover:bg-slate-100 hover:text-rose-600"
                 >
@@ -411,7 +411,7 @@ export default function SeoSettings({ clientId }: { clientId: string }) {
                 </button>
               </li>
             ))}
-            {settings.tracked_searches.length === 0 && <li className="text-sm text-slate-400">No tracked searches yet. Click Suggest searches.</li>}
+            {settings.tracked_searches.length === 0 && <li className="text-sm text-slate-400">No tracked keywords yet. Click Suggest keywords.</li>}
           </ol>
         </section>
 

@@ -1,5 +1,6 @@
 "use client";
 
+import SearchSelect from "@/components/SearchSelect";
 import { useEffect, useRef, useState } from "react";
 import { supabaseClient } from "@/lib/supabaseClient";
 
@@ -253,16 +254,16 @@ export default function SeoSettings({ clientId }: { clientId: string }) {
           <div>
             <FieldLabel text="Search Console property" filled={Boolean(settings.gsc_property.trim())} />
             {google?.searchConsole.length ? (
-              <select className={input} value={settings.gsc_property} onChange={(e) => void save({ ...settings, gsc_property: e.target.value })}>
-                <option value="">Choose…</option>
-                {[...google.searchConsole]
-                  .sort((a, b) => a.siteUrl.replace(/^(sc-domain:|https?:\/\/(www\.)?)/, "").localeCompare(b.siteUrl.replace(/^(sc-domain:|https?:\/\/(www\.)?)/, "")))
-                  .map((p) => (
-                    <option key={p.siteUrl} value={p.siteUrl}>
-                      {p.siteUrl}
-                    </option>
-                  ))}
-              </select>
+              <SearchSelect
+                value={settings.gsc_property || null}
+                options={[...google.searchConsole].map((p) => p.siteUrl).sort((a, b) => a.replace(/^(sc-domain:|https?:\/\/(www\.)?)/, "").localeCompare(b.replace(/^(sc-domain:|https?:\/\/(www\.)?)/, "")))}
+                onChange={(value) => void save({ ...settings, gsc_property: value ?? "" })}
+                placeholder="Search properties"
+                emptyLabel="Choose…"
+                ariaLabel="Search Console property"
+                allowCustom={false}
+                className={input}
+              />
             ) : (
               <input
                 className={input}
@@ -276,16 +277,16 @@ export default function SeoSettings({ clientId }: { clientId: string }) {
           <div>
             <FieldLabel text="GA4 property" filled={Boolean(settings.ga4_property_id.trim())} />
             {google?.analytics.length ? (
-              <select className={input} value={settings.ga4_property_id} onChange={(e) => void save({ ...settings, ga4_property_id: e.target.value })}>
-                <option value="">Choose…</option>
-                {[...google.analytics]
-                  .sort((a, b) => a.name.localeCompare(b.name))
-                  .map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name} ({p.id})
-                    </option>
-                  ))}
-              </select>
+              <SearchSelect
+                value={google.analytics.find((p) => p.id === settings.ga4_property_id) ? `${google.analytics.find((p) => p.id === settings.ga4_property_id)!.name} (${settings.ga4_property_id})` : settings.ga4_property_id || null}
+                options={[...google.analytics].sort((a, b) => a.name.localeCompare(b.name)).map((p) => `${p.name} (${p.id})`)}
+                onChange={(value) => void save({ ...settings, ga4_property_id: value?.match(/\((\d+)\)$/)?.[1] ?? "" })}
+                placeholder="Search properties"
+                emptyLabel="Choose…"
+                ariaLabel="GA4 property"
+                allowCustom={false}
+                className={input}
+              />
             ) : (
               <input
                 className={input}

@@ -7,6 +7,10 @@
     {
       "path": "/api/notifications/invoice-reminders",
       "schedule": "0 4 * * *"
+    },
+    {
+      "path": "/api/notifications/seo-monthly",
+      "schedule": "0 4 1 * *"
     }
   ]
 }

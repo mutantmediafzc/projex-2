@@ -39,6 +39,15 @@ const SOCIAL_ROLES: RecipientOption[] = [
   { key: "performance_marketer_ids", label: "Performance Marketing", help: "Long-form videos and Ad Creatives only" },
 ];
 
+const SEO_ROLES: RecipientOption[] = [
+  { key: "website_blogs_specialist_ids", label: "Technical SEO & GEO" },
+  { key: "content_creator_ids", label: "SEO Content Writing" },
+  { key: "account_manager_ids", label: "Account Management" },
+  { key: "content_approver_ids", label: "Content Approval" },
+];
+
+const SEO_NOTE = "Roles come from each active SEO & GEO client's team in Team Management. Sent once, on the 1st, for each client still missing the tick in Technical Checks > Monthly.";
+
 const SOCIAL_NOTE = "Roles come from each client's team in Team Management. The person who moved the post is never notified.";
 
 export const NOTIFICATION_DEFINITIONS: NotificationDefinition[] = [
@@ -273,6 +282,26 @@ export const NOTIFICATION_DEFINITIONS: NotificationDefinition[] = [
     ],
     people: true,
     defaults: { enabled: true, roles: [], audiences: ["creator", "signatory"] },
+  },
+  {
+    key: "seo.monthly_report_due",
+    group: "SEO & GEO",
+    label: "Monthly SEO & GEO report not yet sent",
+    description: "On the 1st of each month, if \"Monthly SEO & GEO report sent to the client\" was not ticked for the month just ended.",
+    roleOptions: SEO_ROLES,
+    people: true,
+    defaults: { enabled: true, roles: ["website_blogs_specialist_ids"], audiences: [] },
+    note: SEO_NOTE,
+  },
+  {
+    key: "seo.content_plan_due",
+    group: "SEO & GEO",
+    label: "Next month's content plan not yet agreed",
+    description: "On the 1st of each month, if \"Next month's content plan and priorities agreed\" was not ticked for the month just ended.",
+    roleOptions: SEO_ROLES,
+    people: true,
+    defaults: { enabled: true, roles: ["content_creator_ids"], audiences: [] },
+    note: SEO_NOTE,
   },
   {
     key: "brand_briefing.submitted",

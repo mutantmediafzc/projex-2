@@ -10,7 +10,17 @@ const MODEL = process.env.CLAUDE_MODEL || "claude-haiku-5-5";
 const CHECK_MODEL = process.env.CLAUDE_CHECK_MODEL || "claude-haiku-5-5";
 
 /** POST { month }: Claude drafts the report's written sections from the saved figures; the team edits them after. */
-export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export async function POST(request: NextRequest, ctx: { params: Promise<{ id: string }> }) {
+  try {
+    return await write(request, ctx);
+  } catch (e) {
+    console.error("report-narrative failed:", e);
+    const message = e instanceof Error ? e.message : "Could not write the summary";
+    return NextResponse.json({ error: /credit balance is too low/i.test(message) ? "Cream's Claude API credit has run out. Top it up in the Claude Console (Plans & Billing), then try again." : message }, { status: 500 });
+  }
+}
+
+async function write(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const token = request.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
   const { data: auth } = token ? await supabaseAdmin.auth.getUser(token) : { data: { user: null } };
   if (!auth.user) return NextResponse.json({ error: "Sign in to Cream first." }, { status: 401 });
@@ -38,7 +48,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       "Use only the figures provided. Never invent numbers. Plain language a business owner understands. British English. Never use em dashes.",
       "Call Google searches \"keywords\" (keywords showing the site, new keywords, tracked keywords), never \"search terms\", so the wording matches the report's headings.",
       "Never name AI products, tools or data providers (no Claude, ChatGPT, Copilot, Bing, Gemini, Perplexity, Common Crawl, Semrush, Cream, GA4, Search Console). Say AI assistants, AI answers, AI search, Google's AI features, Google search and website analytics instead. \"citations\" means the number of times AI answers cited the site as a source.",
-      "Each note is 2 to 3 sentences starting with what changed and why it matters, naming exact figures and search terms.",
+      "Each note is at most ONE short sentence, and only where something notable changed: name the figure and why it matters. Do not repeat what the section's table already shows. If nothing notable changed in a section, its note is an empty string.",
       "AI visibility comes first. The summary, the bottom line, the first findings and the first two priorities lead with AI: the number of times AI answers cited the site (citations), the real questions people asked that showed the site (askedSearches, and aiQueries for searches in Google AI features), impressions and pages in Google AI features (ai), and whether AI answers name the client (aiAnswers, if present), before Google clicks and traffic. Where a source has no data, leave it out rather than guessing, and never mention tools, uploads or internal setup: the client reads this.",
       "tracked lists the client's tracked money searches with last month's and this month's Google position (null = not showing). The tracked note names how many are in the top 10 and top 3 and the biggest moves.",
       "authorityPlan is 5 specific actions to raise the Authority Index, each naming a real website from linkGap.domains (sites linking to competitors but not the client), or, if linkGap is empty, a named type of site relevant to the client's industry in the UAE. Each has action (what to do), target (the website or site type) and why (one sentence).",

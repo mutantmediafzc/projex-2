@@ -67,3 +67,48 @@ export const TECHNICAL_CHECK_GROUPS: TechnicalCheckGroup[] = [
     ],
   },
 ];
+
+// Monthly checklist: repeats every month. Ticks are stored in
+// seo_technical_checks.item_key as "monthly:<key>:<YYYY-MM>", so each month
+// starts empty. Same rule as above: never rename a key once in use.
+export const MONTHLY_KEY_PREFIX = "monthly:";
+export const monthlyItemKey = (key: string, month: string) => `${MONTHLY_KEY_PREFIX}${key}:${month}`;
+
+export const MONTHLY_CHECK_GROUPS: TechnicalCheckGroup[] = [
+  {
+    key: "monthly-technical",
+    title: "Technical health",
+    intro: "Checked every month so nothing breaks between reports.",
+    items: [
+      { key: "gsc-coverage", label: "Search Console indexing and page coverage errors reviewed and fixed" },
+      { key: "crawl-404", label: "Crawl errors, broken links and 404s checked and fixed" },
+      { key: "cwv-speed", label: "Core Web Vitals and page speed checked on key templates" },
+      { key: "sitemap-check", label: "XML sitemap checked: new pages in, redirected and noindexed pages out" },
+      { key: "robots-llms", label: "Robots.txt and /llms.txt checked against new pages and current AI crawlers" },
+      { key: "schema-validated", label: "Schema validated on new and updated pages (Article, FAQPage, BreadcrumbList)" },
+      { key: "indexing-submitted", label: "New and updated pages submitted to Google, Bing and Yandex (IndexNow)" },
+    ],
+  },
+  {
+    key: "monthly-content",
+    title: "Content and authority",
+    intro: "Articles and PR are tracked in Articles & PR.",
+    items: [
+      { key: "operation-rank", label: "Operation Rank: Search Console and GA4 content gap and question audit run, fixes approved" },
+      { key: "content-refresh", label: "Pages losing position in Search Console refreshed" },
+      { key: "new-faqs", label: "FAQ blocks added for new question searches from Search Console" },
+      { key: "backlinks-review", label: "Backlinks earned this month logged; lost and toxic links reviewed" },
+    ],
+  },
+  {
+    key: "monthly-tracking",
+    title: "Tracking and reporting",
+    items: [
+      { key: "tracked-searches", label: "Tracked searches (about 40, English and Arabic) recorded: how many in Google's top 10 and top 3" },
+      { key: "ai-citations", label: "AI citation check on the priority prompt list (ChatGPT, Perplexity, Gemini, AI Overviews)" },
+      { key: "ga4-review", label: "GA4 reviewed: leads, website clicks and AI referral traffic" },
+      { key: "monthly-report", label: "Monthly SEO & GEO report sent to the client" },
+      { key: "next-month-plan", label: "Next month's content plan and priorities agreed" },
+    ],
+  },
+];

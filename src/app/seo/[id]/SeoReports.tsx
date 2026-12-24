@@ -1,5 +1,6 @@
 "use client";
 
+import ReportMonthPanel from "./ReportMonthPanel";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { supabaseClient } from "@/lib/supabaseClient";
@@ -101,6 +102,8 @@ export default function SeoReports({ projectId }: { projectId: string }) {
           Add report
         </button>
       </div>
+
+      <ReportMonthPanel clientId={projectId} />
 
       {loading ? (
         <div className="h-24 animate-pulse rounded-2xl bg-slate-100" />

@@ -41,7 +41,14 @@ export type Links = {
   lostDomains: string[];
   domains: { domain: string; links: number; anchors: string[]; verdict: "spam" | "check" | "ok"; reason: string }[];
 };
-export type MonthData = { gsc?: GscMonth; gsc_ai?: AiMonth; ga4?: Ga4Month; crawl?: Record<string, unknown>; authority?: Authority; links?: Links; ai_answers?: { answers: { engine: string; prompt: string; named: boolean | null; competitorsNamed: string[]; answer?: string }[] } };
+export type Citations = {
+  daily: { date: string; citations: number; pages: number }[];
+  total: number;
+  pages?: { url: string; citations: number }[];
+  queries?: { q: string; intent?: string; topic?: string; citations: number; share?: string }[];
+};
+export type CompetitorLinks = { competitors: Record<string, { domain: string; links: number; verdict: "spam" | "check" | "ok" }[]> };
+export type MonthData = { ai_citations?: Citations; competitor_links?: CompetitorLinks; gsc?: GscMonth; gsc_ai?: AiMonth; ga4?: Ga4Month; crawl?: Record<string, unknown>; authority?: Authority; links?: Links; ai_answers?: { answers: { engine: string; prompt: string; named: boolean | null; competitorsNamed: string[]; answer?: string }[] } };
 
 const ARABIC = /[\u0600-\u06FF]/;
 
@@ -75,7 +82,7 @@ const slug = (s: string) =>
     .slice(0, 6)
     .join("-");
 
-export function buildReport(input: { month: string; months: Record<string, MonthData>; articles: Article[]; target?: number | null; brandNames: string[] }) {
+export function buildReport(input: { month: string; months: Record<string, MonthData>; articles: Article[]; target?: number | null; brandNames: string[]; domain?: string }) {
   const { month, months } = input;
   const prev = shiftMonth(month, -1);
   const cur = months[month] ?? {};
@@ -149,6 +156,7 @@ export function buildReport(input: { month: string; months: Record<string, Month
       aiPages: [before.gsc_ai?.pageCount, cur.gsc_ai?.pageCount],
       sessions: [before.ga4?.totals.sessions, cur.ga4?.totals.sessions],
       leads: [before.ga4?.leads, cur.ga4?.leads],
+      citations: [before.ai_citations?.total, cur.ai_citations?.total],
       authority: [before.authority?.index, cur.authority?.index],
       linking: [before.links?.cleanLinkingDomains, cur.links?.cleanLinkingDomains],
       spam: [before.links?.spamDomains, cur.links?.spamDomains],
@@ -175,6 +183,9 @@ export function buildReport(input: { month: string; months: Record<string, Month
     links: cur.links ?? null,
     linksBefore: before.links ?? null,
     aiAnswers: cur.ai_answers ?? null,
+    citations: cur.ai_citations ?? null,
+    citationsBefore: before.ai_citations ?? null,
+    linkGap: linkGap(cur, input.domain ?? ""),
     deliverables,
     target: input.target ?? null,
     allTerms: [...curTerms.values()].sort((a, b) => b.i - a.i).map((t) => ({ ...t, before: prevTerms.get(t.q)?.p ?? null })),
@@ -182,3 +193,25 @@ export function buildReport(input: { month: string; months: Record<string, Month
 }
 
 export type ReportModel = ReturnType<typeof buildReport>;
+
+/** Websites linking to one or more competitors but not to the client, spam left out, most shared first. */
+function linkGap(cur: MonthData, domain: string) {
+  const comps = cur.competitor_links?.competitors;
+  if (!comps || !Object.keys(comps).length) return null;
+  const own = new Set((cur.links?.domains ?? []).map((d) => d.domain));
+  const gap = new Map<string, { domain: string; competitors: string[]; links: number }>();
+  for (const [competitor, rows] of Object.entries(comps)) {
+    for (const r of rows) {
+      if (r.verdict === "spam" || own.has(r.domain) || (domain && (r.domain === domain || r.domain.endsWith(`.${domain}`)))) continue;
+      const g = gap.get(r.domain) ?? { domain: r.domain, competitors: [], links: 0 };
+      g.competitors.push(competitor);
+      g.links += r.links;
+      gap.set(r.domain, g);
+    }
+  }
+  return {
+    competitorsChecked: Object.keys(comps),
+    total: gap.size,
+    domains: [...gap.values()].sort((a, b) => b.competitors.length - a.competitors.length || b.links - a.links).slice(0, 60),
+  };
+}

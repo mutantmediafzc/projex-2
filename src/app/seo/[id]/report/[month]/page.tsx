@@ -4,7 +4,7 @@ import { createContext, use, useCallback, useContext, useEffect, useRef, useStat
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import MonthPicker from "@/components/MonthPicker";
-import { parseLinksCsv } from "@/lib/linksCsv";
+import { parseLinksCsv, readBingFile, type AiDaily, type AiPage, type AiQuery } from "@/lib/linksCsv";
 import { defaultTitle } from "@/lib/seoReportTitle";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { change, fmt, monthName, shiftMonth, type ReportModel } from "@/lib/seoReportModel";
@@ -46,12 +46,12 @@ function TextLines({ lines = 2 }: { lines?: number }) {
   );
 }
 
-function Page({ kicker, title, section, n, client, children, status = "ready" }: { kicker?: string; title?: string; section: string; n: number; client: string; children: React.ReactNode; status?: Status }) {
+function Page({ id, kicker, title, section, n, client, children, status = "ready", className = "" }: { id?: string; kicker?: string; title?: string; section: string; n: number; client: string; children: React.ReactNode; status?: Status; className?: string }) {
   return (
-    <section className="report-page mb-4 rounded-2xl border border-slate-200 bg-white p-5">
+    <section id={id} className={`report-page mb-5 scroll-mt-24 rounded-2xl border border-slate-200 bg-white p-6 ${className}`}>
       <div className="rp-inner flex flex-col">
         {kicker && <p className="rp-kicker text-xs font-semibold uppercase tracking-wide text-slate-500">{kicker}</p>}
-        {title && <h2 className="rp-title mb-4 mt-1 text-lg font-semibold text-slate-900">{title}</h2>}
+        {title && <h2 className="rp-title mb-5 mt-1 text-xl font-semibold text-slate-900">{title}</h2>}
         <div className="rp-body min-h-0 flex-1">{status === "ready" ? children : <Skeleton animate={status === "loading"} />}</div>
         <div className="rp-footer hidden justify-between">
           <span>Mutant Media × {client}</span>
@@ -66,9 +66,9 @@ function Page({ kicker, title, section, n, client, children, status = "ready" }:
 
 function Stat({ value, label, dark }: { value: string; label: string; dark?: boolean }) {
   return (
-    <div className={`rp-stat rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 ${dark ? "rp-stat-dark" : ""}`}>
-      <p className="rp-stat-value text-xl font-bold leading-none text-slate-900">{value}</p>
-      <p className="rp-stat-label mt-1.5 text-[11px] leading-snug text-slate-500">{label}</p>
+    <div className={`rp-stat rounded-xl border border-slate-200 bg-slate-50 px-4 py-3.5 ${dark ? "rp-stat-dark" : ""}`}>
+      <p className="rp-stat-value text-2xl font-bold leading-none text-slate-900">{value}</p>
+      <p className="rp-stat-label mt-2 text-xs leading-snug text-slate-500">{label}</p>
     </div>
   );
 }
@@ -76,11 +76,11 @@ function Stat({ value, label, dark }: { value: string; label: string; dark?: boo
 function Table({ head, rows, align }: { head: string[]; rows: (string | number | null | React.ReactNode)[][]; align?: ("l" | "r")[] }) {
   return (
     <div className="rp-table-wrap overflow-x-auto rounded-xl border border-slate-200">
-      <table className="rp-table w-full border-collapse text-xs">
+      <table className="rp-table w-full border-collapse text-sm">
         <thead>
           <tr className="bg-slate-50 text-slate-600">
             {head.map((h, i) => (
-              <th key={i} className={`px-3 py-2 font-semibold ${align?.[i] === "r" ? "text-right" : "text-left"}`}>
+              <th key={i} className={`px-4 py-2.5 font-semibold ${align?.[i] === "r" ? "text-right" : "text-left"}`}>
                 {h}
               </th>
             ))}
@@ -90,7 +90,7 @@ function Table({ head, rows, align }: { head: string[]; rows: (string | number |
           {rows.map((r, i) => (
             <tr key={i} className="border-t border-slate-100">
               {r.map((c, j) => (
-                <td key={j} className={`px-3 py-1.5 text-slate-800 ${align?.[j] === "r" ? "text-right tabular-nums" : ""}`} dir="auto">
+                <td key={j} className={`px-4 py-2 text-slate-800 ${align?.[j] === "r" ? "text-right tabular-nums" : ""}`} dir="auto">
                   {c ?? "–"}
                 </td>
               ))}
@@ -119,6 +119,36 @@ function Pill({ d }: { d: string }) {
   return <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold tracking-wide ${map[d] ?? "bg-slate-100 text-slate-600"}`}>{d}</span>;
 }
 
+/** One line of an Overview card: the figure, and how it moved since last month. */
+function ScoreRow({ label, now, before, shown, lowerIsBetter }: { label: string; now?: number | null; before?: number | null; shown?: string; lowerIsBetter?: boolean }) {
+  const d = dirOf(before, now, lowerIsBetter);
+  const diff = now != null && before != null ? now - before : null;
+  const tone = d === "UP" ? "text-emerald-700" : d === "DOWN" ? "text-rose-600" : "text-slate-400";
+  return (
+    <div className="flex items-baseline justify-between gap-3 border-t border-slate-100 py-2 first:border-t-0">
+      <span className="text-sm text-slate-600">{label}</span>
+      <span className="text-right">
+        <span className="text-lg font-bold text-slate-900 tabular-nums">{shown ?? fmt(now)}</span>
+        {diff !== null && diff !== 0 && (
+          <span className={`ml-2 text-xs font-semibold ${tone}`}>
+            {diff > 0 ? "+" : ""}
+            {Number.isInteger(diff) ? diff.toLocaleString("en-GB") : diff.toFixed(1)}
+          </span>
+        )}
+      </span>
+    </div>
+  );
+}
+
+function ScoreCard({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="rp-stat rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+      <p className="rp-kicker mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">{title}</p>
+      {children}
+    </div>
+  );
+}
+
 const cmp = (t: { c: number; i: number; p?: number } | null | undefined) => (t ? `${fmt(t.c)} · ${fmt(t.i)} · ${t.p ?? "–"}` : "Not shown");
 const path = (u: string) => {
   try {
@@ -145,6 +175,10 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
   const [title, setTitle] = useState<string | null>(null);
   const [editingTitle, setEditingTitle] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const [allTermsOpen, setAllTermsOpen] = useState(false);
+  const competitorInput = useRef<HTMLInputElement>(null);
+  const [competitorTarget, setCompetitorTarget] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const loadSeq = useRef(0);
   const shownSeq = useRef(0);
 
@@ -285,21 +319,57 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
     }
   }
 
-  async function uploadLinks(files: File[]) {
+  /** Reads each Bing or Search Console file, works out which export it is, and files it. */
+  async function uploadFiles(files: File[]) {
     if (!files.length) return;
     setError(null);
-    setPending((items) => [...items, "links"]);
+    setNotice(null);
+    setPending((items) => [...items, "uploads"]);
+    const daily: AiDaily[] = [];
+    let pages: AiPage[] = [];
+    let queries: AiQuery[] = [];
+    const filed: string[] = [];
     try {
       for (const file of files) {
-        const parsed = parseLinksCsv(await file.text());
-        if (!parsed.rows.length) throw new Error(`${file.name} has no linking websites Cream can read.`);
-        await call(`/api/seo/${id}/links-upload`, { method: "POST", body: JSON.stringify({ month, source: parsed.source, rows: parsed.rows }) });
+        const read = readBingFile(await file.text());
+        if (read.kind === "links") {
+          await call(`/api/seo/${id}/links-upload`, { method: "POST", body: JSON.stringify({ month, source: read.source, rows: read.rows }) });
+          filed.push(`${file.name}: ${read.rows.length} linking websites`);
+        } else if (read.kind === "ai_daily") {
+          daily.push(...read.rows);
+          filed.push(`${file.name}: ${read.rows.length} days of AI citations`);
+        } else if (read.kind === "ai_pages") {
+          pages = read.rows;
+          filed.push(`${file.name}: ${read.rows.length} cited pages`);
+        } else if (read.kind === "ai_queries") {
+          queries = read.rows;
+          filed.push(`${file.name}: ${read.rows.length} grounding queries`);
+        } else throw new Error(`${file.name} isn't a file Cream recognises. Use the CSV downloads from Bing Backlinks, Bing AI Performance or Search Console Links.`);
       }
+      if (daily.length || pages.length || queries.length) await call(`/api/seo/${id}/ai-citations-upload`, { method: "POST", body: JSON.stringify({ month, daily, pages, queries }) });
       setFailures((f) => Object.fromEntries(Object.entries(f).filter(([k]) => k !== "links")));
+      setNotice(`Added ${filed.join("; ")}. Click Rewrite summary to include them in the written sections.`);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Upload failed");
     }
-    done("links");
+    done("uploads");
+    await load();
+  }
+
+  async function uploadCompetitor(competitor: string, files: File[]) {
+    if (!files.length) return;
+    setError(null);
+    setPending((items) => [...items, "uploads"]);
+    try {
+      const rows = files.length ? (await Promise.all(files.map(async (f) => parseLinksCsv(await f.text()).rows))).flat() : [];
+      if (!rows.length) throw new Error("That file has no linking websites Cream can read. Use Bing's Backlinks To Any Site download for the competitor.");
+      await call(`/api/seo/${id}/competitor-links-upload`, { method: "POST", body: JSON.stringify({ month, competitor, rows }) });
+      setNotice(`Added ${rows.length} websites linking to ${competitor}. Click Rewrite summary to update the Authority plan.`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Upload failed");
+    }
+    done("uploads");
+    setCompetitorTarget(null);
     await load();
   }
 
@@ -319,7 +389,7 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
     return error ? (
       <p className="p-6 text-sm text-rose-700">{error}</p>
     ) : (
-      <div className="mx-auto max-w-5xl space-y-4 p-2">
+      <div className="space-y-4 px-4 pt-4 sm:px-6 lg:px-8">
         <div className="h-16 animate-pulse rounded-2xl bg-slate-100" />
         {[0, 1, 2].map((i) => (
           <div key={i} className="rounded-2xl border border-slate-200 bg-white p-5">
@@ -343,7 +413,19 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
   const sc = crawl?.site;
   const wc = m.traffic?.websiteClicks;
   const appendix: (typeof m.allTerms)[] = [];
-  for (let i = 0; i < m.allTerms.length; i += 34) appendix.push(m.allTerms.slice(i, i + 34));
+  for (let i = 0; i < m.allTerms.length; i += 16) appendix.push(m.allTerms.slice(i, i + 16));
+  const termRow = (t: (typeof m.allTerms)[number]) => {
+    const moved = t.before == null ? null : Math.round((t.before - t.p) * 10) / 10;
+    return [
+      t.q,
+      /[\u0600-\u06ff]/.test(t.q) ? "Arabic" : "English",
+      fmt(t.c),
+      fmt(t.i),
+      t.before ?? "–",
+      t.p,
+      moved === null ? <Pill key="n" d="NEW" /> : moved === 0 ? "–" : <span key="m" className={moved > 0 ? "font-semibold text-emerald-700" : "font-semibold text-rose-600"}>{moved > 0 ? `▲ ${moved}` : `▼ ${Math.abs(moved)}`}</span>,
+    ];
+  };
   const busy = pending.length > 0;
   const writing = pending.includes("narrative");
   const generatedAny = !!(m.range || m.traffic || m.crawl || m.ai || m.links || m.authority);
@@ -353,7 +435,7 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
 
   return (
     <WritingContext.Provider value={writing}>
-    <div className="report-root">
+    <div className="report-root px-4 pb-10 pt-4 sm:px-6 lg:px-8 print:p-0">
       <style>{`
         @media print {
           @page { size: 297mm 167mm; margin: 0; }
@@ -387,10 +469,20 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
         }
       `}</style>
 
-      <div className="no-print mx-auto mb-4 max-w-5xl rounded-2xl border border-slate-200 bg-white p-5">
-        <Link href={`/seo/${id}?tab=quarterly`} className="text-sm text-slate-500 hover:underline">
-          ← {client}
+      <div className="no-print mb-3 flex items-center gap-2 text-sm">
+        <Link href="/seo" className="text-slate-500 hover:text-brand-olive">
+          SEO &amp; GEO
         </Link>
+        <span className="text-slate-300">/</span>
+        <Link href={`/seo/${id}`} className="text-slate-500 hover:text-brand-olive">
+          {client}
+        </Link>
+        <span className="text-slate-300">/</span>
+        <Link href={`/seo/${id}?tab=quarterly`} className="text-slate-500 hover:text-brand-olive">
+          Reports
+        </Link>
+      </div>
+      <div className="no-print mb-4 rounded-2xl border border-slate-200 bg-white p-5">
         {editingTitle !== null ? (
           <form
             className="mt-1 flex max-w-2xl gap-2"
@@ -425,9 +517,10 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
 
         <div className="mt-4 flex flex-wrap items-center gap-2">
           <MonthPicker value={month} disabled={busy} onChange={(next) => void changeMonth(next)} className="w-52" />
-          <input ref={fileInput} type="file" accept=".csv,text/csv" multiple className="hidden" onChange={(event) => { void uploadLinks(Array.from(event.target.files ?? [])); event.target.value = ""; }} />
-          <button type="button" disabled={busy} onClick={() => fileInput.current?.click()} title="Bing Webmaster: Backlinks, Domains, Download all. Search Console: Links, Top linking sites, Export." className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50 disabled:opacity-50">
-            {pending.includes("links") && !pending.includes("search") ? "Checking links…" : "Upload backlinks"}
+          <input ref={fileInput} type="file" accept=".csv,text/csv" multiple className="hidden" onChange={(event) => { void uploadFiles(Array.from(event.target.files ?? [])); event.target.value = ""; }} />
+          <input ref={competitorInput} type="file" accept=".csv,text/csv" multiple className="hidden" onChange={(event) => { if (competitorTarget) void uploadCompetitor(competitorTarget, Array.from(event.target.files ?? [])); event.target.value = ""; }} />
+          <button type="button" disabled={busy} onClick={() => fileInput.current?.click()} title="CSV downloads: Bing Backlinks (Domains, Download all), Bing AI Performance (chart Download, and Download all for Pages and Grounding Queries), Search Console Links (Top linking sites)." className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50 disabled:opacity-50">
+            {pending.includes("uploads") ? "Reading files…" : "Upload Bing files"}
           </button>
           {m.links && m.links.spamDomains > 0 && (
             <button
@@ -467,7 +560,7 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
           )}
         </div>
 
-        {busy && (
+        {pending.some((x) => x !== "uploads") && (
           <div className="mt-4 flex flex-wrap gap-2">
             {[...GROUPS, "narrative"].map((key) => (
               <span key={key} className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${pending.includes(key) ? "bg-slate-100 text-slate-600" : failures[key] ? "bg-amber-50 text-amber-700" : "bg-emerald-50 text-emerald-700"}`}>
@@ -487,10 +580,30 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
             ))}
           </ul>
         )}
+        {notice && <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{notice}</p>}
         {error && <p className="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
       </div>
 
-      <div className="mx-auto max-w-5xl">
+      <nav className="no-print sticky top-0 z-10 -mx-1 mb-4 flex gap-1.5 overflow-x-auto bg-[#F4EEE4]/95 px-1 py-2 backdrop-blur">
+        {[
+          ["overview", "Overview"],
+          ["glance", "At a glance"],
+          ["delivered", "Delivered"],
+          ["ai", "AI Search"],
+          ["google", "Google Search"],
+          ["traffic", "Traffic and leads"],
+          ["authority", "Links and authority"],
+          ["health", "Website health"],
+          ["next", "Findings and priorities"],
+          ["terms", "All search terms"],
+        ].map(([anchor, label]) => (
+          <a key={anchor} href={`#${anchor}`} className="whitespace-nowrap rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-brand-olive hover:text-brand-olive">
+            {label}
+          </a>
+        ))}
+      </nav>
+
+      <div>
         {/* Cover */}
         <section className="report-page print-only hidden" style={{ background: "#2B1D16", color: "#F4EEE4" }}>
           <div className="flex h-full flex-col justify-between px-[6%] py-[8%]">
@@ -516,8 +629,77 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
           </div>
         </section>
 
+        {/* Overview */}
+        <Page id="overview" kicker={`${now} · compared with ${monthName(m.prev)}`} title="Overview" section="Overview" n={++n} client={client} status={st(["search"], !!m.range)}>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <ScoreCard title="AI Search">
+              <ScoreRow label="Citations in Copilot and Bing AI" now={g.citations[1]} before={g.citations[0]} />
+              <ScoreRow label="Impressions in Google AI features" now={g.aiImpressions[1]} before={g.aiImpressions[0]} />
+              <ScoreRow label="Pages shown in AI features" now={g.aiPages[1]} before={g.aiPages[0]} />
+              <ScoreRow label="AI questions naming the client" shown={m.aiAnswers ? `${m.aiAnswers.answers.filter((a) => a.named).length} of ${m.aiAnswers.answers.length}` : "–"} />
+
+            </ScoreCard>
+            <ScoreCard title="Google Search">
+              <ScoreRow label="Clicks" now={g.clicks[1]} before={g.clicks[0]} />
+              <ScoreRow label="Impressions" now={g.impressions[1]} before={g.impressions[0]} />
+              <ScoreRow label="Search terms showing the site" now={g.terms[1]} before={g.terms[0]} />
+              <ScoreRow label="Terms in the top 10" now={g.top10[1]} before={g.top10[0]} />
+            </ScoreCard>
+            <ScoreCard title="Website and leads">
+              <ScoreRow label="Website visits" now={g.sessions[1]} before={g.sessions[0]} />
+              <ScoreRow label="Leads (forms and purchases)" now={g.leads[1]} before={g.leads[0]} />
+              <ScoreRow label="Website clicks" now={g.websiteClicks[1]} before={g.websiteClicks[0]} />
+              <ScoreRow label="Website health" shown={crawl?.scores ? `${crawl.scores.websiteHealth}%` : "–"} />
+            </ScoreCard>
+            <ScoreCard title="Links and authority">
+              <ScoreRow label="Authority Index (0 to 100)" now={g.authority[1]} before={g.authority[0]} />
+              <ScoreRow label="Websites linking to the site" now={g.linking[1]} before={g.linking[0]} />
+              <ScoreRow label="New linking websites" shown={m.links ? fmt(m.links.newDomains.length) : "–"} />
+              <ScoreRow label="Spam domains found" shown={fmt(g.spam[1])} />
+            </ScoreCard>
+          </div>
+          <div className="mt-5 grid gap-5 lg:grid-cols-[3fr_2fr]">
+            <div>
+              <p className="rp-kicker text-xs font-semibold uppercase tracking-wide text-slate-500">Where things stand</p>
+              <div className="mt-2 text-base leading-relaxed text-slate-700 print:text-[10px]">{writing ? <TextLines lines={4} /> : (nar?.summary ?? "Click Write summary to draft this section from the figures.")}</div>
+            </div>
+            <div className="rp-box rounded-xl border border-slate-200 bg-slate-50 p-5">
+              <p className="rp-box-kicker text-xs font-semibold uppercase tracking-wide text-slate-500">The bottom line</p>
+              <div className="mt-2 text-base leading-relaxed text-slate-900 print:text-[11px]">{writing ? <TextLines lines={3} /> : (nar?.bottomLine ?? "Written by Claude from the figures when you click Write summary.")}</div>
+            </div>
+          </div>
+        </Page>
+
+        {/* Month at a glance */}
+        <Page id="glance" kicker={`${prevShort} vs ${nowShort}`} title="The Month at a Glance" section="Month at a Glance" n={++n} client={client} status={st(["search"], !!m.range)}>
+          <Table
+            head={["Metric", monthName(m.prev).split(" ")[0], now.split(" ")[0], "Change", "Direction"]}
+            align={["l", "r", "r", "r", "l"]}
+            rows={[
+              ["Clicks", fmt(g.clicks[0]), fmt(g.clicks[1]), change(g.clicks[1], g.clicks[0]), <Pill key="a" d={dirOf(g.clicks[0], g.clicks[1])} />],
+              ["Impressions", fmt(g.impressions[0]), fmt(g.impressions[1]), change(g.impressions[1], g.impressions[0]), <Pill key="b" d={dirOf(g.impressions[0], g.impressions[1])} />],
+              ["Click-through rate", `${g.ctr[0] ?? "–"}%`, `${g.ctr[1] ?? "–"}%`, g.ctr[0] !== undefined && g.ctr[1] !== undefined ? `${(g.ctr[1]! - g.ctr[0]!).toFixed(1)} pt` : "–", <Pill key="c" d={dirOf(g.ctr[0], g.ctr[1])} />],
+              ["Average position (lower ranks higher)", g.position[0] ?? "–", g.position[1] ?? "–", g.position[0] && g.position[1] ? (g.position[1] - g.position[0]).toFixed(1) : "–", <Pill key="d" d={dirOf(g.position[0], g.position[1], true)} />],
+              ["Search terms showing the site", fmt(g.terms[0]), fmt(g.terms[1]), change(g.terms[1], g.terms[0]), <Pill key="e" d={dirOf(g.terms[0], g.terms[1])} />],
+              ["Search terms in the top 10", fmt(g.top10[0]), fmt(g.top10[1]), change(g.top10[1], g.top10[0]), <Pill key="f" d={dirOf(g.top10[0], g.top10[1])} />],
+              ["Search terms in the top 3", fmt(g.top3[0]), fmt(g.top3[1]), change(g.top3[1], g.top3[0]), <Pill key="g" d={dirOf(g.top3[0], g.top3[1])} />],
+              ["Arabic search terms", fmt(g.arabic[0]), fmt(g.arabic[1]), change(g.arabic[1], g.arabic[0]), <Pill key="h" d={dirOf(g.arabic[0], g.arabic[1])} />],
+              ["Citations in Microsoft Copilot and Bing AI answers", fmt(g.citations[0]), fmt(g.citations[1]), change(g.citations[1], g.citations[0]), <Pill key="z" d={dirOf(g.citations[0], g.citations[1])} />],
+              ["Impressions in Google AI features", fmt(g.aiImpressions[0]), fmt(g.aiImpressions[1]), change(g.aiImpressions[1], g.aiImpressions[0]), <Pill key="i" d={dirOf(g.aiImpressions[0], g.aiImpressions[1])} />],
+              ["Pages shown in Google AI features", fmt(g.aiPages[0]), fmt(g.aiPages[1]), change(g.aiPages[1], g.aiPages[0]), <Pill key="j" d={dirOf(g.aiPages[0], g.aiPages[1])} />],
+              ["Website visits (GA4)", fmt(g.sessions[0]), fmt(g.sessions[1]), change(g.sessions[1], g.sessions[0]), <Pill key="k" d={dirOf(g.sessions[0], g.sessions[1])} />],
+              ["Leads (forms and purchases)", fmt(g.leads[0]), fmt(g.leads[1]), change(g.leads[1], g.leads[0]), <Pill key="l" d={dirOf(g.leads[0], g.leads[1])} />],
+              ["Website clicks (WhatsApp, email, call, address, socials)", fmt(g.websiteClicks[0]), fmt(g.websiteClicks[1]), change(g.websiteClicks[1], g.websiteClicks[0]), <Pill key="m" d={dirOf(g.websiteClicks[0], g.websiteClicks[1])} />],
+              ["Website health (Cream site check)", "–", crawl?.scores ? `${crawl.scores.websiteHealth}%` : "–", "", <Pill key="n" d="BASELINE" />],
+              ["Authority Index (0 to 100)", fmt(g.authority[0]), fmt(g.authority[1]), g.authority[0] != null && g.authority[1] != null ? `${g.authority[1]! - g.authority[0]! >= 0 ? "+" : ""}${g.authority[1]! - g.authority[0]!}` : "", <Pill key="o" d={dirOf(g.authority[0], g.authority[1])} />],
+              ["Websites linking to the site (excluding spam)", fmt(g.linking[0]), fmt(g.linking[1]), change(g.linking[1], g.linking[0]), <Pill key="p" d={dirOf(g.linking[0], g.linking[1])} />],
+              ["Spam linking domains found", fmt(g.spam[0]), fmt(g.spam[1]), "", <Pill key="q" d={g.spam[1] ? "CHECK" : "LEVEL"} />],
+            ]}
+          />
+        </Page>
+
         {/* Deliverables */}
-        <Page kicker="Deliverables" title={`What We Delivered in ${monthName(m.month, false).split(" ")[0]}`} section="Deliverables" n={++n} client={client} status={st(["search"], !!m.range)}>
+        <Page id="delivered" kicker="Deliverables" title={`What We Delivered in ${monthName(m.month, false).split(" ")[0]}`} section="Deliverables" n={++n} client={client} status={st(["search"], !!m.range)}>
           <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Stat value={`${m.deliverables.filter((d) => d.content_type !== "press_release").length}${m.target ? ` of ${m.target}` : ""}`} label={`Articles published in ${nowShort}${m.target ? ` (monthly target: ${m.target})` : ""}`} />
             <Stat value={String(m.deliverables.filter((d) => d.content_type === "press_release").length)} label="News releases published" />
@@ -532,140 +714,36 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
           <Note text={notes.deliverables} />
         </Page>
 
-        {/* Executive summary */}
-        <Page title="Executive Summary" section="Executive Summary" n={++n} client={client} status={st(["search"], !!m.range)}>
-          <div className="grid h-full gap-6 lg:grid-cols-2">
-            <div>
-              <p className="rp-kicker text-xs font-semibold uppercase tracking-wide text-slate-500">Where things stand</p>
-              <p className="mt-2 text-sm leading-relaxed text-slate-700 print:text-[11px]">{writing ? <TextLines lines={4} /> : (nar?.summary ?? "Click Write summary to draft this section from the figures.")}</p>
-              <div className="mt-4 grid grid-cols-2 gap-2 lg:grid-cols-4">
-                <Stat value={fmt(g.clicks[1])} label={`Google clicks (from ${fmt(g.clicks[0])})`} />
-                <Stat value={fmt(g.impressions[1])} label={`Google impressions (from ${fmt(g.impressions[0])})`} />
-                <Stat value={fmt(m.newTermCount)} label={`New search terms in ${nowShort}`} />
-                <Stat value={fmt(g.aiImpressions[1])} label={`Impressions in Google AI features (from ${fmt(g.aiImpressions[0])})`} />
+        {/* AI citations */}
+        <Page id="ai" kicker="AI Search" title="Cited in AI Answers: Microsoft Copilot and Bing" section="AI Search" n={m.citations ? ++n : n} client={client} status={pending.includes("uploads") ? "loading" : "ready"} className={m.citations ? "" : "no-print"}>
+          {m.citations ? (
+            <>
+              <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <Stat value={`${fmt(g.citations[0])} → ${fmt(g.citations[1])}`} label={`Times AI answers cited the site (${prevShort} to ${nowShort})`} dark />
+                <Stat value={fmt(m.citations.daily.filter((d) => d.citations > 0).length)} label={`Days in ${nowShort} with at least one citation`} />
+                <Stat value={fmt(m.citations.pages?.length)} label="Pages cited as a source" />
+                <Stat value={fmt(m.citations.queries?.length)} label="Searches that led AI to the site" />
               </div>
-            </div>
-            <div className="rp-box rounded-xl border border-slate-200 bg-slate-50 p-5">
-              <p className="rp-box-kicker text-xs font-semibold uppercase tracking-wide text-slate-500">The bottom line</p>
-              <p className="mt-3 text-base leading-relaxed text-slate-900 print:text-[14px]">{writing ? <TextLines lines={3} /> : (nar?.bottomLine ?? "Written by Claude from the figures when you click Write summary.")}</p>
-            </div>
-          </div>
-        </Page>
-
-        {/* Month at a glance */}
-        <Page kicker={`${prevShort} vs ${nowShort}`} title="The Month at a Glance" section="Month at a Glance" n={++n} client={client} status={st(["search"], !!m.range)}>
-          <Table
-            head={["Metric", monthName(m.prev).split(" ")[0], now.split(" ")[0], "Change", "Direction"]}
-            align={["l", "r", "r", "r", "l"]}
-            rows={[
-              ["Clicks", fmt(g.clicks[0]), fmt(g.clicks[1]), change(g.clicks[1], g.clicks[0]), <Pill key="a" d={dirOf(g.clicks[0], g.clicks[1])} />],
-              ["Impressions", fmt(g.impressions[0]), fmt(g.impressions[1]), change(g.impressions[1], g.impressions[0]), <Pill key="b" d={dirOf(g.impressions[0], g.impressions[1])} />],
-              ["Click-through rate", `${g.ctr[0] ?? "–"}%`, `${g.ctr[1] ?? "–"}%`, g.ctr[0] !== undefined && g.ctr[1] !== undefined ? `${(g.ctr[1]! - g.ctr[0]!).toFixed(1)} pt` : "–", <Pill key="c" d={dirOf(g.ctr[0], g.ctr[1])} />],
-              ["Average position (lower ranks higher)", g.position[0] ?? "–", g.position[1] ?? "–", g.position[0] && g.position[1] ? (g.position[1] - g.position[0]).toFixed(1) : "–", <Pill key="d" d={dirOf(g.position[0], g.position[1], true)} />],
-              ["Search terms showing the site", fmt(g.terms[0]), fmt(g.terms[1]), change(g.terms[1], g.terms[0]), <Pill key="e" d={dirOf(g.terms[0], g.terms[1])} />],
-              ["Search terms in the top 10", fmt(g.top10[0]), fmt(g.top10[1]), change(g.top10[1], g.top10[0]), <Pill key="f" d={dirOf(g.top10[0], g.top10[1])} />],
-              ["Search terms in the top 3", fmt(g.top3[0]), fmt(g.top3[1]), change(g.top3[1], g.top3[0]), <Pill key="g" d={dirOf(g.top3[0], g.top3[1])} />],
-              ["Arabic search terms", fmt(g.arabic[0]), fmt(g.arabic[1]), change(g.arabic[1], g.arabic[0]), <Pill key="h" d={dirOf(g.arabic[0], g.arabic[1])} />],
-              ["Impressions in Google AI features", fmt(g.aiImpressions[0]), fmt(g.aiImpressions[1]), change(g.aiImpressions[1], g.aiImpressions[0]), <Pill key="i" d={dirOf(g.aiImpressions[0], g.aiImpressions[1])} />],
-              ["Pages shown in Google AI features", fmt(g.aiPages[0]), fmt(g.aiPages[1]), change(g.aiPages[1], g.aiPages[0]), <Pill key="j" d={dirOf(g.aiPages[0], g.aiPages[1])} />],
-              ["Website visits (GA4)", fmt(g.sessions[0]), fmt(g.sessions[1]), change(g.sessions[1], g.sessions[0]), <Pill key="k" d={dirOf(g.sessions[0], g.sessions[1])} />],
-              ["Leads (forms and purchases)", fmt(g.leads[0]), fmt(g.leads[1]), change(g.leads[1], g.leads[0]), <Pill key="l" d={dirOf(g.leads[0], g.leads[1])} />],
-              ["Website clicks (WhatsApp, email, call, address, socials)", fmt(g.websiteClicks[0]), fmt(g.websiteClicks[1]), change(g.websiteClicks[1], g.websiteClicks[0]), <Pill key="m" d={dirOf(g.websiteClicks[0], g.websiteClicks[1])} />],
-              ["Website health (Cream site check)", "–", crawl?.scores ? `${crawl.scores.websiteHealth}%` : "–", "", <Pill key="n" d="BASELINE" />],
-              ["Authority Index (0 to 100)", fmt(g.authority[0]), fmt(g.authority[1]), g.authority[0] != null && g.authority[1] != null ? `${g.authority[1]! - g.authority[0]! >= 0 ? "+" : ""}${g.authority[1]! - g.authority[0]!}` : "", <Pill key="o" d={dirOf(g.authority[0], g.authority[1])} />],
-              ["Websites linking to the site (excluding spam)", fmt(g.linking[0]), fmt(g.linking[1]), change(g.linking[1], g.linking[0]), <Pill key="p" d={dirOf(g.linking[0], g.linking[1])} />],
-              ["Spam linking domains found", fmt(g.spam[0]), fmt(g.spam[1]), "", <Pill key="q" d={g.spam[1] ? "CHECK" : "LEVEL"} />],
-            ]}
-          />
-        </Page>
-
-        {/* Google search */}
-        <Page kicker="Google Search" title={`Google Search: ${prevShort} vs ${nowShort}`} section="Google Search" n={++n} client={client} status={st(["search"], !!m.range)}>
-          <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Stat value={`${fmt(g.clicks[0])} → ${fmt(g.clicks[1])}`} label="Clicks" />
-            <Stat value={`${fmt(g.impressions[0])} → ${fmt(g.impressions[1])}`} label="Impressions" />
-            <Stat value={`${g.ctr[0] ?? "–"}% → ${g.ctr[1] ?? "–"}%`} label="Average CTR" />
-            <Stat value={`${g.position[0] ?? "–"} → ${g.position[1] ?? "–"}`} label="Average position" />
-          </div>
-          <Table
-            head={["Search term", "Type", `${prevShort} (clicks · impr. · position)`, `${nowShort} (clicks · impr. · position)`]}
-            align={["l", "l", "r", "r"]}
-            rows={m.topTerms.slice(0, 11).map((t) => [t.q, t.brand ? "Brand" : t.arabic ? "Topic, Arabic" : "Topic", cmp(t.before), cmp(t)])}
-          />
-          <Note text={notes.search} />
-        </Page>
-
-        {/* Six months */}
-        <Page kicker="Six-Month Traffic" title="Six Months of Search Traffic" section="Six-Month Traffic" n={++n} client={client} status={st(["search"], !!m.range)}>
-          <div className="mb-4 flex h-40 items-end gap-3 print:h-[34%]">
-            {m.six.map((s) => {
-              const max = Math.max(...m.six.map((x) => x.impressions ?? 0), 1);
-              return (
-                <div key={s.month} className="flex flex-1 flex-col items-center justify-end">
-                  <span className="text-xs font-semibold text-slate-700">{fmt(s.impressions)}</span>
-                  <div className={`w-full rounded-t-md ${s.month === m.month ? "rp-bar-now bg-brand-olive" : "rp-bar bg-slate-200"}`} style={{ height: `${((s.impressions ?? 0) / max) * 100}%`, minHeight: 2 }} />
-                  <span className="mt-1 text-xs text-slate-500">
-                    {monthName(s.month, true)}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-          <Table
-            head={["Month", "Google clicks", "Google impressions", "Average position", "AI feature impressions"]}
-            align={["l", "r", "r", "r", "r"]}
-            rows={m.six.map((s) => [monthName(s.month), fmt(s.clicks), fmt(s.impressions), s.position ?? "–", fmt(s.ai)])}
-          />
-          <Note text={notes.sixMonths} />
-        </Page>
-
-        {/* Keywords */}
-        <Page kicker="New Keywords" title={`New Keywords in ${now.split(" ")[0]}`} section="New Keywords" n={++n} client={client} status={st(["search"], !!m.range)}>
-          <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Stat value={fmt(m.newTermCount)} label={`Search terms with impressions in ${nowShort} and none in ${prevShort}`} />
-            <Stat value={fmt(m.newTermsTop10)} label="Of the new terms already in Google's top 10" />
-            <Stat value={fmt(m.newTermsArabic)} label="Of the new terms are Arabic" />
-            <Stat value={`${fmt(g.top10[0])} → ${fmt(g.top10[1])}`} label="Terms in the top 10" />
-          </div>
-          <div className="grid gap-4 lg:grid-cols-2">
-            <Table head={["New search term", "Impr.", "Position"]} align={["l", "r", "r"]} rows={m.newTerms.slice(0, 11).map((t) => [t.q, fmt(t.i), t.p])} />
-            <Table head={["Terms that moved up", prevShort, nowShort]} align={["l", "r", "r"]} rows={m.climbers.slice(0, 11).map((t) => [t.q, t.before, t.now])} />
-          </div>
-          <Note text={notes.keywords} />
-        </Page>
-
-        {/* Top pages */}
-        <Page kicker="Google Search" title="Top Pages in Google" section="Google Search" n={++n} client={client} status={st(["search"], !!m.range)}>
-          <Table head={["Page", `${prevShort} (clicks · impr. · position)`, `${nowShort} (clicks · impr. · position)`]} align={["l", "r", "r"]} rows={m.topPages.slice(0, 13).map((p) => [path(p.url), cmp(p.before), cmp(p)])} />
-          <Note text={notes.pages} />
-        </Page>
-
-        {/* Traffic */}
-        <Page kicker="Website Traffic" title="Where Visitors Came From" section="Website Traffic" n={++n} client={client} status={st(["traffic"], !!m.traffic)}>
-          <div className="grid gap-5 lg:grid-cols-[3fr_2fr]">
-            <Table
-              head={["Channel", "Visits", "Engaged", "Average time"]}
-              align={["l", "r", "r", "r"]}
-              rows={[
-                ["Total", fmt(m.traffic?.totals.sessions), `${m.traffic?.totals.engagementRate ?? "–"}%`, `${Math.floor((m.traffic?.totals.avgSeconds ?? 0) / 60)}m ${(m.traffic?.totals.avgSeconds ?? 0) % 60}s`],
-                ...(m.traffic?.channels ?? []).slice(0, 9).map((c) => [c.channel, fmt(c.sessions), `${c.engagementRate}%`, `${Math.floor(c.avgSeconds / 60)}m ${c.avgSeconds % 60}s`]),
-              ]}
-            />
-            <Table
-              head={["Leads and website clicks", prevShort, nowShort]}
-              align={["l", "r", "r"]}
-              rows={[
-                ["Leads: forms and purchases", fmt(m.trafficBefore?.leads), fmt(m.traffic?.leads)],
-                ["WhatsApp clicks", fmt(m.trafficBefore?.websiteClicks.whatsapp), fmt(wc?.whatsapp)],
-                ["Email clicks", fmt(m.trafficBefore?.websiteClicks.email), fmt(wc?.email)],
-                ["Call clicks", fmt(m.trafficBefore?.websiteClicks.call), fmt(wc?.call)],
-                ["Address (directions) clicks", fmt(m.trafficBefore?.websiteClicks.address), fmt(wc?.address)],
-                ["Social profile clicks", fmt(m.trafficBefore?.websiteClicks.social), fmt(wc?.social)],
-                ["Website clicks in total", fmt(g.websiteClicks[0]), fmt(g.websiteClicks[1])],
-              ]}
-            />
-          </div>
-          <Note text={notes.traffic} />
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Citations per day</p>
+              <div className="mb-4 flex h-28 items-end gap-[3px] print:h-[26mm]">
+                {(() => {
+                  const max = Math.max(...m.citations.daily.map((d) => d.citations), 1);
+                  return m.citations.daily.map((d) => (
+                    <div key={d.date} title={`${d.date}: ${d.citations} citations`} className="rp-bar-now flex-1 rounded-t bg-brand-olive" style={{ height: `${Math.max((d.citations / max) * 100, d.citations ? 4 : 1)}%`, opacity: d.citations ? 1 : 0.25 }} />
+                  ));
+                })()}
+              </div>
+              <div className="grid gap-4 lg:grid-cols-2">
+                <Table head={["Most cited pages", "Citations"]} align={["l", "r"]} rows={(m.citations.pages ?? []).slice(0, 8).map((p) => [path(p.url), fmt(p.citations)])} />
+                <Table head={["Search that led AI to the site", "Citations", "Share"]} align={["l", "r", "r"]} rows={(m.citations.queries ?? []).slice(0, 8).map((q) => [q.q, fmt(q.citations), q.share ?? "–"])} />
+              </div>
+              <Note text={notes.citations} />
+            </>
+          ) : (
+            <p className="rounded-xl bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">
+              No AI citation data for {now} yet. In Bing Webmaster Tools, AI Performance, set the dates to {now}, then download the chart (Download) and the Pages and Grounding Queries lists (Download all) as CSV, and add them with Upload Bing files.
+            </p>
+          )}
         </Page>
 
         {/* AI search */}
@@ -703,37 +781,101 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
           <Note text={notes.aiHealth} />
         </Page>
 
-        {/* Website health */}
-        <Page kicker="Website Health" title="Website Health" section="Website Health" n={++n} client={client} status={st(["health"], !!m.crawl)}>
-          <div className="grid gap-5 lg:grid-cols-[1fr_3fr]">
-            <div className="rp-stat flex flex-col items-center justify-center rounded-xl border border-slate-200 bg-slate-50 p-4">
-              <p className="rp-accent text-4xl font-bold text-brand-olive">
-                {crawl?.scores ? `${crawl.scores.websiteHealth}%` : "–"}
-              </p>
-              <p className="rp-stat-label text-center text-xs text-slate-500">
-                Website health, Cream site check
-              </p>
-            </div>
+        {/* Google search */}
+        <Page id="google" kicker="Google Search" title={`Google Search: ${prevShort} vs ${nowShort}`} section="Google Search" n={++n} client={client} status={st(["search"], !!m.range)}>
+          <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <Stat value={`${fmt(g.clicks[0])} → ${fmt(g.clicks[1])}`} label="Clicks" />
+            <Stat value={`${fmt(g.impressions[0])} → ${fmt(g.impressions[1])}`} label="Impressions" />
+            <Stat value={`${g.ctr[0] ?? "–"}% → ${g.ctr[1] ?? "–"}%`} label="Average CTR" />
+            <Stat value={`${g.position[0] ?? "–"} → ${g.position[1] ?? "–"}`} label="Average position" />
+          </div>
+          <Table
+            head={["Search term", "Type", `${prevShort} (clicks · impr. · position)`, `${nowShort} (clicks · impr. · position)`]}
+            align={["l", "l", "r", "r"]}
+            rows={m.topTerms.slice(0, 11).map((t) => [t.q, t.brand ? "Brand" : t.arabic ? "Topic, Arabic" : "Topic", cmp(t.before), cmp(t)])}
+          />
+          <Note text={notes.search} />
+        </Page>
+
+        {/* Six months */}
+        <Page kicker="Six-Month Traffic" title="Six Months of Search Traffic" section="Six-Month Traffic" n={++n} client={client} status={st(["search"], !!m.range)}>
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Google impressions by month</p>
+          <div className="mb-5 flex items-end gap-3">
+            {m.six.map((s) => {
+              const max = Math.max(...m.six.map((x) => x.impressions ?? 0), 1);
+              return (
+                <div key={s.month} className="flex flex-1 flex-col items-center">
+                  <span className="mb-1 text-sm font-semibold text-slate-800 tabular-nums">{fmt(s.impressions)}</span>
+                  <div className="flex h-44 w-full items-end print:h-[38mm]">
+                    <div className={`w-full rounded-t-lg ${s.month === m.month ? "rp-bar-now bg-brand-olive" : "rp-bar bg-slate-300"}`} style={{ height: `${Math.max(((s.impressions ?? 0) / max) * 100, 1)}%` }} />
+                  </div>
+                  <span className="mt-2 text-xs text-slate-500">
+                    {monthName(s.month, true)} · {fmt(s.clicks)} clicks
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+          <Table
+            head={["Month", "Google clicks", "Google impressions", "Average position", "AI feature impressions"]}
+            align={["l", "r", "r", "r", "r"]}
+            rows={m.six.map((s) => [monthName(s.month), fmt(s.clicks), fmt(s.impressions), s.position ?? "–", fmt(s.ai)])}
+          />
+          <Note text={notes.sixMonths} />
+        </Page>
+
+        {/* Keywords */}
+        <Page kicker="New Keywords" title={`New Keywords in ${now.split(" ")[0]}`} section="New Keywords" n={++n} client={client} status={st(["search"], !!m.range)}>
+          <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <Stat value={fmt(m.newTermCount)} label={`Search terms with impressions in ${nowShort} and none in ${prevShort}`} />
+            <Stat value={fmt(m.newTermsTop10)} label="Of the new terms already in Google's top 10" />
+            <Stat value={fmt(m.newTermsArabic)} label="Of the new terms are Arabic" />
+            <Stat value={`${fmt(g.top10[0])} → ${fmt(g.top10[1])}`} label="Terms in the top 10" />
+          </div>
+          <div className="grid gap-4 lg:grid-cols-2">
+            <Table head={["New search term", "Impr.", "Position"]} align={["l", "r", "r"]} rows={m.newTerms.slice(0, 11).map((t) => [t.q, fmt(t.i), t.p])} />
+            <Table head={["Terms that moved up", prevShort, nowShort]} align={["l", "r", "r"]} rows={m.climbers.slice(0, 11).map((t) => [t.q, t.before, t.now])} />
+          </div>
+          <Note text={notes.keywords} />
+        </Page>
+
+        {/* Top pages */}
+        <Page kicker="Google Search" title="Top Pages in Google" section="Google Search" n={++n} client={client} status={st(["search"], !!m.range)}>
+          <Table head={["Page", `${prevShort} (clicks · impr. · position)`, `${nowShort} (clicks · impr. · position)`]} align={["l", "r", "r"]} rows={m.topPages.slice(0, 13).map((p) => [path(p.url), cmp(p.before), cmp(p)])} />
+          <Note text={notes.pages} />
+        </Page>
+
+        {/* Traffic */}
+        <Page id="traffic" kicker="Website Traffic" title="Where Visitors Came From" section="Website Traffic" n={++n} client={client} status={st(["traffic"], !!m.traffic)}>
+          <div className="grid gap-5 lg:grid-cols-[3fr_2fr]">
             <Table
-              head={["Site check", "Result", "Status"]}
+              head={["Channel", "Visits", "Engaged", "Average time"]}
+              align={["l", "r", "r", "r"]}
               rows={[
-                ["Sitemap pages that load", `${fmt(sc?.pagesLoad)} of ${fmt(sc?.sitemapPages)}`, sc && sc.pagesLoad === sc.sitemapPages ? "✓" : "◐"],
-                ["One main heading (H1) per page", `${fmt(sc?.oneH1)} of ${fmt(sc?.pagesLoad)}`, sc && sc.oneH1 === sc.pagesLoad ? "✓" : "◐"],
-                ["Pages naming their own address (canonical)", `${fmt(sc?.canonicalSelf)} of ${fmt(sc?.pagesLoad)}`, sc && sc.canonicalSelf === sc.pagesLoad ? "✓" : "◐"],
-                ["English and Arabic versions linked", `${fmt(sc?.languagesLinked)} of ${fmt(sc?.pagesLoad)}`, sc && sc.languagesLinked === sc.pagesLoad ? "✓" : "◐"],
-                ["Meta descriptions", `${fmt(sc?.descriptions)} of ${fmt(sc?.pagesLoad)}`, sc && sc.descriptions === sc.pagesLoad ? "✓" : "◐"],
-                ["Unique page titles", `${fmt(sc?.uniqueTitles)} of ${fmt(sc?.pagesLoad)}`, sc && sc.uniqueTitles === sc.pagesLoad ? "✓" : "◐"],
-                ["Pages blocked from Google (noindex)", fmt(sc?.noindex), sc?.noindex ? "◐" : "✓"],
-                ["Images with descriptions (alt text)", sc ? `${fmt((sc.images ?? 0) - (sc.imagesMissingAlt ?? 0))} of ${fmt(sc.images)}` : "–", sc && !sc.imagesMissingAlt ? "✓" : "◐"],
+                ["Total", fmt(m.traffic?.totals.sessions), `${m.traffic?.totals.engagementRate ?? "–"}%`, `${Math.floor((m.traffic?.totals.avgSeconds ?? 0) / 60)}m ${(m.traffic?.totals.avgSeconds ?? 0) % 60}s`],
+                ...(m.traffic?.channels ?? []).slice(0, 9).map((c) => [c.channel, fmt(c.sessions), `${c.engagementRate}%`, `${Math.floor(c.avgSeconds / 60)}m ${c.avgSeconds % 60}s`]),
+              ]}
+            />
+            <Table
+              head={["Leads and website clicks", prevShort, nowShort]}
+              align={["l", "r", "r"]}
+              rows={[
+                ["Leads: forms and purchases", fmt(m.trafficBefore?.leads), fmt(m.traffic?.leads)],
+                ["WhatsApp clicks", fmt(m.trafficBefore?.websiteClicks.whatsapp), fmt(wc?.whatsapp)],
+                ["Email clicks", fmt(m.trafficBefore?.websiteClicks.email), fmt(wc?.email)],
+                ["Call clicks", fmt(m.trafficBefore?.websiteClicks.call), fmt(wc?.call)],
+                ["Address (directions) clicks", fmt(m.trafficBefore?.websiteClicks.address), fmt(wc?.address)],
+                ["Social profile clicks", fmt(m.trafficBefore?.websiteClicks.social), fmt(wc?.social)],
+                ["Website clicks in total", fmt(g.websiteClicks[0]), fmt(g.websiteClicks[1])],
               ]}
             />
           </div>
-          <Note text={notes.health} />
+          <Note text={notes.traffic} />
         </Page>
 
         {/* Links */}
         {(m.links || st(["links"], false) !== "ready") && (
-          <Page kicker="Links" title="Websites Linking to the Site" section="Links" n={++n} client={client} status={st(["links"], !!m.links)}>
+          <Page id="authority" kicker="Links" title="Websites Linking to the Site" section="Links" n={++n} client={client} status={st(["links"], !!m.links)}>
             <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
               <Stat value={fmt(m.links?.cleanLinkingDomains)} label={`Websites linking (excluding spam)${m.linksBefore ? `, from ${fmt(m.linksBefore.cleanLinkingDomains)}` : ""}`} />
               <Stat value={fmt(m.links?.newDomains.length)} label="New linking websites this month" />
@@ -777,13 +919,103 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
             <p className="rp-note mt-2 text-xs text-slate-500">
               Authority Index compares link strength on the same basis for every website, from the Common Crawl web graph{m.authority?.release ? ` (${m.authority.release.replace(/^cc-main-/, "")})` : ""}. Change is since the previous release.
             </p>
+            <div className="no-print mt-4 flex flex-wrap items-center gap-2 rounded-xl bg-slate-50 px-4 py-3">
+              <span className="text-xs text-slate-600">Competitor backlinks for the link gap (Bing, Backlinks To Any Site, Download all):</span>
+              {(m.authority?.domains ?? []).slice(1).map((d) => {
+                const have = m.linkGap?.competitorsChecked.includes(d.domain);
+                return (
+                  <button
+                    key={d.domain}
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      setCompetitorTarget(d.domain);
+                      competitorInput.current?.click();
+                    }}
+                    className={`rounded-full border px-3 py-1 text-xs font-semibold disabled:opacity-50 ${have ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-slate-300 bg-white text-slate-900 hover:bg-slate-50"}`}
+                  >
+                    {have ? "✓ " : "Upload "}
+                    {d.domain}
+                  </button>
+                );
+              })}
+            </div>
             <Note text={notes.competitors} />
           </Page>
         )}
 
+        {/* Authority plan */}
+        {(m.linkGap || nar?.authorityPlan?.length || writing) && (
+          <Page kicker="Links and Authority" title="How to Raise the Authority Index" section="Links and Authority" n={++n} client={client} status={writing && !nar?.authorityPlan ? "loading" : "ready"}>
+            <div className="grid gap-5 lg:grid-cols-2">
+              <div>
+                <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Five actions for next month</p>
+                {writing ? (
+                  <TextLines lines={6} />
+                ) : (
+                  <ol className="space-y-2">
+                    {(nar?.authorityPlan ?? []).map((a, i) => (
+                      <li key={i} className="flex gap-3 border-b border-slate-100 pb-2">
+                        <span className="rp-accent text-lg font-bold text-brand-olive">{i + 1}</span>
+                        <div>
+                          <p className="text-sm font-semibold text-slate-900">
+                            {a.action} <span className="font-normal text-slate-500">· {a.target}</span>
+                          </p>
+                          <p className="text-sm text-slate-600 print:text-[9px]">{a.why}</p>
+                        </div>
+                      </li>
+                    ))}
+                    {!nar?.authorityPlan?.length && <li className="text-sm text-slate-400">Written by Claude when you click Rewrite summary.</li>}
+                  </ol>
+                )}
+              </div>
+              <div>
+                {m.linkGap ? (
+                  <Table
+                    head={[`Linking to competitors, not to ${client}`, "Competitors", "Links"]}
+                    align={["l", "l", "r"]}
+                    rows={m.linkGap.domains.slice(0, 12).map((d) => [d.domain, d.competitors.join(", "), fmt(d.links)])}
+                  />
+                ) : (
+                  <p className="rounded-xl bg-slate-50 px-4 py-6 text-center text-sm text-slate-500 no-print">Upload a competitor&apos;s backlinks above to list the websites that link to them but not to {client}.</p>
+                )}
+                {m.linkGap && <p className="rp-note mt-2 text-xs text-slate-500">{fmt(m.linkGap.total)} websites link to {m.linkGap.competitorsChecked.join(" or ")} but not to {client}, spam left out.</p>}
+              </div>
+            </div>
+          </Page>
+        )}
+
+        {/* Website health */}
+        <Page id="health" kicker="Website Health" title="Website Health" section="Website Health" n={++n} client={client} status={st(["health"], !!m.crawl)}>
+          <div className="grid gap-5 lg:grid-cols-[1fr_3fr]">
+            <div className="rp-stat flex flex-col items-center justify-center rounded-xl border border-slate-200 bg-slate-50 p-4">
+              <p className="rp-accent text-4xl font-bold text-brand-olive">
+                {crawl?.scores ? `${crawl.scores.websiteHealth}%` : "–"}
+              </p>
+              <p className="rp-stat-label text-center text-xs text-slate-500">
+                Website health, Cream site check
+              </p>
+            </div>
+            <Table
+              head={["Site check", "Result", "Status"]}
+              rows={[
+                ["Sitemap pages that load", `${fmt(sc?.pagesLoad)} of ${fmt(sc?.sitemapPages)}`, sc && sc.pagesLoad === sc.sitemapPages ? "✓" : "◐"],
+                ["One main heading (H1) per page", `${fmt(sc?.oneH1)} of ${fmt(sc?.pagesLoad)}`, sc && sc.oneH1 === sc.pagesLoad ? "✓" : "◐"],
+                ["Pages naming their own address (canonical)", `${fmt(sc?.canonicalSelf)} of ${fmt(sc?.pagesLoad)}`, sc && sc.canonicalSelf === sc.pagesLoad ? "✓" : "◐"],
+                ["English and Arabic versions linked", `${fmt(sc?.languagesLinked)} of ${fmt(sc?.pagesLoad)}`, sc && sc.languagesLinked === sc.pagesLoad ? "✓" : "◐"],
+                ["Meta descriptions", `${fmt(sc?.descriptions)} of ${fmt(sc?.pagesLoad)}`, sc && sc.descriptions === sc.pagesLoad ? "✓" : "◐"],
+                ["Unique page titles", `${fmt(sc?.uniqueTitles)} of ${fmt(sc?.pagesLoad)}`, sc && sc.uniqueTitles === sc.pagesLoad ? "✓" : "◐"],
+                ["Pages blocked from Google (noindex)", fmt(sc?.noindex), sc?.noindex ? "◐" : "✓"],
+                ["Images with descriptions (alt text)", sc ? `${fmt((sc.images ?? 0) - (sc.imagesMissingAlt ?? 0))} of ${fmt(sc.images)}` : "–", sc && !sc.imagesMissingAlt ? "✓" : "◐"],
+              ]}
+            />
+          </div>
+          <Note text={notes.health} />
+        </Page>
+
         {/* Findings */}
         {(nar || st(["narrative"], false) !== "ready") && (
-          <Page kicker="Findings" title={`What Moved in ${now.split(" ")[0]}`} section="Findings" n={++n} client={client} status={st(["narrative"], !!nar)}>
+          <Page id="next" kicker="Findings" title={`What Moved in ${now.split(" ")[0]}`} section="Findings" n={++n} client={client} status={st(["narrative"], !!nar)}>
             <Table head={["Movement", "What we found", "Business impact"]} rows={(nar?.findings ?? []).map((f) => [<span key={f.movement}><strong>{f.movement}</strong><br /><Pill d={f.direction} /></span>, f.found, f.impact])} />
           </Page>
         )}
@@ -814,13 +1046,23 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
         )}
 
         {/* Appendix: every term */}
+        {m.allTerms.length > 0 && (
+          <Page id="terms" kicker="Appendix" title={`Every Search Term ${client} Ranks For (${fmt(m.allTerms.length)})`} section="Keyword Appendix" n={n + 1} client={client} className="no-print" status={st(["search"], !!m.range)}>
+            <Table
+              head={["Search term", "Type", `Clicks ${nowShort}`, `Impr. ${nowShort}`, `Position ${prevShort}`, `Position ${nowShort}`, "Change"]}
+              align={["l", "l", "r", "r", "r", "r", "r"]}
+              rows={(allTermsOpen ? m.allTerms : m.allTerms.slice(0, 50)).map((t) => termRow(t))}
+            />
+            {m.allTerms.length > 50 && (
+              <button type="button" onClick={() => setAllTermsOpen((v) => !v)} className="mt-3 rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50">
+                {allTermsOpen ? "Show the top 50" : `Show all ${fmt(m.allTerms.length)} search terms`}
+              </button>
+            )}
+          </Page>
+        )}
         {appendix.map((chunk, i) => (
-          <Page key={i} kicker={`Appendix · ${i + 1} of ${appendix.length}`} title={i === 0 ? `Every Search Term ${client} Ranks For` : undefined} section="Keyword Appendix" n={++n} client={client}>
-            <div className="grid gap-4 lg:grid-cols-2">
-              {[chunk.slice(0, 17), chunk.slice(17)].map((half, j) => (
-                <Table key={j} head={["Search term", `Impr. ${nowShort}`, `Pos. ${prevShort}`, `Pos. ${nowShort}`]} align={["l", "r", "r", "r"]} rows={half.map((t) => [t.q, fmt(t.i), t.before ?? "New", t.p])} />
-              ))}
-            </div>
+          <Page key={i} kicker={`Appendix · ${i + 1} of ${appendix.length}`} title={i === 0 ? `Every Search Term ${client} Ranks For` : undefined} section="Keyword Appendix" n={++n} client={client} className="print-only hidden">
+            <Table head={["Search term", "Type", `Clicks ${nowShort}`, `Impr. ${nowShort}`, `Position ${prevShort}`, `Position ${nowShort}`, "Change"]} align={["l", "l", "r", "r", "r", "r", "r"]} rows={chunk.map((t) => termRow(t))} />
           </Page>
         ))}
 

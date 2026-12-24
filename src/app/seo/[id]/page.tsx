@@ -3,13 +3,14 @@
 import { useEffect, useState, use, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { supabaseClient } from "@/lib/supabaseClient";
 import EditableCalendarName from "@/components/EditableCalendarName";
 import ArticleCalendar from "./ArticleCalendar";
 import SeoKpis from "./SeoKpis";
 import SeoReports from "./SeoReports";
 import TechnicalChecks from "./TechnicalChecks";
+import SeoSettings from "./SeoSettings";
 import ClientAccess from "@/app/social-media/[id]/ClientAccess";
 import StrategyLinkManager from "@/app/social-media/[id]/StrategyLinkManager";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
@@ -37,7 +38,17 @@ const TABS = [
   { id: "analytics", label: "Strategies & KPIs", icon: ChartIcon },
   { id: "quarterly", label: "Reports", icon: ReportIcon },
   { id: "client", label: "Share Calendar", icon: LinkIcon },
+  { id: "settings", label: "Settings", icon: GearIcon },
 ];
+
+function GearIcon() {
+  return (
+    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="3" />
+      <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z" />
+    </svg>
+  );
+}
 
 function CalendarIcon() {
   return (
@@ -101,7 +112,8 @@ export default function SeoClientPage({ params }: { params: Promise<{ id: string
   const [project, setProject] = useState<SocialProject | null>(null);
   const [teamIds, setTeamIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState("articles");
+  const searchParams = useSearchParams();
+  const [activeTab, setActiveTab] = useState(() => (TABS.some((t) => t.id === searchParams.get("tab")) ? (searchParams.get("tab") as string) : "articles"));
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [showPlatforms, setShowPlatforms] = useState(false);
@@ -378,6 +390,7 @@ export default function SeoClientPage({ params }: { params: Promise<{ id: string
           </div>
         )}
         {activeTab === "quarterly" && <SeoReports projectId={project.id} />}
+        {activeTab === "settings" && <SeoSettings clientId={project.id} />}
         {activeTab === "client" && <ClientAccess projectId={project.id} projectName={clientName} viewPath="/seo/view" itemNoun="article" />}
       </div>
 

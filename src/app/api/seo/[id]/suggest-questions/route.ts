@@ -3,7 +3,7 @@ import { askClaudeJson } from "@/lib/claudeJson";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { readWebsite } from "@/lib/siteReader";
 
-export const maxDuration = 120;
+export const maxDuration = 300;
 
 const MODEL = process.env.CLAUDE_MODEL || "claude-sonnet-5-5";
 

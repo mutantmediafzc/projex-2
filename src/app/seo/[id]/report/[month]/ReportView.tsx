@@ -225,6 +225,26 @@ const dirOf = (a?: number | null, b?: number | null, lowerIsBetter = false) => {
  * The monthly SEO & GEO report. In Cream (id) the team generates and edits it; on the client's shared link (shareToken)
  * it is read-only: the report itself and Download PDF, nothing internal.
  */
+/** The report's headline figures, as the Reports tab card shows them. */
+function kpiNumbers(report: Payload) {
+  const g = report.model.glance;
+  const wc = report.model.traffic?.websiteClicks;
+  return {
+      search_queries: g.terms?.[1] ?? null,
+      impressions: g.impressions?.[1] ?? null,
+      clicks: g.clicks?.[1] ?? null,
+      tracked_searches: report.model.tracked.length || null,
+      top10: g.trackedTop10?.[1] ?? null,
+      top3: g.trackedTop3?.[1] ?? null,
+      leads: g.leads?.[1] ?? null,
+      whatsapp_clicks: wc?.whatsapp ?? null,
+      email_clicks: wc?.email ?? null,
+      call_clicks: wc?.call ?? null,
+      address_clicks: wc?.address ?? null,
+      social_clicks: wc?.social ?? null,
+  };
+}
+
 export default function ReportView({ id = "", month, shareToken }: { id?: string; month: string; shareToken?: string }) {
   const readOnly = Boolean(shareToken);
   const router = useRouter();
@@ -322,6 +342,18 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
     void load();
   }, [load]);
 
+  // Keep the Reports tab card in step when figures change after generation (for example tracked keywords added later).
+  const synced = useRef(false);
+  useEffect(() => {
+    if (readOnly || synced.current || !data || !saved || saved.kpi.generated !== true || saved.kpi.draft === true) return;
+    synced.current = true;
+    const fresh = kpiNumbers(data);
+    const changed = Object.entries(fresh).some(([k, v]) => (saved.kpi[k] ?? null) !== v);
+    if (!changed) return;
+    const kpi = { ...saved.kpi, ...fresh };
+    void supabaseClient.from("social_reports").update({ kpi_data: kpi }).eq("id", saved.id);
+  }, [data, saved, readOnly]);
+
   const done = (key: string) => setPending((items) => items.filter((item) => item !== key));
 
   async function writeSummary() {
@@ -396,8 +428,6 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
 
   /** Keeps the Reports tab's figures in step with the report. */
   async function saveMetrics(report: Payload, failed: Record<string, string>, opts: { fresh?: boolean } = {}) {
-    const g = report.model.glance;
-    const wc = report.model.traffic?.websiteClicks;
     // Read the stored row, not component state, which can be stale inside a long run.
     const { data: current } = await supabaseClient.from("social_reports").select("id, kpi_data").eq("project_id", id).eq("report_month", `${month}-01`).maybeSingle();
     const stored = (current?.kpi_data ?? saved?.kpi ?? {}) as Record<string, unknown>;
@@ -414,18 +444,7 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
       generated: true,
       draft: false,
       report_url: null,
-      search_queries: g.terms?.[1] ?? null,
-      impressions: g.impressions?.[1] ?? null,
-      clicks: g.clicks?.[1] ?? null,
-      tracked_searches: report.model.tracked.length || null,
-      top10: g.trackedTop10?.[1] ?? null,
-      top3: g.trackedTop3?.[1] ?? null,
-      leads: g.leads?.[1] ?? null,
-      whatsapp_clicks: wc?.whatsapp ?? null,
-      email_clicks: wc?.email ?? null,
-      call_clicks: wc?.call ?? null,
-      address_clicks: wc?.address ?? null,
-      social_clicks: wc?.social ?? null,
+      ...kpiNumbers(report),
     };
     const notes = issues.length ? `Not pulled: ${issues.map(([k, v]) => `${GROUP_LABEL[k] ?? k} (${v})`).join("; ")}` : null;
     const rowId = (current?.id as string | undefined) ?? saved?.id;

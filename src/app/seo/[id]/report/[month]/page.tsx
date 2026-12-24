@@ -99,6 +99,40 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
   const [data, setData] = useState<Payload | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [saved, setSaved] = useState<{ id: string; kpi: Record<string, unknown> } | null>(null);
+  const [title, setTitle] = useState<string | null>(null);
+  const [editingTitle, setEditingTitle] = useState<string | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    void supabaseClient
+      .from("social_reports")
+      .select("id, kpi_data")
+      .eq("project_id", id)
+      .eq("report_month", `${month}-01`)
+      .maybeSingle()
+      .then(({ data: row }) => {
+        if (!alive || !row) return;
+        const kpi = (row.kpi_data ?? {}) as Record<string, unknown>;
+        setSaved({ id: row.id as string, kpi });
+        setTitle((kpi.title as string) || null);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [id, month]);
+
+  async function saveTitle(next: string) {
+    const clean = next.trim();
+    setEditingTitle(null);
+    if (!clean) return;
+    setTitle(clean);
+    if (saved) {
+      const kpi = { ...saved.kpi, title: clean };
+      await supabaseClient.from("social_reports").update({ kpi_data: kpi }).eq("id", saved.id);
+      setSaved({ ...saved, kpi });
+    }
+  }
 
   const call = useCallback(async (url: string, init?: RequestInit) => {
     const { data: s } = await supabaseClient.auth.getSession();
@@ -191,7 +225,33 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
           <Link href={`/seo/${id}`} className="text-sm text-slate-500 hover:underline">
             ← {client}
           </Link>
-          <h1 className="mt-1 text-xl font-semibold text-slate-900">SEO &amp; GEO Monthly Report · {now}</h1>
+          {editingTitle !== null ? (
+            <form
+              className="mt-1 flex max-w-2xl gap-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void saveTitle(editingTitle);
+              }}
+            >
+              <input autoFocus value={editingTitle} onChange={(e) => setEditingTitle(e.target.value)} className="h-10 w-full rounded-lg border border-slate-300 px-3 text-base font-semibold text-slate-900 focus:border-brand-olive focus:outline-none" />
+              <button type="submit" className="rounded-full bg-brand-brown px-4 text-sm font-semibold text-white">
+                Save
+              </button>
+              <button type="button" onClick={() => setEditingTitle(null)} className="px-2 text-sm font-semibold text-slate-500">
+                Cancel
+              </button>
+            </form>
+          ) : (
+            <div className="mt-1 flex items-center gap-2">
+              <h1 className="text-xl font-semibold text-slate-900">{title ?? `SEO & GEO Monthly Report · ${now}`}</h1>
+              <button type="button" aria-label="Rename report" onClick={() => setEditingTitle(title ?? `${client} ${now} SEO & GEO Report`)} className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700">
+                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <path d="M12 20h9" />
+                  <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                </svg>
+              </button>
+            </div>
+          )}
           <p className="text-sm text-slate-500">
             Compared with {monthName(m.prev)}
             {m.range ? ` · Google data ${m.range.startDate} to ${m.range.endDate}` : " · no Google data pulled yet"}
@@ -203,7 +263,14 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
         <button type="button" disabled={!!busy} onClick={() => void run("write", `/api/seo/${id}/report-narrative`)} className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50 disabled:opacity-50">
           {busy === "write" ? "Claude is writing…" : nar ? "Rewrite summary" : "Write summary"}
         </button>
-        <button type="button" onClick={() => window.print()} className="rounded-full bg-brand-brown px-5 py-2 text-sm font-semibold text-white hover:opacity-90">
+        <button
+          type="button"
+          onClick={() => {
+            const before = document.title;
+            document.title = title ?? `${client} ${now} SEO & GEO Report`;
+            window.print();
+            document.title = before;
+          }} className="rounded-full bg-brand-brown px-5 py-2 text-sm font-semibold text-white hover:opacity-90">
           Download PDF
         </button>
         {error && <p className="w-full rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}

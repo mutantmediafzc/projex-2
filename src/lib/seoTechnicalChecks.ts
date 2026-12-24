@@ -100,18 +100,9 @@ export const MONTHLY_CHECK_GROUPS: TechnicalCheckGroup[] = [
     ],
   },
   {
-    key: "monthly-local",
-    title: "Local and listings",
-    items: [
-      { key: "gbp-activity", label: "Google Business Profile updated: posts, photos, Q&A, and 4 and 5-star reviews replied to" },
-      { key: "nap-listings", label: "NAP consistency checked on Bing Places, Apple Business Connect, Yandex and directories" },
-    ],
-  },
-  {
     key: "monthly-tracking",
     title: "Tracking and reporting",
     items: [
-      { key: "conversions-firing", label: "Conversions tested: form submissions, WhatsApp, calls and emails still firing in GA4, Google Ads and Meta" },
       { key: "tracked-searches", label: "Tracked searches (about 40, English and Arabic) recorded: how many in Google's top 10 and top 3" },
       { key: "ai-citations", label: "AI citation check on the priority prompt list (ChatGPT, Perplexity, Gemini, AI Overviews)" },
       { key: "ga4-review", label: "GA4 reviewed: leads, website clicks and AI referral traffic" },

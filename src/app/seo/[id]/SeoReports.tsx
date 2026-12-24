@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
+import MonthPicker from "@/components/MonthPicker";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { monthKey, monthLabel } from "@/lib/seoArticles";
 
@@ -342,7 +343,7 @@ function CreateReportModal({
 
   return createPortal(
     <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/40 p-4" onClick={(event) => event.target === event.currentTarget && !step && onClose()}>
-      <div className="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl">
+      <div className="w-full max-w-lg rounded-2xl bg-white shadow-2xl">
         <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
           <h2 className="text-lg font-semibold text-slate-900">New SEO &amp; GEO report</h2>
           <button type="button" disabled={!!step} onClick={onClose} aria-label="Close" className="rounded-lg p-2 text-xl leading-none text-slate-500 hover:bg-slate-100 disabled:opacity-40">
@@ -352,15 +353,13 @@ function CreateReportModal({
         <div className="space-y-4 px-6 py-5">
           <div>
             <label className="mb-1 block text-xs font-medium text-slate-600">Month</label>
-            <input
-              type="month"
+            <MonthPicker
               value={month}
               disabled={!!step}
-              onChange={(event) => {
-                setMonth(event.target.value);
-                if (!titleEdited) setTitle(defaultTitle(clientName, event.target.value));
+              onChange={(next) => {
+                setMonth(next);
+                if (!titleEdited) setTitle(defaultTitle(clientName, next));
               }}
-              className={input}
             />
           </div>
           <div>

@@ -1,5 +1,6 @@
 "use client";
 
+import MonthPicker from "@/components/MonthPicker";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { supabaseClient } from "@/lib/supabaseClient";
@@ -263,7 +264,7 @@ function ReportModal({
               <label className="mb-1 block text-xs font-medium text-slate-600">
                 Month <span className="text-rose-500">*</span>
               </label>
-              <input type="month" value={month} onChange={(event) => setMonth(event.target.value)} className={input} />
+              <MonthPicker value={month} onChange={setMonth} />
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-slate-600">Link to the full report</label>

@@ -1,0 +1,17 @@
+name: Authority Index calibration (one-off)
+on:
+  push:
+    branches: [calib-authority]
+jobs:
+  ranks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - run: |
+          set -euo pipefail
+          printf '%s\n' bidllc.ae airstay.ae canterra.ae codeexpodxb.com volley.ae libyabuild.com limitlessrealestateuae.com luxuryoudh.com montalbanocontract.com mutant.ae quantumauditing.com tappytoesnursery.com theespressolab.com onpoint3d.com creativefusion.ae gulfnews.com bayut.com propertyfinder.ae > domains.txt
+          awk -F. '{out=$NF; for(i=NF-1;i>=1;i--) out=out"."$i; print out"\t"$0}' domains.txt > want.tsv
+          RELEASE=$(curl -fsSL https://index.commoncrawl.org/graphinfo.json | jq -r '.[0].id')
+          echo "Release $RELEASE"
+          curl -fsSL "https://data.commoncrawl.org/projects/hyperlinkgraph/$RELEASE/domain/$RELEASE-domain-ranks.txt.gz" | gzip -dc \
+            | awk -F'\t' -v OFS='\t' 'NR==FNR { want[$1]=$2; next } FNR==1 { for (i=1;i<=NF;i++) { h=$i; gsub(/^#/,"",h); col[h]=i }; next } { n++; d=$col["host_rev"]; if (d in want) print "ROW", want[d], $col["harmonicc_pos"], $col["pr_pos"] } END { print "TOTAL", n }' want.tsv -

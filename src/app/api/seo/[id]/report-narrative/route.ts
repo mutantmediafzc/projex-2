@@ -19,7 +19,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (!month || !/^\d{4}-\d{2}$/.test(month)) return NextResponse.json({ error: "Pick the month." }, { status: 400 });
 
   const { model, clientName, domain } = await loadReport(id, month);
-  if (!model.glance.impressions[1]) return NextResponse.json({ error: "Pull this month's data first." }, { status: 422 });
+  if (!model.glance.impressions[1]) return NextResponse.json({ error: "Needs this month's Search Console data first (see the Search Console message above)." }, { status: 422 });
   const { allTerms, ...compact } = model;
   const links = compact.links ? { ...compact.links, domains: compact.links.domains.slice(0, 20) } : null;
   const cit = compact.citations;

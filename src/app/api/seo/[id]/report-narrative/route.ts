@@ -6,6 +6,7 @@ import { loadReport } from "@/lib/seoReportServer";
 export const maxDuration = 300;
 
 const MODEL = process.env.CLAUDE_MODEL || "claude-sonnet-5-5";
+const CHECK_MODEL = process.env.CLAUDE_CHECK_MODEL || "claude-haiku-5-5";
 
 /** POST { month }: Claude drafts the report's written sections from the saved figures; the team edits them after. */
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -28,7 +29,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const facts = { client: clientName, domain, ...compact, citations, citationsBefore: null, linkGap, links, linksBefore: null, termSample: allTerms.slice(0, 60) };
 
   const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
-  const ask = () => client.messages.create({
+  const ask = (fix?: string[]) => client.messages.create({
     model: MODEL,
     max_tokens: 10000,
     system: [
@@ -37,10 +38,16 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       "Never name AI products, tools or data providers (no Claude, ChatGPT, Copilot, Bing, Gemini, Perplexity, Common Crawl, Semrush, Cream, GA4, Search Console). Say AI assistants, AI answers, AI search, Google's AI features, Google search and website analytics instead. \"citations\" means the number of times AI answers cited the site as a source.",
       "Each note is 2 to 3 sentences starting with what changed and why it matters, naming exact figures and search terms.",
       "AI visibility comes first. The summary, the bottom line, the first findings and the first two priorities lead with AI: the number of times AI answers cited the site (citations), the real questions people asked that showed the site (askedSearches, and aiQueries for searches in Google AI features), impressions and pages in Google AI features (ai), and whether AI answers name the client (aiAnswers, if present), before Google clicks and traffic. Where a source has no data, leave it out rather than guessing, and never mention tools, uploads or internal setup: the client reads this.",
+      "tracked lists the client's tracked money searches with last month's and this month's Google position (null = not showing). The tracked note names how many are in the top 10 and top 3 and the biggest moves.",
       "authorityPlan is 5 specific actions to raise the Authority Index, each naming a real website from linkGap.domains (sites linking to competitors but not the client), or, if linkGap is empty, a named type of site relevant to the client's industry in the UAE. Each has action (what to do), target (the website or site type) and why (one sentence).",
-      "Return only JSON with keys: summary (one paragraph, 3 to 4 sentences), bottomLine (2 to 3 sentences), notes { citations, deliverables, search, sixMonths, keywords, pages, traffic, ai, aiHealth, health, links, competitors }, findings [5 to 7 of { movement, direction: UP|DOWN|NEW|LEVEL|CHECK, found, impact }], priorities [exactly 5 of { title, detail }], authorityPlan [exactly 5 of { action, target, why }], focus (one sentence for next month).",
+      "Return only JSON with keys: summary (one paragraph, 3 to 4 sentences), bottomLine (2 to 3 sentences), notes { citations, deliverables, search, tracked, sixMonths, keywords, pages, traffic, ai, aiHealth, health, links, competitors }, findings [5 to 7 of { movement, direction: UP|DOWN|NEW|LEVEL|CHECK, found, impact }], priorities [exactly 5 of { title, detail }], authorityPlan [exactly 5 of { action, target, why }], focus (one sentence for next month).",
     ].join("\n"),
-    messages: [{ role: "user", content: `Report month ${month}. Figures (JSON):\n${JSON.stringify(facts)}` }],
+    messages: [
+      {
+        role: "user",
+        content: `Report month ${month}. Figures (JSON):\n${JSON.stringify(facts)}${fix?.length ? `\n\nA check of your last draft found numbers that are not in the figures. Write it again and make sure none of these appear unless the figures support them:\n- ${fix.join("\n- ")}` : ""}`,
+      },
+    ],
   });
   const read = (response: Awaited<ReturnType<typeof ask>>) => {
     const text = response.content.map((b) => (b.type === "text" ? b.text : "")).join("");
@@ -55,6 +62,37 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   let narrative = read(await ask());
   if (!narrative) narrative = read(await ask());
   if (!narrative) return NextResponse.json({ error: "Claude's draft could not be read. Try again." }, { status: 502 });
+
+  // Fact check: every number in the draft must come from the figures. One rewrite if not; if numbers still fail, the report shows them to the team.
+  const check = async (draft: unknown) => {
+    try {
+      const res = await client.messages.create({
+        model: CHECK_MODEL,
+        max_tokens: 2000,
+        system: [
+          "You fact-check a monthly SEO report draft against the figures it was written from.",
+          "A number in the draft is supported if it appears in the figures, or follows by simple arithmetic from figures for the same measure (a difference, a percentage change, a total, a count of listed items), allowing normal rounding.",
+          "Ignore years, dates, months, the report period and numbers that are part of page addresses or search terms.",
+          'Return only JSON: { "problems": ["<the unsupported number> in: <the sentence>"] } with an empty list if everything is supported.',
+        ].join("\n"),
+        messages: [{ role: "user", content: `Figures (JSON):\n${JSON.stringify(facts)}\n\nDraft (JSON):\n${JSON.stringify(draft)}` }],
+      });
+      const text = res.content.map((b) => (b.type === "text" ? b.text : "")).join("");
+      const parsed = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)) as { problems?: string[] };
+      return (parsed.problems ?? []).filter(Boolean).slice(0, 20);
+    } catch {
+      return null;
+    }
+  };
+  let problems = await check(narrative);
+  if (problems?.length) {
+    const rewrite = read(await ask(problems));
+    if (rewrite) {
+      narrative = rewrite;
+      problems = await check(narrative);
+    }
+  }
+  narrative = { ...(narrative as object), checked: problems !== null, problems: problems ?? [] };
   await supabaseAdmin
     .from("seo_monthly_data")
     .upsert({ client_id: id, month: `${month}-01`, source: "narrative", data: narrative as object, error: null, fetched_at: new Date().toISOString() }, { onConflict: "client_id,month,source" });

@@ -352,8 +352,9 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
       search_queries: g.terms?.[1] ?? null,
       impressions: g.impressions?.[1] ?? null,
       clicks: g.clicks?.[1] ?? null,
-      top10: g.top10?.[1] ?? null,
-      top3: g.top3?.[1] ?? null,
+      tracked_searches: report.model.tracked.length || null,
+      top10: g.trackedTop10?.[1] ?? null,
+      top3: g.trackedTop3?.[1] ?? null,
       leads: g.leads?.[1] ?? null,
       whatsapp_clicks: wc?.whatsapp ?? null,
       email_clicks: wc?.email ?? null,
@@ -468,6 +469,13 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
   const wc = m.traffic?.websiteClicks;
   const appendix: (typeof m.allTerms)[] = [];
   for (let i = 0; i < m.allTerms.length; i += 16) appendix.push(m.allTerms.slice(i, i + 16));
+  const trackedRow = (t: (typeof m.tracked)[number]) => [
+    t.q,
+    t.page ? path(t.page) : "–",
+    t.before ?? "–",
+    t.now == null ? <span key="n" className="text-slate-400">Not showing</span> : <Trend key="t" now={t.now} before={t.before} lowerIsBetter>{t.now}</Trend>,
+    fmt(t.i),
+  ];
   const termRow = (t: (typeof m.allTerms)[number]) => {
     const moved = t.before == null ? null : Math.round((t.before - t.p) * 10) / 10;
     return [
@@ -636,6 +644,18 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
             ))}
           </ul>
         )}
+        {nar && !busy && (nar.problems?.length ? (
+          <div className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+            <strong>Check these numbers before sending:</strong> the fact check could not match them to the data.
+            <ul className="mt-1 list-disc pl-5">
+              {nar.problems.map((p) => (
+                <li key={p}>{p}</li>
+              ))}
+            </ul>
+          </div>
+        ) : nar.checked ? (
+          <p className="mt-3 text-xs font-semibold text-green-600">✓ Every number in the written sections was checked against the data.</p>
+        ) : null)}
         {notice && <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{notice}</p>}
         {error && <p className="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
       </div>
@@ -647,6 +667,7 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
           ["delivered", "Delivered"],
           ["ai", "AI Search"],
           ["google", "Google Search"],
+          ["tracked", "Tracked searches"],
           ["traffic", "Traffic and leads"],
           ["authority", "Links and authority"],
           ["health", "Website health"],
@@ -690,7 +711,7 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 print:gap-2">
             <Kpi icon="spark" tile="bg-brand-olive" circle="bg-brand-olive-tint/60" label="Times AI answers cited the site" now={g.citations[1]} before={g.citations[0]} prev={prevShort} />
             <Kpi icon="ai" tile="bg-amber-500" circle="bg-amber-100/70" label="Impressions in Google AI features" now={g.aiImpressions[1]} before={g.aiImpressions[0]} prev={prevShort} />
-            <Kpi icon="pages" tile="bg-blue-500" circle="bg-blue-100/70" label="Pages shown in AI answers" now={g.aiPages[1]} before={g.aiPages[0]} prev={prevShort} />
+            <Kpi icon="pages" tile="bg-blue-500" circle="bg-blue-100/70" label="Tracked searches in Google's top 10" shown={m.tracked.length ? `${fmt(g.trackedTop10[1])} of ${m.tracked.length}` : "–"} now={g.trackedTop10[1]} before={g.trackedTop10[0]} prev={prevShort} note={m.tracked.length ? `${fmt(g.trackedTop3[1])} in the top 3` : undefined} />
             <Kpi icon="chat" tile="bg-orange-500" circle="bg-orange-100/70" label="Questions people asked that showed the site" now={m.askedCount[1]} before={m.askedCount[0]} prev={prevShort} />
             <Kpi icon="click" tile="bg-brand-olive" circle="bg-brand-olive-tint/60" label="Google clicks" now={g.clicks[1]} before={g.clicks[0]} prev={prevShort} />
             <Kpi icon="search" tile="bg-amber-500" circle="bg-amber-100/70" label="Search terms showing the site" now={g.terms[1]} before={g.terms[0]} prev={prevShort} />
@@ -720,6 +741,8 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
               ["Click-through rate", `${g.ctr[0] ?? "–"}%`, `${g.ctr[1] ?? "–"}%`, <Chg key="cctr" now={g.ctr[1]} before={g.ctr[0]} text={g.ctr[0] != null && g.ctr[1] != null ? `${(g.ctr[1]! - g.ctr[0]!).toFixed(1)} pt` : undefined} />, <Pill key="c" d={dirOf(g.ctr[0], g.ctr[1])} />],
               ["Average position (lower ranks higher)", g.position[0] ?? "–", g.position[1] ?? "–", <Chg key="cpos" now={g.position[1]} before={g.position[0]} lowerIsBetter text={g.position[0] && g.position[1] ? (g.position[1] - g.position[0]).toFixed(1) : undefined} />, <Pill key="d" d={dirOf(g.position[0], g.position[1], true)} />],
               ["Search terms showing the site", fmt(g.terms[0]), fmt(g.terms[1]), <Chg key="cterms" now={g.terms[1]} before={g.terms[0]} />, <Pill key="e" d={dirOf(g.terms[0], g.terms[1])} />],
+              ["Tracked searches in the top 10", fmt(g.trackedTop10[0]), fmt(g.trackedTop10[1]), <Chg key="ctt10" now={g.trackedTop10[1]} before={g.trackedTop10[0]} />, <Pill key="tt10" d={dirOf(g.trackedTop10[0], g.trackedTop10[1])} />],
+              ["Tracked searches in the top 3", fmt(g.trackedTop3[0]), fmt(g.trackedTop3[1]), <Chg key="ctt3" now={g.trackedTop3[1]} before={g.trackedTop3[0]} />, <Pill key="tt3" d={dirOf(g.trackedTop3[0], g.trackedTop3[1])} />],
               ["Search terms in the top 10", fmt(g.top10[0]), fmt(g.top10[1]), <Chg key="ctop10" now={g.top10[1]} before={g.top10[0]} />, <Pill key="f" d={dirOf(g.top10[0], g.top10[1])} />],
               ["Search terms in the top 3", fmt(g.top3[0]), fmt(g.top3[1]), <Chg key="ctop3" now={g.top3[1]} before={g.top3[0]} />, <Pill key="g" d={dirOf(g.top3[0], g.top3[1])} />],
               ["Arabic search terms", fmt(g.arabic[0]), fmt(g.arabic[1]), <Chg key="carabic" now={g.arabic[1]} before={g.arabic[0]} />, <Pill key="h" d={dirOf(g.arabic[0], g.arabic[1])} />],
@@ -846,6 +869,33 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
           />
           <Note text={notes.search} />
         </Page>
+
+        {/* Tracked searches */}
+        {(m.tracked.length > 0 || st(["search"], false) !== "ready") && (
+          <>
+            <Page id="tracked" kicker="Google Search" title={`Tracked Searches: ${m.tracked.length || "–"} Money Searches`} section="Tracked Searches" n={++n} client={client} status={st(["search"], !!m.range)} className={m.tracked.length > 18 ? "no-print" : ""}>
+              <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <Stat value={`${fmt(g.trackedTop10[0])} → ${fmt(g.trackedTop10[1])}`} label={`In Google's top 10 (${prevShort} to ${nowShort})`} dark />
+                <Stat value={`${fmt(g.trackedTop3[0])} → ${fmt(g.trackedTop3[1])}`} label="In Google's top 3" />
+                <Stat value={fmt(m.tracked.filter((t) => t.now != null && t.before != null && t.now < t.before).length)} label="Moved up this month" />
+                <Stat value={fmt(m.tracked.filter((t) => t.now == null).length)} label="Not showing yet" />
+              </div>
+              <Table head={["Tracked search", "Page that should rank", `Position ${prevShort}`, `Position ${nowShort}`, `Impr. ${nowShort}`]} align={["l", "l", "r", "r", "r"]} rows={m.tracked.map((t) => trackedRow(t))} />
+              <Note text={notes.tracked} />
+            </Page>
+            {m.tracked.length > 18 &&
+              Array.from({ length: Math.ceil(m.tracked.length / 18) }, (_, i) => (
+                <Page key={`tp${i}`} kicker={`Google Search · Tracked searches ${i + 1} of ${Math.ceil(m.tracked.length / 18)}`} title={i === 0 ? "Tracked Searches" : undefined} section="Tracked Searches" n={++n} client={client} className="print-only hidden">
+                  {i === 0 && (
+                    <p className="mb-2 text-[10px]">
+                      In Google&apos;s top 10: {fmt(g.trackedTop10[0])} → {fmt(g.trackedTop10[1])} · top 3: {fmt(g.trackedTop3[0])} → {fmt(g.trackedTop3[1])}
+                    </p>
+                  )}
+                  <Table head={["Tracked search", "Page that should rank", `Position ${prevShort}`, `Position ${nowShort}`, `Impr. ${nowShort}`]} align={["l", "l", "r", "r", "r"]} rows={m.tracked.slice(i * 18, i * 18 + 18).map((t) => trackedRow(t))} />
+                </Page>
+              ))}
+          </>
+        )}
 
         {/* Six months */}
         <Page kicker="Six-Month Traffic" title="Six Months of Search Traffic" section="Six-Month Traffic" n={++n} client={client} status={st(["search"], !!m.range)}>

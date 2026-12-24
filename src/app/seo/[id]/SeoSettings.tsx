@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabaseClient } from "@/lib/supabaseClient";
 
 type Settings = {
@@ -9,7 +9,10 @@ type Settings = {
   website: string;
   competitors: string[];
   ai_prompts: string[];
+  tracked_searches: Tracked[];
 };
+
+type Tracked = { q: string; page: string };
 
 type GoogleStatus = {
   connection: { email: string; connectedAt: string } | null;
@@ -32,7 +35,14 @@ const label = "mb-1 block text-xs font-medium text-slate-600";
 
 /** Settings tab: the client's website, Google properties, competitors and AI questions, used by reports and any SEO & GEO work. */
 export default function SeoSettings({ clientId }: { clientId: string }) {
-  const [settings, setSettings] = useState<Settings>({ gsc_property: "", ga4_property_id: "", website: "", competitors: [], ai_prompts: [] });
+  const [settings, setSettings] = useState<Settings>({ gsc_property: "", ga4_property_id: "", website: "", competitors: [], ai_prompts: [], tracked_searches: [] });
+  // The latest settings, so several quick adds in a row don't overwrite each other.
+  const latest = useRef(settings);
+  const [newTracked, setNewTracked] = useState("");
+  const [newTrackedPage, setNewTrackedPage] = useState("");
+  const [trackedSuggestions, setTrackedSuggestions] = useState<Tracked[] | null>(null);
+  const [suggestingTracked, setSuggestingTracked] = useState(false);
+  const [trackedError, setTrackedError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [savedNote, setSavedNote] = useState<string | null>(null);
@@ -74,7 +84,16 @@ export default function SeoSettings({ clientId }: { clientId: string }) {
           website: s.data.website ?? "",
           competitors: (s.data.competitors as string[]) ?? [],
           ai_prompts: (s.data.ai_prompts as string[]) ?? [],
+          tracked_searches: (s.data.tracked_searches as Tracked[]) ?? [],
         });
+        latest.current = {
+          gsc_property: s.data.gsc_property ?? "",
+          ga4_property_id: s.data.ga4_property_id ?? "",
+          website: s.data.website ?? "",
+          competitors: (s.data.competitors as string[]) ?? [],
+          ai_prompts: (s.data.ai_prompts as string[]) ?? [],
+          tracked_searches: (s.data.tracked_searches as Tracked[]) ?? [],
+        };
       }
       setLoaded(true);
     });
@@ -97,6 +116,7 @@ export default function SeoSettings({ clientId }: { clientId: string }) {
   }, []);
 
   async function save(next: Settings) {
+    latest.current = next;
     setSettings(next);
     const { error } = await supabaseClient.from("seo_report_settings").upsert({
       client_id: clientId,
@@ -105,6 +125,7 @@ export default function SeoSettings({ clientId }: { clientId: string }) {
       website: next.website.trim() || null,
       competitors: next.competitors,
       ai_prompts: next.ai_prompts,
+      tracked_searches: next.tracked_searches,
       updated_at: new Date().toISOString(),
     });
     setSavedNote(error ? error.message : "Saved");
@@ -116,6 +137,28 @@ export default function SeoSettings({ clientId }: { clientId: string }) {
     if (!domain || settings.competitors.includes(domain)) return setNewCompetitor("");
     setNewCompetitor("");
     void save({ ...settings, competitors: [...settings.competitors, domain] });
+  }
+
+  function addTracked(items: Tracked[]) {
+    const cur = latest.current;
+    const have = new Set(cur.tracked_searches.map((t) => t.q.toLowerCase()));
+    const fresh = items.map((t) => ({ q: t.q.trim(), page: t.page.trim() })).filter((t) => t.q && !have.has(t.q.toLowerCase()));
+    if (fresh.length) void save({ ...cur, tracked_searches: [...cur.tracked_searches, ...fresh] });
+  }
+
+  async function suggestTracked() {
+    setSuggestingTracked(true);
+    setTrackedError(null);
+    try {
+      const { data } = await supabaseClient.auth.getSession();
+      const res = await fetch(`/api/seo/${clientId}/suggest-tracked`, { method: "POST", headers: { Authorization: `Bearer ${data.session?.access_token ?? ""}` } });
+      const payload = (await res.json().catch(() => ({}))) as { searches?: Tracked[]; error?: string };
+      if (!res.ok) throw new Error(payload.error ?? "Could not suggest searches");
+      setTrackedSuggestions(payload.searches ?? []);
+    } catch (e) {
+      setTrackedError(e instanceof Error ? e.message : "Could not suggest searches");
+    }
+    setSuggestingTracked(false);
   }
 
   function addQuestion() {
@@ -270,6 +313,108 @@ export default function SeoSettings({ clientId }: { clientId: string }) {
           </ul>
         </section>
 
+        {/* Tracked searches */}
+        <section className={`${card} lg:col-span-2`}>
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-sm font-semibold text-slate-900">
+                Tracked searches <span className="font-normal text-slate-500">({settings.tracked_searches.length} of about 40)</span>
+              </p>
+              <p className="mb-3 text-xs text-slate-500">The money searches reported every month as how many are in Google&apos;s top 10 and top 3. English and Arabic, each with the page that should rank.</p>
+            </div>
+            <button type="button" disabled={suggestingTracked} onClick={() => void suggestTracked()} className="shrink-0 rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 hover:bg-slate-50 disabled:opacity-50">
+              {suggestingTracked ? "Reading the website and searches…" : "Suggest searches"}
+            </button>
+          </div>
+          {trackedError && <p className="mb-3 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{trackedError}</p>}
+          {trackedSuggestions && (
+            <div className="mb-3 rounded-xl border border-dashed border-brand-olive/50 bg-slate-50 p-3">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <p className="text-xs font-semibold text-slate-600">Suggested from the website and its Search Console searches. Add the ones you want.</p>
+                <div className="flex shrink-0 gap-3">
+                  {trackedSuggestions.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        addTracked(trackedSuggestions);
+                        setTrackedSuggestions([]);
+                      }}
+                      className="text-xs font-semibold text-brand-olive hover:underline"
+                    >
+                      Add all
+                    </button>
+                  )}
+                  <button type="button" onClick={() => setTrackedSuggestions(null)} className="text-xs font-semibold text-slate-500 hover:text-slate-800">
+                    Close
+                  </button>
+                </div>
+              </div>
+              <ul className="max-h-80 space-y-1.5 overflow-y-auto">
+                {trackedSuggestions.map((t) => (
+                  <li key={t.q} className="flex items-center gap-3 rounded-lg bg-white px-3 py-2">
+                    <span className="min-w-0 flex-1 text-sm text-slate-900" dir="auto">
+                      {t.q}
+                      <span className="block truncate text-xs text-slate-500" dir="ltr">
+                        {t.page}
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        addTracked([t]);
+                        setTrackedSuggestions((items) => (items ?? []).filter((x) => x.q !== t.q));
+                      }}
+                      className="shrink-0 rounded-full bg-brand-brown px-3 py-1 text-xs font-semibold text-white hover:opacity-90"
+                    >
+                      + Add
+                    </button>
+                  </li>
+                ))}
+                {trackedSuggestions.length === 0 && <li className="text-sm text-slate-400">All added.</li>}
+              </ul>
+            </div>
+          )}
+          <form
+            className="flex flex-col gap-2 sm:flex-row"
+            onSubmit={(e) => {
+              e.preventDefault();
+              addTracked([{ q: newTracked, page: newTrackedPage }]);
+              setNewTracked("");
+              setNewTrackedPage("");
+            }}
+          >
+            <input className={input} value={newTracked} onChange={(e) => setNewTracked(e.target.value)} placeholder="architectural model makers dubai" dir="auto" />
+            <input className={input} value={newTrackedPage} onChange={(e) => setNewTrackedPage(e.target.value)} placeholder="Page that should rank (https://…)" />
+            <button type="submit" aria-label="Add tracked search" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-brown text-lg font-semibold text-white hover:opacity-90">
+              +
+            </button>
+          </form>
+          <ol className="mt-3 grid gap-2 md:grid-cols-2">
+            {settings.tracked_searches.map((t, i) => (
+              <li key={t.q} className="flex items-center gap-3 rounded-xl border border-slate-200 px-3 py-2">
+                <span className="w-5 shrink-0 text-xs font-semibold text-slate-400">{i + 1}</span>
+                <span className="min-w-0 flex-1 text-sm text-slate-900" dir="auto">
+                  {t.q}
+                  {t.page && (
+                    <span className="block truncate text-xs text-slate-500" dir="ltr">
+                      {t.page.replace(/^https?:\/\/(www\.)?/, "")}
+                    </span>
+                  )}
+                </span>
+                <button
+                  type="button"
+                  aria-label="Remove tracked search"
+                  onClick={() => void save({ ...latest.current, tracked_searches: latest.current.tracked_searches.filter((x) => x.q !== t.q) })}
+                  className="rounded-full p-1 text-slate-400 hover:bg-slate-100 hover:text-rose-600"
+                >
+                  ✕
+                </button>
+              </li>
+            ))}
+            {settings.tracked_searches.length === 0 && <li className="text-sm text-slate-400">No tracked searches yet. Click Suggest searches.</li>}
+          </ol>
+        </section>
+
         {/* AI questions */}
         <section className={card}>
           <div className="flex items-start justify-between gap-3">
@@ -300,7 +445,7 @@ export default function SeoSettings({ clientId }: { clientId: string }) {
                       type="button"
                       onClick={() => {
                         setSuggestions((items) => (items ?? []).filter((x) => x !== q));
-                        if (!settings.ai_prompts.includes(q)) void save({ ...settings, ai_prompts: [...settings.ai_prompts, q] });
+                        if (!latest.current.ai_prompts.includes(q)) void save({ ...latest.current, ai_prompts: [...latest.current.ai_prompts, q] });
                       }}
                       className="shrink-0 rounded-full bg-brand-brown px-3 py-1 text-xs font-semibold text-white hover:opacity-90"
                     >

@@ -194,6 +194,13 @@ const cmpNow = (t: { c: number; i: number; p?: number } | null | undefined, b: {
   );
 };
 
+/** The same page can appear as bidllc.ae and www.bidllc.ae: combine them by path. */
+const mergePages = (pages: { url: string; i: number }[]) => {
+  const by = new Map<string, number>();
+  for (const p of pages) by.set(path(p.url), (by.get(path(p.url)) ?? 0) + p.i);
+  return [...by.entries()].map(([pathName, i]) => ({ path: pathName, i })).sort((a, b) => b.i - a.i);
+};
+
 const cmp = (t: { c: number; i: number; p?: number } | null | undefined) => (t ? `${fmt(t.c)} · ${fmt(t.i)} · ${t.p ?? "–"}` : "Not shown");
 const path = (u: string) => {
   try {
@@ -680,7 +687,7 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
             <Kpi icon="spark" tile="bg-brand-olive" circle="bg-brand-olive-tint/60" label="Times AI answers cited the site" now={g.citations[1]} before={g.citations[0]} prev={prevShort} />
             <Kpi icon="ai" tile="bg-amber-500" circle="bg-amber-100/70" label="Impressions in Google AI features" now={g.aiImpressions[1]} before={g.aiImpressions[0]} prev={prevShort} />
             <Kpi icon="pages" tile="bg-blue-500" circle="bg-blue-100/70" label="Pages shown in AI answers" now={g.aiPages[1]} before={g.aiPages[0]} prev={prevShort} />
-            <Kpi icon="chat" tile="bg-orange-500" circle="bg-orange-100/70" label="AI questions that name the client" shown={m.aiAnswers ? `${m.aiAnswers.answers.filter((a) => a.named).length} of ${m.aiAnswers.answers.length}` : "–"} note="Questions buyers ask AI assistants" />
+            <Kpi icon="chat" tile="bg-orange-500" circle="bg-orange-100/70" label="Questions people asked that showed the site" now={m.askedCount[1]} before={m.askedCount[0]} prev={prevShort} />
             <Kpi icon="click" tile="bg-brand-olive" circle="bg-brand-olive-tint/60" label="Google clicks" now={g.clicks[1]} before={g.clicks[0]} prev={prevShort} />
             <Kpi icon="search" tile="bg-amber-500" circle="bg-amber-100/70" label="Search terms showing the site" now={g.terms[1]} before={g.terms[0]} prev={prevShort} />
             <Kpi icon="lead" tile="bg-blue-500" circle="bg-blue-100/70" label="Leads and website clicks" now={(g.leads[1] ?? 0) + (g.websiteClicks[1] ?? 0)} before={g.leads[0] != null || g.websiteClicks[0] != null ? (g.leads[0] ?? 0) + (g.websiteClicks[0] ?? 0) : null} prev={prevShort} note={`${fmt(g.leads[1])} leads · ${fmt(g.websiteClicks[1])} WhatsApp, email, call and social clicks`} />
@@ -780,12 +787,23 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
             <Stat value={`${fmt(g.aiImpressions[0])} → ${fmt(g.aiImpressions[1])}`} label="Impressions in Google AI features (AI Overviews and AI Mode)" />
             <Stat value={fmt(m.ai?.pageCount)} label="Pages shown in AI features" />
             <Stat value={fmt(m.ai?.arabicPageCount)} label={`Arabic pages shown (${fmt(m.ai?.arabicImpressions)} impr.)`} />
-            <Stat value={m.aiAnswers ? `${m.aiAnswers.answers.filter((a) => a.named).length} of ${m.aiAnswers.answers.length}` : "–"} label="AI questions that name the client" dark />
+            <Stat value={fmt(m.askedCount[1])} label="Questions people asked that showed the site" dark />
           </div>
           <div className="grid gap-4 lg:grid-cols-2">
-            <Table head={["Top pages in Google AI features", "Impr."]} align={["l", "r"]} rows={(m.ai?.pages ?? []).slice(0, 8).map((p) => [path(p.url), fmt(p.i)])} />
-            {pending.includes("answers") ? <div className="space-y-2 rounded-xl border border-slate-100 p-3"><TextLines lines={5} /></div> : <Table head={["Question asked to an AI assistant", "Named?"]} rows={(m.aiAnswers?.answers ?? []).slice(0, 8).map((a) => [a.prompt, a.named === null ? "Error" : a.named ? "Named" : `Not yet${a.competitorsNamed.length ? `; names ${a.competitorsNamed.join(", ")}` : ""}`])} />}
+            <Table head={["Top pages in Google AI features", "Impr."]} align={["l", "r"]} rows={mergePages(m.ai?.pages ?? []).slice(0, 8).map((p) => [p.path, fmt(p.i)])} />
+            {m.aiQueries.length ? (
+              <Table head={["What people searched that showed the site in AI answers", "Impr."]} align={["l", "r"]} rows={m.aiQueries.slice(0, 8).map((t) => [t.q, fmt(t.i)])} />
+            ) : (
+              <Table head={["Questions people asked Google that showed the site", "Impr.", "Position"]} align={["l", "r", "r"]} rows={m.askedSearches.slice(0, 8).map((t) => [t.q, fmt(t.i), t.p])} />
+            )}
           </div>
+          {pending.includes("answers") ? (
+            <div className="mt-4 space-y-2 rounded-xl border border-slate-100 p-3"><TextLines lines={4} /></div>
+          ) : m.aiAnswers?.answers.length ? (
+            <div className="mt-4">
+              <Table head={["Question asked to an AI assistant", "Named?"]} rows={m.aiAnswers.answers.slice(0, 8).map((a) => [a.prompt, a.named === null ? "Error" : a.named ? "Named" : `Not yet${a.competitorsNamed.length ? `; names ${a.competitorsNamed.join(", ")}` : ""}`])} />
+            </div>
+          ) : null}
           <Note text={notes.ai} />
         </Page>
 
@@ -906,8 +924,8 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
           <Page id="authority" kicker="Links" title="Websites Linking to the Site" section="Links" n={++n} client={client} status={st(["links"], !!m.links)}>
             <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
               <Stat value={fmt(m.links?.cleanLinkingDomains)} label={`Websites linking (excluding spam)${m.linksBefore ? `, from ${fmt(m.linksBefore.cleanLinkingDomains)}` : ""}`} />
-              <Stat value={fmt(m.links?.newDomains.length)} label="New linking websites this month" />
-              <Stat value={fmt(m.links?.lostDomains.length)} label="Linking websites lost" />
+              <Stat value={m.linksFromGraph ? "–" : fmt(m.links?.newDomains.length)} label="New linking websites this month" />
+              <Stat value={m.linksFromGraph ? "–" : fmt(m.links?.lostDomains.length)} label="Linking websites lost" />
               <Stat value={fmt(m.links?.spamDomains)} label="Spam domains found, added to the disavow file" dark />
             </div>
             <div className="grid gap-4 lg:grid-cols-2">
@@ -927,6 +945,9 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
                   .map((d) => [d.domain, d.reason])}
               />
             </div>
+            {m.linksFromGraph && m.graphRelease && (
+              <p className="rp-note mt-2 text-xs text-slate-500">Linking websites found in the public web link graph ({m.graphRelease.replace(/^cc-main-/, "")}), refreshed about every three months.</p>
+            )}
             <Note text={notes.links} />
           </Page>
         )}
@@ -1005,9 +1026,9 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
                     rows={m.linkGap.domains.slice(0, 12).map((d) => [d.domain, d.competitors.join(", "), fmt(d.links)])}
                   />
                 ) : (
-                  <p className="rounded-xl bg-slate-50 px-4 py-6 text-center text-sm text-slate-500 no-print">Upload a competitor&apos;s backlinks above to list the websites that link to them but not to {client}.</p>
+                  <p className="rounded-xl bg-slate-50 px-4 py-6 text-center text-sm text-slate-500 no-print">No competitor links yet. They fill in automatically from the web link graph, or upload a competitor&apos;s backlinks above.</p>
                 )}
-                {m.linkGap && <p className="rp-note mt-2 text-xs text-slate-500">{fmt(m.linkGap.total)} websites link to {m.linkGap.competitorsChecked.join(" or ")} but not to {client}, spam left out.</p>}
+                {m.linkGap && <p className="rp-note mt-2 text-xs text-slate-500">{fmt(m.linkGap.total)} websites link to {m.linkGap.competitorsChecked.join(" or ")} but not to {client}, spam left out{m.graphRelease ? `, from the public web link graph (${m.graphRelease.replace(/^cc-main-/, "")})` : ""}.</p>}
               </div>
             </div>
           </Page>

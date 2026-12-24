@@ -13,5 +13,6 @@ export async function GET(request: NextRequest) {
     for (const c of (row.competitors as string[]) ?? []) domains.add(domainOf(c));
   }
   const { data: last } = await supabaseAdmin.from("seo_authority_ranks").select("release").order("release", { ascending: false }).limit(1).maybeSingle();
-  return NextResponse.json({ latestRelease: last?.release ?? null, domains: [...domains].filter(Boolean).sort() });
+  const { data: links } = await supabaseAdmin.from("seo_link_graph").select("release").order("release", { ascending: false }).limit(1).maybeSingle();
+  return NextResponse.json({ latestRelease: last?.release ?? null, linksRelease: links?.release ?? null, domains: [...domains].filter(Boolean).sort() });
 }

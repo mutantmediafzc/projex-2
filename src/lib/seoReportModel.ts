@@ -15,7 +15,7 @@ export type GscMonth = {
   range: { startDate: string; endDate: string };
   partial?: boolean;
 };
-export type AiMonth = { totals: { clicks: number; impressions: number }; pageCount: number; arabicPageCount: number; arabicImpressions: number; pages: PageRow[] };
+export type AiMonth = { totals: { clicks: number; impressions: number }; pageCount: number; arabicPageCount: number; arabicImpressions: number; pages: PageRow[]; queries?: Term[] };
 export type Ga4Month = {
   totals: { sessions: number; engagementRate: number; avgSeconds: number };
   channels: { channel: string; sessions: number; engagementRate: number; avgSeconds: number }[];
@@ -82,10 +82,14 @@ const slug = (s: string) =>
     .slice(0, 6)
     .join("-");
 
-export function buildReport(input: { month: string; months: Record<string, MonthData>; articles: Article[]; target?: number | null; brandNames: string[]; domain?: string }) {
+/** Linking websites per domain from the latest web graph release, with Cream's spam rules already applied. */
+export type LinkGraph = { release: string; sites: Record<string, { domain: string; verdict: "spam" | "check" | "ok"; reason: string }[]> };
+
+export function buildReport(input: { month: string; months: Record<string, MonthData>; articles: Article[]; target?: number | null; brandNames: string[]; domain?: string; graph?: LinkGraph | null }) {
   const { month, months } = input;
   const prev = shiftMonth(month, -1);
-  const cur = months[month] ?? {};
+  const rawCur = months[month] ?? {};
+  const cur = withGraph(rawCur, input.graph ?? null, input.domain ?? "");
   const before = months[prev] ?? {};
   const brand = (q: string) => input.brandNames.some((b) => b && q.toLowerCase().includes(b.toLowerCase()));
 
@@ -183,9 +187,14 @@ export function buildReport(input: { month: string; months: Record<string, Month
     links: cur.links ?? null,
     linksBefore: before.links ?? null,
     aiAnswers: cur.ai_answers ?? null,
+    aiQueries: (cur.gsc_ai?.queries ?? []).filter((t) => t.q).sort((a, b) => b.i - a.i).slice(0, 30),
+    askedSearches: asked(cur).slice(0, 30),
+    askedCount: [asked(before).length || undefined, asked(cur).length || undefined] as [number | undefined, number | undefined],
     citations: cur.ai_citations ?? null,
     citationsBefore: before.ai_citations ?? null,
-    linkGap: linkGap(cur, input.domain ?? ""),
+    linkGap: linkGap(cur, input.domain ?? "", input.graph ?? null),
+    graphRelease: input.graph?.release ?? null,
+    linksFromGraph: !rawCur.links && !!cur.links,
     deliverables,
     target: input.target ?? null,
     allTerms: [...curTerms.values()].sort((a, b) => b.i - a.i).map((t) => ({ ...t, before: prevTerms.get(t.q)?.p ?? null })),
@@ -195,10 +204,36 @@ export function buildReport(input: { month: string; months: Record<string, Month
 export type ReportModel = ReturnType<typeof buildReport>;
 
 /** Websites linking to one or more competitors but not to the client, spam left out, most shared first. */
-function linkGap(cur: MonthData, domain: string) {
-  const comps = cur.competitor_links?.competitors;
-  if (!comps || !Object.keys(comps).length) return null;
-  const own = new Set((cur.links?.domains ?? []).map((d) => d.domain));
+/** When no backlinks file was uploaded this month, the web graph's linking websites fill in the Links page and competitor link gap. */
+function withGraph(cur: MonthData, graph: LinkGraph | null, domain: string): MonthData {
+  if (!graph) return cur;
+  const out: MonthData = { ...cur };
+  const mine = graph.sites[domain];
+  if (!cur.links && mine?.length) {
+    const domains = mine.map((d) => ({ domain: d.domain, links: 1, anchors: [] as string[], verdict: d.verdict, reason: d.reason }));
+    out.links = {
+      linkingDomains: domains.length,
+      cleanLinkingDomains: domains.filter((d) => d.verdict !== "spam").length,
+      spamDomains: domains.filter((d) => d.verdict === "spam").length,
+      checkDomains: domains.filter((d) => d.verdict === "check").length,
+      newDomains: [],
+      lostDomains: [],
+      domains,
+    } as Links;
+  }
+  return out;
+}
+
+function linkGap(cur: MonthData, domain: string, graph: LinkGraph | null) {
+  const uploaded = cur.competitor_links?.competitors ?? {};
+  const fromGraph = Object.fromEntries(
+    Object.entries(graph?.sites ?? {})
+      .filter(([d]) => d !== domain && !uploaded[d])
+      .map(([d, rows]) => [d, rows.map((r) => ({ domain: r.domain, links: 1, verdict: r.verdict }))]),
+  );
+  const comps = { ...fromGraph, ...uploaded };
+  if (!Object.keys(comps).length) return null;
+  const own = new Set([...(cur.links?.domains ?? []).map((d) => d.domain), ...(graph?.sites[domain] ?? []).map((d) => d.domain)]);
   const gap = new Map<string, { domain: string; competitors: string[]; links: number }>();
   for (const [competitor, rows] of Object.entries(comps)) {
     for (const r of rows) {
@@ -214,4 +249,10 @@ function linkGap(cur: MonthData, domain: string) {
     total: gap.size,
     domains: [...gap.values()].sort((a, b) => b.competitors.length - a.competitors.length || b.links - a.links).slice(0, 60),
   };
+}
+
+/** Real searches phrased the way people ask AI assistants: questions, or long conversational searches, in English or Arabic. */
+const QUESTION = /^(who|what|when|where|why|how|which|can|could|does|do|is|are|should|best|top|cost|price)\b|\?|(كيف|ما |ماذا|هل|متى|أين|لماذا|كم|أفضل|افضل|سعر|تكلفة)/i;
+function asked(m: MonthData) {
+  return (m.gsc?.terms ?? []).filter((t) => QUESTION.test(t.q) || t.q.trim().split(/\s+/).length >= 6).sort((a, b) => b.i - a.i);
 }

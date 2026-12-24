@@ -11,8 +11,6 @@ on:
         description: "Only report, don't send to Cream"
         type: boolean
         default: false
-  push:
-    branches: [feat/link-graph]
 
 jobs:
   links:
@@ -24,7 +22,7 @@ jobs:
           CREAM_URL: https://www.creamcrm.io
           CREAM_SECRET: ${{ secrets.CREAM_CRON_SECRET }}
           FORCE: ${{ github.event_name == 'workflow_dispatch' }}
-          DRY_RUN: ${{ github.event_name == 'push' || inputs.dry_run == true }}
+          DRY_RUN: ${{ inputs.dry_run == true }}
         run: |
           set -euo pipefail
           sudo apt-get install -y -qq mawk pigz > /dev/null

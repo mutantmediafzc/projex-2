@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import Anthropic from "@anthropic-ai/sdk";
+import { askClaudeJson } from "@/lib/claudeJson";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { readWebsite } from "@/lib/siteReader";
 
@@ -27,10 +27,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const site = settings?.website ? await readWebsite(settings.website as string) : null;
   if (!terms.length) return NextResponse.json({ error: "Create a report first so Cream has this client's Search Console searches." }, { status: 422 });
 
-  const ai = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
-  const res = await ai.messages.create({
+  const parsed = await askClaudeJson<{ searches?: { q: string; page?: string }[] }>({
     model: MODEL,
-    max_tokens: 6000,
+    max_tokens: 10000,
     system: [
       "You choose the searches an SEO agency tracks every month for a client: the money searches that bring enquiries, not the brand name.",
       "Pick about 40: every service the website shows the business offers, in English and in Arabic (roughly 25 English, 15 Arabic), each mapped to the one page on the site that should rank for it.",
@@ -40,13 +39,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     ].join("\n"),
     messages: [{ role: "user", content: JSON.stringify({ business: name, website: settings?.website, websiteContent: site, pagesWithImpressions: pages, searches: terms, alreadyTracked: settings?.tracked_searches ?? [] }) }],
   });
-  const text = res.content.map((b) => (b.type === "text" ? b.text : "")).join("");
-  try {
-    const parsed = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)) as { searches?: { q: string; page?: string }[] };
-    const have = new Set(((settings?.tracked_searches as { q: string }[] | null) ?? []).map((t) => t.q.toLowerCase()));
-    const searches = (parsed.searches ?? []).filter((s) => s.q && !have.has(s.q.trim().toLowerCase())).map((s) => ({ q: s.q.trim(), page: s.page ?? "" }));
-    return NextResponse.json({ searches: searches.slice(0, 50) });
-  } catch {
-    return NextResponse.json({ error: "Claude's suggestions could not be read. Try again." }, { status: 502 });
-  }
+  if (!parsed) return NextResponse.json({ error: "Claude's suggestions could not be read. Try again." }, { status: 502 });
+  const have = new Set(((settings?.tracked_searches as { q: string }[] | null) ?? []).map((t) => t.q.toLowerCase()));
+  const searches = (parsed.searches ?? []).filter((s) => s.q && !have.has(s.q.trim().toLowerCase())).map((s) => ({ q: s.q.trim(), page: s.page ?? "" }));
+  return NextResponse.json({ searches: searches.slice(0, 50) });
 }

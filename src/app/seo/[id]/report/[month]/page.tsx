@@ -341,7 +341,12 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
     }
     setPending([]);
     const report = await load();
-    if (report) await saveMetrics(report, failed);
+    if (report) {
+      await saveMetrics(report, failed);
+      // Let the team know it's ready (Notification settings: Monthly SEO & GEO report generated).
+      const issues = Object.entries(failed).filter(([k, v]) => !(k === "links" && report.model.links) && !(k === "ai_answers" && /No AI questions/.test(v))).length + (report.narrative?.problems?.length ?? 0);
+      void call(`/api/seo/${id}/report-generated`, { method: "POST", body: JSON.stringify({ month, title: title ?? defaultTitle(report.clientName, month), issues }) }).catch(() => null);
+    }
   }
 
   /** Keeps the Reports tab's figures in step with the report. */

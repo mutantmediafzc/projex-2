@@ -11,6 +11,10 @@
     {
       "path": "/api/notifications/seo-monthly",
       "schedule": "0 4 1 * *"
+    },
+    {
+      "path": "/api/notifications/seo-report-pull",
+      "schedule": "0 3 1 * *"
     }
   ]
 }

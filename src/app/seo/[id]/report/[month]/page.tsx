@@ -228,6 +228,7 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
   const [editingTitle, setEditingTitle] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const [allTermsOpen, setAllTermsOpen] = useState(false);
+  const [started, setStarted] = useState(false);
   const competitorInput = useRef<HTMLInputElement>(null);
   const [competitorTarget, setCompetitorTarget] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -310,6 +311,7 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
   async function generate() {
     setError(null);
     setFailures({});
+    setStarted(true);
     setPending([...GROUPS, "narrative"]);
     const failed: Record<string, string> = {};
     await Promise.all(
@@ -480,8 +482,10 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
   };
   const busy = pending.length > 0;
   const writing = pending.includes("narrative");
-  const generatedAny = !!(m.range || m.traffic || m.crawl || m.ai || m.links || m.authority);
-  const st = (groups: string[], has: boolean): Status => (groups.some((x) => pending.includes(x)) ? "loading" : has || generatedAny ? "ready" : "empty");
+  // A new report stays empty until Generate report is clicked, even if this month's data was pulled before.
+  const hideData = saved?.kpi.draft === true && !started;
+  const generatedAny = !hideData && !!(m.range || m.traffic || m.crawl || m.ai || m.links || m.authority);
+  const st = (groups: string[], has: boolean): Status => (groups.some((x) => pending.includes(x)) ? "loading" : hideData ? "empty" : has || generatedAny ? "ready" : "empty");
   const shownFailures = Object.entries(failures).filter(([k]) => !(k === "links" && m.links));
   const reportTitle = title ?? defaultTitle(client, month);
 
@@ -750,7 +754,7 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
         </Page>
 
         {/* AI citations */}
-        <Page id="ai" kicker="AI Search" title="Cited in AI Answers" section="AI Search" n={m.citations ? ++n : n} client={client} status={pending.includes("uploads") ? "loading" : "ready"} className={m.citations ? "" : "no-print"}>
+        <Page id="ai" kicker="AI Search" title="Cited in AI Answers" section="AI Search" n={m.citations ? ++n : n} client={client} status={pending.includes("uploads") ? "loading" : hideData ? "empty" : "ready"} className={m.citations ? "" : "no-print"}>
           {m.citations ? (
             <>
               <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -995,7 +999,7 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
 
         {/* Authority plan */}
         {(m.linkGap || nar?.authorityPlan?.length || writing) && (
-          <Page kicker="Links and Authority" title="How to Raise the Authority Index" section="Links and Authority" n={++n} client={client} status={writing && !nar?.authorityPlan ? "loading" : "ready"}>
+          <Page kicker="Links and Authority" title="How to Raise the Authority Index" section="Links and Authority" n={++n} client={client} status={writing && !nar?.authorityPlan ? "loading" : hideData ? "empty" : "ready"}>
             <div className="grid gap-5 lg:grid-cols-2">
               <div>
                 <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Five actions for next month</p>

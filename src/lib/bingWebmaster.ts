@@ -26,8 +26,10 @@ export type InboundLink = { source: string; target: string; anchor: string };
 /** Inbound links Bing knows about: pages on the site that have links, then the linking pages for the top ones. */
 export async function bingInboundLinks(siteUrl: string, maxTargets = 40, maxPagesPerTarget = 3) {
   const targets: { Url: string; Count: number }[] = [];
+  let firstRaw: unknown = null;
   for (let page = 0; page < 10; page++) {
     const r = await call<{ Links?: { Url: string; Count: number }[]; TotalPages?: number }>("GetLinkCounts", { siteUrl, page });
+    if (page === 0) firstRaw = r;
     targets.push(...(r?.Links ?? []));
     if (!r?.TotalPages || page + 1 >= r.TotalPages) break;
   }
@@ -40,5 +42,5 @@ export async function bingInboundLinks(siteUrl: string, maxTargets = 40, maxPage
       if (!r?.TotalPages || page + 1 >= r.TotalPages) break;
     }
   }
-  return { linkedPages: targets.length, totalLinks: targets.reduce((s, t) => s + (t.Count || 0), 0), links };
+  return { linkedPages: targets.length, totalLinks: targets.reduce((s, t) => s + (t.Count || 0), 0), links, firstRaw };
 }

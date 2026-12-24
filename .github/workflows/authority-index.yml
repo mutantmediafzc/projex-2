@@ -3,7 +3,7 @@ name: Authority Index (Common Crawl)
 # Loads each new Common Crawl domain web graph release for every client and competitor domain in Cream.
 on:
   schedule:
-    - cron: "17 3 * * 1" # Mondays; does nothing unless a new release is out
+    - cron: "17 3 * * *" # daily; does nothing unless a new release is out or a new client or competitor was added
   workflow_dispatch:
 
 jobs:
@@ -23,7 +23,8 @@ jobs:
           LOADED=$(echo "$INFO" | jq -r '.latestRelease // ""')
           RELEASE=$(curl -fsSL https://index.commoncrawl.org/graphinfo.json | jq -r '.[0].id')
           echo "Latest release: $RELEASE (loaded: ${LOADED:-none}), domains: $(wc -l < domains.txt)"
-          if [ "$RELEASE" = "$LOADED" ] && [ "$FORCE" != "true" ]; then echo "Up to date"; exit 0; fi
+          MISSING=$(echo "$INFO" | jq -r '(.missingRanks // []) | length')
+          if [ "$RELEASE" = "$LOADED" ] && [ "$MISSING" = "0" ] && [ "$FORCE" != "true" ]; then echo "Up to date"; exit 0; fi
           # Reverse domain notation used in the graph: bidllc.ae -> ae.bidllc
           awk -F. '{out=$NF; for(i=NF-1;i>=1;i--) out=out"."$i; print out"\t"$0}' domains.txt > want.tsv
           curl -fsSL "https://data.commoncrawl.org/projects/hyperlinkgraph/$RELEASE/domain/$RELEASE-domain-ranks.txt.gz" \
@@ -36,7 +37,10 @@ jobs:
               ' want.tsv - > found.tsv
           TOTAL=$(cat total.txt)
           echo "Ranked domains in release: $TOTAL, found: $(wc -l < found.tsv)"
-          jq -Rn --arg release "$RELEASE" --argjson total "$TOTAL" '
-            {release:$release, total:$total, rows:[inputs | split("\t") | {domain:.[0], hc_pos:(.[1]|tonumber), hc_val:(.[2]|tonumber), pr_pos:(.[3]|tonumber), pr_val:(.[4]|tonumber), n_hosts:(.[5]|tonumber? // null)}]}
+          # Domains not in the graph are saved too (no positions), so they aren't looked up again every day.
+          cut -f1 found.tsv | sort -u > found.txt
+          sort -u domains.txt | comm -23 - found.txt > notfound.txt
+          jq -Rn --arg release "$RELEASE" --argjson total "$TOTAL" --rawfile nf notfound.txt '
+            {release:$release, total:$total, rows:([inputs | split("\t") | {domain:.[0], hc_pos:(.[1]|tonumber), hc_val:(.[2]|tonumber), pr_pos:(.[3]|tonumber), pr_val:(.[4]|tonumber), n_hosts:(.[5]|tonumber? // null)}] + ($nf | split("\n") | map(select(length > 0)) | map({domain:.})))}
           ' found.tsv > payload.json
           curl -fsS -X POST -H "Authorization: Bearer $CREAM_SECRET" -H "Content-Type: application/json" --data @payload.json "$CREAM_URL/api/seo/authority/import"

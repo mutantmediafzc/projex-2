@@ -26,7 +26,6 @@ type MetricKey =
   | "social_clicks";
 
 const SEARCH: { key: MetricKey; label: string; hint: string }[] = [
-  { key: "organic_keywords", label: "Organic keywords", hint: "Semrush" },
   { key: "search_queries", label: "Searches showing the site", hint: "Search Console" },
   { key: "impressions", label: "Impressions", hint: "Search Console" },
   { key: "clicks", label: "Clicks", hint: "Search Console" },
@@ -217,7 +216,7 @@ export default function SeoReports({ projectId, clientName }: { projectId: strin
                     )}
                   </div>
                 </div>
-                <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+                <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
                   {SEARCH.map((item) => {
                     const value = data[item.key];
                     const before = previous?.[item.key];

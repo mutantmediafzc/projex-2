@@ -85,7 +85,7 @@ const slug = (s: string) =>
 /** Linking websites per domain from the latest web graph release, with Cream's spam rules already applied. */
 export type LinkGraph = { release: string; sites: Record<string, { domain: string; verdict: "spam" | "check" | "ok"; reason: string }[]> };
 
-export function buildReport(input: { month: string; months: Record<string, MonthData>; articles: Article[]; target?: number | null; brandNames: string[]; domain?: string; graph?: LinkGraph | null }) {
+export function buildReport(input: { month: string; months: Record<string, MonthData>; articles: Article[]; target?: number | null; brandNames: string[]; domain?: string; graph?: LinkGraph | null; tracked?: { q: string; page?: string }[] }) {
   const { month, months } = input;
   const prev = shiftMonth(month, -1);
   const rawCur = months[month] ?? {};
@@ -161,6 +161,8 @@ export function buildReport(input: { month: string; months: Record<string, Month
       sessions: [before.ga4?.totals.sessions, cur.ga4?.totals.sessions],
       leads: [before.ga4?.leads, cur.ga4?.leads],
       citations: [before.ai_citations?.total, cur.ai_citations?.total],
+      trackedTop10: [trackedCount(input.tracked, before, 10), trackedCount(input.tracked, cur, 10)] as [number | undefined, number | undefined],
+      trackedTop3: [trackedCount(input.tracked, before, 3), trackedCount(input.tracked, cur, 3)] as [number | undefined, number | undefined],
       authority: [before.authority?.index, cur.authority?.index],
       linking: [before.links?.cleanLinkingDomains, cur.links?.cleanLinkingDomains],
       spam: [before.links?.spamDomains, cur.links?.spamDomains],
@@ -191,6 +193,7 @@ export function buildReport(input: { month: string; months: Record<string, Month
     askedSearches: asked(cur).slice(0, 30),
     askedCount: [asked(before).length || undefined, asked(cur).length || undefined] as [number | undefined, number | undefined],
     citations: cur.ai_citations ?? null,
+    tracked: trackedRows(input.tracked, before, cur),
     citationsBefore: before.ai_citations ?? null,
     linkGap: linkGap(cur, input.domain ?? "", input.graph ?? null),
     graphRelease: input.graph?.release ?? null,
@@ -255,4 +258,21 @@ function linkGap(cur: MonthData, domain: string, graph: LinkGraph | null) {
 const QUESTION = /^(who|what|when|where|why|how|which|can|could|does|do|is|are|should|best|top|cost|price)\b|\?|(كيف|ما |ماذا|هل|متى|أين|لماذا|كم|أفضل|افضل|سعر|تكلفة)/i;
 function asked(m: MonthData) {
   return (m.gsc?.terms ?? []).filter((t) => QUESTION.test(t.q) || t.q.trim().split(/\s+/).length >= 6).sort((a, b) => b.i - a.i);
+}
+
+const normQ = (q: string) => q.trim().toLowerCase().replace(/\s+/g, " ");
+
+/** How many tracked searches the site holds in Google's top N in a month (undefined when the month has no Google data). */
+function trackedCount(tracked: { q: string }[] | undefined, m: MonthData, n: number) {
+  if (!tracked?.length || !m.gsc) return undefined;
+  const pos = new Map(m.gsc.terms.map((t) => [normQ(t.q), t.p]));
+  return tracked.filter((t) => (pos.get(normQ(t.q)) ?? 999) <= n).length;
+}
+
+/** Each tracked search with its position last month and this month (null when Google showed the site for it on no page). */
+function trackedRows(tracked: { q: string; page?: string }[] | undefined, before: MonthData, cur: MonthData) {
+  if (!tracked?.length) return [];
+  const now = new Map((cur.gsc?.terms ?? []).map((t) => [normQ(t.q), t]));
+  const prev = new Map((before.gsc?.terms ?? []).map((t) => [normQ(t.q), t]));
+  return tracked.map((t) => ({ q: t.q, page: t.page ?? "", now: now.get(normQ(t.q))?.p ?? null, before: prev.get(normQ(t.q))?.p ?? null, i: now.get(normQ(t.q))?.i ?? 0, c: now.get(normQ(t.q))?.c ?? 0 }));
 }

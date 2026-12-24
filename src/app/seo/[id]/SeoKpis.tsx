@@ -36,7 +36,6 @@ const DELIVERABLES: { key: NumberKey; label: string }[] = [
 ];
 
 const GOALS: { key: NumberKey; label: string; hint: string }[] = [
-  { key: "seo_organic_keywords_goal", label: "Organic keywords", hint: "Semrush" },
   { key: "seo_search_queries_goal", label: "Searches showing the site", hint: "Search Console" },
   { key: "seo_impressions_goal", label: "Impressions", hint: "Search Console" },
   { key: "seo_clicks_goal", label: "Clicks", hint: "Search Console" },

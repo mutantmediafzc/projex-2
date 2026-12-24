@@ -10,7 +10,7 @@ export async function loadReport(clientId: string, month: string) {
     supabaseAdmin.from("seo_monthly_data").select("month, source, data, error").eq("client_id", clientId).gte("month", first).lte("month", `${month}-01`),
     supabaseAdmin.from("website_blogs").select("title, scheduled_date, content_type, status").eq("project_id", clientId).gte("scheduled_date", `${month}-01`).lt("scheduled_date", `${shiftMonth(month, 1)}-01`),
     supabaseAdmin.from("social_projects").select("name, article_targets, company:companies(name, logo_url)").eq("id", clientId).maybeSingle(),
-    supabaseAdmin.from("seo_report_settings").select("website, competitors").eq("client_id", clientId).maybeSingle(),
+    supabaseAdmin.from("seo_report_settings").select("website, competitors, tracked_searches").eq("client_id", clientId).maybeSingle(),
   ]);
   const months: Record<string, MonthData & { narrative?: Narrative; manual?: Record<string, unknown> }> = {};
   for (const r of rows.data ?? []) {
@@ -33,6 +33,7 @@ export async function loadReport(clientId: string, month: string) {
     brandNames: [clientName, domain, domain.split(".")[0]].filter((n) => n && n.length > 2),
     domain,
     graph,
+    tracked: (settings.data?.tracked_searches as { q: string; page?: string }[] | null) ?? [],
   });
   const extra = months[month] as { narrative?: Narrative; manual?: Record<string, unknown> } | undefined;
   return { model, clientName, logo: company?.logo_url ?? null, website, domain, narrative: extra?.narrative ?? null, manual: extra?.manual ?? null };
@@ -46,6 +47,8 @@ export type Narrative = {
   priorities: { title: string; detail: string }[];
   focus: string;
   authorityPlan?: { action: string; target: string; why: string }[];
+  checked?: boolean;
+  problems?: string[];
 };
 
 /** The latest web graph release's linking websites for these domains, with the spam rules applied. */

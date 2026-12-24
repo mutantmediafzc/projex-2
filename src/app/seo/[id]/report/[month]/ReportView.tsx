@@ -636,8 +636,8 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
           <MonthPicker value={month} disabled={busy} onChange={(next) => void changeMonth(next)} className="w-52" />
           <input ref={fileInput} type="file" accept=".csv,text/csv" multiple className="hidden" onChange={(event) => { void uploadFiles(Array.from(event.target.files ?? [])); event.target.value = ""; }} />
           <input ref={competitorInput} type="file" accept=".csv,text/csv" multiple className="hidden" onChange={(event) => { if (competitorTarget) void uploadCompetitor(competitorTarget, Array.from(event.target.files ?? [])); event.target.value = ""; }} />
-          <button type="button" disabled={busy} onClick={() => fileInput.current?.click()} title="CSV downloads: Bing Backlinks (Domains, Download all), Bing AI Performance (chart Download, and Download all for Pages and Grounding Queries), Search Console Links (Top linking sites)." className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50 disabled:opacity-50">
-            {pending.includes("uploads") ? "Reading files…" : "Upload Bing files"}
+          <button type="button" disabled={busy} onClick={() => fileInput.current?.click()} title="Bing Webmaster Tools, AI Performance: the chart (Download) and Pages and Grounding Queries (Download all), as CSV. Optional: Bing Backlinks (Domains, Download all) for this month's new and lost links." className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50 disabled:opacity-50">
+            {pending.includes("uploads") ? "Reading files…" : "Upload AI citations"}
           </button>
           {m.links && m.links.spamDomains > 0 && (
             <button
@@ -862,7 +862,7 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
             </>
           ) : (
             <p className="rounded-xl bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">
-              {readOnly ? `No AI citation data for ${now}.` : `No AI citation data for ${now} yet. In Bing Webmaster Tools, AI Performance, set the dates to ${now}, then download the chart (Download) and the Pages and Grounding Queries lists (Download all) as CSV, and add them with Upload Bing files.`}
+              {readOnly ? `No AI citation data for ${now}.` : `No AI citation data for ${now} yet. In Bing Webmaster Tools, AI Performance, set the dates to ${now}, then download the chart (Download) and the Pages and Grounding Queries lists (Download all) as CSV, and add them with Upload AI citations.`}
             </p>
           )}
         </Page>

@@ -92,11 +92,8 @@ export const MONTHLY_CHECK_GROUPS: TechnicalCheckGroup[] = [
   {
     key: "monthly-content",
     title: "Content and authority",
-    intro: "This month's articles, PR and links.",
+    intro: "Articles and PR are tracked in Articles & PR.",
     items: [
-      { key: "articles-published", label: "Monthly articles published, each with meta title, meta description, single H1, alt text and internal links" },
-      { key: "articles-distributed", label: "Every article shared as a LinkedIn Article and a Google Business Profile post" },
-      { key: "pr-distributed", label: "Press release published on the website first, then distributed" },
       { key: "content-refresh", label: "Pages losing position in Search Console refreshed" },
       { key: "new-faqs", label: "FAQ blocks added for new question searches from Search Console" },
       { key: "backlinks-review", label: "Backlinks earned this month logged; lost and toxic links reviewed" },

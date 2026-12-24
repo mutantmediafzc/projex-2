@@ -5,7 +5,8 @@ import { readWebsite } from "@/lib/siteReader";
 
 export const maxDuration = 300;
 
-const MODEL = process.env.CLAUDE_MODEL || "claude-sonnet-5-5";
+// A picking job, so the faster, cheaper model is enough (the client-facing summary stays on Sonnet).
+const MODEL = process.env.CLAUDE_SUGGEST_MODEL || "claude-haiku-5-5";
 
 /**
  * POST: Claude suggests 10 buyer questions (5 English, 5 Arabic) to ask AI assistants, from everything Cream knows about the client:

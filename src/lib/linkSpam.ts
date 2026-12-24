@@ -28,7 +28,7 @@ export async function reviewBorderline(clientName: string, website: string, item
   try {
     const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
     const res = await client.messages.create({
-      model: process.env.CLAUDE_MODEL || "claude-sonnet-5-5",
+      model: process.env.CLAUDE_MODEL || "claude-haiku-5-5",
       max_tokens: 2000,
       system:
         "You review backlinks for an SEO agency. For each linking domain, decide if it is a spam or manipulative link worth disavowing in Google, or a normal link. Be conservative: only call it spam when it is clearly a link farm, spam directory, scraper, auto-generated or unrelated junk site. Reply with JSON only: [{\"domain\":\"...\",\"verdict\":\"spam\"|\"ok\",\"reason\":\"short reason\"}].",

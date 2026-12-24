@@ -27,9 +27,14 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const recipients = await onlyActive([...fromRoles, ...setting.user_ids, ...generator]);
   const [y, m] = body.month.split("-").map(Number);
   const monthName = new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+  // The client's own link (Settings > Share): the report opens under its Reports tab, no login needed.
+  const { data: links } = await supabaseAdmin.from("social_public_links").select("token, expires_at").eq("project_id", id).order("created_at", { ascending: false });
+  const live = (links ?? []).find((l) => !l.expires_at || new Date(l.expires_at as string) > new Date());
+  const clientLink = live ? `${new URL(request.url).origin}/seo/view/${live.token}/report/${body.month}` : null;
+  const next = clientLink ? `Review it, then send the client this link: ${clientLink}` : "Review it, then create the client link in Settings > Share and send it to the client.";
   const sent = await notifyUsers(recipients, {
     name: `SEO & GEO Report for ${clientName} for ${monthName}`,
-    content: `${body.title || `The ${monthName} SEO & GEO report for ${clientName}`} has been generated.${body.issues ? ` ${body.issues} item${body.issues === 1 ? "" : "s"} to check are listed at the top of the report.` : ""} Review it, download the PDF and send it to the client.`,
+    content: `${body.title || `The ${monthName} SEO & GEO report for ${clientName}`} has been generated.${body.issues ? ` ${body.issues} number${body.issues === 1 ? "" : "s"} to check ${body.issues === 1 ? "is" : "are"} listed at the top of the report.` : ""} ${next}`,
     source: "seo_workflow",
     link: `/seo/${id}/report/${body.month}`,
     priority: "medium",

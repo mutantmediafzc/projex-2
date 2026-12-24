@@ -5,7 +5,8 @@ import { readWebsite } from "@/lib/siteReader";
 
 export const maxDuration = 300;
 
-const MODEL = process.env.CLAUDE_MODEL || "claude-sonnet-5-5";
+// A picking job, so the faster, cheaper model is enough (the client-facing summary stays on Sonnet).
+const MODEL = process.env.CLAUDE_SUGGEST_MODEL || "claude-haiku-5-5";
 
 /** POST: Claude proposes about 40 tracked searches (English and Arabic), each mapped to the page that should rank, from the website and its real searches. */
 export async function POST(request: NextRequest, ctx: { params: Promise<{ id: string }> }) {

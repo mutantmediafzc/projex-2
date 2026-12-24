@@ -351,7 +351,14 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
     const changed = Object.entries(fresh).some(([k, v]) => (saved.kpi[k] ?? null) !== v);
     if (!changed) return;
     const kpi = { ...saved.kpi, ...fresh };
-    void supabaseClient.from("social_reports").update({ kpi_data: kpi }).eq("id", saved.id);
+    // Supabase queries only run when awaited or then-ed.
+    void supabaseClient
+      .from("social_reports")
+      .update({ kpi_data: kpi })
+      .eq("id", saved.id)
+      .then(({ error }) => {
+        if (error) console.warn("Could not update the Reports card:", error.message);
+      });
   }, [data, saved, readOnly]);
 
   const done = (key: string) => setPending((items) => items.filter((item) => item !== key));

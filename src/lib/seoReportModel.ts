@@ -25,7 +25,23 @@ export type Ga4Month = {
 };
 export type Article = { title: string; scheduled_date: string; content_type: string | null; status: string };
 
-export type MonthData = { gsc?: GscMonth; gsc_ai?: AiMonth; ga4?: Ga4Month; crawl?: Record<string, unknown>; authority?: { domains: { domain: string; score: number | null }[] }; ai_answers?: { answers: { engine: string; prompt: string; named: boolean | null; competitorsNamed: string[]; answer?: string }[] } };
+export type Authority = {
+  release: string | null;
+  index: number | null;
+  base: number | null;
+  linking: number | null;
+  domains: { domain: string; score: number | null; previous: number | null; change: number | null }[];
+};
+export type Links = {
+  linkingDomains: number;
+  cleanLinkingDomains: number;
+  spamDomains: number;
+  checkDomains: number;
+  newDomains: string[];
+  lostDomains: string[];
+  domains: { domain: string; links: number; anchors: string[]; verdict: "spam" | "check" | "ok"; reason: string }[];
+};
+export type MonthData = { gsc?: GscMonth; gsc_ai?: AiMonth; ga4?: Ga4Month; crawl?: Record<string, unknown>; authority?: Authority; links?: Links; ai_answers?: { answers: { engine: string; prompt: string; named: boolean | null; competitorsNamed: string[]; answer?: string }[] } };
 
 const ARABIC = /[\u0600-\u06FF]/;
 
@@ -133,6 +149,9 @@ export function buildReport(input: { month: string; months: Record<string, Month
       aiPages: [before.gsc_ai?.pageCount, cur.gsc_ai?.pageCount],
       sessions: [before.ga4?.totals.sessions, cur.ga4?.totals.sessions],
       leads: [before.ga4?.leads, cur.ga4?.leads],
+      authority: [before.authority?.index, cur.authority?.index],
+      linking: [before.links?.cleanLinkingDomains, cur.links?.cleanLinkingDomains],
+      spam: [before.links?.spamDomains, cur.links?.spamDomains],
       websiteClicks: [before.ga4 ? Object.values(before.ga4.websiteClicks).reduce((s, n) => s + n, 0) : undefined, cur.ga4 ? Object.values(cur.ga4.websiteClicks).reduce((s, n) => s + n, 0) : undefined],
       impressionsPerDay: [perDay(before.gsc?.totals.impressions, before.gsc?.days), perDay(cur.gsc?.totals.impressions, cur.gsc?.days)],
     },
@@ -152,6 +171,9 @@ export function buildReport(input: { month: string; months: Record<string, Month
     aiBefore: before.gsc_ai ?? null,
     crawl: cur.crawl ?? null,
     authority: cur.authority ?? null,
+    authorityBefore: before.authority ?? null,
+    links: cur.links ?? null,
+    linksBefore: before.links ?? null,
     aiAnswers: cur.ai_answers ?? null,
     deliverables,
     target: input.target ?? null,

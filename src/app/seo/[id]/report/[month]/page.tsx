@@ -257,6 +257,18 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
             {m.range ? ` · Google data ${m.range.startDate} to ${m.range.endDate}` : " · no Google data pulled yet"}
           </p>
         </div>
+        {data.model.links && data.model.links.spamDomains > 0 && (
+          <button
+            type="button"
+            onClick={async () => {
+              const { data: s } = await supabaseClient.auth.getSession();
+              window.location.href = `/api/seo/${id}/disavow?month=${month}&token=${encodeURIComponent(s.session?.access_token ?? "")}`;
+            }}
+            className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50"
+          >
+            Disavow file
+          </button>
+        )}
         <button type="button" disabled={!!busy} onClick={() => void run("pull", `/api/seo/${id}/report-data`)} className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50 disabled:opacity-50">
           {busy === "pull" ? "Pulling from Google…" : "Refresh data"}
         </button>
@@ -358,6 +370,9 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
               ["Leads (forms and purchases)", fmt(g.leads[0]), fmt(g.leads[1]), change(g.leads[1], g.leads[0]), <Pill key="l" d={dirOf(g.leads[0], g.leads[1])} />],
               ["Website clicks (WhatsApp, email, call, address, socials)", fmt(g.websiteClicks[0]), fmt(g.websiteClicks[1]), change(g.websiteClicks[1], g.websiteClicks[0]), <Pill key="m" d={dirOf(g.websiteClicks[0], g.websiteClicks[1])} />],
               ["Website health (Cream site check)", "–", crawl?.scores ? `${crawl.scores.websiteHealth}%` : "–", "", <Pill key="n" d="BASELINE" />],
+              ["Authority Index (0 to 100)", fmt(g.authority[0]), fmt(g.authority[1]), g.authority[0] != null && g.authority[1] != null ? `${g.authority[1]! - g.authority[0]! >= 0 ? "+" : ""}${g.authority[1]! - g.authority[0]!}` : "", <Pill key="o" d={dirOf(g.authority[0], g.authority[1])} />],
+              ["Websites linking to the site (excluding spam)", fmt(g.linking[0]), fmt(g.linking[1]), change(g.linking[1], g.linking[0]), <Pill key="p" d={dirOf(g.linking[0], g.linking[1])} />],
+              ["Spam linking domains found", fmt(g.spam[0]), fmt(g.spam[1]), "", <Pill key="q" d={g.spam[1] ? "CHECK" : "LEVEL"} />],
             ]}
           />
         </Page>
@@ -514,18 +529,52 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
           <Note text={notes.health} />
         </Page>
 
+        {/* Links */}
+        {m.links && (
+          <Page kicker="Links" title="Websites Linking to the Site" section="Links" n={++n} client={client}>
+            <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <Stat value={fmt(m.links.cleanLinkingDomains)} label={`Websites linking (excluding spam)${m.linksBefore ? `, from ${fmt(m.linksBefore.cleanLinkingDomains)}` : ""}`} />
+              <Stat value={fmt(m.links.newDomains.length)} label="New linking websites this month" />
+              <Stat value={fmt(m.links.lostDomains.length)} label="Linking websites lost" />
+              <Stat value={fmt(m.links.spamDomains)} label="Spam domains found, added to the disavow file" dark />
+            </div>
+            <div className="grid gap-4 lg:grid-cols-2">
+              <Table
+                head={["Top linking websites", "Links", "Status"]}
+                align={["l", "r", "l"]}
+                rows={m.links.domains
+                  .filter((d) => d.verdict !== "spam")
+                  .slice(0, 10)
+                  .map((d) => [d.domain, fmt(d.links), d.verdict === "check" ? "To check" : m.links!.newDomains.includes(d.domain) ? "New" : "OK"])}
+              />
+              <Table
+                head={["Spam domains", "Why"]}
+                rows={m.links.domains
+                  .filter((d) => d.verdict === "spam")
+                  .slice(0, 10)
+                  .map((d) => [d.domain, d.reason])}
+              />
+            </div>
+            <Note text={notes.links} />
+          </Page>
+        )}
+
         {/* Competitors */}
         {m.authority && m.authority.domains.length > 1 && (
           <Page kicker="Competitors" title={`${client} vs Competitors`} section="Competitors" n={++n} client={client}>
             <Table
-              head={["Website", "Authority (Open PageRank, 0 to 10)", "Named in Claude's answers"]}
-              align={["l", "r", "r"]}
+              head={["Website", "Authority Index (0 to 100)", "Change", "Named in AI answers"]}
+              align={["l", "r", "r", "r"]}
               rows={m.authority.domains.map((d, i) => [
                 i === 0 ? `${client} (${d.domain})` : d.domain,
-                d.score ?? "Not found",
-                i === 0 ? `${m.aiAnswers?.answers.filter((a) => a.named).length ?? 0} of ${m.aiAnswers?.answers.length ?? 0}` : String(m.aiAnswers?.answers.filter((a) => a.competitorsNamed.includes(d.domain)).length ?? 0),
+                d.score ?? "Not ranked yet",
+                d.change === null ? "–" : `${d.change > 0 ? "+" : ""}${d.change}`,
+                m.aiAnswers ? (i === 0 ? `${m.aiAnswers.answers.filter((a) => a.named).length} of ${m.aiAnswers.answers.length}` : String(m.aiAnswers.answers.filter((a) => a.competitorsNamed.includes(d.domain)).length)) : "–",
               ])}
             />
+            <p className="rp-note mt-2 text-xs text-slate-500">
+              Authority Index compares link strength on the same basis for every website, from the Common Crawl web graph{m.authority.release ? ` (${m.authority.release.replace(/^cc-main-/, "")})` : ""}. Change is since the previous release.
+            </p>
             <Note text={notes.competitors} />
           </Page>
         )}

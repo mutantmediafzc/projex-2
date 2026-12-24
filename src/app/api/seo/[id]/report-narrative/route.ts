@@ -19,7 +19,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const { model, clientName, domain } = await loadReport(id, month);
   if (!model.glance.impressions[1]) return NextResponse.json({ error: "Pull this month's data first." }, { status: 422 });
   const { allTerms, ...compact } = model;
-  const facts = { client: clientName, domain, ...compact, termSample: allTerms.slice(0, 60) };
+  const links = compact.links ? { ...compact.links, domains: compact.links.domains.slice(0, 20) } : null;
+  const facts = { client: clientName, domain, ...compact, links, linksBefore: null, termSample: allTerms.slice(0, 60) };
 
   const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
   const response = await client.messages.create({
@@ -29,7 +30,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       "You write the written sections of Mutant Media's monthly SEO & GEO report for a client. Mutant Media is a Dubai creative and growth agency.",
       "Use only the figures provided. Never invent numbers. Plain language a business owner understands. British English. Never use em dashes.",
       "Each note is 2 to 3 sentences starting with what changed and why it matters, naming exact figures and search terms.",
-      "Return only JSON with keys: summary (one paragraph, 3 to 4 sentences), bottomLine (2 to 3 sentences), notes { deliverables, search, sixMonths, keywords, pages, traffic, ai, aiHealth, health, competitors }, findings [5 to 7 of { movement, direction: UP|DOWN|NEW|LEVEL|CHECK, found, impact }], priorities [exactly 5 of { title, detail }], focus (one sentence for next month).",
+      "Return only JSON with keys: summary (one paragraph, 3 to 4 sentences), bottomLine (2 to 3 sentences), notes { deliverables, search, sixMonths, keywords, pages, traffic, ai, aiHealth, health, links, competitors }, findings [5 to 7 of { movement, direction: UP|DOWN|NEW|LEVEL|CHECK, found, impact }], priorities [exactly 5 of { title, detail }], focus (one sentence for next month).",
     ].join("\n"),
     messages: [{ role: "user", content: `Report month ${month}. Figures (JSON):\n${JSON.stringify(facts)}` }],
   });

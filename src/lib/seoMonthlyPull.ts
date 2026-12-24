@@ -2,7 +2,9 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { searchConsoleMonth, searchConsoleAiMonth } from "@/lib/google/searchConsole";
 import { analyticsMonth } from "@/lib/google/analytics";
 import { crawlSite } from "@/lib/seoCrawler";
-import { openPageRank } from "@/lib/openPageRank";
+import { authorityFor, domainOf, monthlyIndex } from "@/lib/authorityIndex";
+import { bingInboundLinks } from "@/lib/bingWebmaster";
+import { reviewBorderline, ruleVerdict, type LinkingDomain } from "@/lib/linkSpam";
 import { aiAnswerCheck } from "@/lib/aiAnswerCheck";
 
 /** Server-only: pull one client's month from Search Console and GA4 and save it to seo_monthly_data. */
@@ -56,8 +58,12 @@ export async function pullClientMonth(clientId: string, month: string) {
   else results.ga4 = "No GA4 property set";
   if (settings.website) {
     jobs.push(save("crawl", () => crawlSite(settings.website as string)));
-    const domains = [settings.website as string, ...((settings.competitors as string[]) ?? [])];
-    jobs.push(save("authority", async () => ({ domains: await openPageRank(domains) })));
+    jobs.push(
+      (async () => {
+        await save("links", () => linksFor(clientId, month, settings.website as string));
+        await save("authority", () => authorityMonth(clientId, month, settings.website as string, (settings.competitors as string[]) ?? []));
+      })(),
+    );
   } else results.crawl = "No website set";
   const prompts = (settings.ai_prompts as string[]) ?? [];
   if (prompts.length && settings.website) {
@@ -101,4 +107,66 @@ export async function pullAllClients(month: string) {
   const out: Record<string, unknown> = {};
   for (const row of data ?? []) out[row.client_id as string] = await pullClientMonth(row.client_id as string, month);
   return out;
+}
+
+/** Linking domains from Bing, grouped by domain, with Cream's spam verdicts and new or lost compared with last month. */
+async function linksFor(clientId: string, month: string, website: string) {
+  const site = website.endsWith("/") ? website : `${website}/`;
+  const { links, linkedPages, totalLinks } = await bingInboundLinks(site);
+  const own = domainOf(website);
+  const byDomain = new Map<string, { links: number; anchors: Set<string> }>();
+  for (const l of links) {
+    const d = domainOf(l.source);
+    if (!d || d === own || d.endsWith(`.${own}`)) continue;
+    const entry = byDomain.get(d) ?? { links: 0, anchors: new Set<string>() };
+    entry.links++;
+    if (l.anchor) entry.anchors.add(l.anchor.slice(0, 80));
+    byDomain.set(d, entry);
+  }
+  let domains: LinkingDomain[] = [...byDomain.entries()].map(([domain, v]) => {
+    const anchors = [...v.anchors].slice(0, 5);
+    return { domain, links: v.links, anchors, ...ruleVerdict(domain, v.links, anchors) };
+  });
+  const { data: client } = await supabaseAdmin.from("social_projects").select("name").eq("id", clientId).maybeSingle();
+  domains = await reviewBorderline((client?.name as string) ?? own, website, domains);
+  domains.sort((a, b) => b.links - a.links);
+
+  const prevMonth = shiftMonth(month, -1);
+  const { data: prev } = await supabaseAdmin.from("seo_monthly_data").select("data").eq("client_id", clientId).eq("month", `${prevMonth}-01`).eq("source", "links").is("error", null).maybeSingle();
+  const before = new Set(((prev?.data as { domains?: { domain: string }[] } | null)?.domains ?? []).map((d) => d.domain));
+  const now = new Set(domains.map((d) => d.domain));
+  const clean = domains.filter((d) => d.verdict !== "spam");
+  return {
+    source: "Bing Webmaster Tools",
+    linkedPages,
+    totalLinks,
+    linkingDomains: domains.length,
+    cleanLinkingDomains: clean.length,
+    spamDomains: domains.filter((d) => d.verdict === "spam").length,
+    checkDomains: domains.filter((d) => d.verdict === "check").length,
+    newDomains: prev ? [...now].filter((d) => !before.has(d)) : [],
+    lostDomains: prev ? [...before].filter((d) => !now.has(d)) : [],
+    domains,
+  };
+}
+
+/** Authority Index for the client (monthly, moved by its linking domains) and its competitors (per Common Crawl release). */
+async function authorityMonth(clientId: string, month: string, website: string, competitors: string[]) {
+  const own = domainOf(website);
+  const result = await authorityFor([own, ...competitors]);
+  const { data: rows } = await supabaseAdmin.from("seo_monthly_data").select("month, source, data").eq("client_id", clientId).in("source", ["links", "authority"]).is("error", null).order("month");
+  const linksNow = (rows ?? []).find((r) => r.source === "links" && (r.month as string).startsWith(month))?.data as { cleanLinkingDomains?: number } | undefined;
+  const linking = linksNow?.cleanLinkingDomains ?? null;
+  // Linking domains when this Common Crawl release first appeared in a report.
+  const firstWithRelease = (rows ?? []).find((r) => r.source === "authority" && (r.data as { release?: string })?.release === result.release && !(r.month as string).startsWith(month));
+  const linkingAtRelease = (firstWithRelease?.data as { linkingAtRelease?: number | null } | undefined)?.linkingAtRelease ?? linking;
+  const base = result.domains.find((d) => d.domain === own)?.score ?? null;
+  return {
+    release: result.release,
+    index: monthlyIndex(base, linking, linkingAtRelease),
+    base,
+    linking,
+    linkingAtRelease,
+    domains: result.domains,
+  };
 }

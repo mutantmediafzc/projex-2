@@ -105,27 +105,45 @@ export default function TechnicalChecks({ clientId }: { clientId: string }) {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h2 className="text-lg font-semibold text-slate-900">Technical checks</h2>
+          <h2 className="text-xl font-semibold text-slate-900">Technical Checks</h2>
           <p className="text-sm text-slate-500">
-            {view === "monthly"
-              ? "Done every month. Each month starts empty. Tick an item when it is done."
-              : "One-time SEO, GEO, AEO and tracking setup. Tick an item when it is done."}
+            {view === "monthly" ? `${monthLabel(month)}: ` : "One-time setup: "}
+            <strong className="text-slate-800">
+              {completed} of {total} done
+            </strong>
+            .
           </p>
         </div>
-        <div className="min-w-[180px]">
-          <p className="mb-1 text-right text-sm font-semibold text-slate-900">
-            {total ? Math.round((completed / total) * 100) : 0}% completed
-            <span className="ml-2 font-normal text-slate-500">
-              {completed} / {total}
-              {view === "monthly" ? ` in ${monthLabel(month).split(" ")[0]}` : ""}
-            </span>
-          </p>
-          <div className="h-2 overflow-hidden rounded-full bg-slate-200">
-            <div className="h-full rounded-full bg-brand-olive transition-all" style={{ width: `${total ? (completed / total) * 100 : 0}%` }} />
+        {view === "monthly" && (
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setMonth((m) => shiftMonth(m, -1))}
+              aria-label="Previous month"
+              className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
+            >
+              ←
+            </button>
+            <span className="min-w-[150px] text-center text-base font-semibold text-slate-900">{monthLabel(month)}</span>
+            <button
+              type="button"
+              onClick={() => setMonth((m) => shiftMonth(m, 1))}
+              aria-label="Next month"
+              className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
+            >
+              →
+            </button>
+            <button
+              type="button"
+              onClick={() => setMonth(currentMonth())}
+              className="h-9 rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            >
+              Today
+            </button>
           </div>
-        </div>
+        )}
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -146,17 +164,12 @@ export default function TechnicalChecks({ clientId }: { clientId: string }) {
             </button>
           ))}
         </div>
-        {view === "monthly" && (
-          <div className="flex items-center gap-2">
-            <button type="button" aria-label="Previous month" onClick={() => setMonth((m) => shiftMonth(m, -1))} className="h-8 w-8 rounded-full border border-slate-200 bg-white text-slate-600 hover:text-slate-900">
-              ‹
-            </button>
-            <span className="min-w-[130px] text-center text-sm font-semibold text-slate-900">{monthLabel(month)}</span>
-            <button type="button" aria-label="Next month" onClick={() => setMonth((m) => shiftMonth(m, 1))} className="h-8 w-8 rounded-full border border-slate-200 bg-white text-slate-600 hover:text-slate-900">
-              ›
-            </button>
+        <div className="min-w-[200px]">
+          <p className="mb-1 text-right text-sm font-semibold text-slate-900">{total ? Math.round((completed / total) * 100) : 0}% completed</p>
+          <div className="h-2 overflow-hidden rounded-full bg-slate-200">
+            <div className="h-full rounded-full bg-brand-olive transition-all" style={{ width: `${total ? (completed / total) * 100 : 0}%` }} />
           </div>
-        )}
+        </div>
       </div>
 
       {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}

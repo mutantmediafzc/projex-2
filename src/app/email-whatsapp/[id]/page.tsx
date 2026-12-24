@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { supabaseClient } from "@/lib/supabaseClient";
+import EditableCalendarName from "@/components/EditableCalendarName";
 import CampaignCalendar from "./CampaignCalendar";
 import EmailKpis from "./EmailKpis";
 import EmailReports from "./EmailReports";
@@ -15,6 +16,7 @@ import { useUserRole } from "@/app/profile/hooks/useUserRole";
 type SocialProject = {
   id: string;
   name: string;
+  calendar_name?: string | null;
   description: string | null;
   brand_color: string | null;
   logo_url: string | null;
@@ -115,7 +117,7 @@ export default function EmailClientPage({ params }: { params: Promise<{ id: stri
     const { data, error } = await supabaseClient
       .from("social_projects")
       .select(`
-        id, name, description, brand_color, logo_url, status, platforms, created_at,
+        id, name, calendar_name, description, brand_color, logo_url, status, platforms, created_at,
         service,
         company:companies(id, name, logo_url),
         project_manager_ids, account_manager_ids, creative_team_lead_ids, creative_ids, videographer_ids,
@@ -222,7 +224,9 @@ export default function EmailClientPage({ params }: { params: Promise<{ id: stri
   }
 
   // The client name from Companies (not the legal name), like on the list.
-  const clientName = project.company?.name || project.name;
+  const companyName = project.company?.name || project.name;
+  // The calendar's own title (editable next to the logo), else the company name.
+  const clientName = project.calendar_name?.trim() || companyName;
 
   return (
     <div className="min-h-screen">
@@ -255,7 +259,7 @@ export default function EmailClientPage({ params }: { params: Promise<{ id: stri
               </div>
             )}
             <div className="flex-1">
-              <h1 className="text-2xl font-semibold text-slate-900">{clientName}</h1>
+              <EditableCalendarName table="social_projects" id={project.id} value={project.calendar_name ?? null} fallback={companyName} onSaved={(v) => setProject({ ...project, calendar_name: v })} />
             </div>
           </div>
 
@@ -280,7 +284,7 @@ export default function EmailClientPage({ params }: { params: Promise<{ id: stri
             {showPlatforms && (
               <div className="absolute right-0 top-11 z-50 w-80 rounded-2xl border border-slate-200 bg-white shadow-xl">
                 <div className="border-b border-slate-200 px-4 py-3">
-                  <p className="text-sm font-semibold text-slate-900">Client settings</p>
+                  <p className="text-sm font-semibold text-slate-900">Calendar settings</p>
                   <p className="text-xs text-slate-500">Status saves as soon as you pick it.</p>
                 </div>
 
@@ -302,7 +306,7 @@ export default function EmailClientPage({ params }: { params: Promise<{ id: stri
                         </button>
                       ))}
                     </div>
-                    <p className="mt-1.5 text-[11px] text-slate-500">Paused and completed clients move off the Active list.</p>
+                    <p className="mt-1.5 text-[11px] text-slate-500">Paused and completed calendars move off the Active list.</p>
                   </div>
 
                 </div>
@@ -320,7 +324,7 @@ export default function EmailClientPage({ params }: { params: Promise<{ id: stri
                       <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
                         <path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2" />
                       </svg>
-                      Delete this client
+                      Delete this calendar
                     </button>
                   </div>
                 )}
@@ -374,7 +378,7 @@ export default function EmailClientPage({ params }: { params: Promise<{ id: stri
                 <path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2" />
               </svg>
             </div>
-            <h3 className="text-lg font-semibold text-slate-900">Delete this client?</h3>
+            <h3 className="text-lg font-semibold text-slate-900">Delete this calendar?</h3>
             <p className="mt-2 text-sm text-slate-600">
               This permanently deletes <strong>{clientName}</strong> from Email &amp; WhatsApp with all its campaigns. It can&apos;t be undone.
             </p>

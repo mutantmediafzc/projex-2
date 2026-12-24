@@ -158,7 +158,7 @@ export default function CreativesClientPage({ params }: { params: Promise<{ comp
                       </button>
                     ))}
                   </div>
-                  <p className="mt-1.5 text-[11px] text-slate-500">Paused and completed clients move off the Active list.</p>
+                  <p className="mt-1.5 text-[11px] text-slate-500">Paused and completed calendars move off the Active list.</p>
                 </div>
 
                 {isAdmin && (

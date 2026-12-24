@@ -1,0 +1,42 @@
+import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { buildReport, shiftMonth, type MonthData, type Article } from "@/lib/seoReportModel";
+
+/** Server-only: load everything a client's report month needs and build the model. */
+export async function loadReport(clientId: string, month: string) {
+  const first = `${shiftMonth(month, -5)}-01`;
+  const [rows, articles, client, settings] = await Promise.all([
+    supabaseAdmin.from("seo_monthly_data").select("month, source, data, error").eq("client_id", clientId).gte("month", first).lte("month", `${month}-01`),
+    supabaseAdmin.from("website_blogs").select("title, scheduled_date, content_type, status").eq("project_id", clientId).gte("scheduled_date", `${month}-01`).lt("scheduled_date", `${shiftMonth(month, 1)}-01`),
+    supabaseAdmin.from("social_projects").select("name, article_targets, company:companies(name, logo_url)").eq("id", clientId).maybeSingle(),
+    supabaseAdmin.from("seo_report_settings").select("website, competitors").eq("client_id", clientId).maybeSingle(),
+  ]);
+  const months: Record<string, MonthData & { narrative?: Narrative; manual?: Record<string, unknown> }> = {};
+  for (const r of rows.data ?? []) {
+    const m = (r.month as string).slice(0, 7);
+    if (r.error) continue;
+    (months[m] ??= {} as MonthData)[r.source as keyof MonthData] = r.data as never;
+  }
+  const company = (Array.isArray(client.data?.company) ? client.data?.company[0] : client.data?.company) as { name?: string; logo_url?: string } | null;
+  const clientName = company?.name || (client.data?.name as string) || "Client";
+  const website = (settings.data?.website as string | null) ?? "";
+  const domain = website.replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/.*$/, "");
+  const targets = (client.data?.article_targets as Record<string, Record<string, number>> | null)?.[month] ?? {};
+  const model = buildReport({
+    month,
+    months,
+    articles: (articles.data ?? []) as Article[],
+    target: targets.on_page ?? null,
+    brandNames: [clientName, domain, domain.split(".")[0]].filter((n) => n && n.length > 2),
+  });
+  const extra = months[month] as { narrative?: Narrative; manual?: Record<string, unknown> } | undefined;
+  return { model, clientName, logo: company?.logo_url ?? null, website, domain, narrative: extra?.narrative ?? null, manual: extra?.manual ?? null };
+}
+
+export type Narrative = {
+  summary: string;
+  bottomLine: string;
+  notes: Record<string, string>;
+  findings: { movement: string; direction: "UP" | "DOWN" | "NEW" | "LEVEL" | "CHECK"; found: string; impact: string }[];
+  priorities: { title: string; detail: string }[];
+  focus: string;
+};

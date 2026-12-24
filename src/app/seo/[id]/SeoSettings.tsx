@@ -259,7 +259,7 @@ export default function SeoSettings({ clientId }: { clientId: string }) {
                 value={settings.gsc_property}
                 onChange={(e) => setSettings({ ...settings, gsc_property: e.target.value })}
                 onBlur={() => void save(settings)}
-                placeholder="sc-domain:bidllc.ae"
+                placeholder="sc-domain:creamcrm.io"
               />
             )}
           </div>

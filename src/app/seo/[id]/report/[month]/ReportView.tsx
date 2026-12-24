@@ -750,9 +750,12 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
             </button>
           )}
           <div className="flex-1" />
-          <button type="button" disabled={busy} onClick={() => void generate()} className={`rounded-full px-5 py-2 text-sm font-semibold disabled:opacity-60 ${generatedAny ? "border border-slate-300 bg-white text-slate-900 hover:bg-slate-50" : "bg-brand-brown text-white hover:opacity-90"}`}>
-            {busy && pending.some((x) => x !== "narrative") ? "Generating…" : generatedAny ? "Refresh data" : "Generate report"}
-          </button>
+          {/* After the first generation, each section is refreshed from its own button below. */}
+          {!generatedAny && (
+            <button type="button" disabled={busy} onClick={() => void generate()} className={`rounded-full px-5 py-2 text-sm font-semibold disabled:opacity-60 ${generatedAny ? "border border-slate-300 bg-white text-slate-900 hover:bg-slate-50" : "bg-brand-brown text-white hover:opacity-90"}`}>
+              {busy && pending.some((x) => x !== "narrative") ? "Generating…" : generatedAny ? "Refresh data" : "Generate report"}
+            </button>
+          )}
           {generatedAny && (
             <button
               type="button"

@@ -363,6 +363,27 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
     }
   }
 
+  /** Refreshes one section only (a chip under the buttons), leaving the rest of the report as it is. */
+  async function refreshOne(group: string) {
+    if (group === "narrative") return void writeSummary();
+    setError(null);
+    setPending((items) => [...items, group]);
+    const failed: Record<string, string> = Object.fromEntries(Object.entries(failures).filter(([k]) => k !== group));
+    try {
+      const pulled = (await call(`/api/seo/${id}/report-data`, { method: "POST", body: JSON.stringify({ month, only: [group] }) })) as { results?: Record<string, string> };
+      for (const [source, result] of Object.entries(pulled.results ?? {})) {
+        if (result !== "ok") failed[source] = result;
+        else delete failed[source];
+      }
+    } catch (e) {
+      failed[group] = e instanceof Error ? e.message : "Failed";
+    }
+    setFailures(failed);
+    done(group);
+    const report = await load();
+    if (report) await saveMetrics(report, failed);
+  }
+
   /** Keeps the Reports tab's figures in step with the report. */
   async function saveMetrics(report: Payload, failed: Record<string, string>) {
     const g = report.model.glance;
@@ -656,8 +677,11 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
           <MonthPicker value={month} disabled={busy} onChange={(next) => void changeMonth(next)} className="w-52" />
           <input ref={fileInput} type="file" accept=".csv,text/csv" multiple className="hidden" onChange={(event) => { void uploadFiles(Array.from(event.target.files ?? [])); event.target.value = ""; }} />
           <input ref={competitorInput} type="file" accept=".csv,text/csv" multiple className="hidden" onChange={(event) => { if (competitorTarget) void uploadCompetitor(competitorTarget, Array.from(event.target.files ?? [])); event.target.value = ""; }} />
-          <button type="button" disabled={busy} onClick={() => fileInput.current?.click()} title="Bing Webmaster Tools, AI Performance: the chart (Download) and Pages and Grounding Queries (Download all), as CSV. Optional: Bing Backlinks (Domains, Download all) for this month's new and lost links." className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50 disabled:opacity-50">
+          <button type="button" disabled={busy} onClick={() => fileInput.current?.click()} title="Bing Webmaster Tools, AI Performance: the chart (Download) and Pages and Grounding Queries (Download all), as CSV." className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50 disabled:opacity-50">
             {pending.includes("uploads") ? "Reading files…" : "Upload AI citations"}
+          </button>
+          <button type="button" disabled={busy} onClick={() => fileInput.current?.click()} title="Optional. Bing Webmaster Tools, Backlinks: Domains, Download all (CSV), or Search Console, Links: Top linking sites, Export (CSV). Adds this month's new and lost linking websites on top of the automatic web link graph." className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50 disabled:opacity-50">
+            Upload backlinks
           </button>
           {m.links && m.links.spamDomains > 0 && (
             <button
@@ -697,13 +721,20 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
           )}
         </div>
 
-        {pending.some((x) => x !== "uploads") && (
+        {(generatedAny || pending.some((x) => x !== "uploads")) && (
           <div className="mt-4 flex flex-wrap gap-2">
             {[...GROUPS, "narrative"].map((key) => (
-              <span key={key} className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${pending.includes(key) ? "bg-slate-100 text-slate-600" : shownFailures.some(([k]) => k === key) ? "bg-amber-50 text-amber-700" : "bg-emerald-50 text-green-600"}`}>
+              <button
+                type="button"
+                key={key}
+                disabled={busy}
+                onClick={() => void refreshOne(key)}
+                title={key === "narrative" ? "Rewrite the summary only" : `Refresh ${GROUP_LABEL[key]} only`}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition enabled:hover:ring-1 enabled:hover:ring-slate-300 disabled:cursor-default ${pending.includes(key) ? "bg-slate-100 text-slate-600" : shownFailures.some(([k]) => k === key) ? "bg-amber-50 text-amber-700" : "bg-emerald-50 text-green-600"}`}
+              >
                 {pending.includes(key) ? <span className="h-3 w-3 animate-spin rounded-full border-2 border-slate-300 border-t-brand-brown" /> : shownFailures.some(([k]) => k === key) ? "!" : "✓"}
                 {GROUP_LABEL[key]}
-              </span>
+              </button>
             ))}
           </div>
         )}

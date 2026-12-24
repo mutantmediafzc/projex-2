@@ -71,9 +71,9 @@ export async function pullClientMonth(clientId: string, month: string, only?: Pu
         try {
           const links = await linksFor(clientId, month, settings.website as string);
           if (links) await save("links", async () => links);
-          else results.links = "Bing's API returned no links: upload the Bing backlinks file on the report";
+          // Optional: when Bing's API has nothing, the web link graph fills the linking websites.
         } catch (error) {
-          results.links = error instanceof Error ? error.message : String(error);
+          console.warn("Bing links (optional) failed:", error instanceof Error ? error.message : error);
         }
         await save("authority", () => authorityMonth(clientId, month, settings.website as string, (settings.competitors as string[]) ?? []));
       })(),

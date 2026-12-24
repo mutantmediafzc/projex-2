@@ -7,7 +7,7 @@ import { loadSkill, parseSkillCommand } from "@/lib/claudeSkills";
 export const runtime = "nodejs";
 export const maxDuration = 120;
 
-const MODEL = process.env.CLAUDE_MODEL || "claude-sonnet-5-5";
+const MODEL = process.env.CLAUDE_MODEL || "claude-haiku-5-5";
 const MAX_TOOL_ROUNDS = 8;
 const MAX_HISTORY = 24;
 const MAX_MESSAGE_CHARS = 8000;

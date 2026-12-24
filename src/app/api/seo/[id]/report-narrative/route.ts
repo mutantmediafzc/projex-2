@@ -6,7 +6,7 @@ import { loadReport } from "@/lib/seoReportServer";
 
 export const maxDuration = 300;
 
-const MODEL = process.env.CLAUDE_MODEL || "claude-sonnet-5-5";
+const MODEL = process.env.CLAUDE_MODEL || "claude-haiku-5-5";
 const CHECK_MODEL = process.env.CLAUDE_CHECK_MODEL || "claude-haiku-5-5";
 
 /** POST { month }: Claude drafts the report's written sections from the saved figures; the team edits them after. */

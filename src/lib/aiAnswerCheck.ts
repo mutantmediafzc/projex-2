@@ -5,7 +5,7 @@ import Anthropic from "@anthropic-ai/sdk";
  * and record whether the client and its competitors are named. Replaces typing in AI answers by hand for Claude.
  */
 
-const MODEL = process.env.CLAUDE_MODEL || "claude-sonnet-5-5";
+const MODEL = process.env.CLAUDE_MODEL || "claude-haiku-5-5";
 
 function mentioned(text: string, names: string[]) {
   const t = text.toLowerCase();

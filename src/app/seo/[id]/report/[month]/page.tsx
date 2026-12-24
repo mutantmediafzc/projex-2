@@ -127,8 +127,9 @@ const KPI_ICONS: Record<string, string[]> = {
   click: ["M9 9l10 4-4 2-2 4Z", "M4 4l2 2", "M9 3v3", "M3 9h3"],
   search: ["M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14Z", "M20 20l-4-4"],
   new: ["M12 5v14", "M5 12h14"],
+  eye: ["M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z", "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"],
   target: ["M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z", "M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z", "M12 12h.01"],
-  visits: ["M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z", "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"],
+  visits: ["M3 3v18h18", "M7 15l4-4 3 3 5-6"],
   phone: ["M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2Z"],
   lead: ["M16 21v-2a4 4 0 0 0-8 0v2", "M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z", "M19 8v6", "M22 11h-6"],
   link: ["M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1", "M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"],
@@ -366,7 +367,7 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
       address_clicks: wc?.address ?? null,
       social_clicks: wc?.social ?? null,
     };
-    const issues = Object.entries(failed).filter(([k]) => !(k === "links" && report.model.links));
+    const issues = Object.entries(failed).filter(([k, v]) => !(k === "links" && report.model.links) && !(k === "ai_answers" && /No AI questions/.test(v)));
     const notes = issues.length ? `Not pulled: ${issues.map(([k, v]) => `${GROUP_LABEL[k] ?? k} (${v})`).join("; ")}` : null;
     if (saved) {
       await supabaseClient.from("social_reports").update({ kpi_data: kpi, notes }).eq("id", saved.id);
@@ -498,7 +499,8 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
   const hideData = saved?.kpi.draft === true && !started;
   const generatedAny = !hideData && !!(m.range || m.traffic || m.crawl || m.ai || m.links || m.authority);
   const st = (groups: string[], has: boolean): Status => (groups.some((x) => pending.includes(x)) ? "loading" : hideData ? "empty" : has || generatedAny ? "ready" : "empty");
-  const shownFailures = Object.entries(failures).filter(([k]) => !(k === "links" && m.links));
+  // Optional sources that simply aren't set up (no AI questions) are not problems.
+  const shownFailures = Object.entries(failures).filter(([k, v]) => !(k === "links" && m.links) && !(k === "ai_answers" && /No AI questions/.test(v)));
   const reportTitle = title ?? defaultTitle(client, month);
 
   return (
@@ -631,8 +633,8 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
         {pending.some((x) => x !== "uploads") && (
           <div className="mt-4 flex flex-wrap gap-2">
             {[...GROUPS, "narrative"].map((key) => (
-              <span key={key} className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${pending.includes(key) ? "bg-slate-100 text-slate-600" : failures[key] ? "bg-amber-50 text-amber-700" : "bg-emerald-50 text-green-600"}`}>
-                {pending.includes(key) ? <span className="h-3 w-3 animate-spin rounded-full border-2 border-slate-300 border-t-brand-brown" /> : failures[key] ? "!" : "✓"}
+              <span key={key} className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${pending.includes(key) ? "bg-slate-100 text-slate-600" : shownFailures.some(([k]) => k === key) ? "bg-amber-50 text-amber-700" : "bg-emerald-50 text-green-600"}`}>
+                {pending.includes(key) ? <span className="h-3 w-3 animate-spin rounded-full border-2 border-slate-300 border-t-brand-brown" /> : shownFailures.some(([k]) => k === key) ? "!" : "✓"}
                 {GROUP_LABEL[key]}
               </span>
             ))}
@@ -718,12 +720,12 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
             <Kpi icon="pages" tile="bg-blue-500" circle="bg-blue-100/70" label="Pages shown in AI answers" now={g.aiPages[1]} before={g.aiPages[0]} prev={prevShort} />
             <Kpi icon="chat" tile="bg-orange-500" circle="bg-orange-100/70" label="Questions people asked that showed the site" now={m.askedCount[1]} before={m.askedCount[0]} prev={prevShort} />
             <Kpi icon="click" tile="bg-brand-olive" circle="bg-brand-olive-tint/60" label="Google clicks" now={g.clicks[1]} before={g.clicks[0]} prev={prevShort} />
-            <Kpi icon="search" tile="bg-amber-500" circle="bg-amber-100/70" label="Search terms showing the site" now={g.terms[1]} before={g.terms[0]} prev={prevShort} note={`${fmt(g.top10[1])} in Google's top 10`} />
-            <Kpi icon="new" tile="bg-blue-500" circle="bg-blue-100/70" label={`New search terms in ${nowShort}`} shown={fmt(m.newTermCount)} note={`${fmt(m.newTermsTop10)} already in the top 10 · ${fmt(m.newTermsArabic)} Arabic`} />
-            <Kpi icon="target" tile="bg-orange-500" circle="bg-orange-100/70" label="Tracked searches in Google's top 10" shown={m.tracked.length ? `${fmt(g.trackedTop10[1])} of ${m.tracked.length}` : "–"} now={g.trackedTop10[1]} before={g.trackedTop10[0]} prev={prevShort} note={m.tracked.length ? `${fmt(g.trackedTop3[1])} in the top 3` : undefined} />
-            <Kpi icon="visits" tile="bg-brand-olive" circle="bg-brand-olive-tint/60" label="Website visits" now={g.sessions[1]} before={g.sessions[0]} prev={prevShort} note={m.traffic ? `${m.traffic.totals.engagementRate}% engaged` : undefined} />
-            <Kpi icon="lead" tile="bg-amber-500" circle="bg-amber-100/70" label="Leads (forms and purchases)" now={g.leads[1]} before={g.leads[0]} prev={prevShort} />
-            <Kpi icon="phone" tile="bg-blue-500" circle="bg-blue-100/70" label="Website clicks" now={g.websiteClicks[1]} before={g.websiteClicks[0]} prev={prevShort} note={wc ? `WhatsApp ${fmt(wc.whatsapp)} · email ${fmt(wc.email)} · call ${fmt(wc.call)} · social ${fmt(wc.social)}` : undefined} />
+            <Kpi icon="eye" tile="bg-amber-500" circle="bg-amber-100/70" label="Google impressions" now={g.impressions[1]} before={g.impressions[0]} prev={prevShort} note={g.position[1] != null ? `Average position ${g.position[1]}` : undefined} />
+            <Kpi icon="search" tile="bg-blue-500" circle="bg-blue-100/70" label="Search terms showing the site" now={g.terms[1]} before={g.terms[0]} prev={prevShort} note={`${fmt(g.top10[1])} in Google's top 10`} />
+            <Kpi icon="new" tile="bg-orange-500" circle="bg-orange-100/70" label={`New search terms in ${nowShort}`} shown={fmt(m.newTermCount)} note={`${fmt(m.newTermsTop10)} already in the top 10 · ${fmt(m.newTermsArabic)} Arabic`} />
+            <Kpi icon="target" tile="bg-brand-olive" circle="bg-brand-olive-tint/60" label="Tracked searches in Google's top 10" shown={m.tracked.length ? `${fmt(g.trackedTop10[1])} of ${m.tracked.length}` : "–"} now={g.trackedTop10[1]} before={g.trackedTop10[0]} prev={prevShort} note={m.tracked.length ? `${fmt(g.trackedTop3[1])} in the top 3` : undefined} />
+            <Kpi icon="visits" tile="bg-amber-500" circle="bg-amber-100/70" label="Website visits" now={g.sessions[1]} before={g.sessions[0]} prev={prevShort} note={m.traffic ? `${m.traffic.totals.engagementRate}% engaged` : undefined} />
+            <Kpi icon="lead" tile="bg-blue-500" circle="bg-blue-100/70" label="Leads and website clicks" now={(g.leads[1] ?? 0) + (g.websiteClicks[1] ?? 0)} before={g.leads[0] != null || g.websiteClicks[0] != null ? (g.leads[0] ?? 0) + (g.websiteClicks[0] ?? 0) : null} prev={prevShort} note={`${fmt(g.leads[1])} leads (forms and purchases)${wc ? ` · WhatsApp ${fmt(wc.whatsapp)} · email ${fmt(wc.email)} · call ${fmt(wc.call)} · address ${fmt(wc.address)} · social ${fmt(wc.social)}` : ""}`} />
             <Kpi icon="link" tile="bg-orange-500" circle="bg-orange-100/70" label="Authority Index (0 to 100)" now={g.authority[1]} before={g.authority[0]} prev={prevShort} note={`${fmt(g.linking[1])} websites link to the site`} />
           </div>
           <div className="mt-5 grid gap-5 lg:grid-cols-[3fr_2fr]">

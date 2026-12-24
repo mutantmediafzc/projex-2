@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import Anthropic from "@anthropic-ai/sdk";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { askClaudeJson } from "@/lib/claudeJson";
 import { loadReport } from "@/lib/seoReportServer";
 
 export const maxDuration = 300;
@@ -65,24 +66,26 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   // Fact check: every number in the draft must come from the figures. One rewrite if not; if numbers still fail, the report shows them to the team.
   const check = async (draft: unknown) => {
-    try {
-      const res = await client.messages.create({
-        model: CHECK_MODEL,
-        max_tokens: 2000,
-        system: [
-          "You fact-check a monthly SEO report draft against the figures it was written from.",
-          "A number in the draft is supported if it appears in the figures, or follows by simple arithmetic from figures for the same measure (a difference, a percentage change, a total, a count of listed items), allowing normal rounding.",
-          "Ignore years, dates, months, the report period and numbers that are part of page addresses or search terms.",
-          'Return only JSON: { "problems": ["<the unsupported number> in: <the sentence>"] } with an empty list if everything is supported.',
-        ].join("\n"),
-        messages: [{ role: "user", content: `Figures (JSON):\n${JSON.stringify(facts)}\n\nDraft (JSON):\n${JSON.stringify(draft)}` }],
-      });
-      const text = res.content.map((b) => (b.type === "text" ? b.text : "")).join("");
-      const parsed = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)) as { problems?: string[] };
-      return (parsed.problems ?? []).filter(Boolean).slice(0, 20);
-    } catch {
-      return null;
+    // The fast model first; the main model if the fast one is unavailable or its reply can't be read.
+    for (const model of [...new Set([CHECK_MODEL, MODEL])]) {
+      try {
+        const parsed = await askClaudeJson<{ problems?: string[] }>({
+          model,
+          max_tokens: 3000,
+          system: [
+            "You fact-check a monthly SEO report draft against the figures it was written from.",
+            "A number in the draft is supported if it appears in the figures, or follows by simple arithmetic from figures for the same measure (a difference, a percentage change, a total, a count of listed items), allowing normal rounding.",
+            "Ignore years, dates, months, the report period and numbers that are part of page addresses or search terms.",
+            'Return only JSON: { "problems": ["<the unsupported number> in: <the sentence>"] } with an empty list if everything is supported.',
+          ].join("\n"),
+          messages: [{ role: "user", content: `Figures (JSON):\n${JSON.stringify(facts)}\n\nDraft (JSON):\n${JSON.stringify(draft)}` }],
+        });
+        if (parsed) return (parsed.problems ?? []).filter(Boolean).slice(0, 20);
+      } catch (error) {
+        console.error("Fact check failed with", model, error instanceof Error ? error.message : error);
+      }
     }
+    return null;
   };
   let problems = await check(narrative);
   if (problems?.length) {

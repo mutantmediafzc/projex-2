@@ -40,6 +40,7 @@ const SOCIAL_ROLES: RecipientOption[] = [
 ];
 
 const SEO_ROLES: RecipientOption[] = [
+  { key: "project_manager_ids", label: "Project Management" },
   { key: "website_blogs_specialist_ids", label: "Technical SEO & GEO" },
   { key: "content_creator_ids", label: "SEO Content Writing" },
   { key: "account_manager_ids", label: "Account Management" },
@@ -302,6 +303,17 @@ export const NOTIFICATION_DEFINITIONS: NotificationDefinition[] = [
     people: true,
     defaults: { enabled: true, roles: ["content_creator_ids"], audiences: [] },
     note: SEO_NOTE,
+  },
+  {
+    key: "seo.report_generated",
+    group: "SEO & GEO",
+    label: "Monthly SEO & GEO report generated",
+    description: "A client's monthly report finished generating (data pulled and summary written), ready to review and send.",
+    roleOptions: SEO_ROLES,
+    audienceOptions: [{ key: "generator", label: "Whoever generated the report" }],
+    people: true,
+    defaults: { enabled: true, roles: ["project_manager_ids", "account_manager_ids"], audiences: [] },
+    note: "Roles come from the client's team in Team Management.",
   },
   {
     key: "brand_briefing.submitted",

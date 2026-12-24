@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import Anthropic from "@anthropic-ai/sdk";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { askClaudeJson } from "@/lib/claudeJson";
 import { loadReport } from "@/lib/seoReportServer";
 
 export const maxDuration = 300;
@@ -35,6 +36,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     system: [
       "You write the written sections of Mutant Media's monthly SEO & GEO report for a client. Mutant Media is a Dubai creative and growth agency.",
       "Use only the figures provided. Never invent numbers. Plain language a business owner understands. British English. Never use em dashes.",
+      "Call Google searches \"keywords\" (keywords showing the site, new keywords, tracked keywords), never \"search terms\", so the wording matches the report's headings.",
       "Never name AI products, tools or data providers (no Claude, ChatGPT, Copilot, Bing, Gemini, Perplexity, Common Crawl, Semrush, Cream, GA4, Search Console). Say AI assistants, AI answers, AI search, Google's AI features, Google search and website analytics instead. \"citations\" means the number of times AI answers cited the site as a source.",
       "Each note is 2 to 3 sentences starting with what changed and why it matters, naming exact figures and search terms.",
       "AI visibility comes first. The summary, the bottom line, the first findings and the first two priorities lead with AI: the number of times AI answers cited the site (citations), the real questions people asked that showed the site (askedSearches, and aiQueries for searches in Google AI features), impressions and pages in Google AI features (ai), and whether AI answers name the client (aiAnswers, if present), before Google clicks and traffic. Where a source has no data, leave it out rather than guessing, and never mention tools, uploads or internal setup: the client reads this.",
@@ -65,24 +67,26 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   // Fact check: every number in the draft must come from the figures. One rewrite if not; if numbers still fail, the report shows them to the team.
   const check = async (draft: unknown) => {
-    try {
-      const res = await client.messages.create({
-        model: CHECK_MODEL,
-        max_tokens: 2000,
-        system: [
-          "You fact-check a monthly SEO report draft against the figures it was written from.",
-          "A number in the draft is supported if it appears in the figures, or follows by simple arithmetic from figures for the same measure (a difference, a percentage change, a total, a count of listed items), allowing normal rounding.",
-          "Ignore years, dates, months, the report period and numbers that are part of page addresses or search terms.",
-          'Return only JSON: { "problems": ["<the unsupported number> in: <the sentence>"] } with an empty list if everything is supported.',
-        ].join("\n"),
-        messages: [{ role: "user", content: `Figures (JSON):\n${JSON.stringify(facts)}\n\nDraft (JSON):\n${JSON.stringify(draft)}` }],
-      });
-      const text = res.content.map((b) => (b.type === "text" ? b.text : "")).join("");
-      const parsed = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)) as { problems?: string[] };
-      return (parsed.problems ?? []).filter(Boolean).slice(0, 20);
-    } catch {
-      return null;
+    // The fast model first; the main model if the fast one is unavailable or its reply can't be read.
+    for (const model of [...new Set([CHECK_MODEL, MODEL])]) {
+      try {
+        const parsed = await askClaudeJson<{ problems?: string[] }>({
+          model,
+          max_tokens: 3000,
+          system: [
+            "You fact-check a monthly SEO report draft against the figures it was written from.",
+            "A number in the draft is supported if it appears in the figures, or follows by simple arithmetic from figures for the same measure (a difference, a percentage change, a total, a count of listed items), allowing normal rounding.",
+            "Ignore years, dates, months, the report period and numbers that are part of page addresses or search terms.",
+            'Return only JSON: { "problems": ["<the unsupported number> in: <the sentence>"] } with an empty list if everything is supported.',
+          ].join("\n"),
+          messages: [{ role: "user", content: `Figures (JSON):\n${JSON.stringify(facts)}\n\nDraft (JSON):\n${JSON.stringify(draft)}` }],
+        });
+        if (parsed) return (parsed.problems ?? []).filter(Boolean).slice(0, 20);
+      } catch (error) {
+        console.error("Fact check failed with", model, error instanceof Error ? error.message : error);
+      }
     }
+    return null;
   };
   let problems = await check(narrative);
   if (problems?.length) {

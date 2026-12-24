@@ -36,10 +36,10 @@ const DELIVERABLES: { key: NumberKey; label: string }[] = [
 ];
 
 const GOALS: { key: NumberKey; label: string; hint: string }[] = [
-  { key: "seo_search_queries_goal", label: "Searches showing the site", hint: "Search Console" },
+  { key: "seo_search_queries_goal", label: "Keywords showing the site", hint: "Search Console" },
   { key: "seo_impressions_goal", label: "Impressions", hint: "Search Console" },
   { key: "seo_clicks_goal", label: "Clicks", hint: "Search Console" },
-  { key: "seo_tracked_searches", label: "Tracked searches", hint: "About 40, English and Arabic" },
+  { key: "seo_tracked_searches", label: "Tracked keywords", hint: "About 40, English and Arabic" },
   { key: "seo_top10_goal", label: "Tracked in top 10", hint: "Google" },
   { key: "seo_top3_goal", label: "Tracked in top 3", hint: "Google" },
 ];

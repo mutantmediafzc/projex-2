@@ -31,7 +31,17 @@ const domainOf = (value: string) =>
 
 const card = "rounded-2xl border border-slate-200 bg-white p-5";
 const input = "h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-brand-olive focus:outline-none";
-const label = "mb-1 block text-xs font-medium text-slate-600";
+
+/** A field label with a green dot when it's filled in and a red one when it's still missing. */
+function FieldLabel({ text, filled }: { text: string; filled: boolean }) {
+  return (
+    <span className="mb-1 flex items-center gap-1.5 text-xs font-medium text-slate-600">
+      <span className={`h-2 w-2 rounded-full ${filled ? "bg-green-600" : "bg-rose-500"}`} aria-hidden />
+      {text}
+      {!filled && <span className="sr-only">(missing)</span>}
+    </span>
+  );
+}
 
 /** Settings tab: the client's website, Google properties, competitors and AI questions, used by reports and any SEO & GEO work. */
 export default function SeoSettings({ clientId }: { clientId: string }) {
@@ -153,10 +163,10 @@ export default function SeoSettings({ clientId }: { clientId: string }) {
       const { data } = await supabaseClient.auth.getSession();
       const res = await fetch(`/api/seo/${clientId}/suggest-tracked`, { method: "POST", headers: { Authorization: `Bearer ${data.session?.access_token ?? ""}` } });
       const payload = (await res.json().catch(() => ({}))) as { searches?: Tracked[]; error?: string };
-      if (!res.ok) throw new Error(payload.error ?? "Could not suggest searches");
+      if (!res.ok) throw new Error(payload.error ?? "Could not suggest keywords");
       setTrackedSuggestions(payload.searches ?? []);
     } catch (e) {
-      setTrackedError(e instanceof Error ? e.message : "Could not suggest searches");
+      setTrackedError(e instanceof Error ? e.message : "Could not suggest keywords");
     }
     setSuggestingTracked(false);
   }
@@ -193,7 +203,15 @@ export default function SeoSettings({ clientId }: { clientId: string }) {
       </div>
 
       {/* Google connection */}
-      <section className={`${card} flex flex-wrap items-center gap-3`}>
+      <section className={`${card} flex flex-wrap items-center gap-4`}>
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white">
+          <svg className="h-6 w-6" viewBox="0 0 48 48" aria-hidden>
+            <path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.6-.4-3.9z" />
+            <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
+            <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z" />
+            <path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z" />
+          </svg>
+        </span>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-slate-900">Google connection</p>
           <p className="text-sm text-slate-500">
@@ -206,9 +224,16 @@ export default function SeoSettings({ clientId }: { clientId: string }) {
           {google?.errors?.length ? <p className="mt-1 text-xs text-rose-600">{google.errors.join(" · ")}</p> : null}
           {message && <p className="mt-1 text-xs text-rose-600">{message}</p>}
         </div>
-        <button type="button" onClick={() => void connectGoogle()} className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50">
-          {google?.connection ? "Reconnect Google" : "Connect Google"}
-        </button>
+        {google?.connection && !google.errors?.length ? (
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-green-200 bg-green-50 px-4 py-2 text-sm font-semibold text-green-700">
+            <span className="h-2 w-2 rounded-full bg-green-600" />
+            Connected
+          </span>
+        ) : google !== null ? (
+          <button type="button" onClick={() => void connectGoogle()} className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50">
+            {google.connection ? "Reconnect Google" : "Connect Google"}
+          </button>
+        ) : null}
       </section>
 
       {/* Website and properties */}
@@ -216,17 +241,17 @@ export default function SeoSettings({ clientId }: { clientId: string }) {
         <p className="mb-3 text-sm font-semibold text-slate-900">Website and Google properties</p>
         <div className="grid gap-3 lg:grid-cols-3">
           <div>
-            <span className={label}>Website</span>
+            <FieldLabel text="Website" filled={Boolean(settings.website.trim())} />
             <input
               className={input}
               value={settings.website}
               onChange={(e) => setSettings({ ...settings, website: e.target.value })}
               onBlur={() => void save(settings)}
-              placeholder="https://bidllc.ae/"
+              placeholder="https://creamcrm.io/"
             />
           </div>
           <div>
-            <span className={label}>Search Console property</span>
+            <FieldLabel text="Search Console property" filled={Boolean(settings.gsc_property.trim())} />
             {google?.searchConsole.length ? (
               <select className={input} value={settings.gsc_property} onChange={(e) => void save({ ...settings, gsc_property: e.target.value })}>
                 <option value="">Choose…</option>
@@ -244,12 +269,12 @@ export default function SeoSettings({ clientId }: { clientId: string }) {
                 value={settings.gsc_property}
                 onChange={(e) => setSettings({ ...settings, gsc_property: e.target.value })}
                 onBlur={() => void save(settings)}
-                placeholder="sc-domain:bidllc.ae"
+                placeholder="sc-domain:creamcrm.io"
               />
             )}
           </div>
           <div>
-            <span className={label}>GA4 property</span>
+            <FieldLabel text="GA4 property" filled={Boolean(settings.ga4_property_id.trim())} />
             {google?.analytics.length ? (
               <select className={input} value={settings.ga4_property_id} onChange={(e) => void save({ ...settings, ga4_property_id: e.target.value })}>
                 <option value="">Choose…</option>
@@ -318,12 +343,12 @@ export default function SeoSettings({ clientId }: { clientId: string }) {
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="text-sm font-semibold text-slate-900">
-                Tracked searches <span className="font-normal text-slate-500">({settings.tracked_searches.length} of about 40)</span>
+                Tracked keywords <span className="font-normal text-slate-500">({settings.tracked_searches.length} of about 40)</span>
               </p>
-              <p className="mb-3 text-xs text-slate-500">The money searches reported every month as how many are in Google&apos;s top 10 and top 3. English and Arabic, each with the page that should rank.</p>
+              <p className="mb-3 text-xs text-slate-500">The money keywords reported every month as how many are in Google&apos;s top 10 and top 3. English and Arabic, each with the page that should rank.</p>
             </div>
             <button type="button" disabled={suggestingTracked} onClick={() => void suggestTracked()} className="shrink-0 rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 hover:bg-slate-50 disabled:opacity-50">
-              {suggestingTracked ? "Reading the website and searches…" : "Suggest searches"}
+              {suggestingTracked ? "Reading the website and searches…" : "Suggest keywords"}
             </button>
           </div>
           {trackedError && <p className="mb-3 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{trackedError}</p>}
@@ -383,9 +408,9 @@ export default function SeoSettings({ clientId }: { clientId: string }) {
               setNewTrackedPage("");
             }}
           >
-            <input className={input} value={newTracked} onChange={(e) => setNewTracked(e.target.value)} placeholder="architectural model makers dubai" dir="auto" />
+            <input className={input} value={newTracked} onChange={(e) => setNewTracked(e.target.value)} placeholder="crm software dubai" dir="auto" />
             <input className={input} value={newTrackedPage} onChange={(e) => setNewTrackedPage(e.target.value)} placeholder="Page that should rank (https://…)" />
-            <button type="submit" aria-label="Add tracked search" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-brown text-lg font-semibold text-white hover:opacity-90">
+            <button type="submit" aria-label="Add tracked keyword" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-brown text-lg font-semibold text-white hover:opacity-90">
               +
             </button>
           </form>
@@ -403,7 +428,7 @@ export default function SeoSettings({ clientId }: { clientId: string }) {
                 </span>
                 <button
                   type="button"
-                  aria-label="Remove tracked search"
+                  aria-label="Remove tracked keyword"
                   onClick={() => void save({ ...latest.current, tracked_searches: latest.current.tracked_searches.filter((x) => x.q !== t.q) })}
                   className="rounded-full p-1 text-slate-400 hover:bg-slate-100 hover:text-rose-600"
                 >
@@ -411,7 +436,7 @@ export default function SeoSettings({ clientId }: { clientId: string }) {
                 </button>
               </li>
             ))}
-            {settings.tracked_searches.length === 0 && <li className="text-sm text-slate-400">No tracked searches yet. Click Suggest searches.</li>}
+            {settings.tracked_searches.length === 0 && <li className="text-sm text-slate-400">No tracked keywords yet. Click Suggest keywords.</li>}
           </ol>
         </section>
 
@@ -464,7 +489,7 @@ export default function SeoSettings({ clientId }: { clientId: string }) {
               addQuestion();
             }}
           >
-            <input className={input} value={newQuestion} onChange={(e) => setNewQuestion(e.target.value)} placeholder="best architectural model makers in Dubai" />
+            <input className={input} value={newQuestion} onChange={(e) => setNewQuestion(e.target.value)} placeholder="What is the best CRM for agencies in Dubai?" />
             <button type="submit" aria-label="Add question" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-brown text-lg font-semibold text-white hover:opacity-90">
               +
             </button>

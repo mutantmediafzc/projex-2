@@ -26,10 +26,10 @@ type MetricKey =
   | "social_clicks";
 
 const SEARCH: { key: MetricKey; label: string; hint: string }[] = [
-  { key: "search_queries", label: "Searches showing the site", hint: "Search Console" },
+  { key: "search_queries", label: "Keywords showing the site", hint: "Search Console" },
   { key: "impressions", label: "Impressions", hint: "Search Console" },
   { key: "clicks", label: "Clicks", hint: "Search Console" },
-  { key: "tracked_searches", label: "Tracked searches", hint: "Total tracked" },
+  { key: "tracked_searches", label: "Tracked keywords", hint: "Total tracked" },
   { key: "top10", label: "Tracked in top 10", hint: "Google" },
   { key: "top3", label: "Tracked in top 3", hint: "Google" },
 ];

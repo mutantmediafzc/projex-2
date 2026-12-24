@@ -49,7 +49,7 @@ export async function sendSeoMonthlyReminders(today: string, options: { force?: 
 
   const { data: clients, error } = await supabaseAdmin
     .from("social_projects")
-    .select("id, name, website_blogs_specialist_ids, content_creator_ids, account_manager_ids, content_approver_ids, company:companies(name)")
+    .select("id, name, project_manager_ids, website_blogs_specialist_ids, content_creator_ids, account_manager_ids, content_approver_ids, company:companies(name)")
     .eq("service", "seo")
     .eq("status", "active");
   if (error) throw new Error(error.message);

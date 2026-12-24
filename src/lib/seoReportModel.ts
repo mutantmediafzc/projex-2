@@ -1,0 +1,162 @@
+/**
+ * Builds everything the monthly SEO & GEO report shows from saved seo_monthly_data rows.
+ * Pure functions: used by the report page (browser) and the written-summary route (server).
+ */
+
+export type Term = { q: string; c: number; i: number; p: number };
+export type PageRow = { url: string; c: number; i: number; p?: number };
+export type GscMonth = {
+  totals: { clicks: number; impressions: number; ctr: number; position: number };
+  counts: { terms: number; top10: number; top3: number; arabic: number; arabicImpressions: number };
+  days: number;
+  terms: Term[];
+  pages: PageRow[];
+  countries: { country: string; c: number; i: number; p: number }[];
+  range: { startDate: string; endDate: string };
+  partial?: boolean;
+};
+export type AiMonth = { totals: { clicks: number; impressions: number }; pageCount: number; arabicPageCount: number; arabicImpressions: number; pages: PageRow[] };
+export type Ga4Month = {
+  totals: { sessions: number; engagementRate: number; avgSeconds: number };
+  channels: { channel: string; sessions: number; engagementRate: number; avgSeconds: number }[];
+  leads: number;
+  websiteClicks: { whatsapp: number; email: number; call: number; address: number; social: number };
+  range: { startDate: string; endDate: string };
+};
+export type Article = { title: string; scheduled_date: string; content_type: string | null; status: string };
+
+export type MonthData = { gsc?: GscMonth; gsc_ai?: AiMonth; ga4?: Ga4Month; crawl?: Record<string, unknown>; authority?: { domains: { domain: string; score: number | null }[] }; ai_answers?: { answers: { engine: string; prompt: string; named: boolean | null; competitorsNamed: string[]; answer?: string }[] } };
+
+const ARABIC = /[\u0600-\u06FF]/;
+
+export function shiftMonth(month: string, by: number) {
+  const [y, m] = month.split("-").map(Number);
+  const d = new Date(Date.UTC(y, m - 1 + by, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
+export function monthName(month: string, short = false) {
+  const [y, m] = month.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString("en-GB", { month: short ? "short" : "long", ...(short ? {} : { year: "numeric" }), timeZone: "UTC" });
+}
+
+export const fmt = (n: number | null | undefined, digits = 0) =>
+  n === null || n === undefined || Number.isNaN(n) ? "–" : n >= 10_000 ? `${(n / 1000).toFixed(1)}K` : n.toLocaleString("en-GB", { maximumFractionDigits: digits });
+
+export function change(now?: number | null, before?: number | null) {
+  if (now === undefined || now === null || before === undefined || before === null) return null;
+  if (before === 0) return now === 0 ? "0%" : "New";
+  const pct = ((now - before) / before) * 100;
+  return `${pct > 0 ? "+" : ""}${pct.toFixed(pct > -10 && pct < 10 ? 1 : 0)}%`;
+}
+
+const slug = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, "")
+    .trim()
+    .split(/\s+/)
+    .slice(0, 6)
+    .join("-");
+
+export function buildReport(input: { month: string; months: Record<string, MonthData>; articles: Article[]; target?: number | null; brandNames: string[] }) {
+  const { month, months } = input;
+  const prev = shiftMonth(month, -1);
+  const cur = months[month] ?? {};
+  const before = months[prev] ?? {};
+  const brand = (q: string) => input.brandNames.some((b) => b && q.toLowerCase().includes(b.toLowerCase()));
+
+  const curTerms = new Map((cur.gsc?.terms ?? []).map((t) => [t.q, t]));
+  const prevTerms = new Map((before.gsc?.terms ?? []).map((t) => [t.q, t]));
+
+  const topTerms = [...curTerms.values()]
+    .sort((a, b) => b.i - a.i)
+    .slice(0, 14)
+    .map((t) => ({ ...t, brand: brand(t.q), arabic: ARABIC.test(t.q), before: prevTerms.get(t.q) ?? null }));
+
+  const newTerms = [...curTerms.values()].filter((t) => !prevTerms.has(t.q));
+  const climbers = [...curTerms.values()]
+    .map((t) => ({ t, b: prevTerms.get(t.q) }))
+    .filter((x) => x.b && x.t.i >= 5 && x.b.p - x.t.p >= 2)
+    .sort((a, b) => b.b!.p - b.t.p - (a.b!.p - a.t.p))
+    .slice(0, 12)
+    .map((x) => ({ q: x.t.q, before: x.b!.p, now: x.t.p, i: x.t.i }));
+  const slipped = [...curTerms.values()]
+    .map((t) => ({ t, b: prevTerms.get(t.q) }))
+    .filter((x) => x.b && x.t.i >= 20 && x.t.p - x.b.p >= 5)
+    .sort((a, b) => b.t.i - a.t.i)
+    .slice(0, 8)
+    .map((x) => ({ q: x.t.q, before: x.b!.p, now: x.t.p, i: x.t.i }));
+
+  const prevPages = new Map((before.gsc?.pages ?? []).map((p) => [p.url, p]));
+  const topPages = (cur.gsc?.pages ?? [])
+    .slice()
+    .sort((a, b) => b.i - a.i)
+    .slice(0, 14)
+    .map((p) => ({ ...p, before: prevPages.get(p.url) ?? null }));
+
+  const prevCountries = new Map((before.gsc?.countries ?? []).map((c) => [c.country, c]));
+  const countries = (cur.gsc?.countries ?? []).slice(0, 8).map((c) => ({ ...c, before: prevCountries.get(c.country) ?? null }));
+
+  const six = [-5, -4, -3, -2, -1, 0].map((k) => {
+    const m = shiftMonth(month, k);
+    const d = months[m] ?? {};
+    return { month: m, clicks: d.gsc?.totals.clicks ?? null, impressions: d.gsc?.totals.impressions ?? null, position: d.gsc?.totals.position ?? null, ai: d.gsc_ai?.totals.impressions ?? null };
+  });
+
+  const deliverables = input.articles
+    .filter((a) => a.scheduled_date.startsWith(month) && a.status === "live")
+    .sort((a, b) => b.scheduled_date.localeCompare(a.scheduled_date))
+    .map((a) => {
+      const s = slug(a.title);
+      const page = (cur.gsc?.pages ?? []).find((p) => s && p.url.toLowerCase().includes(s.split("-").slice(0, 4).join("-")));
+      return { ...a, gsc: page ?? null };
+    });
+
+  const perDay = (n?: number, days?: number) => (n !== undefined && days ? n / days : null);
+
+  return {
+    month,
+    prev,
+    partial: !!cur.gsc?.partial,
+    range: cur.gsc?.range ?? null,
+    glance: {
+      clicks: [before.gsc?.totals.clicks, cur.gsc?.totals.clicks],
+      impressions: [before.gsc?.totals.impressions, cur.gsc?.totals.impressions],
+      ctr: [before.gsc?.totals.ctr, cur.gsc?.totals.ctr],
+      position: [before.gsc?.totals.position, cur.gsc?.totals.position],
+      terms: [before.gsc?.counts.terms, cur.gsc?.counts.terms],
+      top10: [before.gsc?.counts.top10, cur.gsc?.counts.top10],
+      top3: [before.gsc?.counts.top3, cur.gsc?.counts.top3],
+      arabic: [before.gsc?.counts.arabic, cur.gsc?.counts.arabic],
+      aiImpressions: [before.gsc_ai?.totals.impressions, cur.gsc_ai?.totals.impressions],
+      aiPages: [before.gsc_ai?.pageCount, cur.gsc_ai?.pageCount],
+      sessions: [before.ga4?.totals.sessions, cur.ga4?.totals.sessions],
+      leads: [before.ga4?.leads, cur.ga4?.leads],
+      websiteClicks: [before.ga4 ? Object.values(before.ga4.websiteClicks).reduce((s, n) => s + n, 0) : undefined, cur.ga4 ? Object.values(cur.ga4.websiteClicks).reduce((s, n) => s + n, 0) : undefined],
+      impressionsPerDay: [perDay(before.gsc?.totals.impressions, before.gsc?.days), perDay(cur.gsc?.totals.impressions, cur.gsc?.days)],
+    },
+    topTerms,
+    newTermCount: newTerms.length,
+    newTermsTop10: newTerms.filter((t) => t.p <= 10).length,
+    newTermsArabic: newTerms.filter((t) => ARABIC.test(t.q)).length,
+    newTerms: newTerms.sort((a, b) => b.i - a.i).slice(0, 12),
+    climbers,
+    slipped,
+    topPages,
+    countries,
+    six,
+    traffic: cur.ga4 ?? null,
+    trafficBefore: before.ga4 ?? null,
+    ai: cur.gsc_ai ?? null,
+    aiBefore: before.gsc_ai ?? null,
+    crawl: cur.crawl ?? null,
+    authority: cur.authority ?? null,
+    aiAnswers: cur.ai_answers ?? null,
+    deliverables,
+    target: input.target ?? null,
+    allTerms: [...curTerms.values()].sort((a, b) => b.i - a.i).map((t) => ({ ...t, before: prevTerms.get(t.q)?.p ?? null })),
+  };
+}
+
+export type ReportModel = ReturnType<typeof buildReport>;

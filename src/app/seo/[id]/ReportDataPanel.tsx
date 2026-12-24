@@ -144,6 +144,9 @@ export default function ReportDataPanel({ clientId }: { clientId: string }) {
             <button type="button" disabled={busy !== null} onClick={() => void pull()} className="rounded-full bg-brand-brown px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50">
               {busy === "pull" ? "Pulling from Google…" : "Pull data"}
             </button>
+            <a href={`/seo/${clientId}/report/${month}`} target="_blank" rel="noreferrer" className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+              Open report
+            </a>
           </div>
           {message && <p className="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700">{message}</p>}
           {latest.length > 0 && (

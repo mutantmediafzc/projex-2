@@ -110,13 +110,17 @@ export default function TechnicalChecks({ clientId }: { clientId: string }) {
           <h2 className="text-lg font-semibold text-slate-900">Technical checks</h2>
           <p className="text-sm text-slate-500">
             {view === "monthly"
-              ? "Done every month. Each month starts empty. Tick an item when it is done; the date can be changed."
-              : "One-time SEO, GEO, AEO and tracking setup. Tick an item when it is done; the date can be changed."}
+              ? "Done every month. Each month starts empty. Tick an item when it is done."
+              : "One-time SEO, GEO, AEO and tracking setup. Tick an item when it is done."}
           </p>
         </div>
         <div className="min-w-[180px]">
           <p className="mb-1 text-right text-sm font-semibold text-slate-900">
-            {completed} / {total} done{view === "monthly" ? ` in ${monthLabel(month).split(" ")[0]}` : ""}
+            {total ? Math.round((completed / total) * 100) : 0}% completed
+            <span className="ml-2 font-normal text-slate-500">
+              {completed} / {total}
+              {view === "monthly" ? ` in ${monthLabel(month).split(" ")[0]}` : ""}
+            </span>
           </p>
           <div className="h-2 overflow-hidden rounded-full bg-slate-200">
             <div className="h-full rounded-full bg-brand-olive transition-all" style={{ width: `${total ? (completed / total) * 100 : 0}%` }} />
@@ -167,7 +171,7 @@ export default function TechnicalChecks({ clientId }: { clientId: string }) {
                 {group.intro && <p className="text-xs text-slate-500">{group.intro}</p>}
               </div>
               <span className="text-xs font-semibold text-slate-500">
-                {groupDone} / {group.items.length}
+                {group.items.length ? Math.round((groupDone / group.items.length) * 100) : 0}% · {groupDone} / {group.items.length}
               </span>
             </div>
             <ul className="divide-y divide-slate-100">
@@ -187,14 +191,6 @@ export default function TechnicalChecks({ clientId }: { clientId: string }) {
                       <span className={`text-sm ${d ? "text-slate-500 line-through decoration-slate-300" : "text-slate-900"}`}>{item.label}</span>
                     </label>
                     <div className="flex items-center gap-2 pl-7 sm:pl-0">
-                      <input
-                        type="date"
-                        aria-label={`Completed on: ${item.label}`}
-                        value={d?.completed_on ?? ""}
-                        disabled={busy === k}
-                        onChange={(e) => void (e.target.value ? mark(k, e.target.value) : clear(k))}
-                        className="h-8 rounded-lg border border-slate-300 bg-white px-2 text-sm text-slate-900"
-                      />
                       {d?.completed_by && names[d.completed_by] && (
                         <span className="whitespace-nowrap text-xs text-slate-500">{names[d.completed_by]}</span>
                       )}

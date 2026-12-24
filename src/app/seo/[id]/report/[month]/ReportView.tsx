@@ -138,6 +138,9 @@ const KPI_ICONS: Record<string, string[]> = {
 };
 
 /** An Overview card in the style of the Cream dashboard: icon, figure, and the move since last month. */
+// A site with too few links to appear in the public link graph scores roughly 0 to 3 on any scale.
+const UNRANKED = "Under 5";
+
 function Kpi({ icon, tile, circle, label, now, before, shown, prev, note }: { icon: string; tile: string; circle: string; label: string; now?: number | null; before?: number | null; shown?: string; prev?: string; note?: string }) {
   const diff = now != null && before != null ? now - before : null;
   return (
@@ -892,7 +895,7 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
             <Kpi icon="target" tile="bg-brand-olive" circle="bg-brand-olive-tint/60" label="Tracked keywords in Google's top 10" shown={m.tracked.length ? `${fmt(g.trackedTop10[1])} of ${m.tracked.length}` : "–"} now={g.trackedTop10[1]} before={g.trackedTop10[0]} prev={prevShort} note={m.tracked.length ? `${fmt(g.trackedTop3[1])} in the top 3` : undefined} />
             <Kpi icon="visits" tile="bg-amber-500" circle="bg-amber-100/70" label="Website visits" now={g.sessions[1]} before={g.sessions[0]} prev={prevShort} note={m.traffic ? `${m.traffic.totals.engagementRate}% engaged` : undefined} />
             <Kpi icon="lead" tile="bg-blue-500" circle="bg-blue-100/70" label="Leads and website clicks" now={(g.leads[1] ?? 0) + (g.websiteClicks[1] ?? 0)} before={g.leads[0] != null || g.websiteClicks[0] != null ? (g.leads[0] ?? 0) + (g.websiteClicks[0] ?? 0) : null} prev={prevShort} note={`${fmt(g.leads[1])} leads (forms and purchases)${wc ? ` · WhatsApp ${fmt(wc.whatsapp)} · email ${fmt(wc.email)} · call ${fmt(wc.call)} · address ${fmt(wc.address)} · social ${fmt(wc.social)}` : ""}`} />
-            <Kpi icon="link" tile="bg-orange-500" circle="bg-orange-100/70" label="Authority Index (0 to 100)" now={g.authority[1]} before={g.authority[0]} prev={prevShort} note={`${fmt(g.linking[1])} websites link to the site`} />
+            <Kpi icon="link" tile="bg-orange-500" circle="bg-orange-100/70" label="Authority Index (0 to 100)" now={g.authority[1]} before={g.authority[0]} prev={prevShort} shown={g.authority[1] == null && m.authority?.release ? UNRANKED : undefined} note={`${fmt(g.linking[1])} websites link to the site`} />
           </div>
           <div className="mt-5 grid gap-5 lg:grid-cols-[3fr_2fr] print:grid-cols-[3fr_2fr]">
             <div>
@@ -929,7 +932,7 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
               ["Leads (forms and purchases)", fmt(g.leads[0]), fmt(g.leads[1]), <Chg key="cleads" now={g.leads[1]} before={g.leads[0]} />, <Pill key="l" d={dirOf(g.leads[0], g.leads[1])} />],
               ["Website clicks (WhatsApp, email, call, address, socials)", fmt(g.websiteClicks[0]), fmt(g.websiteClicks[1]), <Chg key="cwebsiteClicks" now={g.websiteClicks[1]} before={g.websiteClicks[0]} />, <Pill key="m" d={dirOf(g.websiteClicks[0], g.websiteClicks[1])} />],
               ["Website health score", "–", crawl?.scores ? `${crawl.scores.websiteHealth}%` : "–", "", <Pill key="n" d="BASELINE" />],
-              ["Authority Index (0 to 100)", fmt(g.authority[0]), fmt(g.authority[1]), <Chg key="cauth" now={g.authority[1]} before={g.authority[0]} text={g.authority[0] != null && g.authority[1] != null ? `${g.authority[1]! - g.authority[0]! >= 0 ? "+" : ""}${g.authority[1]! - g.authority[0]!}` : ""} />, <Pill key="o" d={dirOf(g.authority[0], g.authority[1])} />],
+              ["Authority Index (0 to 100)", fmt(g.authority[0]), g.authority[1] == null && m.authority?.release ? UNRANKED : fmt(g.authority[1]), <Chg key="cauth" now={g.authority[1]} before={g.authority[0]} text={g.authority[0] != null && g.authority[1] != null ? `${g.authority[1]! - g.authority[0]! >= 0 ? "+" : ""}${g.authority[1]! - g.authority[0]!}` : ""} />, <Pill key="o" d={dirOf(g.authority[0], g.authority[1])} />],
               ["Websites linking to the site (excluding spam)", fmt(g.linking[0]), fmt(g.linking[1]), <Chg key="clinking" now={g.linking[1]} before={g.linking[0]} />, <Pill key="p" d={dirOf(g.linking[0], g.linking[1])} />],
               ["Spam linking domains found", fmt(g.spam[0]), fmt(g.spam[1]), "", <Pill key="q" d={g.spam[1] ? "CHECK" : "LEVEL"} />],
             ]}
@@ -1179,7 +1182,7 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
               align={["l", "r", "r", "r"]}
               rows={(m.authority?.domains ?? []).map((d, i) => [
                 i === 0 ? `${client} (${d.domain})` : d.domain,
-                d.score ?? "Not ranked yet",
+                d.score ?? UNRANKED,
                 d.change === null ? "–" : `${d.change > 0 ? "+" : ""}${d.change}`,
                 m.aiAnswers ? (i === 0 ? `${m.aiAnswers.answers.filter((a) => a.named).length} of ${m.aiAnswers.answers.length}` : String(m.aiAnswers.answers.filter((a) => a.competitorsNamed.includes(d.domain)).length)) : "–",
               ])}

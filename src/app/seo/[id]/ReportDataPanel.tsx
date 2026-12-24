@@ -13,7 +13,7 @@ type Settings = {
 
 type Saved = { source: string; month: string; error: string | null; fetched_at: string };
 
-const SOURCE_LABEL: Record<string, string> = { gsc: "Search Console", gsc_ai: "Google AI features", ga4: "GA4" };
+const SOURCE_LABEL: Record<string, string> = { gsc: "Search Console", gsc_ai: "Google AI features", ga4: "GA4", crawl: "Site check", authority: "Authority", ai_answers: "AI answers (Claude)" };
 
 const lastMonth = () => {
   const d = new Date();

@@ -1,6 +1,9 @@
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { searchConsoleMonth, searchConsoleAiMonth } from "@/lib/google/searchConsole";
 import { analyticsMonth } from "@/lib/google/analytics";
+import { crawlSite } from "@/lib/seoCrawler";
+import { openPageRank } from "@/lib/openPageRank";
+import { aiAnswerCheck } from "@/lib/aiAnswerCheck";
 
 /** Server-only: pull one client's month from Search Console and GA4 and save it to seo_monthly_data. */
 
@@ -48,6 +51,23 @@ export async function pullClientMonth(clientId: string, month: string) {
     await save("ga4", () => analyticsMonth(String(settings.ga4_property_id), start, end, (settings.ga4_event_map as Record<string, string[]>) ?? {}));
   } else {
     results.ga4 = "No GA4 property set";
+  }
+  if (settings.website) {
+    await save("crawl", () => crawlSite(settings.website as string));
+  } else {
+    results.crawl = "No website set";
+  }
+  if (settings.website) {
+    const domains = [settings.website as string, ...(((settings.competitors as string[]) ?? []))];
+    await save("authority", async () => ({ domains: await openPageRank(domains) }));
+  }
+  const prompts = (settings.ai_prompts as string[]) ?? [];
+  if (prompts.length && settings.website) {
+    const { data: client } = await supabaseAdmin.from("social_projects").select("name, company:companies(name)").eq("id", clientId).maybeSingle();
+    const company = (Array.isArray(client?.company) ? client?.company[0] : client?.company) as { name?: string } | null;
+    await save("ai_answers", () =>
+      aiAnswerCheck({ clientName: company?.name || (client?.name as string) || "", website: settings.website as string, prompts, competitors: (settings.competitors as string[]) ?? [] }),
+    );
   }
   return { month, start, end, partial, results };
 }

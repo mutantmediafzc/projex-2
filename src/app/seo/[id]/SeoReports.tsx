@@ -189,7 +189,7 @@ export default function SeoReports({ projectId, clientName }: { projectId: strin
                   </div>
                   <div className="flex items-center gap-4 text-sm">
                     {(data.generated || data.report_url) && (
-                      <a href={data.generated ? `/seo/${projectId}/report/${month}` : (data.report_url as string)} target="_blank" rel="noreferrer" className="font-semibold text-brand-olive hover:underline">
+                      <a href={data.generated ? `/seo/${projectId}/report/${month}` : (data.report_url as string)} className="font-semibold text-brand-olive hover:underline">
                         Open report
                       </a>
                     )}
@@ -206,7 +206,7 @@ export default function SeoReports({ projectId, clientName }: { projectId: strin
                     ) : (
                       <>
                         {data.generated && (
-                          <a href={`/seo/${projectId}/report/${month}`} target="_blank" rel="noreferrer" className="font-semibold text-brand-olive hover:underline">
+                          <a href={`/seo/${projectId}/report/${month}`} className="font-semibold text-brand-olive hover:underline">
                             Edit
                           </a>
                         )}

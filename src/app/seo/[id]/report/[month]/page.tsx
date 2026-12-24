@@ -119,35 +119,80 @@ function Pill({ d }: { d: string }) {
   return <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold tracking-wide ${map[d] ?? "bg-slate-100 text-slate-600"}`}>{d}</span>;
 }
 
-/** One line of an Overview card: the figure, and how it moved since last month. */
-function ScoreRow({ label, now, before, shown, lowerIsBetter }: { label: string; now?: number | null; before?: number | null; shown?: string; lowerIsBetter?: boolean }) {
-  const d = dirOf(before, now, lowerIsBetter);
+const KPI_ICONS: Record<string, string[]> = {
+  spark: ["M12 3l1.9 5.8L20 10.7l-5 3.8 1.8 6L12 17l-4.8 3.5 1.8-6-5-3.8 6.1-1.9Z"],
+  ai: ["M4 5h16v11H8l-4 4Z", "M9 10h.01", "M12 10h.01", "M15 10h.01"],
+  pages: ["M7 3h7l5 5v13H7Z", "M14 3v5h5", "M10 13h6", "M10 17h6"],
+  chat: ["M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"],
+  click: ["M9 9l10 4-4 2-2 4Z", "M4 4l2 2", "M9 3v3", "M3 9h3"],
+  search: ["M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14Z", "M20 20l-4-4"],
+  lead: ["M16 21v-2a4 4 0 0 0-8 0v2", "M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z", "M19 8v6", "M22 11h-6"],
+  link: ["M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1", "M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"],
+};
+
+/** An Overview card in the style of the Cream dashboard: icon, figure, and the move since last month. */
+function Kpi({ icon, tile, circle, label, now, before, shown, prev, note }: { icon: string; tile: string; circle: string; label: string; now?: number | null; before?: number | null; shown?: string; prev?: string; note?: string }) {
   const diff = now != null && before != null ? now - before : null;
-  const tone = d === "UP" ? "text-emerald-700" : d === "DOWN" ? "text-rose-600" : "text-slate-400";
   return (
-    <div className="flex items-baseline justify-between gap-3 border-t border-slate-100 py-2 first:border-t-0">
-      <span className="text-sm text-slate-600">{label}</span>
-      <span className="text-right">
-        <span className="text-lg font-bold text-slate-900 tabular-nums">{shown ?? fmt(now)}</span>
-        {diff !== null && diff !== 0 && (
-          <span className={`ml-2 text-xs font-semibold ${tone}`}>
-            {diff > 0 ? "+" : ""}
-            {Number.isInteger(diff) ? diff.toLocaleString("en-GB") : diff.toFixed(1)}
+    <div className="rp-kpi relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 print:p-3">
+      <span aria-hidden className={`pointer-events-none absolute -right-6 -top-6 h-20 w-20 rounded-full ${circle}`} />
+      <div className="relative flex items-center gap-3">
+        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white print:h-7 print:w-7 ${tile}`}>
+          <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            {(KPI_ICONS[icon] ?? []).map((d) => (
+              <path key={d} d={d} />
+            ))}
+          </svg>
+        </span>
+        <p className="text-sm font-medium text-slate-700 print:text-[9px]">{label}</p>
+      </div>
+      <p className="relative mt-3 text-3xl font-semibold text-slate-900 tabular-nums print:mt-1.5 print:text-xl">{shown ?? fmt(now)}</p>
+      <p className="relative mt-1 text-xs print:text-[8px]">
+        {diff !== null && diff !== 0 ? (
+          <span className={`font-semibold ${diff > 0 ? "text-emerald-700" : "text-rose-600"}`}>
+            {diff > 0 ? "▲" : "▼"} {Math.abs(diff).toLocaleString("en-GB")} {prev ? `vs ${prev}` : ""}
+            {before ? ` (${change(now, before)})` : ""}
           </span>
-        )}
-      </span>
+        ) : diff === 0 ? (
+          <span className="text-slate-500">Same as {prev}</span>
+        ) : null}
+        {note && <span className={`text-slate-500 ${diff !== null ? "block" : ""}`}>{note}</span>}
+      </p>
     </div>
   );
 }
 
-function ScoreCard({ title, children }: { title: string; children: React.ReactNode }) {
+/** A figure with a green up arrow when it improved and a red down arrow when it got worse. */
+function Trend({ now, before, lowerIsBetter, children }: { now?: number | null; before?: number | null; lowerIsBetter?: boolean; children: React.ReactNode }) {
+  if (now == null || before == null || now === before) return <>{children}</>;
+  const better = lowerIsBetter ? now < before : now > before;
   return (
-    <div className="rp-stat rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
-      <p className="rp-kicker mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">{title}</p>
+    <span className={`font-semibold ${better ? "text-emerald-700" : "text-rose-600"}`}>
       {children}
-    </div>
+      <span className="ml-0.5 text-[10px]">{better ? "▲" : "▼"}</span>
+    </span>
   );
 }
+
+/** The change column: coloured, with an arrow, green for better and red for worse. */
+function Chg({ now, before, lowerIsBetter, text }: { now?: number | null; before?: number | null; lowerIsBetter?: boolean; text?: string }) {
+  if (now == null || before == null) return <>{text ?? "–"}</>;
+  const label = text ?? change(now, before);
+  if (now === before) return <span className="text-slate-500">{label || "–"}</span>;
+  const better = lowerIsBetter ? now < before : now > before;
+  return <span className={`font-semibold ${better ? "text-emerald-700" : "text-rose-600"}`}>{better ? "▲" : "▼"} {label}</span>;
+}
+
+/** This month's clicks · impressions · position, each coloured against last month. */
+const cmpNow = (t: { c: number; i: number; p?: number } | null | undefined, b: { c: number; i: number; p?: number } | null | undefined) => {
+  if (!t) return "Not shown";
+  return (
+    <span>
+      <Trend now={t.c} before={b?.c}>{fmt(t.c)}</Trend> · <Trend now={t.i} before={b?.i}>{fmt(t.i)}</Trend> · <Trend now={t.p} before={b?.p} lowerIsBetter>{t.p ?? "–"}</Trend>
+      {!b && <span className="ml-1.5 rounded-full bg-sky-50 px-1.5 py-0.5 text-[10px] font-bold text-sky-700">NEW</span>}
+    </span>
+  );
+};
 
 const cmp = (t: { c: number; i: number; p?: number } | null | undefined) => (t ? `${fmt(t.c)} · ${fmt(t.i)} · ${t.p ?? "–"}` : "Not shown");
 const path = (u: string) => {
@@ -631,32 +676,15 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
 
         {/* Overview */}
         <Page id="overview" kicker={`${now} · compared with ${monthName(m.prev)}`} title="Overview" section="Overview" n={++n} client={client} status={st(["search"], !!m.range)}>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <ScoreCard title="AI Search">
-              <ScoreRow label="Citations in Copilot and Bing AI" now={g.citations[1]} before={g.citations[0]} />
-              <ScoreRow label="Impressions in Google AI features" now={g.aiImpressions[1]} before={g.aiImpressions[0]} />
-              <ScoreRow label="Pages shown in AI features" now={g.aiPages[1]} before={g.aiPages[0]} />
-              <ScoreRow label="AI questions naming the client" shown={m.aiAnswers ? `${m.aiAnswers.answers.filter((a) => a.named).length} of ${m.aiAnswers.answers.length}` : "–"} />
-
-            </ScoreCard>
-            <ScoreCard title="Google Search">
-              <ScoreRow label="Clicks" now={g.clicks[1]} before={g.clicks[0]} />
-              <ScoreRow label="Impressions" now={g.impressions[1]} before={g.impressions[0]} />
-              <ScoreRow label="Search terms showing the site" now={g.terms[1]} before={g.terms[0]} />
-              <ScoreRow label="Terms in the top 10" now={g.top10[1]} before={g.top10[0]} />
-            </ScoreCard>
-            <ScoreCard title="Website and leads">
-              <ScoreRow label="Website visits" now={g.sessions[1]} before={g.sessions[0]} />
-              <ScoreRow label="Leads (forms and purchases)" now={g.leads[1]} before={g.leads[0]} />
-              <ScoreRow label="Website clicks" now={g.websiteClicks[1]} before={g.websiteClicks[0]} />
-              <ScoreRow label="Website health" shown={crawl?.scores ? `${crawl.scores.websiteHealth}%` : "–"} />
-            </ScoreCard>
-            <ScoreCard title="Links and authority">
-              <ScoreRow label="Authority Index (0 to 100)" now={g.authority[1]} before={g.authority[0]} />
-              <ScoreRow label="Websites linking to the site" now={g.linking[1]} before={g.linking[0]} />
-              <ScoreRow label="New linking websites" shown={m.links ? fmt(m.links.newDomains.length) : "–"} />
-              <ScoreRow label="Spam domains found" shown={fmt(g.spam[1])} />
-            </ScoreCard>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 print:gap-2">
+            <Kpi icon="spark" tile="bg-brand-olive" circle="bg-brand-olive-tint/60" label="Times AI answers cited the site" now={g.citations[1]} before={g.citations[0]} prev={prevShort} />
+            <Kpi icon="ai" tile="bg-amber-500" circle="bg-amber-100/70" label="Impressions in Google AI features" now={g.aiImpressions[1]} before={g.aiImpressions[0]} prev={prevShort} />
+            <Kpi icon="pages" tile="bg-blue-500" circle="bg-blue-100/70" label="Pages shown in AI answers" now={g.aiPages[1]} before={g.aiPages[0]} prev={prevShort} />
+            <Kpi icon="chat" tile="bg-orange-500" circle="bg-orange-100/70" label="AI questions that name the client" shown={m.aiAnswers ? `${m.aiAnswers.answers.filter((a) => a.named).length} of ${m.aiAnswers.answers.length}` : "–"} note="Questions buyers ask AI assistants" />
+            <Kpi icon="click" tile="bg-brand-olive" circle="bg-brand-olive-tint/60" label="Google clicks" now={g.clicks[1]} before={g.clicks[0]} prev={prevShort} />
+            <Kpi icon="search" tile="bg-amber-500" circle="bg-amber-100/70" label="Search terms showing the site" now={g.terms[1]} before={g.terms[0]} prev={prevShort} />
+            <Kpi icon="lead" tile="bg-blue-500" circle="bg-blue-100/70" label="Leads and website clicks" now={(g.leads[1] ?? 0) + (g.websiteClicks[1] ?? 0)} before={g.leads[0] != null || g.websiteClicks[0] != null ? (g.leads[0] ?? 0) + (g.websiteClicks[0] ?? 0) : null} prev={prevShort} note={`${fmt(g.leads[1])} leads · ${fmt(g.websiteClicks[1])} WhatsApp, email, call and social clicks`} />
+            <Kpi icon="link" tile="bg-orange-500" circle="bg-orange-100/70" label="Authority Index (0 to 100)" now={g.authority[1]} before={g.authority[0]} prev={prevShort} note={`${fmt(g.linking[1])} websites link to the site`} />
           </div>
           <div className="mt-5 grid gap-5 lg:grid-cols-[3fr_2fr]">
             <div>
@@ -665,7 +693,7 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
             </div>
             <div className="rp-box rounded-xl border border-slate-200 bg-slate-50 p-5">
               <p className="rp-box-kicker text-xs font-semibold uppercase tracking-wide text-slate-500">The bottom line</p>
-              <div className="mt-2 text-base leading-relaxed text-slate-900 print:text-[11px]">{writing ? <TextLines lines={3} /> : (nar?.bottomLine ?? "Written by Claude from the figures when you click Write summary.")}</div>
+              <div className="mt-2 text-base leading-relaxed text-slate-900 print:text-[11px]">{writing ? <TextLines lines={3} /> : (nar?.bottomLine ?? "Written from the figures when you click Write summary.")}</div>
             </div>
           </div>
         </Page>
@@ -676,23 +704,23 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
             head={["Metric", monthName(m.prev).split(" ")[0], now.split(" ")[0], "Change", "Direction"]}
             align={["l", "r", "r", "r", "l"]}
             rows={[
-              ["Clicks", fmt(g.clicks[0]), fmt(g.clicks[1]), change(g.clicks[1], g.clicks[0]), <Pill key="a" d={dirOf(g.clicks[0], g.clicks[1])} />],
-              ["Impressions", fmt(g.impressions[0]), fmt(g.impressions[1]), change(g.impressions[1], g.impressions[0]), <Pill key="b" d={dirOf(g.impressions[0], g.impressions[1])} />],
-              ["Click-through rate", `${g.ctr[0] ?? "–"}%`, `${g.ctr[1] ?? "–"}%`, g.ctr[0] !== undefined && g.ctr[1] !== undefined ? `${(g.ctr[1]! - g.ctr[0]!).toFixed(1)} pt` : "–", <Pill key="c" d={dirOf(g.ctr[0], g.ctr[1])} />],
-              ["Average position (lower ranks higher)", g.position[0] ?? "–", g.position[1] ?? "–", g.position[0] && g.position[1] ? (g.position[1] - g.position[0]).toFixed(1) : "–", <Pill key="d" d={dirOf(g.position[0], g.position[1], true)} />],
-              ["Search terms showing the site", fmt(g.terms[0]), fmt(g.terms[1]), change(g.terms[1], g.terms[0]), <Pill key="e" d={dirOf(g.terms[0], g.terms[1])} />],
-              ["Search terms in the top 10", fmt(g.top10[0]), fmt(g.top10[1]), change(g.top10[1], g.top10[0]), <Pill key="f" d={dirOf(g.top10[0], g.top10[1])} />],
-              ["Search terms in the top 3", fmt(g.top3[0]), fmt(g.top3[1]), change(g.top3[1], g.top3[0]), <Pill key="g" d={dirOf(g.top3[0], g.top3[1])} />],
-              ["Arabic search terms", fmt(g.arabic[0]), fmt(g.arabic[1]), change(g.arabic[1], g.arabic[0]), <Pill key="h" d={dirOf(g.arabic[0], g.arabic[1])} />],
-              ["Citations in Microsoft Copilot and Bing AI answers", fmt(g.citations[0]), fmt(g.citations[1]), change(g.citations[1], g.citations[0]), <Pill key="z" d={dirOf(g.citations[0], g.citations[1])} />],
-              ["Impressions in Google AI features", fmt(g.aiImpressions[0]), fmt(g.aiImpressions[1]), change(g.aiImpressions[1], g.aiImpressions[0]), <Pill key="i" d={dirOf(g.aiImpressions[0], g.aiImpressions[1])} />],
-              ["Pages shown in Google AI features", fmt(g.aiPages[0]), fmt(g.aiPages[1]), change(g.aiPages[1], g.aiPages[0]), <Pill key="j" d={dirOf(g.aiPages[0], g.aiPages[1])} />],
-              ["Website visits (GA4)", fmt(g.sessions[0]), fmt(g.sessions[1]), change(g.sessions[1], g.sessions[0]), <Pill key="k" d={dirOf(g.sessions[0], g.sessions[1])} />],
-              ["Leads (forms and purchases)", fmt(g.leads[0]), fmt(g.leads[1]), change(g.leads[1], g.leads[0]), <Pill key="l" d={dirOf(g.leads[0], g.leads[1])} />],
-              ["Website clicks (WhatsApp, email, call, address, socials)", fmt(g.websiteClicks[0]), fmt(g.websiteClicks[1]), change(g.websiteClicks[1], g.websiteClicks[0]), <Pill key="m" d={dirOf(g.websiteClicks[0], g.websiteClicks[1])} />],
-              ["Website health (Cream site check)", "–", crawl?.scores ? `${crawl.scores.websiteHealth}%` : "–", "", <Pill key="n" d="BASELINE" />],
-              ["Authority Index (0 to 100)", fmt(g.authority[0]), fmt(g.authority[1]), g.authority[0] != null && g.authority[1] != null ? `${g.authority[1]! - g.authority[0]! >= 0 ? "+" : ""}${g.authority[1]! - g.authority[0]!}` : "", <Pill key="o" d={dirOf(g.authority[0], g.authority[1])} />],
-              ["Websites linking to the site (excluding spam)", fmt(g.linking[0]), fmt(g.linking[1]), change(g.linking[1], g.linking[0]), <Pill key="p" d={dirOf(g.linking[0], g.linking[1])} />],
+              ["Clicks", fmt(g.clicks[0]), fmt(g.clicks[1]), <Chg key="cclicks" now={g.clicks[1]} before={g.clicks[0]} />, <Pill key="a" d={dirOf(g.clicks[0], g.clicks[1])} />],
+              ["Impressions", fmt(g.impressions[0]), fmt(g.impressions[1]), <Chg key="cimpressions" now={g.impressions[1]} before={g.impressions[0]} />, <Pill key="b" d={dirOf(g.impressions[0], g.impressions[1])} />],
+              ["Click-through rate", `${g.ctr[0] ?? "–"}%`, `${g.ctr[1] ?? "–"}%`, <Chg key="cctr" now={g.ctr[1]} before={g.ctr[0]} text={g.ctr[0] != null && g.ctr[1] != null ? `${(g.ctr[1]! - g.ctr[0]!).toFixed(1)} pt` : undefined} />, <Pill key="c" d={dirOf(g.ctr[0], g.ctr[1])} />],
+              ["Average position (lower ranks higher)", g.position[0] ?? "–", g.position[1] ?? "–", <Chg key="cpos" now={g.position[1]} before={g.position[0]} lowerIsBetter text={g.position[0] && g.position[1] ? (g.position[1] - g.position[0]).toFixed(1) : undefined} />, <Pill key="d" d={dirOf(g.position[0], g.position[1], true)} />],
+              ["Search terms showing the site", fmt(g.terms[0]), fmt(g.terms[1]), <Chg key="cterms" now={g.terms[1]} before={g.terms[0]} />, <Pill key="e" d={dirOf(g.terms[0], g.terms[1])} />],
+              ["Search terms in the top 10", fmt(g.top10[0]), fmt(g.top10[1]), <Chg key="ctop10" now={g.top10[1]} before={g.top10[0]} />, <Pill key="f" d={dirOf(g.top10[0], g.top10[1])} />],
+              ["Search terms in the top 3", fmt(g.top3[0]), fmt(g.top3[1]), <Chg key="ctop3" now={g.top3[1]} before={g.top3[0]} />, <Pill key="g" d={dirOf(g.top3[0], g.top3[1])} />],
+              ["Arabic search terms", fmt(g.arabic[0]), fmt(g.arabic[1]), <Chg key="carabic" now={g.arabic[1]} before={g.arabic[0]} />, <Pill key="h" d={dirOf(g.arabic[0], g.arabic[1])} />],
+              ["Times AI answers cited the site", fmt(g.citations[0]), fmt(g.citations[1]), <Chg key="ccitations" now={g.citations[1]} before={g.citations[0]} />, <Pill key="z" d={dirOf(g.citations[0], g.citations[1])} />],
+              ["Impressions in Google AI features", fmt(g.aiImpressions[0]), fmt(g.aiImpressions[1]), <Chg key="caiImpressions" now={g.aiImpressions[1]} before={g.aiImpressions[0]} />, <Pill key="i" d={dirOf(g.aiImpressions[0], g.aiImpressions[1])} />],
+              ["Pages shown in Google AI features", fmt(g.aiPages[0]), fmt(g.aiPages[1]), <Chg key="caiPages" now={g.aiPages[1]} before={g.aiPages[0]} />, <Pill key="j" d={dirOf(g.aiPages[0], g.aiPages[1])} />],
+              ["Website visits", fmt(g.sessions[0]), fmt(g.sessions[1]), <Chg key="csessions" now={g.sessions[1]} before={g.sessions[0]} />, <Pill key="k" d={dirOf(g.sessions[0], g.sessions[1])} />],
+              ["Leads (forms and purchases)", fmt(g.leads[0]), fmt(g.leads[1]), <Chg key="cleads" now={g.leads[1]} before={g.leads[0]} />, <Pill key="l" d={dirOf(g.leads[0], g.leads[1])} />],
+              ["Website clicks (WhatsApp, email, call, address, socials)", fmt(g.websiteClicks[0]), fmt(g.websiteClicks[1]), <Chg key="cwebsiteClicks" now={g.websiteClicks[1]} before={g.websiteClicks[0]} />, <Pill key="m" d={dirOf(g.websiteClicks[0], g.websiteClicks[1])} />],
+              ["Website health score", "–", crawl?.scores ? `${crawl.scores.websiteHealth}%` : "–", "", <Pill key="n" d="BASELINE" />],
+              ["Authority Index (0 to 100)", fmt(g.authority[0]), fmt(g.authority[1]), <Chg key="cauth" now={g.authority[1]} before={g.authority[0]} text={g.authority[0] != null && g.authority[1] != null ? `${g.authority[1]! - g.authority[0]! >= 0 ? "+" : ""}${g.authority[1]! - g.authority[0]!}` : ""} />, <Pill key="o" d={dirOf(g.authority[0], g.authority[1])} />],
+              ["Websites linking to the site (excluding spam)", fmt(g.linking[0]), fmt(g.linking[1]), <Chg key="clinking" now={g.linking[1]} before={g.linking[0]} />, <Pill key="p" d={dirOf(g.linking[0], g.linking[1])} />],
               ["Spam linking domains found", fmt(g.spam[0]), fmt(g.spam[1]), "", <Pill key="q" d={g.spam[1] ? "CHECK" : "LEVEL"} />],
             ]}
           />
@@ -715,7 +743,7 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
         </Page>
 
         {/* AI citations */}
-        <Page id="ai" kicker="AI Search" title="Cited in AI Answers: Microsoft Copilot and Bing" section="AI Search" n={m.citations ? ++n : n} client={client} status={pending.includes("uploads") ? "loading" : "ready"} className={m.citations ? "" : "no-print"}>
+        <Page id="ai" kicker="AI Search" title="Cited in AI Answers" section="AI Search" n={m.citations ? ++n : n} client={client} status={pending.includes("uploads") ? "loading" : "ready"} className={m.citations ? "" : "no-print"}>
           {m.citations ? (
             <>
               <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -733,9 +761,9 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
                   ));
                 })()}
               </div>
-              <div className="grid gap-4 lg:grid-cols-2">
+              <div className={`grid gap-4 ${m.citations.queries?.length ? "lg:grid-cols-2" : ""}`}>
                 <Table head={["Most cited pages", "Citations"]} align={["l", "r"]} rows={(m.citations.pages ?? []).slice(0, 8).map((p) => [path(p.url), fmt(p.citations)])} />
-                <Table head={["Search that led AI to the site", "Citations", "Share"]} align={["l", "r", "r"]} rows={(m.citations.queries ?? []).slice(0, 8).map((q) => [q.q, fmt(q.citations), q.share ?? "–"])} />
+                {!!m.citations.queries?.length && <Table head={["Search that led AI to the site", "Citations", "Share"]} align={["l", "r", "r"]} rows={m.citations.queries.slice(0, 8).map((q) => [q.q, fmt(q.citations), q.share ?? "–"])} />}
               </div>
               <Note text={notes.citations} />
             </>
@@ -752,11 +780,11 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
             <Stat value={`${fmt(g.aiImpressions[0])} → ${fmt(g.aiImpressions[1])}`} label="Impressions in Google AI features (AI Overviews and AI Mode)" />
             <Stat value={fmt(m.ai?.pageCount)} label="Pages shown in AI features" />
             <Stat value={fmt(m.ai?.arabicPageCount)} label={`Arabic pages shown (${fmt(m.ai?.arabicImpressions)} impr.)`} />
-            <Stat value={m.aiAnswers ? `${m.aiAnswers.answers.filter((a) => a.named).length} of ${m.aiAnswers.answers.length}` : "–"} label="AI questions where Claude names the client" dark />
+            <Stat value={m.aiAnswers ? `${m.aiAnswers.answers.filter((a) => a.named).length} of ${m.aiAnswers.answers.length}` : "–"} label="AI questions that name the client" dark />
           </div>
           <div className="grid gap-4 lg:grid-cols-2">
             <Table head={["Top pages in Google AI features", "Impr."]} align={["l", "r"]} rows={(m.ai?.pages ?? []).slice(0, 8).map((p) => [path(p.url), fmt(p.i)])} />
-            {pending.includes("answers") ? <div className="space-y-2 rounded-xl border border-slate-100 p-3"><TextLines lines={5} /></div> : <Table head={["Question asked (Claude, Dubai)", "Named?"]} rows={(m.aiAnswers?.answers ?? []).slice(0, 8).map((a) => [a.prompt, a.named === null ? "Error" : a.named ? "Named" : `Not yet${a.competitorsNamed.length ? `; names ${a.competitorsNamed.join(", ")}` : ""}`])} />}
+            {pending.includes("answers") ? <div className="space-y-2 rounded-xl border border-slate-100 p-3"><TextLines lines={5} /></div> : <Table head={["Question asked to an AI assistant", "Named?"]} rows={(m.aiAnswers?.answers ?? []).slice(0, 8).map((a) => [a.prompt, a.named === null ? "Error" : a.named ? "Named" : `Not yet${a.competitorsNamed.length ? `; names ${a.competitorsNamed.join(", ")}` : ""}`])} />}
           </div>
           <Note text={notes.ai} />
         </Page>
@@ -792,7 +820,7 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
           <Table
             head={["Search term", "Type", `${prevShort} (clicks · impr. · position)`, `${nowShort} (clicks · impr. · position)`]}
             align={["l", "l", "r", "r"]}
-            rows={m.topTerms.slice(0, 11).map((t) => [t.q, t.brand ? "Brand" : t.arabic ? "Topic, Arabic" : "Topic", cmp(t.before), cmp(t)])}
+            rows={m.topTerms.slice(0, 11).map((t) => [t.q, t.brand ? "Brand" : t.arabic ? "Topic, Arabic" : "Topic", cmp(t.before), cmpNow(t, t.before)])}
           />
           <Note text={notes.search} />
         </Page>
@@ -834,14 +862,14 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
           </div>
           <div className="grid gap-4 lg:grid-cols-2">
             <Table head={["New search term", "Impr.", "Position"]} align={["l", "r", "r"]} rows={m.newTerms.slice(0, 11).map((t) => [t.q, fmt(t.i), t.p])} />
-            <Table head={["Terms that moved up", prevShort, nowShort]} align={["l", "r", "r"]} rows={m.climbers.slice(0, 11).map((t) => [t.q, t.before, t.now])} />
+            <Table head={["Terms that moved up", prevShort, nowShort]} align={["l", "r", "r"]} rows={m.climbers.slice(0, 11).map((t) => [t.q, t.before, <Trend key="t" now={t.now} before={t.before} lowerIsBetter>{t.now}</Trend>])} />
           </div>
           <Note text={notes.keywords} />
         </Page>
 
         {/* Top pages */}
         <Page kicker="Google Search" title="Top Pages in Google" section="Google Search" n={++n} client={client} status={st(["search"], !!m.range)}>
-          <Table head={["Page", `${prevShort} (clicks · impr. · position)`, `${nowShort} (clicks · impr. · position)`]} align={["l", "r", "r"]} rows={m.topPages.slice(0, 13).map((p) => [path(p.url), cmp(p.before), cmp(p)])} />
+          <Table head={["Page", `${prevShort} (clicks · impr. · position)`, `${nowShort} (clicks · impr. · position)`]} align={["l", "r", "r"]} rows={m.topPages.slice(0, 13).map((p) => [path(p.url), cmp(p.before), cmpNow(p, p.before)])} />
           <Note text={notes.pages} />
         </Page>
 
@@ -917,7 +945,7 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
               ])}
             />
             <p className="rp-note mt-2 text-xs text-slate-500">
-              Authority Index compares link strength on the same basis for every website, from the Common Crawl web graph{m.authority?.release ? ` (${m.authority.release.replace(/^cc-main-/, "")})` : ""}. Change is since the previous release.
+              Authority Index compares link strength on the same basis for every website, from the public web link graph{m.authority?.release ? ` (${m.authority.release.replace(/^cc-main-/, "")})` : ""}. Change is since the previous release.
             </p>
             <div className="no-print mt-4 flex flex-wrap items-center gap-2 rounded-xl bg-slate-50 px-4 py-3">
               <span className="text-xs text-slate-600">Competitor backlinks for the link gap (Bing, Backlinks To Any Site, Download all):</span>
@@ -965,7 +993,7 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
                         </div>
                       </li>
                     ))}
-                    {!nar?.authorityPlan?.length && <li className="text-sm text-slate-400">Written by Claude when you click Rewrite summary.</li>}
+                    {!nar?.authorityPlan?.length && <li className="text-sm text-slate-400">Written when you click Rewrite summary.</li>}
                   </ol>
                 )}
               </div>
@@ -993,7 +1021,7 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
                 {crawl?.scores ? `${crawl.scores.websiteHealth}%` : "–"}
               </p>
               <p className="rp-stat-label text-center text-xs text-slate-500">
-                Website health, Cream site check
+                Website health score
               </p>
             </div>
             <Table

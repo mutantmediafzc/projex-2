@@ -8,6 +8,7 @@ import { supabaseClient } from "@/lib/supabaseClient";
 import ArticleCalendar from "./ArticleCalendar";
 import SeoKpis from "./SeoKpis";
 import SeoReports from "./SeoReports";
+import TechnicalChecks from "./TechnicalChecks";
 import ClientAccess from "@/app/social-media/[id]/ClientAccess";
 import StrategyLinkManager from "@/app/social-media/[id]/StrategyLinkManager";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
@@ -30,6 +31,7 @@ type SocialProject = {
 
 const TABS = [
   { id: "articles", label: "Articles & PR", icon: CalendarIcon },
+  { id: "technical", label: "Technical Checks", icon: ChecklistIcon },
   { id: "analytics", label: "Strategies & KPIs", icon: ChartIcon },
   { id: "quarterly", label: "Reports", icon: ReportIcon },
   { id: "client", label: "Share Calendar", icon: LinkIcon },
@@ -40,6 +42,15 @@ function CalendarIcon() {
     <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <rect x="3" y="4" width="18" height="18" rx="2" />
       <path d="M16 2v4M8 2v4M3 10h18" />
+    </svg>
+  );
+}
+
+function ChecklistIcon() {
+  return (
+    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M9 6h11M9 12h11M9 18h11" />
+      <path d="m3 6 1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17" />
     </svg>
   );
 }
@@ -355,6 +366,7 @@ export default function SeoClientPage({ params }: { params: Promise<{ id: string
         {activeTab === "articles" && (
           <ArticleCalendar client={{ id: project.id, name: clientName, brand_color: project.brand_color, logo_url: project.company?.logo_url || project.logo_url }} />
         )}
+        {activeTab === "technical" && <TechnicalChecks clientId={project.id} />}
         {activeTab === "analytics" && (
           <div className="space-y-6">
             <SeoKpis projectId={project.id} />

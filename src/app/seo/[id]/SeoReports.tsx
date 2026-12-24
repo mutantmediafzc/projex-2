@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import MonthPicker from "@/components/MonthPicker";
+import { parseLinksCsv } from "@/lib/linksCsv";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { monthKey, monthLabel } from "@/lib/seoArticles";
 
@@ -280,6 +281,7 @@ function CreateReportModal({
   const [month, setMonth] = useState(defaultMonth);
   const [title, setTitle] = useState(() => defaultTitle(clientName, defaultMonth));
   const [titleEdited, setTitleEdited] = useState(false);
+  const [linkFiles, setLinkFiles] = useState<File[]>([]);
   const [step, setStep] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -301,6 +303,12 @@ function CreateReportModal({
       const failed = Object.entries(pulled.results ?? {}).filter(([, v]) => v !== "ok");
       if (!pulled.results?.gsc) throw new Error("Set this client's Search Console property in the Settings tab first.");
       if (pulled.results.gsc !== "ok") throw new Error(`Search Console: ${pulled.results.gsc}`);
+      for (const file of linkFiles) {
+        setStep(`Checking the linking websites in ${file.name}…`);
+        const parsed = parseLinksCsv(await file.text());
+        if (!parsed.rows.length) throw new Error(`${file.name} has no linking websites Cream can read.`);
+        await call(`/api/seo/${projectId}/links-upload`, { method: "POST", body: JSON.stringify({ month, source: parsed.source, rows: parsed.rows }) });
+      }
       setStep("Claude is writing the summary and findings…");
       await call(`/api/seo/${projectId}/report-narrative`, { method: "POST", body: JSON.stringify({ month }) }).catch(() => null);
       setStep("Saving the report…");
@@ -373,6 +381,14 @@ function CreateReportModal({
               }}
               className={input}
             />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium text-slate-600">Linking websites (optional)</label>
+            <label className={`flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-4 text-center hover:border-brand-olive ${step ? "pointer-events-none opacity-50" : ""}`}>
+              <span className="text-sm font-semibold text-slate-900">{linkFiles.length ? linkFiles.map((f) => f.name).join(", ") : "Upload backlinks exports (CSV)"}</span>
+              <span className="text-xs text-slate-500">Bing Webmaster: Backlinks, Domains, Download all. Search Console: Links, Top linking sites, Export.</span>
+              <input type="file" accept=".csv,text/csv" multiple className="hidden" onChange={(event) => setLinkFiles(Array.from(event.target.files ?? []))} />
+            </label>
           </div>
           <p className="text-xs text-slate-500">Uses this client&apos;s Settings tab: website, Search Console, GA4, competitors and AI questions.</p>
           {step && <p className="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700">{step}</p>}

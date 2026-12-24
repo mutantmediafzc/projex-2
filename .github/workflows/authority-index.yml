@@ -1,0 +1,42 @@
+name: Authority Index (Common Crawl)
+
+# Loads each new Common Crawl domain web graph release for every client and competitor domain in Cream.
+on:
+  schedule:
+    - cron: "17 3 * * 1" # Mondays; does nothing unless a new release is out
+  workflow_dispatch:
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Load ranks
+        env:
+          CREAM_URL: https://www.creamcrm.io
+          CREAM_SECRET: ${{ secrets.CREAM_CRON_SECRET }}
+          FORCE: ${{ github.event_name == 'workflow_dispatch' }}
+        run: |
+          set -euo pipefail
+          INFO=$(curl -fsS -H "Authorization: Bearer $CREAM_SECRET" "$CREAM_URL/api/seo/authority/domains")
+          echo "$INFO" | jq -r '.domains[]' > domains.txt
+          LOADED=$(echo "$INFO" | jq -r '.latestRelease // ""')
+          RELEASE=$(curl -fsSL https://index.commoncrawl.org/graphinfo.json | jq -r '.[0].id')
+          echo "Latest release: $RELEASE (loaded: ${LOADED:-none}), domains: $(wc -l < domains.txt)"
+          if [ "$RELEASE" = "$LOADED" ] && [ "$FORCE" != "true" ]; then echo "Up to date"; exit 0; fi
+          # Reverse domain notation used in the graph: bidllc.ae -> ae.bidllc
+          awk -F. '{out=$NF; for(i=NF-1;i>=1;i--) out=out"."$i; print out"\t"$0}' domains.txt > want.tsv
+          curl -fsSL "https://data.commoncrawl.org/projects/hyperlinkgraph/$RELEASE/domain/$RELEASE-domain-ranks.txt.gz" \
+            | gzip -dc \
+            | awk -F'\t' -v OFS='\t' '
+                NR==FNR { want[$1]=$2; next }
+                FNR==1 { for (i=1;i<=NF;i++) { h=$i; gsub(/^#/,"",h); col[h]=i }; next }
+                { n++; d=$col["host_rev"]; if (d in want) print want[d], $col["harmonicc_pos"], $col["harmonicc_val"], $col["pr_pos"], $col["pr_val"], (("n_hosts" in col) ? $col["n_hosts"] : "") }
+                END { print n > "total.txt" }
+              ' want.tsv - > found.tsv
+          TOTAL=$(cat total.txt)
+          echo "Ranked domains in release: $TOTAL, found: $(wc -l < found.tsv)"
+          jq -Rn --arg release "$RELEASE" --argjson total "$TOTAL" '
+            {release:$release, total:$total, rows:[inputs | split("\t") | {domain:.[0], hc_pos:(.[1]|tonumber), hc_val:(.[2]|tonumber), pr_pos:(.[3]|tonumber), pr_val:(.[4]|tonumber), n_hosts:(.[5]|tonumber? // null)}]}
+          ' found.tsv > payload.json
+          curl -fsS -X POST -H "Authorization: Bearer $CREAM_SECRET" -H "Content-Type: application/json" --data @payload.json "$CREAM_URL/api/seo/authority/import"

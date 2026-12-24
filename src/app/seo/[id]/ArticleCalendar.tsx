@@ -177,7 +177,8 @@ export default function ArticleCalendar({ client }: { client: ArticleClient }) {
   // Month summary: each piece counts once per place it goes out (an on-page article also posted to LinkedIn counts in both).
   const summary = (
     [
-      { key: "on_page", label: "On-page articles", items: inMonth.filter((item) => item.content_type === "on_page" && ((item.platforms ?? []).length === 0 || item.platforms.includes("website"))) },
+      // Anything ticked for Website counts as on-page, whatever its type (a PR published on the site counts too).
+      { key: "on_page", label: "On-page articles", items: inMonth.filter((item) => (item.platforms ?? []).includes("website") || (item.content_type === "on_page" && (item.platforms ?? []).length === 0)) },
       { key: "linkedin", label: "LinkedIn articles", items: inMonth.filter((item) => (item.platforms ?? []).includes("linkedin")) },
       { key: "gmb", label: "GMB articles", items: inMonth.filter((item) => (item.platforms ?? []).includes("google_business_profile")) },
       { key: "pr", label: "PRs", items: inMonth.filter((item) => item.content_type === "press_release") },

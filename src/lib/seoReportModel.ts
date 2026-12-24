@@ -22,6 +22,8 @@ export type Ga4Month = {
   leads: number;
   websiteClicks: { whatsapp: number; email: number; call: number; address: number; social: number };
   range: { startDate: string; endDate: string };
+  /** The GA4 property it came from; a month from a different property isn't compared. */
+  propertyId?: string;
 };
 export type Article = { title: string; scheduled_date: string; content_type: string | null; status: string };
 
@@ -85,12 +87,32 @@ const slug = (s: string) =>
 /** Linking websites per domain from the latest web graph release, with Cream's spam rules already applied. */
 export type LinkGraph = { release: string; sites: Record<string, { domain: string; verdict: "spam" | "check" | "ok"; reason: string }[]> };
 
+/**
+ * The previous month, keeping only what can fairly be compared with this one: Search Console months
+ * with no data (tracking began later) and GA4 months from a different property are left out, so the
+ * first real month shows as the baseline instead of growth from zero.
+ */
+function comparable(before: MonthData, cur: MonthData): MonthData {
+  const out: MonthData = { ...before };
+  if (!before.gsc || !before.gsc.days || !before.gsc.totals.impressions) {
+    delete out.gsc;
+    delete out.gsc_ai;
+  }
+  const ga4 = before.ga4;
+  const empty = ga4 && !ga4.totals.sessions && !ga4.leads;
+  const otherProperty = ga4?.propertyId && cur.ga4?.propertyId && ga4.propertyId !== cur.ga4.propertyId;
+  if (empty || otherProperty) delete out.ga4;
+  return out;
+}
+
 export function buildReport(input: { month: string; months: Record<string, MonthData>; articles: Article[]; target?: number | null; brandNames: string[]; domain?: string; graph?: LinkGraph | null; tracked?: { q: string; page?: string }[] }) {
   const { month, months } = input;
   const prev = shiftMonth(month, -1);
   const rawCur = months[month] ?? {};
   const cur = withGraph(rawCur, input.graph ?? null, input.domain ?? "");
-  const before = months[prev] ?? {};
+  const before = comparable(months[prev] ?? {}, cur);
+  // No real Search Console month before this one (tracking started this month): it is the baseline, so nothing counts as new.
+  const firstGsc = !before.gsc;
   const brand = (q: string) => input.brandNames.some((b) => b && q.toLowerCase().includes(b.toLowerCase()));
 
   const curTerms = new Map((cur.gsc?.terms ?? []).map((t) => [t.q, t]));
@@ -170,9 +192,9 @@ export function buildReport(input: { month: string; months: Record<string, Month
       impressionsPerDay: [perDay(before.gsc?.totals.impressions, before.gsc?.days), perDay(cur.gsc?.totals.impressions, cur.gsc?.days)],
     },
     topTerms,
-    newTermCount: newTerms.length,
-    newTermsTop10: newTerms.filter((t) => t.p <= 10).length,
-    newTermsArabic: newTerms.filter((t) => ARABIC.test(t.q)).length,
+    newTermCount: firstGsc ? undefined : newTerms.length,
+    newTermsTop10: firstGsc ? undefined : newTerms.filter((t) => t.p <= 10).length,
+    newTermsArabic: firstGsc ? undefined : newTerms.filter((t) => ARABIC.test(t.q)).length,
     newTerms: newTerms.sort((a, b) => b.i - a.i).slice(0, 12),
     climbers,
     slipped,

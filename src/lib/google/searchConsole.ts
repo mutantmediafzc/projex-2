@@ -17,7 +17,7 @@ async function query(property: string, body: Record<string, unknown>): Promise<R
   const payload = (await response.json()) as { rows?: Row[]; error?: { message?: string } };
   if (!response.ok) {
     const message = payload.error?.message ?? `HTTP ${response.status}`;
-    if (response.status === 403) throw new Error(`Search Console: Cream has no access to ${property}. Add the service account as a user on that property. (${message})`);
+    if (response.status === 403) throw new Error(`Search Console: Cream has no access to ${property}. Give production@mutant.ae access to it in Search Console. (${message})`);
     throw new Error(`Search Console: ${message}`);
   }
   return payload.rows ?? [];
@@ -91,7 +91,7 @@ export async function searchConsoleAiMonth(property: string, startDate: string, 
   };
 }
 
-/** Properties the service account can see, to help pick the right one in settings. */
+/** Properties the connected Google account can see, to help pick the right one in settings. */
 export async function searchConsoleProperties() {
   const token = await googleAccessToken([SCOPES.searchConsole]);
   const response = await fetch("https://www.googleapis.com/webmasters/v3/sites", { headers: { Authorization: `Bearer ${token}` } });

@@ -14,7 +14,7 @@ async function runReport(propertyId: string, body: Record<string, unknown>) {
   const payload = (await response.json()) as { rows?: ReportRow[]; error?: { message?: string } };
   if (!response.ok) {
     const message = payload.error?.message ?? `HTTP ${response.status}`;
-    if (response.status === 403) throw new Error(`GA4: Cream has no access to property ${propertyId}. Add the service account as a Viewer. (${message})`);
+    if (response.status === 403) throw new Error(`GA4: Cream has no access to property ${propertyId}. Give production@mutant.ae access to it in GA4. (${message})`);
     throw new Error(`GA4: ${message}`);
   }
   return payload.rows ?? [];
@@ -69,4 +69,23 @@ export async function analyticsMonth(propertyId: string, startDate: string, endD
     matchedEvents: matched,
     events: eventCounts,
   };
+}
+
+/** GA4 properties the connected Google account can see (Analytics Admin API), to pick from in settings. */
+export async function analyticsProperties() {
+  const token = await googleAccessToken([SCOPES.analytics]);
+  const out: { id: string; name: string; account: string }[] = [];
+  let pageToken = "";
+  do {
+    const response = await fetch(`https://analyticsadmin.googleapis.com/v1beta/accountSummaries?pageSize=200${pageToken ? `&pageToken=${pageToken}` : ""}`, { headers: { Authorization: `Bearer ${token}` } });
+    const payload = (await response.json()) as {
+      accountSummaries?: { displayName: string; propertySummaries?: { property: string; displayName: string }[] }[];
+      nextPageToken?: string;
+      error?: { message: string };
+    };
+    if (!response.ok) throw new Error(`GA4 property list: ${payload.error?.message ?? response.status}`);
+    for (const a of payload.accountSummaries ?? []) for (const p of a.propertySummaries ?? []) out.push({ id: p.property.replace("properties/", ""), name: p.displayName, account: a.displayName });
+    pageToken = payload.nextPageToken ?? "";
+  } while (pageToken);
+  return out;
 }

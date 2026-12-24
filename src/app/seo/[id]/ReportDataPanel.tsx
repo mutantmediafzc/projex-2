@@ -11,6 +11,13 @@ type Settings = {
   ai_prompts: string;
 };
 
+type GoogleStatus = {
+  connection: { email: string; connectedAt: string } | null;
+  searchConsole: { siteUrl: string; permissionLevel: string }[];
+  analytics: { id: string; name: string; account: string }[];
+  errors?: string[];
+};
+
 type Saved = { source: string; month: string; error: string | null; fetched_at: string };
 
 const SOURCE_LABEL: Record<string, string> = { gsc: "Search Console", gsc_ai: "Google AI features", ga4: "GA4", crawl: "Site check", authority: "Authority", ai_answers: "AI answers (Claude)" };
@@ -30,6 +37,33 @@ export default function ReportDataPanel({ clientId }: { clientId: string }) {
   const [busy, setBusy] = useState<"save" | "pull" | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
+  const [google, setGoogle] = useState<GoogleStatus | null>(null);
+
+  useEffect(() => {
+    if (!open || google) return;
+    let alive = true;
+    void (async () => {
+      const { data } = await supabaseClient.auth.getSession();
+      const res = await fetch("/api/seo/google/status", { headers: { Authorization: `Bearer ${data.session?.access_token ?? ""}` } });
+      const payload = (await res.json().catch(() => null)) as GoogleStatus | null;
+      if (alive && payload) setGoogle(payload);
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [open, google]);
+
+  async function connectGoogle() {
+    const { data } = await supabaseClient.auth.getSession();
+    const res = await fetch("/api/seo/google/connect", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${data.session?.access_token ?? ""}` },
+      body: JSON.stringify({ back: window.location.pathname }),
+    });
+    const payload = (await res.json().catch(() => ({}))) as { url?: string; error?: string };
+    if (payload.url) window.location.href = payload.url;
+    else setMessage(payload.error ?? "Could not start the Google sign-in.");
+  }
 
   useEffect(() => {
     let alive = true;
@@ -111,14 +145,56 @@ export default function ReportDataPanel({ clientId }: { clientId: string }) {
       </button>
       {open && (
         <div className="space-y-4 border-t border-slate-200 px-5 py-4">
+          <div className="flex flex-wrap items-center gap-2 rounded-xl bg-slate-50 px-3 py-2 text-sm">
+            {google === null ? (
+              <span className="text-slate-500">Checking the Google connection…</span>
+            ) : google.connection ? (
+              <span className="text-slate-700">
+                Google data is read through <strong className="text-slate-900">{google.connection.email}</strong> ({google.searchConsole.length} Search Console and {google.analytics.length} GA4 properties).
+              </span>
+            ) : (
+              <span className="text-slate-700">Google is not connected yet. Connect Mutant&apos;s production Google account once and every client it can see becomes available.</span>
+            )}
+            <span className="flex-1" />
+            <button type="button" onClick={() => void connectGoogle()} className="rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 hover:bg-slate-50">
+              {google?.connection ? "Reconnect Google" : "Connect Google"}
+            </button>
+            {google?.errors?.length ? <p className="w-full text-xs text-rose-600">{google.errors.join(" · ")}</p> : null}
+          </div>
           <div className="grid gap-3 sm:grid-cols-3">
             <label className="text-xs font-medium text-slate-600">
               Search Console property
-              <input className={input} value={settings.gsc_property} onChange={(e) => setSettings({ ...settings, gsc_property: e.target.value })} placeholder="sc-domain:bidllc.ae" />
+              {google?.searchConsole.length ? (
+                <select className={input} value={settings.gsc_property} onChange={(e) => setSettings({ ...settings, gsc_property: e.target.value })}>
+                  <option value="">Choose…</option>
+                  {[...google.searchConsole]
+                    .sort((a, b) => a.siteUrl.replace(/^(sc-domain:|https?:\/\/(www\.)?)/, "").localeCompare(b.siteUrl.replace(/^(sc-domain:|https?:\/\/(www\.)?)/, "")))
+                    .map((p) => (
+                      <option key={p.siteUrl} value={p.siteUrl}>
+                        {p.siteUrl}
+                      </option>
+                    ))}
+                </select>
+              ) : (
+                <input className={input} value={settings.gsc_property} onChange={(e) => setSettings({ ...settings, gsc_property: e.target.value })} placeholder="sc-domain:bidllc.ae" />
+              )}
             </label>
             <label className="text-xs font-medium text-slate-600">
               GA4 property ID
-              <input className={input} value={settings.ga4_property_id} onChange={(e) => setSettings({ ...settings, ga4_property_id: e.target.value })} placeholder="412345678" />
+              {google?.analytics.length ? (
+                <select className={input} value={settings.ga4_property_id} onChange={(e) => setSettings({ ...settings, ga4_property_id: e.target.value })}>
+                  <option value="">Choose…</option>
+                  {[...google.analytics]
+                    .sort((a, b) => a.name.localeCompare(b.name))
+                    .map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name} ({p.id})
+                      </option>
+                    ))}
+                </select>
+              ) : (
+                <input className={input} value={settings.ga4_property_id} onChange={(e) => setSettings({ ...settings, ga4_property_id: e.target.value })} placeholder="412345678" />
+              )}
             </label>
             <label className="text-xs font-medium text-slate-600">
               Website

@@ -1,7 +1,10 @@
 import { createSign } from "crypto";
+import { connectionAccessToken } from "@/lib/google/oauth";
 
 /**
- * Server-only: an access token for Cream's Google service account.
+ * Server-only: an access token for reading client Google data.
+ * First choice: the Google account connected once in Cream (Mutant's production login), which
+ * already sees every client property. Fallback: Cream's service account.
  * GOOGLE_SERVICE_ACCOUNT_JSON holds the service account key file (raw JSON or base64 of it).
  * The service account must be added as a user on each client's Search Console property and GA4 property.
  */
@@ -30,6 +33,8 @@ export function serviceAccountEmail() {
 const b64url = (input: string | Buffer) => Buffer.from(input).toString("base64").replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_");
 
 export async function googleAccessToken(scopes: string[]) {
+  const connected = await connectionAccessToken();
+  if (connected) return connected;
   const key = scopes.slice().sort().join(" ");
   if (cached && cached.key === key && cached.expires > Date.now() + 60_000) return cached.token;
   const account = serviceAccount();

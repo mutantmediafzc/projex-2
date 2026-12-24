@@ -56,8 +56,19 @@ export function StatusChip({ status }: { status: string }) {
 
 const TARGET_KEYS = ["on_page", "linkedin", "gmb", "pr"] as const;
 type TargetKey = (typeof TARGET_KEYS)[number];
-/** Monthly targets per type for one client (social_projects.article_targets). */
+/** One month's targets per type. */
 type ArticleTargets = Partial<Record<TargetKey, number>>;
+/** social_projects.article_targets: each month ("YYYY-MM") has its own targets. */
+type TargetsByMonth = Record<string, ArticleTargets>;
+
+function readTargetsByMonth(raw: unknown): TargetsByMonth {
+  if (!raw || typeof raw !== "object") return {};
+  const out: TargetsByMonth = {};
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (/^\d{4}-\d{2}$/.test(key) && value && typeof value === "object") out[key] = value as ArticleTargets;
+  }
+  return out;
+}
 
 /** Articles & PR tab: one client's articles by month, as a calendar or a list. */
 export default function ArticleCalendar({ client }: { client: ArticleClient }) {
@@ -70,7 +81,8 @@ export default function ArticleCalendar({ client }: { client: ArticleClient }) {
   const [platforms, setPlatforms] = useState<string[]>([]);
   const [editing, setEditing] = useState<Article | null>(null);
   const [creatingOn, setCreatingOn] = useState<string | null | undefined>(undefined);
-  const [targets, setTargets] = useState<ArticleTargets>({});
+  const [targetsByMonth, setTargetsByMonth] = useState<TargetsByMonth>({});
+  const targets: ArticleTargets = targetsByMonth[month] ?? {};
   const [targetDraft, setTargetDraft] = useState<Record<TargetKey, string> | null>(null);
   const [savingTargets, setSavingTargets] = useState(false);
 
@@ -82,12 +94,18 @@ export default function ArticleCalendar({ client }: { client: ArticleClient }) {
       .eq("id", client.id)
       .maybeSingle()
       .then(({ data }) => {
-        if (!cancelled) setTargets(((data?.article_targets as ArticleTargets | null) ?? {}) as ArticleTargets);
+        if (!cancelled) setTargetsByMonth(readTargetsByMonth(data?.article_targets));
       });
     return () => {
       cancelled = true;
     };
   }, [client.id]);
+
+  /** Changing month closes an open targets draft, since a draft belongs to one month. */
+  function goToMonth(next: string | ((current: string) => string)) {
+    setTargetDraft(null);
+    setMonth(next);
+  }
 
   async function saveTargets() {
     if (!targetDraft) return;
@@ -96,14 +114,18 @@ export default function ArticleCalendar({ client }: { client: ArticleClient }) {
       const value = targetDraft[key].trim();
       if (value !== "" && Number.isFinite(Number(value)) && Number(value) >= 0) next[key] = Math.round(Number(value));
     }
+    // Only this month changes; other months keep their own targets.
+    const all: TargetsByMonth = { ...targetsByMonth };
+    if (Object.keys(next).length) all[month] = next;
+    else delete all[month];
     setSavingTargets(true);
-    const { error: saveError } = await supabaseClient.from("social_projects").update({ article_targets: next }).eq("id", client.id);
+    const { error: saveError } = await supabaseClient.from("social_projects").update({ article_targets: all }).eq("id", client.id);
     setSavingTargets(false);
     if (saveError) {
       setError(saveError.message);
       return;
     }
-    setTargets(next);
+    setTargetsByMonth(all);
     setTargetDraft(null);
   }
 
@@ -197,7 +219,7 @@ export default function ArticleCalendar({ client }: { client: ArticleClient }) {
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => setMonth((current) => shiftMonth(current, -1))}
+            onClick={() => goToMonth((current) => shiftMonth(current, -1))}
             aria-label="Previous month"
             className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
           >
@@ -206,7 +228,7 @@ export default function ArticleCalendar({ client }: { client: ArticleClient }) {
           <span className="min-w-[150px] text-center text-base font-semibold text-slate-900">{monthLabel(month)}</span>
           <button
             type="button"
-            onClick={() => setMonth((current) => shiftMonth(current, 1))}
+            onClick={() => goToMonth((current) => shiftMonth(current, 1))}
             aria-label="Next month"
             className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
           >
@@ -214,7 +236,7 @@ export default function ArticleCalendar({ client }: { client: ArticleClient }) {
           </button>
           <button
             type="button"
-            onClick={() => setMonth(monthKey(new Date()))}
+            onClick={() => goToMonth(monthKey(new Date()))}
             className="h-9 rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50"
           >
             Today
@@ -263,7 +285,7 @@ export default function ArticleCalendar({ client }: { client: ArticleClient }) {
                     placeholder={String(row.planned)}
                     className="h-9 w-20 rounded-lg border border-slate-300 px-2 text-base font-semibold text-slate-900"
                   />
-                  per month
+                  in {monthLabel(month).split(" ")[0]}
                 </label>
               ) : (
                 <p className="mt-1 text-2xl font-semibold text-slate-900">
@@ -272,7 +294,7 @@ export default function ArticleCalendar({ client }: { client: ArticleClient }) {
                 </p>
               )}
               <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100">
-                <div className="h-full rounded-full bg-green-500" style={{ width: `${row.percent ?? 0}%` }} />
+                <div className={`h-full rounded-full ${row.percent !== null && row.percent >= 100 ? "bg-green-500" : "bg-amber-400"}`} style={{ width: `${row.percent ?? 0}%` }} />
               </div>
               {!targetDraft && row.hasTarget && row.planned !== row.total && (
                 <p className="mt-1.5 text-xs text-slate-500">{row.planned} planned</p>

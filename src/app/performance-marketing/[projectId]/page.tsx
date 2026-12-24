@@ -4,6 +4,7 @@ import { use, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { supabaseClient } from "@/lib/supabaseClient";
+import EditableCalendarName from "@/components/EditableCalendarName";
 import ShootHours from "@/components/ShootHours";
 import CampaignDrawer from "@/components/performance/CampaignDrawer";
 import CreativeRequestDrawer from "@/components/creatives/CreativeRequestDrawer";
@@ -11,7 +12,7 @@ import { CAMPAIGN_SELECT, STATUS_PILL, campaignStatus, money, objectiveMeta, pla
 import { REQUEST_SELECT, creativeStatusMeta, formatCreativeDate, isCreativeOverdue, requestToItem, specsText, type CreativeItem } from "@/lib/creatives";
 import { loadUserNames } from "@/lib/creativesData";
 
-type Project = { id: string; name: string; company: { id: string; name: string; logo_url: string | null } | null };
+type Project = { id: string; name: string; calendar_name: string | null; company: { id: string; name: string; logo_url: string | null } | null };
 
 function one<T>(value: unknown): T | null {
   return ((Array.isArray(value) ? value[0] : value) as T | null) ?? null;
@@ -48,7 +49,7 @@ export default function PerformanceMarketingProjectPage({ params }: { params: Pr
 
   const load = useCallback(async () => {
     const [projectRes, campaignsRes, creativesRes, names] = await Promise.all([
-      supabaseClient.from("projects").select("id, name, company:companies(id, name, logo_url)").eq("id", projectId).maybeSingle(),
+      supabaseClient.from("projects").select("id, name, calendar_name, company:companies(id, name, logo_url)").eq("id", projectId).maybeSingle(),
       supabaseClient.from("marketing_campaigns").select(CAMPAIGN_SELECT).eq("project_id", projectId).order("start_date", { ascending: false, nullsFirst: false }),
       supabaseClient.from("ad_creatives").select(REQUEST_SELECT).eq("project_id", projectId).order("final_due", { ascending: true }),
       loadUserNames(),
@@ -56,7 +57,7 @@ export default function PerformanceMarketingProjectPage({ params }: { params: Pr
     const error = projectRes.error?.message ?? campaignsRes.error?.message ?? creativesRes.error?.message ?? null;
     setError(error);
     const row = projectRes.data as Record<string, unknown> | null;
-    setProject(row ? { id: row.id as string, name: row.name as string, company: one(row.company) } : null);
+    setProject(row ? { id: row.id as string, name: row.name as string, calendar_name: (row.calendar_name as string | null) ?? null, company: one(row.company) } : null);
     const list = ((campaignsRes.data ?? []) as Record<string, unknown>[]).map(normaliseCampaign);
     setCampaigns(list);
     setCreatives(((creativesRes.data ?? []) as Record<string, unknown>[]).map((item) => requestToItem("ad", item)));
@@ -88,7 +89,9 @@ export default function PerformanceMarketingProjectPage({ params }: { params: Pr
     });
   }
 
-  const clientName = project?.company?.name ?? project?.name ?? "Client";
+  const companyName = project?.company?.name ?? project?.name ?? "Client";
+  // The calendar's own title (editable next to the logo), else the company name.
+  const clientName = project?.calendar_name?.trim() || companyName;
   const unassigned = byCampaign.none ?? [];
 
   function CreativeList({ items, campaignId }: { items: CreativeItem[]; campaignId: string | null }) {
@@ -156,7 +159,11 @@ export default function PerformanceMarketingProjectPage({ params }: { params: Pr
               <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-brand-olive text-lg font-bold text-white">{clientName.charAt(0)}</div>
             )}
             <div>
-              <h1 className="text-2xl font-semibold text-slate-900">{clientName}</h1>
+              {project ? (
+                <EditableCalendarName table="projects" id={project.id} value={project.calendar_name} fallback={companyName} onSaved={(v) => setProject({ ...project, calendar_name: v })} />
+              ) : (
+                <h1 className="text-2xl font-semibold text-slate-900">{clientName}</h1>
+              )}
               {project && (
                 <Link href={`/projects/${project.id}`} className="text-sm text-slate-500 hover:text-brand-olive hover:underline">
                   {project.name}

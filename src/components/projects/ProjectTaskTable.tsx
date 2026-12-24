@@ -9,6 +9,7 @@ import CreateTaskDrawer from "@/components/CreateTaskDrawer";
 import TaskPanel from "@/components/TaskPanel";
 import UserAvatar, { useUserAvatars } from "@/components/UserAvatar";
 import Breadcrumbs from "@/components/Breadcrumbs";
+import EditableCalendarName from "@/components/EditableCalendarName";
 import ProjectTeam from "@/components/team/ProjectTeam";
 import ClientAccess from "@/app/social-media/[id]/ClientAccess";
 
@@ -30,6 +31,7 @@ type Task = {
 type Project = {
   id: string;
   name: string;
+  calendar_name: string | null;
   status: string | null;
   types: string[];
   company: { id: string; name: string } | null;
@@ -81,6 +83,9 @@ type Props = {
   backLabel: string;
   /** Show the Team and Share Project Timeline tabs (Web & App Development). */
   withTeamAndShare?: boolean;
+  /** Title is the calendar name (default: company name), editable in place.
+   *  Web & App Development; other lists keep the project name. */
+  editableTitle?: boolean;
 };
 
 type View = "tasks" | "team" | "share";
@@ -120,6 +125,7 @@ export default function ProjectTaskTable({
   backHref,
   backLabel,
   withTeamAndShare = false,
+  editableTitle = false,
 }: Props) {
   const [view, setView] = useState<View>("tasks");
   const avatars = useUserAvatars();
@@ -152,7 +158,7 @@ export default function ProjectTaskTable({
         supabaseClient
           .from("projects")
           .select(
-            "id, name, status, project_type, project_types, social_calendar_id, seo_client_id, email_client_id, company:companies(id, name)",
+            "id, name, calendar_name, status, project_type, project_types, social_calendar_id, seo_client_id, email_client_id, company:companies(id, name)",
           )
           .eq("id", projectId)
           .maybeSingle(),
@@ -170,6 +176,7 @@ export default function ProjectTaskTable({
         setProject({
           id: row.id as string,
           name: row.name as string,
+          calendar_name: (row.calendar_name as string | null) ?? null,
           status: (row.status as string | null) ?? null,
           types: projectTypeList(
             row as {
@@ -276,15 +283,32 @@ export default function ProjectTaskTable({
     .map((type) => projectTypeMeta(type)?.label ?? type)
     .join(", ");
 
+  // Web & App Development shows the calendar name (default: company name).
+  const title = project
+    ? editableTitle
+      ? project.calendar_name?.trim() || project.company?.name || project.name
+      : project.name
+    : undefined;
+
   return (
     <div className="space-y-4">
-      <Breadcrumbs items={[{ label: backLabel, href: backHref }, { label: project?.name ?? (loading ? "Loading…" : "Project not found") }]} />
+      <Breadcrumbs items={[{ label: backLabel, href: backHref }, { label: title ?? (loading ? "Loading…" : "Project not found") }]} />
 
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-2xl font-semibold text-slate-900">
-            {loading ? "Loading…" : (project?.name ?? "Project not found")}
-          </h1>
+          {editableTitle && project ? (
+            <EditableCalendarName
+              table="projects"
+              id={project.id}
+              value={project.calendar_name}
+              fallback={project.company?.name || project.name}
+              onSaved={(v) => setProject({ ...project, calendar_name: v })}
+            />
+          ) : (
+            <h1 className="text-2xl font-semibold text-slate-900">
+              {loading ? "Loading…" : (title ?? "Project not found")}
+            </h1>
+          )}
           {project && (
             <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-slate-500">
               {project.company && (

@@ -6,6 +6,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { supabaseClient } from "@/lib/supabaseClient";
+import EditableCalendarName from "@/components/EditableCalendarName";
 import ContentCalendar from "./ContentCalendar";
 import AnalyticsKPIs from "./AnalyticsKPIs";
 import ClientAccess from "./ClientAccess";
@@ -16,6 +17,7 @@ import { useUserRole } from "@/app/profile/hooks/useUserRole";
 type SocialProject = {
   id: string;
   name: string;
+  calendar_name?: string | null;
   description: string | null;
   brand_color: string | null;
   logo_url: string | null;
@@ -210,7 +212,7 @@ export default function SocialProjectPage({ params }: { params: Promise<{ id: st
     const { data, error } = await supabaseClient
       .from("social_projects")
       .select(`
-        id, name, description, brand_color, logo_url, status, platforms, created_at,
+        id, name, calendar_name, description, brand_color, logo_url, status, platforms, created_at,
         manychat_subscribers, meta_verified, whatsapp_subscribers, newsletter_subscribers,
         company:companies(id, name, logo_url),
         project_manager_ids, account_manager_ids, creative_team_lead_ids, creative_ids, videographer_ids,
@@ -332,7 +334,9 @@ export default function SocialProjectPage({ params }: { params: Promise<{ id: st
   }
 
   // The client name from Companies (not the legal name), like on the list.
-  const clientName = project.company?.name || project.name;
+  const companyName = project.company?.name || project.name;
+  // The calendar's own title (editable next to the logo), else the company name.
+  const clientName = project.calendar_name?.trim() || companyName;
 
   return (
     <div className="min-h-screen">
@@ -365,7 +369,7 @@ export default function SocialProjectPage({ params }: { params: Promise<{ id: st
               </div>
             )}
             <div className="flex-1">
-              <h1 className="text-2xl font-semibold text-slate-900">{clientName}</h1>
+              <EditableCalendarName table="social_projects" id={project.id} value={project.calendar_name ?? null} fallback={companyName} onSaved={(v) => setProject({ ...project, calendar_name: v })} />
             </div>
           </div>
 

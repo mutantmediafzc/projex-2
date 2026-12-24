@@ -13,6 +13,8 @@ import type { Narrative } from "@/lib/seoReportServer";
 type Payload = { model: ReportModel; clientName: string; website: string; domain: string; narrative: Narrative | null; title?: string | null };
 type Status = "loading" | "empty" | "ready";
 const GROUPS = ["search", "ai", "traffic", "health", "links", "answers"] as const;
+/** The written notes each section button rewrites when it refreshes (only these, to save API credit). */
+const GROUP_NOTES: Record<string, string[]> = { search: ["search", "sixMonths", "keywords", "pages", "tracked"], ai: ["ai"], traffic: ["traffic"], health: ["health", "aiHealth"], links: ["links", "competitors"], answers: ["ai"] };
 const GROUP_LABEL: Record<string, string> = { search: "Search Console", ai: "Google AI features", traffic: "Google Analytics", health: "Site check", links: "Links and Authority Index", answers: "AI questions", narrative: "Claude's summary" };
 
 /** True while Claude is writing the summary, so every note shows a loading line. */
@@ -379,6 +381,16 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
     return report;
   }
 
+  /** Rewrites only the given section notes, keeping the rest of the summary. Skipped when no summary exists yet. */
+  async function writeNotes(keys: string[]) {
+    if (!keys.length || !data?.narrative?.summary) return;
+    try {
+      await call(`/api/seo/${id}/report-narrative`, { method: "POST", body: JSON.stringify({ month, only: keys }) });
+    } catch (e) {
+      setError(`The ${keys.join(", ")} note could not be rewritten: ${e instanceof Error ? e.message : "failed"}`);
+    }
+  }
+
   /** Pulls every section at once; each one fills in as soon as its data arrives, then Claude writes the summary. */
   async function generate() {
     setError(null);
@@ -428,6 +440,9 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
       failed[group] = e instanceof Error ? e.message : "Failed";
     }
     setFail(failed);
+    await load();
+    // Only this section's notes are rewritten, not the whole summary.
+    if (!failed[group]) await writeNotes(GROUP_NOTES[group] ?? []);
     done(group);
     const report = await load();
     if (report) await saveMetrics(report, failed);
@@ -477,37 +492,44 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
     let pages: AiPage[] = [];
     let queries: AiQuery[] = [];
     const filed: string[] = [];
+    const notes = new Set<string>();
     try {
       for (const file of files) {
         const read = readBingFile(await file.text());
         if (read.kind === "links") {
           await call(`/api/seo/${id}/links-upload`, { method: "POST", body: JSON.stringify({ month, source: read.source, rows: read.rows }) });
           filed.push(`${file.name}: ${read.rows.length} linking websites`);
+          notes.add("links").add("competitors");
         } else if (read.kind === "ai_daily") {
           daily.push(...read.rows);
           filed.push(`${file.name}: ${read.rows.length} days of AI citations`);
+          notes.add("citations");
         } else if (read.kind === "ai_pages") {
           pages = read.rows;
           filed.push(`${file.name}: ${read.rows.length} cited pages`);
+          notes.add("citations");
         } else if (read.kind === "ai_queries") {
           queries = read.rows;
           filed.push(`${file.name}: ${read.rows.length} grounding queries`);
+          notes.add("citations");
         } else throw new Error(`${file.name} isn't a file Cream recognises. Use the CSV downloads from Bing Backlinks, Bing AI Performance or Search Console Links.`);
       }
       if (daily.length || pages.length || queries.length) await call(`/api/seo/${id}/ai-citations-upload`, { method: "POST", body: JSON.stringify({ month, daily, pages, queries }) });
       setFail(Object.fromEntries(Object.entries(failRef.current).filter(([k]) => k !== "links")));
-      setNotice(`Added ${filed.join("; ")}. The summary is being rewritten to include them.`);
+      setNotice(`Added ${filed.join("; ")}. Updating that section's note.`);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Upload failed");
       done("uploads");
       await load();
       return;
     }
-    done("uploads");
     await load();
-    // The section shows the new figures straight away; the written sections follow automatically.
-    await writeSummary();
-    setNotice(`Added ${filed.join("; ")}. Section and summary updated.`);
+    // The section shows the new figures straight away; only its note is rewritten, not the whole summary.
+    await writeNotes([...notes]);
+    done("uploads");
+    const report = await load();
+    if (report) await saveMetrics(report, failRef.current);
+    setNotice(`Added ${filed.join("; ")}. Section updated.`);
   }
 
   async function uploadCompetitor(competitor: string, files: File[]) {

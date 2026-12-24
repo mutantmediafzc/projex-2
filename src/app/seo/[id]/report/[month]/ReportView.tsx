@@ -232,6 +232,12 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<string[]>([]);
   const [failures, setFailures] = useState<Record<string, string>>({});
+  // Latest failures, readable inside long async runs (state in those closures goes stale).
+  const failRef = useRef<Record<string, string>>({});
+  const setFail = useCallback((next: Record<string, string>) => {
+    failRef.current = next;
+    setFailures(next);
+  }, []);
   const [saved, setSaved] = useState<{ id: string; kpi: Record<string, unknown> } | null>(null);
   const [title, setTitle] = useState<string | null>(null);
   const [editingTitle, setEditingTitle] = useState<string | null>(null);
@@ -257,6 +263,7 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
         if (!alive || !row) return;
         const kpi = (row.kpi_data ?? {}) as Record<string, unknown>;
         setSaved({ id: row.id as string, kpi });
+        if (kpi.failures && typeof kpi.failures === "object") setFail(kpi.failures as Record<string, string>);
         setTitle((kpi.title as string) || null);
       });
     return () => {
@@ -310,6 +317,8 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
   }, [call, id, month, shareToken]);
 
   useEffect(() => {
+    // Fetches the report; state is only set after the request returns.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
   }, [load]);
 
@@ -317,19 +326,24 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
 
   async function writeSummary() {
     setPending((items) => [...items, "narrative"]);
+    const failed = { ...failRef.current };
     try {
       await call(`/api/seo/${id}/report-narrative`, { method: "POST", body: JSON.stringify({ month }) });
+      delete failed.narrative;
     } catch (e) {
-      setFailures((f) => ({ ...f, narrative: e instanceof Error ? e.message : "Failed" }));
+      failed.narrative = e instanceof Error ? e.message : "Failed";
     }
+    setFail(failed);
     done("narrative");
-    return load();
+    const report = await load();
+    if (report) await saveMetrics(report, failed);
+    return report;
   }
 
   /** Pulls every section at once; each one fills in as soon as its data arrives, then Claude writes the summary. */
   async function generate() {
     setError(null);
-    setFailures({});
+    setFail({});
     setStarted(true);
     setPending([...GROUPS, "narrative"]);
     const failed: Record<string, string> = {};
@@ -342,7 +356,7 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
           failed[group] = e instanceof Error ? e.message : "Failed";
         }
         done(group);
-        setFailures({ ...failed });
+        setFail({ ...failed });
         await load();
       }),
     );
@@ -351,16 +365,12 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
       await call(`/api/seo/${id}/report-narrative`, { method: "POST", body: JSON.stringify({ month }) });
     } catch (e) {
       failed.narrative = e instanceof Error ? e.message : "Failed";
-      setFailures({ ...failed });
+      setFail({ ...failed });
     }
     setPending([]);
     const report = await load();
-    if (report) {
-      await saveMetrics(report, failed);
-      // Let the team know it's ready (Notification settings: Monthly SEO & GEO report generated).
-      const issues = Object.entries(failed).filter(([k, v]) => !(k === "links" && report.model.links) && !(k === "ai_answers" && /No AI questions/.test(v))).length + (report.narrative?.problems?.length ?? 0);
-      void call(`/api/seo/${id}/report-generated`, { method: "POST", body: JSON.stringify({ month, title: title ?? defaultTitle(report.clientName, month), issues }) }).catch(() => null);
-    }
+    // A full regeneration notifies the team again once everything has loaded.
+    if (report) await saveMetrics(report, failed, { fresh: true });
   }
 
   /** Refreshes one section only (a chip under the buttons), leaving the rest of the report as it is. */
@@ -368,7 +378,7 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
     if (group === "narrative") return void writeSummary();
     setError(null);
     setPending((items) => [...items, group]);
-    const failed: Record<string, string> = Object.fromEntries(Object.entries(failures).filter(([k]) => k !== group));
+    const failed: Record<string, string> = Object.fromEntries(Object.entries(failRef.current).filter(([k]) => k !== group));
     try {
       const pulled = (await call(`/api/seo/${id}/report-data`, { method: "POST", body: JSON.stringify({ month, only: [group] }) })) as { results?: Record<string, string> };
       for (const [source, result] of Object.entries(pulled.results ?? {})) {
@@ -378,18 +388,28 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
     } catch (e) {
       failed[group] = e instanceof Error ? e.message : "Failed";
     }
-    setFailures(failed);
+    setFail(failed);
     done(group);
     const report = await load();
     if (report) await saveMetrics(report, failed);
   }
 
   /** Keeps the Reports tab's figures in step with the report. */
-  async function saveMetrics(report: Payload, failed: Record<string, string>) {
+  async function saveMetrics(report: Payload, failed: Record<string, string>, opts: { fresh?: boolean } = {}) {
     const g = report.model.glance;
     const wc = report.model.traffic?.websiteClicks;
+    // Read the stored row, not component state, which can be stale inside a long run.
+    const { data: current } = await supabaseClient.from("social_reports").select("id, kpi_data").eq("project_id", id).eq("report_month", `${month}-01`).maybeSingle();
+    const stored = (current?.kpi_data ?? saved?.kpi ?? {}) as Record<string, unknown>;
+    const issues = Object.entries(failed).filter(([k, v]) => !(k === "links" && report.model.links) && !(k === "ai_answers" && /No AI questions/.test(v)));
+    // Everything loaded: no section failed and the summary is written.
+    const complete = issues.length === 0 && Boolean(report.narrative?.summary);
+    const alreadyNotified = !opts.fresh && stored.notified === true;
+    const notify = complete && !alreadyNotified;
     const kpi = {
-      ...(saved?.kpi ?? {}),
+      ...stored,
+      failures: Object.fromEntries(issues),
+      notified: notify || alreadyNotified,
       title: title ?? defaultTitle(report.clientName, month),
       generated: true,
       draft: false,
@@ -407,16 +427,18 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
       address_clicks: wc?.address ?? null,
       social_clicks: wc?.social ?? null,
     };
-    const issues = Object.entries(failed).filter(([k, v]) => !(k === "links" && report.model.links) && !(k === "ai_answers" && /No AI questions/.test(v)));
     const notes = issues.length ? `Not pulled: ${issues.map(([k, v]) => `${GROUP_LABEL[k] ?? k} (${v})`).join("; ")}` : null;
-    if (saved) {
-      await supabaseClient.from("social_reports").update({ kpi_data: kpi, notes }).eq("id", saved.id);
-      setSaved({ ...saved, kpi });
+    const rowId = (current?.id as string | undefined) ?? saved?.id;
+    if (rowId) {
+      await supabaseClient.from("social_reports").update({ kpi_data: kpi, notes }).eq("id", rowId);
+      setSaved({ id: rowId, kpi });
     } else {
       const { data: auth } = await supabaseClient.auth.getUser();
       const { data: row } = await supabaseClient.from("social_reports").insert({ project_id: id, report_month: `${month}-01`, kpi_data: kpi, notes, created_by_user_id: auth.user?.id ?? null }).select("id").maybeSingle();
       if (row) setSaved({ id: row.id as string, kpi });
     }
+    // Tell Project and Account Management only once every section has loaded (Notification settings: Monthly SEO & GEO report generated).
+    if (notify) void call(`/api/seo/${id}/report-generated`, { method: "POST", body: JSON.stringify({ month, title: title ?? defaultTitle(report.clientName, month), issues: report.narrative?.problems?.length ?? 0 }) }).catch(() => null);
   }
 
   /** Reads each Bing or Search Console file, works out which export it is, and files it. */
@@ -447,7 +469,7 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
         } else throw new Error(`${file.name} isn't a file Cream recognises. Use the CSV downloads from Bing Backlinks, Bing AI Performance or Search Console Links.`);
       }
       if (daily.length || pages.length || queries.length) await call(`/api/seo/${id}/ai-citations-upload`, { method: "POST", body: JSON.stringify({ month, daily, pages, queries }) });
-      setFailures((f) => Object.fromEntries(Object.entries(f).filter(([k]) => k !== "links")));
+      setFail(Object.fromEntries(Object.entries(failRef.current).filter(([k]) => k !== "links")));
       setNotice(`Added ${filed.join("; ")}. The summary is being rewritten to include them.`);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Upload failed");
@@ -456,9 +478,9 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
       return;
     }
     done("uploads");
+    await load();
     // The section shows the new figures straight away; the written sections follow automatically.
-    const report = await writeSummary();
-    if (report) await saveMetrics(report, failures);
+    await writeSummary();
     setNotice(`Added ${filed.join("; ")}. Section and summary updated.`);
   }
 
@@ -702,11 +724,6 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
             </button>
           )}
           <div className="flex-1" />
-          {generatedAny && (
-            <button type="button" disabled={busy} onClick={() => void writeSummary()} className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50 disabled:opacity-50">
-              {writing && pending.length === 1 ? "Claude is writing…" : nar ? "Rewrite summary" : "Write summary"}
-            </button>
-          )}
           <button type="button" disabled={busy} onClick={() => void generate()} className={`rounded-full px-5 py-2 text-sm font-semibold disabled:opacity-60 ${generatedAny ? "border border-slate-300 bg-white text-slate-900 hover:bg-slate-50" : "bg-brand-brown text-white hover:opacity-90"}`}>
             {busy && pending.some((x) => x !== "narrative") ? "Generating…" : generatedAny ? "Refresh data" : "Generate report"}
           </button>

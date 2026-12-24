@@ -37,7 +37,6 @@ const TABS = [
   { id: "technical", label: "Technical Checks", icon: ChecklistIcon },
   { id: "analytics", label: "Strategies & KPIs", icon: ChartIcon },
   { id: "quarterly", label: "Reports", icon: ReportIcon },
-  { id: "client", label: "Share", icon: LinkIcon },
   { id: "settings", label: "Settings", icon: GearIcon },
 ];
 
@@ -79,15 +78,6 @@ function ChartIcon() {
   );
 }
 
-function LinkIcon() {
-  return (
-    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
-      <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
-    </svg>
-  );
-}
-
 function ReportIcon() {
   return (
     <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -113,7 +103,10 @@ export default function SeoClientPage({ params }: { params: Promise<{ id: string
   const [teamIds, setTeamIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const searchParams = useSearchParams();
-  const [activeTab, setActiveTab] = useState(() => (TABS.some((t) => t.id === searchParams.get("tab")) ? (searchParams.get("tab") as string) : "articles"));
+  const [activeTab, setActiveTab] = useState(() => {
+    const requested = searchParams.get("tab") === "client" ? "settings" : searchParams.get("tab");
+    return TABS.some((t) => t.id === requested) ? (requested as string) : "articles";
+  });
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [showPlatforms, setShowPlatforms] = useState(false);
@@ -390,8 +383,13 @@ export default function SeoClientPage({ params }: { params: Promise<{ id: string
           </div>
         )}
         {activeTab === "quarterly" && <SeoReports projectId={project.id} clientName={clientName} />}
-        {activeTab === "settings" && <SeoSettings clientId={project.id} />}
-        {activeTab === "client" && <ClientAccess projectId={project.id} projectName={clientName} viewPath="/seo/view" itemNoun="article" />}
+        {activeTab === "settings" && (
+          <div className="space-y-6">
+            <SeoSettings clientId={project.id} />
+            {/* The client's shared link: Strategy, Calendar and Reports */}
+            <ClientAccess projectId={project.id} projectName={clientName} viewPath="/seo/view" itemNoun="article" />
+          </div>
+        )}
       </div>
 
       {/* Delete Confirmation Modal */}

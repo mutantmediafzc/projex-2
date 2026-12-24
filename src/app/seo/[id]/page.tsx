@@ -37,7 +37,7 @@ const TABS = [
   { id: "technical", label: "Technical Checks", icon: ChecklistIcon },
   { id: "analytics", label: "Strategies & KPIs", icon: ChartIcon },
   { id: "quarterly", label: "Reports", icon: ReportIcon },
-  { id: "client", label: "Share Calendar", icon: LinkIcon },
+  { id: "client", label: "Share", icon: LinkIcon },
   { id: "settings", label: "Settings", icon: GearIcon },
 ];
 

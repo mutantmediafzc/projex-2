@@ -5,6 +5,7 @@ import Image from "next/image";
 import { assetPreviewSrc, fallBackToFullImage } from "@/lib/dropbox";
 import MediaCarousel, { postMedia, type MediaItem } from "@/components/MediaCarousel";
 import SharedArticles, { type ArticleFeedback, type SharedArticle } from "./SharedArticles";
+import { ReportsTab, StrategyTab } from "./SeoHubTabs";
 
 type Post = {
   id: string;
@@ -61,6 +62,12 @@ export default function SharedCalendarPage({ params }: { params: Promise<{ token
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [view, setView] = useState<"calendar" | "list">("calendar");
+  // SEO & GEO links show three tabs: Strategy, Calendar and Reports.
+  const [tab, setTab] = useState<"strategy" | "calendar" | "reports">(() => {
+    if (typeof window === "undefined") return "calendar";
+    const t = new URLSearchParams(window.location.search).get("tab");
+    return t === "strategy" || t === "reports" ? t : "calendar";
+  });
   const [openId, setOpenId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -153,10 +160,10 @@ export default function SharedCalendarPage({ params }: { params: Promise<{ token
             )}
             <div>
               <h1 className="text-lg font-semibold text-slate-900">{data?.project.name || "Content calendar"}</h1>
-              <p className="text-sm text-slate-500">{isEmail ? "Campaigns calendar" : isSeo ? "Articles calendar" : "Content calendar"}</p>
+              <p className="text-sm text-slate-500">{isEmail ? "Campaigns calendar" : isSeo ? (tab === "strategy" ? "SEO & GEO strategy" : tab === "reports" ? "Monthly SEO & GEO reports" : "Articles calendar") : "Content calendar"}</p>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className={`flex flex-wrap items-center gap-2 ${isSeo && !isEmail && tab !== "calendar" ? "hidden" : ""}`}>
             <button type="button" onClick={() => shift(-1)} aria-label="Previous month" className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-600 hover:bg-slate-50">
               ←
             </button>
@@ -184,8 +191,38 @@ export default function SharedCalendarPage({ params }: { params: Promise<{ token
         </div>
       </header>
 
+      {isSeo && !isEmail && (
+        <nav className="mx-auto flex max-w-6xl gap-1 px-4 pt-4 sm:px-6">
+          {(
+            [
+              ["strategy", "Strategy"],
+              ["calendar", "Calendar"],
+              ["reports", "Reports"],
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => {
+                setTab(key);
+                const url = new URL(window.location.href);
+                url.searchParams.set("tab", key);
+                window.history.replaceState(null, "", url.toString());
+              }}
+              className={`rounded-full px-4 py-2 text-sm font-semibold ${tab === key ? "bg-brand-brown text-white" : "bg-white text-slate-700 hover:bg-slate-50"}`}
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
+      )}
+
       <main className="mx-auto max-w-6xl space-y-4 px-4 py-6 sm:px-6">
-        {isSeo ? (
+        {isSeo && !isEmail && tab === "strategy" ? (
+          <StrategyTab token={token} />
+        ) : isSeo && !isEmail && tab === "reports" ? (
+          <ReportsTab token={token} />
+        ) : isSeo ? (
           <SharedArticles
             noun={isEmail ? "campaign" : "article"}
             token={token}

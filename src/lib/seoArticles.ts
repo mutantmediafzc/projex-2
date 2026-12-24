@@ -41,10 +41,14 @@ export const ARTICLE_STATUSES: { key: ArticleStatus; label: string; chip: string
   { key: "live", label: "Live", chip: "bg-green-50 text-green-700 ring-green-200", dot: "bg-green-500", hint: "Published" },
 ];
 
-export const CONTENT_TYPES: { key: ContentType; label: string }[] = [
-  { key: "on_page", label: "On-page" },
-  { key: "press_release", label: "Press Release" },
+export const CONTENT_TYPES: { key: ContentType; label: string; pill: string }[] = [
+  { key: "on_page", label: "On-page", pill: "bg-sky-100 text-sky-800 ring-sky-300" },
+  { key: "press_release", label: "Press Release", pill: "bg-rose-100 text-rose-800 ring-rose-300" },
 ];
+
+export function contentTypePill(type: string | null | undefined) {
+  return (CONTENT_TYPES.find((item) => item.key === type) ?? CONTENT_TYPES[0]).pill;
+}
 
 export const ARTICLE_PLATFORMS: { key: ArticlePlatform; label: string; short: string }[] = [
   { key: "website", label: "Website", short: "Web" },

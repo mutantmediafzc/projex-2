@@ -1,5 +1,6 @@
 "use client";
 
+import ArticleKind from "@/components/seo/ArticleKind";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { supabaseClient } from "@/lib/supabaseClient";
@@ -15,7 +16,6 @@ import {
   CONTENT_TYPES,
   type Article,
   type ArticleStatus,
-  articleKind,
   dayKey,
   formatLongDate,
   monthCells,
@@ -330,7 +330,7 @@ export default function SeoAllClientsCalendar() {
                                     <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${meta.dot}`} title={meta.label} />
                                   </div>
                                   <p className="line-clamp-2 text-[10px] font-medium leading-snug text-slate-900">{article.title || "Untitled"}</p>
-                                  <p className="truncate text-[9px] text-slate-500">{articleKind(article)}</p>
+                                  <p className="flex min-w-0"><ArticleKind contentType={article.content_type} platforms={article.platforms} short size="sm" /></p>
                                 </div>
                               </button>
                             );
@@ -383,7 +383,7 @@ export default function SeoAllClientsCalendar() {
                     {overdue && <OverdueBadge size="md" />}
                     <span className="text-xs font-semibold text-slate-900">{client?.name}</span>
                     <StatusChip status={article.status} />
-                    <span className="text-xs text-slate-500">{articleKind(article, false)}</span>
+                    <ArticleKind contentType={article.content_type} platforms={article.platforms} />
                   </div>
                   <p className="truncate text-sm font-semibold text-slate-900">{article.title || "Untitled"}</p>
                   <p className="mt-1 text-xs text-slate-500">

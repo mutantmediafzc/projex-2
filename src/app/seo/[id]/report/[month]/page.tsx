@@ -115,7 +115,7 @@ function Note({ text }: { text?: string }) {
 }
 
 function Pill({ d }: { d: string }) {
-  const map: Record<string, string> = { UP: "bg-emerald-50 text-emerald-700", DOWN: "bg-rose-50 text-rose-700", NEW: "bg-sky-50 text-sky-700", BASELINE: "bg-sky-50 text-sky-700", CHECK: "bg-amber-50 text-amber-700" };
+  const map: Record<string, string> = { UP: "bg-emerald-50 text-green-600", DOWN: "bg-rose-50 text-rose-700", NEW: "bg-sky-50 text-sky-700", BASELINE: "bg-sky-50 text-sky-700", CHECK: "bg-amber-50 text-amber-700" };
   return <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold tracking-wide ${map[d] ?? "bg-slate-100 text-slate-600"}`}>{d}</span>;
 }
 
@@ -149,7 +149,7 @@ function Kpi({ icon, tile, circle, label, now, before, shown, prev, note }: { ic
       <p className="relative mt-3 text-3xl font-semibold text-slate-900 tabular-nums print:mt-1.5 print:text-xl">{shown ?? fmt(now)}</p>
       <p className="relative mt-1 text-xs print:text-[8px]">
         {diff !== null && diff !== 0 ? (
-          <span className={`font-semibold ${diff > 0 ? "text-emerald-700" : "text-rose-600"}`}>
+          <span className={`font-semibold ${diff > 0 ? "text-green-600" : "text-rose-600"}`}>
             {diff > 0 ? "▲" : "▼"} {Math.abs(diff).toLocaleString("en-GB")} {prev ? `vs ${prev}` : ""}
             {before ? ` (${change(now, before)})` : ""}
           </span>
@@ -167,7 +167,7 @@ function Trend({ now, before, lowerIsBetter, children }: { now?: number | null; 
   if (now == null || before == null || now === before) return <>{children}</>;
   const better = lowerIsBetter ? now < before : now > before;
   return (
-    <span className={`font-semibold ${better ? "text-emerald-700" : "text-rose-600"}`}>
+    <span className={`font-semibold ${better ? "text-green-600" : "text-rose-600"}`}>
       {children}
       <span className="ml-0.5 text-[10px]">{better ? "▲" : "▼"}</span>
     </span>
@@ -180,7 +180,7 @@ function Chg({ now, before, lowerIsBetter, text }: { now?: number | null; before
   const label = text ?? change(now, before);
   if (now === before) return <span className="text-slate-500">{label || "–"}</span>;
   const better = lowerIsBetter ? now < before : now > before;
-  return <span className={`font-semibold ${better ? "text-emerald-700" : "text-rose-600"}`}>{better ? "▲" : "▼"} {label}</span>;
+  return <span className={`font-semibold ${better ? "text-green-600" : "text-rose-600"}`}>{better ? "▲" : "▼"} {label}</span>;
 }
 
 /** This month's clicks · impressions · position, each coloured against last month. */
@@ -475,7 +475,7 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
       fmt(t.i),
       t.before ?? "–",
       t.p,
-      moved === null ? <Pill key="n" d="NEW" /> : moved === 0 ? "–" : <span key="m" className={moved > 0 ? "font-semibold text-emerald-700" : "font-semibold text-rose-600"}>{moved > 0 ? `▲ ${moved}` : `▼ ${Math.abs(moved)}`}</span>,
+      moved === null ? <Pill key="n" d="NEW" /> : moved === 0 ? "–" : <span key="m" className={moved > 0 ? "font-semibold text-green-600" : "font-semibold text-rose-600"}>{moved > 0 ? `▲ ${moved}` : `▼ ${Math.abs(moved)}`}</span>,
     ];
   };
   const busy = pending.length > 0;
@@ -615,7 +615,7 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
         {pending.some((x) => x !== "uploads") && (
           <div className="mt-4 flex flex-wrap gap-2">
             {[...GROUPS, "narrative"].map((key) => (
-              <span key={key} className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${pending.includes(key) ? "bg-slate-100 text-slate-600" : failures[key] ? "bg-amber-50 text-amber-700" : "bg-emerald-50 text-emerald-700"}`}>
+              <span key={key} className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${pending.includes(key) ? "bg-slate-100 text-slate-600" : failures[key] ? "bg-amber-50 text-amber-700" : "bg-emerald-50 text-green-600"}`}>
                 {pending.includes(key) ? <span className="h-3 w-3 animate-spin rounded-full border-2 border-slate-300 border-t-brand-brown" /> : failures[key] ? "!" : "✓"}
                 {GROUP_LABEL[key]}
               </span>

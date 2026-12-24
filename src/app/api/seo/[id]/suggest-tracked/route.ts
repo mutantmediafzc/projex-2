@@ -8,7 +8,16 @@ export const maxDuration = 300;
 const MODEL = process.env.CLAUDE_MODEL || "claude-sonnet-5-5";
 
 /** POST: Claude proposes about 40 tracked searches (English and Arabic), each mapped to the page that should rank, from the website and its real searches. */
-export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export async function POST(request: NextRequest, ctx: { params: Promise<{ id: string }> }) {
+  try {
+    return await suggest(request, ctx);
+  } catch (e) {
+    console.error("suggest-tracked failed:", e);
+    return NextResponse.json({ error: e instanceof Error ? e.message : "Could not suggest keywords" }, { status: 500 });
+  }
+}
+
+async function suggest(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const token = request.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
   const { data: auth } = token ? await supabaseAdmin.auth.getUser(token) : { data: { user: null } };
   if (!auth.user) return NextResponse.json({ error: "Sign in to Cream first." }, { status: 401 });

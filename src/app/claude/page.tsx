@@ -1,10 +1,13 @@
 "use client";
 
 import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
+
+type SkillOption = { command: string; name: string; description: string };
 
 type Turn = { role: "user" | "assistant"; content: string; steps?: string[]; error?: boolean };
 
@@ -37,7 +40,36 @@ export default function ClaudePage() {
   const [turns, setTurns] = useState<Turn[]>(() => (typeof window === "undefined" ? [] : readConversation()));
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
+  const [skills, setSkills] = useState<SkillOption[]>([]);
+  const [canManageSkills, setCanManageSkills] = useState(false);
+  const [pick, setPick] = useState(0);
   const endRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      const { data } = await supabaseClient.auth.getSession();
+      const response = await fetch("/api/claude/skills", { headers: { Authorization: `Bearer ${data.session?.access_token ?? ""}` } }).catch(() => null);
+      if (!alive || !response?.ok) return;
+      const payload = (await response.json()) as { skills?: (SkillOption & { enabled?: boolean })[]; canManage?: boolean };
+      setSkills((payload.skills ?? []).filter((skill) => skill.enabled !== false));
+      setCanManageSkills(!!payload.canManage);
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // Typing "/" at the start shows the skills; the list narrows as you type the command.
+  const slash = input.match(/^\/([a-z0-9-]*)$/i);
+  const matches = slash ? skills.filter((skill) => skill.command.startsWith(slash[1].toLowerCase())) : [];
+
+  function chooseSkill(skill: SkillOption) {
+    setInput(`/${skill.command} `);
+    setPick(0);
+    inputRef.current?.focus();
+  }
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -128,6 +160,18 @@ export default function ClaudePage() {
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (matches.length) {
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        setPick((current) => (current + (event.key === "ArrowDown" ? 1 : matches.length - 1)) % matches.length);
+        return;
+      }
+      if (event.key === "Enter" || event.key === "Tab") {
+        event.preventDefault();
+        chooseSkill(matches[Math.min(pick, matches.length - 1)]);
+        return;
+      }
+    }
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
       void ask(input);
@@ -143,6 +187,12 @@ export default function ClaudePage() {
           <h1 className="text-2xl font-semibold text-slate-900">Claude</h1>
           <p className="text-sm text-slate-500">Ask about your deals, projects, tasks{role === "admin" ? ", clients and finances" : ""}. Claude reads Cream and changes nothing.</p>
         </div>
+        <div className="flex items-center gap-2">
+        {canManageSkills && (
+          <Link href="/claude/skills" className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50">
+            Skills
+          </Link>
+        )}
         {turns.length > 0 && (
           <button
             type="button"
@@ -155,6 +205,7 @@ export default function ClaudePage() {
             New chat
           </button>
         )}
+        </div>
       </div>
 
       <div className="flex-1 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
@@ -221,13 +272,40 @@ export default function ClaudePage() {
         )}
       </div>
 
+      {matches.length > 0 && (
+        <ul className="mt-3 max-h-60 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-1 shadow-sm" role="listbox" aria-label="Skills">
+          {matches.map((skill, index) => (
+            <li key={skill.command}>
+              <button
+                type="button"
+                onMouseDown={(event) => {
+                  event.preventDefault();
+                  chooseSkill(skill);
+                }}
+                className={`flex w-full items-baseline gap-3 rounded-xl px-3 py-2 text-left ${index === Math.min(pick, matches.length - 1) ? "bg-brand-olive-tint" : "hover:bg-slate-50"}`}
+              >
+                <span className="shrink-0 font-mono text-sm font-semibold text-slate-900">/{skill.command}</span>
+                <span className="min-w-0 truncate text-sm text-slate-500">
+                  {skill.name}
+                  {skill.description ? `: ${skill.description}` : ""}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
       <form onSubmit={onSubmit} className="mt-3 flex items-end gap-2 rounded-2xl border border-slate-300 bg-white p-2 focus-within:border-brand-olive">
         <textarea
+          ref={inputRef}
           value={input}
-          onChange={(event) => setInput(event.target.value)}
+          onChange={(event) => {
+            setInput(event.target.value);
+            setPick(0);
+          }}
           onKeyDown={onKeyDown}
           rows={1}
-          placeholder="Ask Claude about Cream…"
+          placeholder={skills.length ? "Ask Claude about Cream, or type / for skills…" : "Ask Claude about Cream…"}
           className="max-h-40 min-h-[40px] flex-1 resize-none border-0 bg-transparent px-2 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
         />
         {busy ? (

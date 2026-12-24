@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import Anthropic from "@anthropic-ai/sdk";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { resolveAccess, runTool, toolsFor, TOOL_LABELS, type CreamAccess } from "@/lib/claudeTools";
+import { loadSkill, parseSkillCommand } from "@/lib/claudeSkills";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -64,6 +65,17 @@ export async function POST(request: NextRequest) {
 
   const access = await resolveAccess(user);
   const tools = toolsFor(access);
+
+  // Skills: the latest /command in the conversation loads its instructions for this and later turns.
+  const latest = parseSkillCommand(history[history.length - 1].content);
+  const invoked = latest ?? [...history].reverse().filter((turn) => turn.role === "user").map((turn) => parseSkillCommand(turn.content)).find(Boolean) ?? null;
+  const skill = invoked ? await loadSkill(invoked.command) : null;
+  if (latest && !skill) {
+    return NextResponse.json({ error: `There is no skill called /${latest.command}. Type / to see the skills you can use.` }, { status: 404 });
+  }
+  const system = skill
+    ? `${systemPrompt(access)}\n\n# Skill: ${skill.name} (/${skill.command})\nThe user loaded this skill. Follow its instructions for this conversation, within the rules above (read-only, and only the data this user can see). If a step needs something your tools cannot reach, say so plainly and do the rest.\n\n${skill.instructions}`
+    : systemPrompt(access);
   const client = new Anthropic({ apiKey });
   const encoder = new TextEncoder();
 
@@ -77,7 +89,7 @@ export async function POST(request: NextRequest) {
           const response = client.messages.stream({
             model: MODEL,
             max_tokens: 4096,
-            system: systemPrompt(access),
+            system,
             tools: round < MAX_TOOL_ROUNDS ? tools : [],
             messages,
           });

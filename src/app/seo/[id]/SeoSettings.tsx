@@ -237,7 +237,7 @@ export default function SeoSettings({ clientId }: { clientId: string }) {
               value={settings.website}
               onChange={(e) => setSettings({ ...settings, website: e.target.value })}
               onBlur={() => void save(settings)}
-              placeholder="https://bidllc.ae/"
+              placeholder="https://creamcrm.io/"
             />
           </div>
           <div>
@@ -398,7 +398,7 @@ export default function SeoSettings({ clientId }: { clientId: string }) {
               setNewTrackedPage("");
             }}
           >
-            <input className={input} value={newTracked} onChange={(e) => setNewTracked(e.target.value)} placeholder="architectural model makers dubai" dir="auto" />
+            <input className={input} value={newTracked} onChange={(e) => setNewTracked(e.target.value)} placeholder="crm software dubai" dir="auto" />
             <input className={input} value={newTrackedPage} onChange={(e) => setNewTrackedPage(e.target.value)} placeholder="Page that should rank (https://…)" />
             <button type="submit" aria-label="Add tracked keyword" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-brown text-lg font-semibold text-white hover:opacity-90">
               +
@@ -479,7 +479,7 @@ export default function SeoSettings({ clientId }: { clientId: string }) {
               addQuestion();
             }}
           >
-            <input className={input} value={newQuestion} onChange={(e) => setNewQuestion(e.target.value)} placeholder="best architectural model makers in Dubai" />
+            <input className={input} value={newQuestion} onChange={(e) => setNewQuestion(e.target.value)} placeholder="What is the best CRM for agencies in Dubai?" />
             <button type="submit" aria-label="Add question" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-brown text-lg font-semibold text-white hover:opacity-90">
               +
             </button>

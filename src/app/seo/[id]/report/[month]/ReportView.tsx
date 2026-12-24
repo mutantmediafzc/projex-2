@@ -448,12 +448,18 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
       }
       if (daily.length || pages.length || queries.length) await call(`/api/seo/${id}/ai-citations-upload`, { method: "POST", body: JSON.stringify({ month, daily, pages, queries }) });
       setFailures((f) => Object.fromEntries(Object.entries(f).filter(([k]) => k !== "links")));
-      setNotice(`Added ${filed.join("; ")}. Click Rewrite summary to include them in the written sections.`);
+      setNotice(`Added ${filed.join("; ")}. The summary is being rewritten to include them.`);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Upload failed");
+      done("uploads");
+      await load();
+      return;
     }
     done("uploads");
-    await load();
+    // The section shows the new figures straight away; the written sections follow automatically.
+    const report = await writeSummary();
+    if (report) await saveMetrics(report, failures);
+    setNotice(`Added ${filed.join("; ")}. Section and summary updated.`);
   }
 
   async function uploadCompetitor(competitor: string, files: File[]) {

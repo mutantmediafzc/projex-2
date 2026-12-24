@@ -140,6 +140,8 @@ const KPI_ICONS: Record<string, string[]> = {
 /** An Overview card in the style of the Cream dashboard: icon, figure, and the move since last month. */
 // A site with too few links to appear in the public link graph scores roughly 0 to 3 on any scale.
 const UNRANKED = "Under 5";
+// Shown while the hourly score and link jobs haven't looked up a new client or competitor yet.
+const UPDATING = "Updating";
 
 function Kpi({ icon, tile, circle, label, now, before, shown, prev, note }: { icon: string; tile: string; circle: string; label: string; now?: number | null; before?: number | null; shown?: string; prev?: string; note?: string }) {
   const diff = now != null && before != null ? now - before : null;
@@ -458,13 +460,19 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
     const stored = (current?.kpi_data ?? saved?.kpi ?? {}) as Record<string, unknown>;
     const issues = Object.entries(failed).filter(([k, v]) => !(k === "links" && report.model.links) && !(k === "ai_answers" && /No AI questions/.test(v)));
     // Everything loaded: no section failed and the summary is written.
-    const complete = issues.length === 0 && Boolean(report.narrative?.summary);
+    // ...and the hourly score and link jobs have looked up every client and competitor domain.
+    const waiting = (report.model.authority?.domains ?? []).filter((d) => d.pending).map((d) => d.domain);
+    const complete = issues.length === 0 && Boolean(report.narrative?.summary) && waiting.length === 0;
     const alreadyNotified = !opts.fresh && stored.notified === true;
     const notify = complete && !alreadyNotified;
     const kpi = {
       ...stored,
       failures: Object.fromEntries(issues),
       notified: notify || alreadyNotified,
+      // The job import sends the notification later when only these domains were left.
+      waiting: issues.length === 0 && report.narrative?.summary && waiting.length ? waiting : null,
+      notify_title: title ?? defaultTitle(report.clientName, month),
+      notify_issues: report.narrative?.problems?.length ?? 0,
       title: title ?? defaultTitle(report.clientName, month),
       generated: true,
       draft: false,
@@ -895,7 +903,7 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
             <Kpi icon="target" tile="bg-brand-olive" circle="bg-brand-olive-tint/60" label="Tracked keywords in Google's top 10" shown={m.tracked.length ? `${fmt(g.trackedTop10[1])} of ${m.tracked.length}` : "–"} now={g.trackedTop10[1]} before={g.trackedTop10[0]} prev={prevShort} note={m.tracked.length ? `${fmt(g.trackedTop3[1])} in the top 3` : undefined} />
             <Kpi icon="visits" tile="bg-amber-500" circle="bg-amber-100/70" label="Website visits" now={g.sessions[1]} before={g.sessions[0]} prev={prevShort} note={m.traffic ? `${m.traffic.totals.engagementRate}% engaged` : undefined} />
             <Kpi icon="lead" tile="bg-blue-500" circle="bg-blue-100/70" label="Leads and website clicks" now={(g.leads[1] ?? 0) + (g.websiteClicks[1] ?? 0)} before={g.leads[0] != null || g.websiteClicks[0] != null ? (g.leads[0] ?? 0) + (g.websiteClicks[0] ?? 0) : null} prev={prevShort} note={`${fmt(g.leads[1])} leads (forms and purchases)${wc ? ` · WhatsApp ${fmt(wc.whatsapp)} · email ${fmt(wc.email)} · call ${fmt(wc.call)} · address ${fmt(wc.address)} · social ${fmt(wc.social)}` : ""}`} />
-            <Kpi icon="link" tile="bg-orange-500" circle="bg-orange-100/70" label="Authority Index (0 to 100)" now={g.authority[1]} before={g.authority[0]} prev={prevShort} shown={g.authority[1] == null && m.authority?.release ? UNRANKED : undefined} note={`${fmt(g.linking[1])} websites link to the site`} />
+            <Kpi icon="link" tile="bg-orange-500" circle="bg-orange-100/70" label="Authority Index (0 to 100)" now={g.authority[1]} before={g.authority[0]} prev={prevShort} shown={g.authority[1] == null && m.authority?.release ? (m.authority.domains[0]?.pending ? UPDATING : UNRANKED) : undefined} note={`${fmt(g.linking[1])} websites link to the site`} />
           </div>
           <div className="mt-5 grid gap-5 lg:grid-cols-[3fr_2fr] print:grid-cols-[3fr_2fr]">
             <div>
@@ -932,7 +940,7 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
               ["Leads (forms and purchases)", fmt(g.leads[0]), fmt(g.leads[1]), <Chg key="cleads" now={g.leads[1]} before={g.leads[0]} />, <Pill key="l" d={dirOf(g.leads[0], g.leads[1])} />],
               ["Website clicks (WhatsApp, email, call, address, socials)", fmt(g.websiteClicks[0]), fmt(g.websiteClicks[1]), <Chg key="cwebsiteClicks" now={g.websiteClicks[1]} before={g.websiteClicks[0]} />, <Pill key="m" d={dirOf(g.websiteClicks[0], g.websiteClicks[1])} />],
               ["Website health score", "–", crawl?.scores ? `${crawl.scores.websiteHealth}%` : "–", "", <Pill key="n" d="BASELINE" />],
-              ["Authority Index (0 to 100)", fmt(g.authority[0]), g.authority[1] == null && m.authority?.release ? UNRANKED : fmt(g.authority[1]), <Chg key="cauth" now={g.authority[1]} before={g.authority[0]} text={g.authority[0] != null && g.authority[1] != null ? `${g.authority[1]! - g.authority[0]! >= 0 ? "+" : ""}${g.authority[1]! - g.authority[0]!}` : ""} />, <Pill key="o" d={dirOf(g.authority[0], g.authority[1])} />],
+              ["Authority Index (0 to 100)", fmt(g.authority[0]), g.authority[1] == null && m.authority?.release ? (m.authority.domains[0]?.pending ? UPDATING : UNRANKED) : fmt(g.authority[1]), <Chg key="cauth" now={g.authority[1]} before={g.authority[0]} text={g.authority[0] != null && g.authority[1] != null ? `${g.authority[1]! - g.authority[0]! >= 0 ? "+" : ""}${g.authority[1]! - g.authority[0]!}` : ""} />, <Pill key="o" d={dirOf(g.authority[0], g.authority[1])} />],
               ["Websites linking to the site (excluding spam)", fmt(g.linking[0]), fmt(g.linking[1]), <Chg key="clinking" now={g.linking[1]} before={g.linking[0]} />, <Pill key="p" d={dirOf(g.linking[0], g.linking[1])} />],
               ["Spam linking domains found", fmt(g.spam[0]), fmt(g.spam[1]), "", <Pill key="q" d={g.spam[1] ? "CHECK" : "LEVEL"} />],
             ]}
@@ -1182,7 +1190,7 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
               align={["l", "r", "r", "r"]}
               rows={(m.authority?.domains ?? []).map((d, i) => [
                 i === 0 ? `${client} (${d.domain})` : d.domain,
-                d.score ?? UNRANKED,
+                d.score ?? (d.pending ? UPDATING : UNRANKED),
                 d.change === null ? "–" : `${d.change > 0 ? "+" : ""}${d.change}`,
                 m.aiAnswers ? (i === 0 ? `${m.aiAnswers.answers.filter((a) => a.named).length} of ${m.aiAnswers.answers.length}` : String(m.aiAnswers.answers.filter((a) => a.competitorsNamed.includes(d.domain)).length)) : "–",
               ])}
@@ -1190,6 +1198,11 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
             <p className="rp-note mt-2 text-xs text-slate-500">
               Authority Index compares link strength on the same basis for every website, from the public web link graph{m.authority?.release ? ` (${m.authority.release.replace(/^cc-main-/, "")})` : ""}. Change is since the previous release.
             </p>
+            {!readOnly && (m.authority?.domains ?? []).some((d) => d.pending) && (
+              <p className="no-print mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                Still updating: {(m.authority?.domains ?? []).filter((d) => d.pending).map((d) => d.domain).join(", ")}. Scores and linking websites load within the hour, and the team is notified once they are in.
+              </p>
+            )}
             {!readOnly && (<div className="no-print mt-4 flex flex-wrap items-center gap-2 rounded-xl bg-slate-50 px-4 py-3">
               <span className="text-xs text-slate-600">Competitor backlinks for the link gap (Bing, Backlinks To Any Site, Download all):</span>
               {(m.authority?.domains ?? []).slice(1).map((d) => {

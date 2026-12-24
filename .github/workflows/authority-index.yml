@@ -3,7 +3,7 @@ name: Authority Index (Common Crawl)
 # Loads each new Common Crawl domain web graph release for every client and competitor domain in Cream.
 on:
   schedule:
-    - cron: "17 3 * * *" # daily; does nothing unless a new release is out or a new client or competitor was added
+    - cron: "17 * * * *" # hourly; does nothing unless a new release is out or a new client or competitor was added
   workflow_dispatch:
 
 jobs:

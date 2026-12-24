@@ -4,7 +4,7 @@ name: Linking websites (Common Crawl web graph)
 # Common Crawl domain-level web graph (released about every three months) and sends them to Cream.
 on:
   schedule:
-    - cron: "41 4 * * *" # daily; does nothing unless a new release is out or a new client or competitor was added
+    - cron: "41 * * * *" # hourly; does nothing unless a new release is out or a new client or competitor was added
   workflow_dispatch:
     inputs:
       dry_run:

@@ -48,14 +48,34 @@ export async function authorityFor(domains: string[]) {
     const raw = rawStrength(row);
     return raw === null ? null : clamp(cal.slope * raw + cal.intercept);
   };
+  // A domain the score or link job hasn't looked up yet (a new client or competitor) is still updating.
+  const waiting = new Set(await pendingDomains(clean, latest));
   return {
     release: latest,
     domains: clean.map((domain) => {
       const now = score(domain, latest);
       const before = score(domain, previous);
-      return { domain, score: now, previous: before, change: now !== null && before !== null ? now - before : null };
+      return { domain, score: now, previous: before, change: now !== null && before !== null ? now - before : null, pending: waiting.has(domain) };
     }),
   };
+}
+
+/** Domains not yet looked up in the latest release of the score job or the link job (both run hourly for new domains). */
+export async function pendingDomains(domains: string[], ranksRelease?: string | null) {
+  const clean = [...new Set(domains.map(domainOf).filter(Boolean))];
+  if (!clean.length) return [];
+  const latestOf = async (table: string) => {
+    const { data } = await supabaseAdmin.from(table).select("release").order("release", { ascending: false }).limit(1).maybeSingle();
+    return (data?.release as string | undefined) ?? null;
+  };
+  const [rankRel, linkRel] = await Promise.all([ranksRelease !== undefined ? ranksRelease : latestOf("seo_authority_ranks"), latestOf("seo_link_graph")]);
+  const have = async (table: string, release: string | null) => {
+    if (!release) return new Set<string>();
+    const { data } = await supabaseAdmin.from(table).select("domain").eq("release", release).in("domain", clean);
+    return new Set((data ?? []).map((r) => r.domain as string));
+  };
+  const [ranked, linked] = await Promise.all([have("seo_authority_ranks", rankRel), have("seo_link_graph", linkRel)]);
+  return clean.filter((d) => !ranked.has(d) || !linked.has(d));
 }
 
 /**

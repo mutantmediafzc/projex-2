@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { notifyWaitingReports } from "@/lib/seoReportNotify";
 
 export const maxDuration = 120;
 
@@ -14,5 +15,7 @@ export async function POST(request: NextRequest) {
     const { error } = await supabaseAdmin.from("seo_link_graph").upsert(rows.slice(i, i + 20), { onConflict: "release,domain" });
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   }
-  return NextResponse.json({ release: body.release, saved: rows.length });
+  // Reports that were only waiting on this job can now tell the team they are ready.
+  const notified = await notifyWaitingReports(new URL(request.url).origin).catch(() => 0);
+  return NextResponse.json({ release: body.release, saved: rows.length , notified });
 }

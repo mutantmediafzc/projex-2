@@ -30,7 +30,7 @@ export type Authority = {
   index: number | null;
   base: number | null;
   linking: number | null;
-  domains: { domain: string; score: number | null; previous: number | null; change: number | null }[];
+  domains: { domain: string; score: number | null; previous: number | null; change: number | null; pending?: boolean }[];
 };
 export type Links = {
   linkingDomains: number;

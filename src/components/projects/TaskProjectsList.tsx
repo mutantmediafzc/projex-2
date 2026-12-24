@@ -13,6 +13,7 @@ type Row = {
   name: string;
   status: string | null;
   type: string | null;
+  calendarName: string | null;
   company: { id: string; name: string; logo_url: string | null } | null;
 };
 
@@ -63,10 +64,13 @@ type Props = {
   types: string[];
   /** Where a project row goes (its task list). */
   hrefFor: (projectId: string) => string;
+  /** Show the calendar name (default: company name) as the title, with the
+   *  project name under it. Web & App Development. */
+  calendarTitle?: boolean;
 };
 
 /** Projects of the given types with task counts and progress; a row opens the project's task list. */
-export default function TaskProjectsList({ types, hrefFor }: Props) {
+export default function TaskProjectsList({ types, hrefFor, calendarTitle = false }: Props) {
   const router = useRouter();
   const [rows, setRows] = useState<Row[]>([]);
   const [counts, setCounts] = useState<
@@ -84,7 +88,7 @@ export default function TaskProjectsList({ types, hrefFor }: Props) {
         supabaseClient
           .from("projects")
           .select(
-            "id, name, status, project_type, project_types, is_archived, company:companies(id, name, logo_url)",
+            "id, name, calendar_name, status, project_type, project_types, is_archived, company:companies(id, name, logo_url)",
           )
           .eq("is_archived", false)
           .order("name"),
@@ -109,6 +113,7 @@ export default function TaskProjectsList({ types, hrefFor }: Props) {
         list.push({
           id: row.id as string,
           name: row.name as string,
+          calendarName: (row.calendar_name as string | null) ?? null,
           status: (row.status as string | null) ?? null,
           type,
           company:
@@ -287,10 +292,10 @@ export default function TaskProjectsList({ types, hrefFor }: Props) {
                               onClick={(event) => event.stopPropagation()}
                               className="block truncate font-medium text-slate-900 hover:text-brand-olive hover:underline"
                             >
-                              {row.name}
+                              {calendarTitle ? row.calendarName?.trim() || row.company?.name || row.name : row.name}
                             </Link>
                             <span className="block truncate text-xs text-slate-500">
-                              {row.company?.name ?? "No client"}
+                              {calendarTitle ? row.name : (row.company?.name ?? "No client")}
                             </span>
                           </div>
                         </div>

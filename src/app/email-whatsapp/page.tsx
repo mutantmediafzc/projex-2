@@ -11,6 +11,7 @@ import { ARTICLE_STATUSES } from "@/lib/seoArticles";
 type SocialProject = {
   id: string;
   name: string;
+  calendar_name?: string | null;
   description: string | null;
   brand_color: string | null;
   logo_url: string | null;
@@ -64,9 +65,9 @@ function formatDay(value: string) {
   return new Date(`${value.slice(0, 10)}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 }
 
-/** The client name from Companies (not the legal name); falls back to the list's own name. */
+/** The calendar's own name if set, else the client name from Companies (not the legal name), else the list's own name. */
 function clientName(project: SocialProject) {
-  return project.company?.name || project.name;
+  return project.calendar_name?.trim() || project.company?.name || project.name;
 }
 
 function ClientLogo({ project }: { project: SocialProject }) {
@@ -117,7 +118,7 @@ export default function EmailClientsPage() {
         supabaseClient
           .from("social_projects")
           .select(
-            `id, name, description, brand_color, logo_url, status, platforms, created_at,
+            `id, name, calendar_name, description, brand_color, logo_url, status, platforms, created_at,
             company:companies(id, name, logo_url),
             project_manager_ids, account_manager_ids, creative_team_lead_ids, creative_ids, videographer_ids,
             social_media_specialist_ids, performance_marketer_ids, email_whatsapp_specialist_ids,
@@ -185,7 +186,7 @@ export default function EmailClientsPage() {
   const searched = useMemo(() => {
     const term = search.trim().toLowerCase();
     return projects.filter(
-      (project) => !term || [project.name, project.company?.name, project.description].filter(Boolean).join(" ").toLowerCase().includes(term),
+      (project) => !term || [project.name, project.calendar_name, project.company?.name, project.description].filter(Boolean).join(" ").toLowerCase().includes(term),
     );
   }, [projects, search]);
 

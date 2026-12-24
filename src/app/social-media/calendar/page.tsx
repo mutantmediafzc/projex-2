@@ -175,7 +175,7 @@ export default function ContentCalendar2026() {
     const { data: projectsData } = await supabaseClient
       .from("social_projects")
       .select(`
-        id, name, brand_color, status,
+        id, name, calendar_name, brand_color, status,
         company:companies(id, name, logo_url),
         project_manager_ids, account_manager_ids, creative_team_lead_ids, creative_ids, videographer_ids,
         social_media_specialist_ids, performance_marketer_ids, email_whatsapp_specialist_ids,
@@ -206,10 +206,11 @@ export default function ContentCalendar2026() {
         );
       });
       
-      const transformed = filteredProjects.map((p: any) => ({
-        ...p,
-        company: Array.isArray(p.company) ? p.company[0] || null : p.company,
-      }));
+      const transformed = filteredProjects.map((p: any) => {
+        const company = Array.isArray(p.company) ? p.company[0] || null : p.company;
+        // Calendar name if set, else the company name, else the list's own name.
+        return { ...p, company, name: p.calendar_name?.trim() || company?.name || p.name };
+      });
       setProjects(transformed);
     }
 
@@ -221,7 +222,7 @@ export default function ContentCalendar2026() {
         status, workflow_status, hashtags, post_type, content_type, image_asset_url, video_url,
         first_comment, shoot_status, shoot_date, shoot_time, shoot_count, requires_shoot, shoot_hours, raw_assets_link, shoot_notes,
         creative_notes, danote_board_id, platform_budgets, published_urls, assigned_creative_ids, created_at, creative_brief,
-        project:social_projects!inner(id, name, brand_color, status, company:companies(id, name, logo_url))
+        project:social_projects!inner(id, name, calendar_name, brand_color, status, company:companies(id, name, logo_url))
       `)
       .in("project.status", ["active", "paused"])
       .order("scheduled_date", { ascending: true });
@@ -255,10 +256,10 @@ export default function ContentCalendar2026() {
       
       const transformed = filteredPosts.map((post: any) => ({
         ...post,
-        project: post.project ? {
-          ...post.project,
-          company: Array.isArray(post.project.company) ? post.project.company[0] || null : post.project.company,
-        } : null,
+        project: post.project ? (() => {
+          const company = Array.isArray(post.project.company) ? post.project.company[0] || null : post.project.company;
+          return { ...post.project, company, name: post.project.calendar_name?.trim() || company?.name || post.project.name };
+        })() : null,
       }));
       setPosts(transformed);
     }

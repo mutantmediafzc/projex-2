@@ -33,7 +33,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ tok
     .limit(1000);
   if (!all) postsQuery = postsQuery.gte("scheduled_date", from).lt("scheduled_date", to);
   const [{ data: project }, { data: posts }] = await Promise.all([
-    supabaseAdmin.from("social_projects").select("name, brand_color, company:companies(name, logo_url)").eq("id", link.project_id).maybeSingle(),
+    supabaseAdmin.from("social_projects").select("name, calendar_name, brand_color, company:companies(name, logo_url)").eq("id", link.project_id).maybeSingle(),
     postsQuery,
   ]);
 
@@ -47,7 +47,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ tok
 
   const company = Array.isArray(project?.company) ? project?.company[0] : project?.company;
   return NextResponse.json({
-    project: { name: project?.name ?? "", brandColor: project?.brand_color ?? null, companyName: company?.name ?? null, logoUrl: company?.logo_url ?? null },
+    project: { name: project?.calendar_name?.trim() || project?.name || "", brandColor: project?.brand_color ?? null, companyName: project?.calendar_name?.trim() || company?.name || null, logoUrl: company?.logo_url ?? null },
     expiresAt: link.expires_at,
     month: `${year}-${String(month + 1).padStart(2, "0")}`,
     posts: (posts ?? []).map((post) => ({
@@ -66,7 +66,7 @@ async function articlesResponse(projectId: string, expiresAt: string | null, yea
   const key = `${year}-${String(month + 1).padStart(2, "0")}`;
   const last = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
   const [{ data: project }, { data: articles }] = await Promise.all([
-    supabaseAdmin.from("social_projects").select("name, brand_color, company:companies(name, logo_url)").eq("id", projectId).maybeSingle(),
+    supabaseAdmin.from("social_projects").select("name, calendar_name, brand_color, company:companies(name, logo_url)").eq("id", projectId).maybeSingle(),
     supabaseAdmin
       .from("website_blogs")
       .select("id, scheduled_date, scheduled_time, title, title_ar, content, content_ar, faqs, faqs_ar, image_url, content_type, platforms, status")
@@ -84,7 +84,7 @@ async function articlesResponse(projectId: string, expiresAt: string | null, yea
   const company = Array.isArray(project?.company) ? project?.company[0] : project?.company;
   return NextResponse.json({
     kind: "seo",
-    project: { name: project?.name ?? "", brandColor: project?.brand_color ?? null, companyName: company?.name ?? null, logoUrl: company?.logo_url ?? null },
+    project: { name: project?.calendar_name?.trim() || project?.name || "", brandColor: project?.brand_color ?? null, companyName: project?.calendar_name?.trim() || company?.name || null, logoUrl: company?.logo_url ?? null },
     expiresAt,
     month: key,
     articles: articles ?? [],
@@ -97,7 +97,7 @@ async function campaignsResponse(projectId: string, expiresAt: string | null, ye
   const key = `${year}-${String(month + 1).padStart(2, "0")}`;
   const last = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
   const [{ data: project }, { data: campaigns }] = await Promise.all([
-    supabaseAdmin.from("social_projects").select("name, brand_color, company:companies(name, logo_url)").eq("id", projectId).maybeSingle(),
+    supabaseAdmin.from("social_projects").select("name, calendar_name, brand_color, company:companies(name, logo_url)").eq("id", projectId).maybeSingle(),
     supabaseAdmin
       .from("email_campaigns")
       .select("id, scheduled_date, scheduled_time, title, title_ar, content, content_ar, image_url, campaign_type, status")
@@ -115,7 +115,7 @@ async function campaignsResponse(projectId: string, expiresAt: string | null, ye
   const company = Array.isArray(project?.company) ? project?.company[0] : project?.company;
   return NextResponse.json({
     kind: "email",
-    project: { name: company?.name || project?.name || "", brandColor: project?.brand_color ?? null, companyName: company?.name ?? null, logoUrl: company?.logo_url ?? null },
+    project: { name: project?.calendar_name?.trim() || company?.name || project?.name || "", brandColor: project?.brand_color ?? null, companyName: project?.calendar_name?.trim() || company?.name || null, logoUrl: company?.logo_url ?? null },
     expiresAt,
     month: key,
     // Campaigns use the same shape as shared articles so one view can show both.

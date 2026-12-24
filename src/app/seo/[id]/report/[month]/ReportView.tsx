@@ -21,7 +21,7 @@ const WritingContext = createContext(false);
 function Skeleton({ animate }: { animate: boolean }) {
   return (
     <div className={`no-print space-y-3 ${animate ? "animate-pulse" : ""}`}>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 print:grid-cols-4">
         {[0, 1, 2, 3].map((i) => (
           <div key={i} className="h-16 rounded-xl bg-slate-100" />
         ))}
@@ -492,7 +492,8 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
   const sc = crawl?.site;
   const wc = m.traffic?.websiteClicks;
   const appendix: (typeof m.allTerms)[] = [];
-  for (let i = 0; i < m.allTerms.length; i += 16) appendix.push(m.allTerms.slice(i, i + 16));
+  // The PDF prints every keyword in one table that flows across pages.
+  if (m.allTerms.length) appendix.push(m.allTerms);
   const trackedRow = (t: (typeof m.tracked)[number]) => [
     t.q,
     t.page ? path(t.page) : "–",
@@ -526,37 +527,56 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
     <WritingContext.Provider value={writing}>
     <div className="report-root px-4 pb-10 pt-4 sm:px-6 lg:px-8 print:p-0">
       <style>{`
+        .print-bg { display: none; }
+        .print-frame > thead, .print-frame > tfoot { display: none; }
+        .print-frame, .print-frame > tbody, .print-frame > tbody > tr, .print-frame > tbody > tr > td { display: block; }
         @media print {
-          @page { size: 297mm 167mm; margin: 0; }
-          body * { visibility: hidden; }
-          .report-root, .report-root * { visibility: visible; }
-          .report-root { position: absolute; left: 0; top: 0; width: 297mm; font-family: Lato, "Helvetica Neue", Arial, sans-serif; }
+          /* A4 portrait, flowing from page to page, on the invoices' cream background. */
+          @page { size: A4; margin: 0; }
+          html { font-size: 11.5px; }
+          html, body { background: #F5EDE1 !important; }
+          /* Only the report prints: hide the app around it and let its containers grow to full length. */
+          body *:not(:has(.report-root)):not(.report-root):not(.report-root *) { display: none !important; }
+          *:has(.report-root) { display: block !important; overflow: visible !important; height: auto !important; min-height: 0 !important; max-height: none !important; position: static !important; margin: 0 !important; padding: 0 !important; width: auto !important; transform: none !important; background: transparent !important; }
+          .report-root { padding: 0 !important; font-family: Lato, "Helvetica Neue", Arial, sans-serif; color: #2B2118; }
           .no-print { display: none !important; }
           .print-only { display: block !important; }
-          .report-page { width: 297mm; height: 167mm; margin: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important; overflow: hidden; background: #F4EEE4 !important; color: #2B1D16; page-break-after: always; break-after: page; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-          .report-page.print-only { background: #2B1D16 !important; color: #F4EEE4; }
-          .rp-inner { height: 100%; padding: 9mm 14mm 5mm; }
-          .rp-kicker { color: #5D6137 !important; font-size: 9px; letter-spacing: .25em; font-weight: 700; }
-          .rp-title { color: #2B1D16 !important; font-size: 25px !important; font-weight: 700 !important; margin-bottom: 10px !important; }
-          .rp-footer { display: flex !important; margin-top: 8px; padding-top: 5px; border-top: 1px solid #E2D8C8; font-size: 8px; color: #7A6E63; }
-          .rp-stat { background: #fff !important; border: 1px solid #E2D8C8 !important; border-top: 4px solid #5D6137 !important; border-radius: 0 !important; }
-          .rp-stat-dark { border-top-color: #2B1D16 !important; }
-          .rp-stat-value { color: #2B1D16 !important; font-size: 19px !important; }
-          .rp-stat-label { color: #7A6E63 !important; font-size: 8px !important; text-transform: uppercase; letter-spacing: .06em; }
-          .rp-table-wrap { border: 0 !important; border-radius: 0 !important; overflow: visible !important; }
-          .rp-table { font-size: 9.5px !important; }
-          .rp-table thead tr { background: #E9DFCF !important; color: #2B1D16 !important; }
-          .rp-table td, .rp-table th { padding: 3px 6px !important; color: #2B1D16 !important; }
-          .rp-table tbody tr { border-color: #E2D8C8 !important; }
-          .rp-note { font-size: 9px !important; color: #7A6E63 !important; margin-top: 6px !important; }
-          .rp-box { background: #2B1D16 !important; color: #F4EEE4 !important; border-radius: 0 !important; border: 0 !important; }
-          .rp-box * { color: #F4EEE4 !important; }
-          .rp-box .rp-box-kicker { color: #C7A15E !important; }
-          .rp-accent { color: #5D6137 !important; }
-          .rp-bar { background: #BFB39F !important; }
-          .rp-bar-now { background: #5D6137 !important; }
+          .print-bg { display: block; position: fixed; inset: 0; background: #F5EDE1; z-index: -1; }
+          /* Repeating blank header and footer rows give every page a top and bottom margin. */
+          .print-frame { display: table !important; width: 100%; border-collapse: collapse; }
+          .print-frame > thead { display: table-header-group !important; }
+          .print-frame > tfoot { display: table-footer-group !important; }
+          .print-frame > tbody { display: table-row-group !important; }
+          .print-frame > tbody > tr { display: table-row !important; }
+          .print-frame > tbody > tr > td { display: table-cell !important; padding: 0 12mm !important; }
+          .report-page { margin: 0 0 5mm !important; padding: 6mm !important; border: 1px solid #D9CEBB !important; border-radius: 8px !important; background: #FFFFFF !important; break-inside: auto; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+          .rp-title, .rp-kicker, h2, h3 { break-after: avoid; }
+          .rp-stat, .rp-kpi, .rp-box, tr { break-inside: avoid; }
+          .rp-table thead tr { background: #E9DFCC !important; }
+          .rp-table-wrap { overflow: visible !important; }
+          .rp-box { background: #F5EDE1 !important; }
+          * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         }
       `}</style>
+      <div className="print-bg" aria-hidden />
+      <table className="print-frame w-full">
+        <thead>
+          <tr>
+            <td>
+              <div style={{ height: "12mm" }} />
+            </td>
+          </tr>
+        </thead>
+        <tfoot>
+          <tr>
+            <td>
+              <div style={{ height: "12mm" }} />
+            </td>
+          </tr>
+        </tfoot>
+        <tbody>
+          <tr>
+            <td>
 
       {readOnly ? (
         <div className="no-print mb-4 rounded-2xl border border-slate-200 bg-white p-5">
@@ -736,34 +756,26 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
       </nav>
 
       <div>
-        {/* Cover */}
-        <section className="report-page print-only hidden" style={{ background: "#2B1D16", color: "#F4EEE4" }}>
-          <div className="flex h-full flex-col justify-between px-[6%] py-[8%]">
-            <div className="mt-[6%]">
-              <div className="mb-4 h-1 w-16" style={{ background: "#C7A15E" }} />
-              <p className="text-[11px] font-bold uppercase tracking-[0.3em]" style={{ color: "#C7A15E" }}>
-                Prepared for {client}
-              </p>
-              <h1 className="mt-2 text-[40px] font-bold">SEO &amp; GEO Monthly Report</h1>
-              <p className="mt-5 max-w-[70%] text-[13px] leading-relaxed text-[#d8ccbd]">
-                {now} performance for {domain || client}: what we delivered, Google search, AI visibility, website traffic, new keywords, website and AI health and competitors, compared with {monthName(m.prev)}, with a six-month view.
-              </p>
-            </div>
-            <div className="flex justify-between border-t border-[#4a3a30] pt-3 text-[10px] text-[#b9ab9b]">
-              <span>
-                <strong className="text-[#F4EEE4]">Prepared by Mutant Media</strong>
-                <br />
-                {now}
-                {m.partial && m.range ? ` · data to ${m.range.endDate}` : ""}
-              </span>
-              <span>info@mutant.ae · www.mutant.ae</span>
-            </div>
-          </div>
+        {/* Cover (PDF only) */}
+        <section className="print-only mb-[6mm] hidden">
+          <div className="mb-3 h-1 w-14" style={{ background: "#6B6F3A" }} />
+          <p className="text-[10px] font-bold uppercase tracking-[0.25em]" style={{ color: "#6B6F3A" }}>
+            Prepared for {client}
+          </p>
+          <h1 className="mt-1 text-[26px] font-bold leading-tight" style={{ color: "#2B2118" }}>
+            {reportTitle}
+          </h1>
+          <p className="mt-2 max-w-[85%] text-[11px] leading-relaxed" style={{ color: "#3D342A" }}>
+            {now} performance for {domain || client}: AI visibility, Google search, tracked keywords, website traffic and leads, links and authority, and website health, compared with {monthName(m.prev)}.
+          </p>
+          <p className="mt-2 text-[10px]" style={{ color: "#8A8274" }}>
+            Prepared by Mutant Media · info@mutant.ae · www.mutant.ae
+          </p>
         </section>
 
         {/* Overview */}
         <Page id="overview" kicker={`${now} · compared with ${monthName(m.prev)}`} title="Overview" section="Overview" n={++n} client={client} status={st(["search"], !!m.range)}>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 print:gap-2">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 print:grid-cols-4 print:gap-2">
             <Kpi icon="spark" tile="bg-brand-olive" circle="bg-brand-olive-tint/60" label="Times AI answers cited the site" now={g.citations[1]} before={g.citations[0]} prev={prevShort} />
             <Kpi icon="ai" tile="bg-amber-500" circle="bg-amber-100/70" label="Impressions in Google AI features" now={g.aiImpressions[1]} before={g.aiImpressions[0]} prev={prevShort} />
             <Kpi icon="pages" tile="bg-blue-500" circle="bg-blue-100/70" label="Pages shown in AI answers" now={g.aiPages[1]} before={g.aiPages[0]} prev={prevShort} />
@@ -777,7 +789,7 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
             <Kpi icon="lead" tile="bg-blue-500" circle="bg-blue-100/70" label="Leads and website clicks" now={(g.leads[1] ?? 0) + (g.websiteClicks[1] ?? 0)} before={g.leads[0] != null || g.websiteClicks[0] != null ? (g.leads[0] ?? 0) + (g.websiteClicks[0] ?? 0) : null} prev={prevShort} note={`${fmt(g.leads[1])} leads (forms and purchases)${wc ? ` · WhatsApp ${fmt(wc.whatsapp)} · email ${fmt(wc.email)} · call ${fmt(wc.call)} · address ${fmt(wc.address)} · social ${fmt(wc.social)}` : ""}`} />
             <Kpi icon="link" tile="bg-orange-500" circle="bg-orange-100/70" label="Authority Index (0 to 100)" now={g.authority[1]} before={g.authority[0]} prev={prevShort} note={`${fmt(g.linking[1])} websites link to the site`} />
           </div>
-          <div className="mt-5 grid gap-5 lg:grid-cols-[3fr_2fr]">
+          <div className="mt-5 grid gap-5 lg:grid-cols-[3fr_2fr] print:grid-cols-[3fr_2fr]">
             <div>
               <p className="rp-kicker text-xs font-semibold uppercase tracking-wide text-slate-500">Where things stand</p>
               <div className="mt-2 text-sm leading-relaxed text-slate-600 print:text-[10px]">{writing ? <TextLines lines={4} /> : (nar?.summary ?? (readOnly ? "" : "Click Write summary to draft this section from the figures."))}</div>
@@ -821,7 +833,7 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
 
         {/* Deliverables */}
         <Page id="delivered" kicker="Deliverables" title={`What We Delivered in ${monthName(m.month, false).split(" ")[0]}`} section="Deliverables" n={++n} client={client} status={st(["search"], !!m.range)}>
-          <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4 print:grid-cols-4">
             <Stat value={`${m.deliverables.filter((d) => d.content_type !== "press_release").length}${m.target ? ` of ${m.target}` : ""}`} label={`Articles published in ${nowShort}${m.target ? ` (monthly target: ${m.target})` : ""}`} />
             <Stat value={String(m.deliverables.filter((d) => d.content_type === "press_release").length)} label="News releases published" />
             <Stat value={fmt(sc?.sitemapPages)} label="Pages live, all in the sitemap" />
@@ -839,7 +851,7 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
         <Page id="ai" kicker="AI Search" title="Cited in AI Answers" section="AI Search" n={m.citations ? ++n : n} client={client} status={pending.includes("uploads") ? "loading" : hideData ? "empty" : "ready"} className={m.citations ? "" : "no-print"}>
           {m.citations ? (
             <>
-              <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4 print:grid-cols-4">
                 <Stat value={`${fmt(g.citations[0])} → ${fmt(g.citations[1])}`} label={`Times AI answers cited the site (${prevShort} to ${nowShort})`} dark />
                 <Stat value={fmt(m.citations.daily.filter((d) => d.citations > 0).length)} label={`Days in ${nowShort} with at least one citation`} />
                 <Stat value={fmt(m.citations.pages?.length)} label="Pages cited as a source" />
@@ -854,7 +866,7 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
                   ));
                 })()}
               </div>
-              <div className={`grid gap-4 ${m.citations.queries?.length ? "lg:grid-cols-2" : ""}`}>
+              <div className={`grid gap-4 ${m.citations.queries?.length ? "lg:grid-cols-2 print:grid-cols-2" : ""}`}>
                 <Table head={["Most cited pages", "Citations"]} align={["l", "r"]} rows={(m.citations.pages ?? []).slice(0, 8).map((p) => [path(p.url), fmt(p.citations)])} />
                 {!!m.citations.queries?.length && <Table head={["Search that led AI to the site", "Citations", "Share"]} align={["l", "r", "r"]} rows={m.citations.queries.slice(0, 8).map((q) => [q.q, fmt(q.citations), q.share ?? "–"])} />}
               </div>
@@ -869,13 +881,13 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
 
         {/* AI search */}
         <Page kicker="AI Search" title="AI Search Visibility" section="AI Search" n={++n} client={client} status={st(["ai", "answers"], !!m.ai)}>
-          <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4 print:grid-cols-4">
             <Stat value={`${fmt(g.aiImpressions[0])} → ${fmt(g.aiImpressions[1])}`} label="Impressions in Google AI features (AI Overviews and AI Mode)" />
             <Stat value={fmt(m.ai?.pageCount)} label="Pages shown in AI features" />
             <Stat value={fmt(m.ai?.arabicPageCount)} label={`Arabic pages shown (${fmt(m.ai?.arabicImpressions)} impr.)`} />
             <Stat value={fmt(m.askedCount[1])} label="Questions people asked that showed the site" dark />
           </div>
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid gap-4 lg:grid-cols-2 print:grid-cols-2">
             <Table head={["Top pages in Google AI features", "Impr."]} align={["l", "r"]} rows={mergePages(m.ai?.pages ?? []).slice(0, 8).map((p) => [p.path, fmt(p.i)])} />
             {m.aiQueries.length ? (
               <Table head={["What people searched that showed the site in AI answers", "Impr."]} align={["l", "r"]} rows={m.aiQueries.slice(0, 8).map((t) => [t.q, fmt(t.i)])} />
@@ -895,7 +907,7 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
 
         {/* AI search health */}
         <Page kicker="AI Search" title="AI Search Health" section="AI Search" n={++n} client={client} status={st(["health"], !!m.crawl)}>
-          <div className="grid gap-5 lg:grid-cols-[3fr_2fr]">
+          <div className="grid gap-5 lg:grid-cols-[3fr_2fr] print:grid-cols-[3fr_2fr]">
             <Table
               head={["Check", "Result", "Status"]}
               rows={[
@@ -915,7 +927,7 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
 
         {/* Google search */}
         <Page id="google" kicker="Google Search" title={`Google Search: ${prevShort} vs ${nowShort}`} section="Google Search" n={++n} client={client} status={st(["search"], !!m.range)}>
-          <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4 print:grid-cols-4">
             <Stat value={`${fmt(g.clicks[0])} → ${fmt(g.clicks[1])}`} label="Clicks" />
             <Stat value={`${fmt(g.impressions[0])} → ${fmt(g.impressions[1])}`} label="Impressions" />
             <Stat value={`${g.ctr[0] ?? "–"}% → ${g.ctr[1] ?? "–"}%`} label="Average CTR" />
@@ -932,8 +944,8 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
         {/* Tracked searches */}
         {(m.tracked.length > 0 || st(["search"], false) !== "ready") && (
           <>
-            <Page id="tracked" kicker="Google Search" title={`Tracked Keywords: ${m.tracked.length || "–"} Money Keywords`} section="Tracked Keywords" n={++n} client={client} status={st(["search"], !!m.range)} className={m.tracked.length > 18 ? "no-print" : ""}>
-              <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <Page id="tracked" kicker="Google Search" title={`Tracked Keywords: ${m.tracked.length || "–"} Money Keywords`} section="Tracked Keywords" n={++n} client={client} status={st(["search"], !!m.range)} >
+              <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4 print:grid-cols-4">
                 <Stat value={`${fmt(g.trackedTop10[0])} → ${fmt(g.trackedTop10[1])}`} label={`In Google's top 10 (${prevShort} to ${nowShort})`} dark />
                 <Stat value={`${fmt(g.trackedTop3[0])} → ${fmt(g.trackedTop3[1])}`} label="In Google's top 3" />
                 <Stat value={fmt(m.tracked.filter((t) => t.now != null && t.before != null && t.now < t.before).length)} label="Moved up this month" />
@@ -942,17 +954,6 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
               <Table head={["Tracked keyword", "Page that should rank", `Position ${prevShort}`, `Position ${nowShort}`, `Impr. ${nowShort}`]} align={["l", "l", "r", "r", "r"]} rows={m.tracked.map((t) => trackedRow(t))} />
               <Note text={notes.tracked} />
             </Page>
-            {m.tracked.length > 18 &&
-              Array.from({ length: Math.ceil(m.tracked.length / 18) }, (_, i) => (
-                <Page key={`tp${i}`} kicker={`Google Search · Tracked keywords ${i + 1} of ${Math.ceil(m.tracked.length / 18)}`} title={i === 0 ? "Tracked Keywords" : undefined} section="Tracked Keywords" n={++n} client={client} className="print-only hidden">
-                  {i === 0 && (
-                    <p className="mb-2 text-[10px]">
-                      In Google&apos;s top 10: {fmt(g.trackedTop10[0])} → {fmt(g.trackedTop10[1])} · top 3: {fmt(g.trackedTop3[0])} → {fmt(g.trackedTop3[1])}
-                    </p>
-                  )}
-                  <Table head={["Tracked keyword", "Page that should rank", `Position ${prevShort}`, `Position ${nowShort}`, `Impr. ${nowShort}`]} align={["l", "l", "r", "r", "r"]} rows={m.tracked.slice(i * 18, i * 18 + 18).map((t) => trackedRow(t))} />
-                </Page>
-              ))}
           </>
         )}
 
@@ -985,13 +986,13 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
 
         {/* Keywords */}
         <Page kicker="New Keywords" title={`New Keywords in ${now.split(" ")[0]}`} section="New Keywords" n={++n} client={client} status={st(["search"], !!m.range)}>
-          <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4 print:grid-cols-4">
             <Stat value={fmt(m.newTermCount)} label={`Keywords with impressions in ${nowShort} and none in ${prevShort}`} />
             <Stat value={fmt(m.newTermsTop10)} label="Of the new terms already in Google's top 10" />
             <Stat value={fmt(m.newTermsArabic)} label="Of the new terms are Arabic" />
             <Stat value={`${fmt(g.top10[0])} → ${fmt(g.top10[1])}`} label="Terms in the top 10" />
           </div>
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid gap-4 lg:grid-cols-2 print:grid-cols-2">
             <Table head={["New keyword", "Impr.", "Position"]} align={["l", "r", "r"]} rows={m.newTerms.slice(0, 11).map((t) => [t.q, fmt(t.i), t.p])} />
             <Table head={["Terms that moved up", prevShort, nowShort]} align={["l", "r", "r"]} rows={m.climbers.slice(0, 11).map((t) => [t.q, t.before, <Trend key="t" now={t.now} before={t.before} lowerIsBetter>{t.now}</Trend>])} />
           </div>
@@ -1006,7 +1007,7 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
 
         {/* Traffic */}
         <Page id="traffic" kicker="Website Traffic" title="Where Visitors Came From" section="Website Traffic" n={++n} client={client} status={st(["traffic"], !!m.traffic)}>
-          <div className="grid gap-5 lg:grid-cols-[3fr_2fr]">
+          <div className="grid gap-5 lg:grid-cols-[3fr_2fr] print:grid-cols-[3fr_2fr]">
             <Table
               head={["Channel", "Visits", "Engaged", "Average time"]}
               align={["l", "r", "r", "r"]}
@@ -1035,13 +1036,13 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
         {/* Links */}
         {(m.links || st(["links"], false) !== "ready") && (
           <Page id="authority" kicker="Links" title="Websites Linking to the Site" section="Links" n={++n} client={client} status={st(["links"], !!m.links)}>
-            <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4 print:grid-cols-4">
               <Stat value={fmt(m.links?.cleanLinkingDomains)} label={`Websites linking (excluding spam)${m.linksBefore ? `, from ${fmt(m.linksBefore.cleanLinkingDomains)}` : ""}`} />
               <Stat value={m.linksFromGraph ? "–" : fmt(m.links?.newDomains.length)} label="New linking websites this month" />
               <Stat value={m.linksFromGraph ? "–" : fmt(m.links?.lostDomains.length)} label="Linking websites lost" />
               <Stat value={fmt(m.links?.spamDomains)} label="Spam domains found, added to the disavow file" dark />
             </div>
-            <div className="grid gap-4 lg:grid-cols-2">
+            <div className="grid gap-4 lg:grid-cols-2 print:grid-cols-2">
               <Table
                 head={["Top linking websites", "Links", "Status"]}
                 align={["l", "r", "l"]}
@@ -1109,7 +1110,7 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
         {/* Authority plan */}
         {(m.linkGap || nar?.authorityPlan?.length || writing) && (
           <Page kicker="Links and Authority" title="How to Raise the Authority Index" section="Links and Authority" n={++n} client={client} status={writing && !nar?.authorityPlan ? "loading" : hideData ? "empty" : "ready"}>
-            <div className="grid gap-5 lg:grid-cols-2">
+            <div className="grid gap-5 lg:grid-cols-2 print:grid-cols-2">
               <div>
                 <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Five actions for next month</p>
                 {writing ? (
@@ -1149,7 +1150,7 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
 
         {/* Website health */}
         <Page id="health" kicker="Website Health" title="Website Health" section="Website Health" n={++n} client={client} status={st(["health"], !!m.crawl)}>
-          <div className="grid gap-5 lg:grid-cols-[1fr_3fr]">
+          <div className="grid gap-5 lg:grid-cols-[1fr_3fr] print:grid-cols-[1fr_3fr]">
             <div className="rp-stat flex flex-col items-center justify-center rounded-xl border border-slate-200 bg-slate-50 p-4">
               <p className="rp-accent text-4xl font-bold text-brand-olive">
                 {crawl?.scores ? `${crawl.scores.websiteHealth}%` : "–"}
@@ -1228,15 +1229,20 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
           </Page>
         ))}
 
-        {/* Closing */}
-        <section className="report-page print-only hidden" style={{ background: "#2B1D16", color: "#F4EEE4" }}>
-          <div className="flex h-full flex-col items-start justify-center px-[6%]">
-            <div className="mb-4 h-1 w-16" style={{ background: "#C7A15E" }} />
-            <p className="max-w-[70%] text-[26px] font-bold leading-snug">Let&apos;s make sure they find {client} first.</p>
-            <p className="mt-6 text-[11px] text-[#b9ab9b]">Prepared by Mutant Media · info@mutant.ae · www.mutant.ae</p>
-          </div>
+        {/* Closing (PDF only) */}
+        <section className="print-only mt-[2mm] hidden text-center">
+          <p className="text-[14px] font-bold" style={{ color: "#2B2118" }}>
+            Let&apos;s make sure they find {client} first.
+          </p>
+          <p className="mt-1 text-[10px]" style={{ color: "#8A8274" }}>
+            Prepared by Mutant Media · info@mutant.ae · www.mutant.ae
+          </p>
         </section>
       </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
     </div>
     </WritingContext.Provider>
   );

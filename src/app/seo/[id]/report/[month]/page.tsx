@@ -126,6 +126,10 @@ const KPI_ICONS: Record<string, string[]> = {
   chat: ["M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"],
   click: ["M9 9l10 4-4 2-2 4Z", "M4 4l2 2", "M9 3v3", "M3 9h3"],
   search: ["M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14Z", "M20 20l-4-4"],
+  new: ["M12 5v14", "M5 12h14"],
+  target: ["M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z", "M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z", "M12 12h.01"],
+  visits: ["M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z", "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"],
+  phone: ["M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2Z"],
   lead: ["M16 21v-2a4 4 0 0 0-8 0v2", "M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z", "M19 8v6", "M22 11h-6"],
   link: ["M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1", "M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"],
 };
@@ -711,21 +715,25 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 print:gap-2">
             <Kpi icon="spark" tile="bg-brand-olive" circle="bg-brand-olive-tint/60" label="Times AI answers cited the site" now={g.citations[1]} before={g.citations[0]} prev={prevShort} />
             <Kpi icon="ai" tile="bg-amber-500" circle="bg-amber-100/70" label="Impressions in Google AI features" now={g.aiImpressions[1]} before={g.aiImpressions[0]} prev={prevShort} />
-            <Kpi icon="pages" tile="bg-blue-500" circle="bg-blue-100/70" label="Tracked searches in Google's top 10" shown={m.tracked.length ? `${fmt(g.trackedTop10[1])} of ${m.tracked.length}` : "–"} now={g.trackedTop10[1]} before={g.trackedTop10[0]} prev={prevShort} note={m.tracked.length ? `${fmt(g.trackedTop3[1])} in the top 3` : undefined} />
+            <Kpi icon="pages" tile="bg-blue-500" circle="bg-blue-100/70" label="Pages shown in AI answers" now={g.aiPages[1]} before={g.aiPages[0]} prev={prevShort} />
             <Kpi icon="chat" tile="bg-orange-500" circle="bg-orange-100/70" label="Questions people asked that showed the site" now={m.askedCount[1]} before={m.askedCount[0]} prev={prevShort} />
             <Kpi icon="click" tile="bg-brand-olive" circle="bg-brand-olive-tint/60" label="Google clicks" now={g.clicks[1]} before={g.clicks[0]} prev={prevShort} />
-            <Kpi icon="search" tile="bg-amber-500" circle="bg-amber-100/70" label="Search terms showing the site" now={g.terms[1]} before={g.terms[0]} prev={prevShort} />
-            <Kpi icon="lead" tile="bg-blue-500" circle="bg-blue-100/70" label="Leads and website clicks" now={(g.leads[1] ?? 0) + (g.websiteClicks[1] ?? 0)} before={g.leads[0] != null || g.websiteClicks[0] != null ? (g.leads[0] ?? 0) + (g.websiteClicks[0] ?? 0) : null} prev={prevShort} note={`${fmt(g.leads[1])} leads · ${fmt(g.websiteClicks[1])} WhatsApp, email, call and social clicks`} />
+            <Kpi icon="search" tile="bg-amber-500" circle="bg-amber-100/70" label="Search terms showing the site" now={g.terms[1]} before={g.terms[0]} prev={prevShort} note={`${fmt(g.top10[1])} in Google's top 10`} />
+            <Kpi icon="new" tile="bg-blue-500" circle="bg-blue-100/70" label={`New search terms in ${nowShort}`} shown={fmt(m.newTermCount)} note={`${fmt(m.newTermsTop10)} already in the top 10 · ${fmt(m.newTermsArabic)} Arabic`} />
+            <Kpi icon="target" tile="bg-orange-500" circle="bg-orange-100/70" label="Tracked searches in Google's top 10" shown={m.tracked.length ? `${fmt(g.trackedTop10[1])} of ${m.tracked.length}` : "–"} now={g.trackedTop10[1]} before={g.trackedTop10[0]} prev={prevShort} note={m.tracked.length ? `${fmt(g.trackedTop3[1])} in the top 3` : undefined} />
+            <Kpi icon="visits" tile="bg-brand-olive" circle="bg-brand-olive-tint/60" label="Website visits" now={g.sessions[1]} before={g.sessions[0]} prev={prevShort} note={m.traffic ? `${m.traffic.totals.engagementRate}% engaged` : undefined} />
+            <Kpi icon="lead" tile="bg-amber-500" circle="bg-amber-100/70" label="Leads (forms and purchases)" now={g.leads[1]} before={g.leads[0]} prev={prevShort} />
+            <Kpi icon="phone" tile="bg-blue-500" circle="bg-blue-100/70" label="Website clicks" now={g.websiteClicks[1]} before={g.websiteClicks[0]} prev={prevShort} note={wc ? `WhatsApp ${fmt(wc.whatsapp)} · email ${fmt(wc.email)} · call ${fmt(wc.call)} · social ${fmt(wc.social)}` : undefined} />
             <Kpi icon="link" tile="bg-orange-500" circle="bg-orange-100/70" label="Authority Index (0 to 100)" now={g.authority[1]} before={g.authority[0]} prev={prevShort} note={`${fmt(g.linking[1])} websites link to the site`} />
           </div>
           <div className="mt-5 grid gap-5 lg:grid-cols-[3fr_2fr]">
             <div>
               <p className="rp-kicker text-xs font-semibold uppercase tracking-wide text-slate-500">Where things stand</p>
-              <div className="mt-2 text-base leading-relaxed text-slate-700 print:text-[10px]">{writing ? <TextLines lines={4} /> : (nar?.summary ?? "Click Write summary to draft this section from the figures.")}</div>
+              <div className="mt-2 text-sm leading-relaxed text-slate-600 print:text-[10px]">{writing ? <TextLines lines={4} /> : (nar?.summary ?? "Click Write summary to draft this section from the figures.")}</div>
             </div>
             <div className="rp-box rounded-xl border border-slate-200 bg-slate-50 p-5">
               <p className="rp-box-kicker text-xs font-semibold uppercase tracking-wide text-slate-500">The bottom line</p>
-              <div className="mt-2 text-base leading-relaxed text-slate-900 print:text-[11px]">{writing ? <TextLines lines={3} /> : (nar?.bottomLine ?? "Written from the figures when you click Write summary.")}</div>
+              <div className="mt-2 text-sm leading-relaxed text-slate-900 print:text-[10px]">{writing ? <TextLines lines={3} /> : (nar?.bottomLine ?? "Written from the figures when you click Write summary.")}</div>
             </div>
           </div>
         </Page>

@@ -3,7 +3,7 @@ import { searchConsoleMonth, searchConsoleAiMonth } from "@/lib/google/searchCon
 import { analyticsMonth } from "@/lib/google/analytics";
 import { crawlSite } from "@/lib/seoCrawler";
 import { authorityFor, domainOf, monthlyIndex } from "@/lib/authorityIndex";
-import { bingInboundLinks } from "@/lib/bingWebmaster";
+import { bingInboundLinks, bingSites } from "@/lib/bingWebmaster";
 import { reviewBorderline, ruleVerdict, type LinkingDomain } from "@/lib/linkSpam";
 import { aiAnswerCheck } from "@/lib/aiAnswerCheck";
 
@@ -112,7 +112,8 @@ export async function pullAllClients(month: string) {
 /** Linking domains from Bing, grouped by domain, with Cream's spam verdicts and new or lost compared with last month. */
 async function linksFor(clientId: string, month: string, website: string) {
   const site = website.endsWith("/") ? website : `${website}/`;
-  const { links, linkedPages, totalLinks } = await bingInboundLinks(site);
+  const { links, linkedPages, totalLinks, firstRaw } = await bingInboundLinks(site);
+  const debug = links.length ? null : { siteUrl: site, sites: await bingSites().catch((e) => String(e)), firstRaw };
   const own = domainOf(website);
   const byDomain = new Map<string, { links: number; anchors: Set<string> }>();
   for (const l of links) {
@@ -147,6 +148,7 @@ async function linksFor(clientId: string, month: string, website: string) {
     newDomains: prev ? [...now].filter((d) => !before.has(d)) : [],
     lostDomains: prev ? [...before].filter((d) => !now.has(d)) : [],
     domains,
+    debug,
   };
 }
 

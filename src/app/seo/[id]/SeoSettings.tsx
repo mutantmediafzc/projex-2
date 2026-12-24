@@ -31,7 +31,6 @@ const domainOf = (value: string) =>
 
 const card = "rounded-2xl border border-slate-200 bg-white p-5";
 const input = "h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-brand-olive focus:outline-none";
-const label = "mb-1 block text-xs font-medium text-slate-600";
 
 /** A field label with a green dot when it's filled in and a red one when it's still missing. */
 function FieldLabel({ text, filled }: { text: string; filled: boolean }) {

@@ -1,20 +1,58 @@
 "use client";
 
-import { use, useCallback, useEffect, useState } from "react";
+import { createContext, use, useCallback, useContext, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import MonthPicker from "@/components/MonthPicker";
+import { parseLinksCsv } from "@/lib/linksCsv";
+import { defaultTitle } from "@/lib/seoReportTitle";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { change, fmt, monthName, shiftMonth, type ReportModel } from "@/lib/seoReportModel";
 import type { Narrative } from "@/lib/seoReportServer";
 
 type Payload = { model: ReportModel; clientName: string; website: string; domain: string; narrative: Narrative | null };
+type Status = "loading" | "empty" | "ready";
+const GROUPS = ["search", "ai", "traffic", "health", "links", "answers"] as const;
+const GROUP_LABEL: Record<string, string> = { search: "Search Console", ai: "Google AI features", traffic: "Google Analytics", health: "Site check", links: "Links and Authority Index", answers: "AI questions", narrative: "Claude's summary" };
 
-function Page({ kicker, title, section, n, client, children }: { kicker?: string; title?: string; section: string; n: number; client: string; children: React.ReactNode }) {
+/** True while Claude is writing the summary, so every note shows a loading line. */
+const WritingContext = createContext(false);
+
+function Skeleton({ animate }: { animate: boolean }) {
+  return (
+    <div className={`no-print space-y-3 ${animate ? "animate-pulse" : ""}`}>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className="h-16 rounded-xl bg-slate-100" />
+        ))}
+      </div>
+      <div className="space-y-2.5 rounded-xl border border-slate-100 p-4">
+        {[0, 1, 2, 3, 4, 5].map((i) => (
+          <div key={i} className="h-3 rounded bg-slate-100" style={{ width: `${92 - (i % 3) * 14}%` }} />
+        ))}
+      </div>
+      {!animate && <p className="text-xs text-slate-400">Filled in when you generate the report.</p>}
+    </div>
+  );
+}
+
+function TextLines({ lines = 2 }: { lines?: number }) {
+  return (
+    <span className="mt-2 block animate-pulse space-y-2">
+      {Array.from({ length: lines }, (_, i) => (
+        <span key={i} className="block h-3 rounded bg-slate-100" style={{ width: i === lines - 1 ? "70%" : "100%" }} />
+      ))}
+    </span>
+  );
+}
+
+function Page({ kicker, title, section, n, client, children, status = "ready" }: { kicker?: string; title?: string; section: string; n: number; client: string; children: React.ReactNode; status?: Status }) {
   return (
     <section className="report-page mb-4 rounded-2xl border border-slate-200 bg-white p-5">
       <div className="rp-inner flex flex-col">
         {kicker && <p className="rp-kicker text-xs font-semibold uppercase tracking-wide text-slate-500">{kicker}</p>}
         {title && <h2 className="rp-title mb-4 mt-1 text-lg font-semibold text-slate-900">{title}</h2>}
-        <div className="rp-body min-h-0 flex-1">{children}</div>
+        <div className="rp-body min-h-0 flex-1">{status === "ready" ? children : <Skeleton animate={status === "loading"} />}</div>
         <div className="rp-footer hidden justify-between">
           <span>Mutant Media × {client}</span>
           <span>
@@ -65,6 +103,8 @@ function Table({ head, rows, align }: { head: string[]; rows: (string | number |
 }
 
 function Note({ text }: { text?: string }) {
+  const writing = useContext(WritingContext);
+  if (writing) return <TextLines />;
   if (!text) return null;
   return (
     <p className="rp-note mt-3 text-sm leading-relaxed text-slate-600">
@@ -96,12 +136,17 @@ const dirOf = (a?: number | null, b?: number | null, lowerIsBetter = false) => {
 
 export default function ReportPage({ params }: { params: Promise<{ id: string; month: string }> }) {
   const { id, month } = use(params);
+  const router = useRouter();
   const [data, setData] = useState<Payload | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
+  const [pending, setPending] = useState<string[]>([]);
+  const [failures, setFailures] = useState<Record<string, string>>({});
   const [saved, setSaved] = useState<{ id: string; kpi: Record<string, unknown> } | null>(null);
   const [title, setTitle] = useState<string | null>(null);
   const [editingTitle, setEditingTitle] = useState<string | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const loadSeq = useRef(0);
+  const shownSeq = useRef(0);
 
   useEffect(() => {
     let alive = true;
@@ -142,32 +187,147 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
     return payload;
   }, []);
 
+  /** Loads the report; a slower, older load never overwrites a newer one. */
   const load = useCallback(async () => {
+    const seq = ++loadSeq.current;
     try {
-      setData((await call(`/api/seo/${id}/report?month=${month}`)) as Payload);
+      const payload = (await call(`/api/seo/${id}/report?month=${month}`)) as Payload;
+      if (seq >= shownSeq.current) {
+        shownSeq.current = seq;
+        setData(payload);
+      }
+      return payload;
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not load the report");
+      return null;
     }
   }, [call, id, month]);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
   }, [load]);
 
-  async function run(label: string, url: string) {
-    setBusy(label);
-    setError(null);
+  const done = (key: string) => setPending((items) => items.filter((item) => item !== key));
+
+  async function writeSummary() {
+    setPending((items) => [...items, "narrative"]);
     try {
-      await call(url, { method: "POST", body: JSON.stringify({ month }) });
-      await load();
+      await call(`/api/seo/${id}/report-narrative`, { method: "POST", body: JSON.stringify({ month }) });
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed");
+      setFailures((f) => ({ ...f, narrative: e instanceof Error ? e.message : "Failed" }));
     }
-    setBusy(null);
+    done("narrative");
+    return load();
   }
 
-  if (!data) return <p className="p-6 text-sm text-slate-500">{error ?? "Loading report…"}</p>;
+  /** Pulls every section at once; each one fills in as soon as its data arrives, then Claude writes the summary. */
+  async function generate() {
+    setError(null);
+    setFailures({});
+    setPending([...GROUPS, "narrative"]);
+    const failed: Record<string, string> = {};
+    await Promise.all(
+      GROUPS.map(async (group) => {
+        try {
+          const pulled = (await call(`/api/seo/${id}/report-data`, { method: "POST", body: JSON.stringify({ month, only: [group] }) })) as { results?: Record<string, string> };
+          for (const [source, result] of Object.entries(pulled.results ?? {})) if (result !== "ok") failed[source] = result;
+        } catch (e) {
+          failed[group] = e instanceof Error ? e.message : "Failed";
+        }
+        done(group);
+        setFailures({ ...failed });
+        await load();
+      }),
+    );
+    setPending(["narrative"]);
+    try {
+      await call(`/api/seo/${id}/report-narrative`, { method: "POST", body: JSON.stringify({ month }) });
+    } catch (e) {
+      failed.narrative = e instanceof Error ? e.message : "Failed";
+      setFailures({ ...failed });
+    }
+    setPending([]);
+    const report = await load();
+    if (report) await saveMetrics(report, failed);
+  }
+
+  /** Keeps the Reports tab's figures in step with the report. */
+  async function saveMetrics(report: Payload, failed: Record<string, string>) {
+    const g = report.model.glance;
+    const wc = report.model.traffic?.websiteClicks;
+    const kpi = {
+      ...(saved?.kpi ?? {}),
+      title: title ?? defaultTitle(report.clientName, month),
+      generated: true,
+      draft: false,
+      report_url: null,
+      search_queries: g.terms?.[1] ?? null,
+      impressions: g.impressions?.[1] ?? null,
+      clicks: g.clicks?.[1] ?? null,
+      top10: g.top10?.[1] ?? null,
+      top3: g.top3?.[1] ?? null,
+      leads: g.leads?.[1] ?? null,
+      whatsapp_clicks: wc?.whatsapp ?? null,
+      email_clicks: wc?.email ?? null,
+      call_clicks: wc?.call ?? null,
+      address_clicks: wc?.address ?? null,
+      social_clicks: wc?.social ?? null,
+    };
+    const issues = Object.entries(failed).filter(([k]) => !(k === "links" && report.model.links));
+    const notes = issues.length ? `Not pulled: ${issues.map(([k, v]) => `${GROUP_LABEL[k] ?? k} (${v})`).join("; ")}` : null;
+    if (saved) {
+      await supabaseClient.from("social_reports").update({ kpi_data: kpi, notes }).eq("id", saved.id);
+      setSaved({ ...saved, kpi });
+    } else {
+      const { data: auth } = await supabaseClient.auth.getUser();
+      const { data: row } = await supabaseClient.from("social_reports").insert({ project_id: id, report_month: `${month}-01`, kpi_data: kpi, notes, created_by_user_id: auth.user?.id ?? null }).select("id").maybeSingle();
+      if (row) setSaved({ id: row.id as string, kpi });
+    }
+  }
+
+  async function uploadLinks(files: File[]) {
+    if (!files.length) return;
+    setError(null);
+    setPending((items) => [...items, "links"]);
+    try {
+      for (const file of files) {
+        const parsed = parseLinksCsv(await file.text());
+        if (!parsed.rows.length) throw new Error(`${file.name} has no linking websites Cream can read.`);
+        await call(`/api/seo/${id}/links-upload`, { method: "POST", body: JSON.stringify({ month, source: parsed.source, rows: parsed.rows }) });
+      }
+      setFailures((f) => Object.fromEntries(Object.entries(f).filter(([k]) => k !== "links")));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Upload failed");
+    }
+    done("links");
+    await load();
+  }
+
+  async function changeMonth(next: string) {
+    if (next === month || !data) return;
+    const { data: other } = await supabaseClient.from("social_reports").select("id").eq("project_id", id).eq("report_month", `${next}-01`).maybeSingle();
+    if (other && other.id !== saved?.id) return setError(`There's already a report for ${monthName(next)}. Open it from the Reports tab.`);
+    if (saved) {
+      const keepTitle = title && title !== defaultTitle(data.clientName, month);
+      const kpi = { ...saved.kpi, title: keepTitle ? title : defaultTitle(data.clientName, next) };
+      await supabaseClient.from("social_reports").update({ report_month: `${next}-01`, kpi_data: kpi }).eq("id", saved.id);
+    }
+    router.replace(`/seo/${id}/report/${next}`);
+  }
+
+  if (!data)
+    return error ? (
+      <p className="p-6 text-sm text-rose-700">{error}</p>
+    ) : (
+      <div className="mx-auto max-w-5xl space-y-4 p-2">
+        <div className="h-16 animate-pulse rounded-2xl bg-slate-100" />
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="rounded-2xl border border-slate-200 bg-white p-5">
+            <Skeleton animate />
+          </div>
+        ))}
+      </div>
+    );
   const { model: m, clientName: client, domain, narrative: nar } = data;
   const g = m.glance;
   const now = monthName(m.month);
@@ -184,8 +344,15 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
   const wc = m.traffic?.websiteClicks;
   const appendix: (typeof m.allTerms)[] = [];
   for (let i = 0; i < m.allTerms.length; i += 34) appendix.push(m.allTerms.slice(i, i + 34));
+  const busy = pending.length > 0;
+  const writing = pending.includes("narrative");
+  const generatedAny = !!(m.range || m.traffic || m.crawl || m.ai || m.links || m.authority);
+  const st = (groups: string[], has: boolean): Status => (groups.some((x) => pending.includes(x)) ? "loading" : has || generatedAny ? "ready" : "empty");
+  const shownFailures = Object.entries(failures).filter(([k]) => !(k === "links" && m.links));
+  const reportTitle = title ?? defaultTitle(client, month);
 
   return (
+    <WritingContext.Provider value={writing}>
     <div className="report-root">
       <style>{`
         @media print {
@@ -220,72 +387,107 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
         }
       `}</style>
 
-      <div className="no-print mx-auto mb-4 flex max-w-5xl flex-wrap items-center gap-3">
-        <div className="min-w-0 flex-1">
-          <Link href={`/seo/${id}`} className="text-sm text-slate-500 hover:underline">
-            ← {client}
-          </Link>
-          {editingTitle !== null ? (
-            <form
-              className="mt-1 flex max-w-2xl gap-2"
-              onSubmit={(event) => {
-                event.preventDefault();
-                void saveTitle(editingTitle);
-              }}
-            >
-              <input autoFocus value={editingTitle} onChange={(e) => setEditingTitle(e.target.value)} className="h-10 w-full rounded-lg border border-slate-300 px-3 text-base font-semibold text-slate-900 focus:border-brand-olive focus:outline-none" />
-              <button type="submit" className="rounded-full bg-brand-brown px-4 text-sm font-semibold text-white">
-                Save
-              </button>
-              <button type="button" onClick={() => setEditingTitle(null)} className="px-2 text-sm font-semibold text-slate-500">
-                Cancel
-              </button>
-            </form>
-          ) : (
-            <div className="mt-1 flex items-center gap-2">
-              <h1 className="text-xl font-semibold text-slate-900">{title ?? `SEO & GEO Monthly Report · ${now}`}</h1>
-              <button type="button" aria-label="Rename report" onClick={() => setEditingTitle(title ?? `${client} ${now} SEO & GEO Report`)} className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700">
-                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                  <path d="M12 20h9" />
-                  <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
-                </svg>
-              </button>
-            </div>
-          )}
-          <p className="text-sm text-slate-500">
-            Compared with {monthName(m.prev)}
-            {m.range ? ` · Google data ${m.range.startDate} to ${m.range.endDate}` : " · no Google data pulled yet"}
-          </p>
-        </div>
-        {data.model.links && data.model.links.spamDomains > 0 && (
-          <button
-            type="button"
-            onClick={async () => {
-              const { data: s } = await supabaseClient.auth.getSession();
-              window.location.href = `/api/seo/${id}/disavow?month=${month}&token=${encodeURIComponent(s.session?.access_token ?? "")}`;
+      <div className="no-print mx-auto mb-4 max-w-5xl rounded-2xl border border-slate-200 bg-white p-5">
+        <Link href={`/seo/${id}?tab=quarterly`} className="text-sm text-slate-500 hover:underline">
+          ← {client}
+        </Link>
+        {editingTitle !== null ? (
+          <form
+            className="mt-1 flex max-w-2xl gap-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void saveTitle(editingTitle);
             }}
-            className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50"
           >
-            Disavow file
-          </button>
+            <input autoFocus value={editingTitle} onChange={(e) => setEditingTitle(e.target.value)} className="h-10 w-full rounded-lg border border-slate-300 px-3 text-base font-semibold text-slate-900 focus:border-brand-olive focus:outline-none" />
+            <button type="submit" className="rounded-full bg-brand-brown px-4 text-sm font-semibold text-white">
+              Save
+            </button>
+            <button type="button" onClick={() => setEditingTitle(null)} className="px-2 text-sm font-semibold text-slate-500">
+              Cancel
+            </button>
+          </form>
+        ) : (
+          <div className="mt-1 flex items-center gap-2">
+            <h1 className="text-xl font-semibold text-slate-900">{reportTitle}</h1>
+            <button type="button" aria-label="Rename report" onClick={() => setEditingTitle(reportTitle)} className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700">
+              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="M12 20h9" />
+                <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+              </svg>
+            </button>
+          </div>
         )}
-        <button type="button" disabled={!!busy} onClick={() => void run("pull", `/api/seo/${id}/report-data`)} className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50 disabled:opacity-50">
-          {busy === "pull" ? "Pulling from Google…" : "Refresh data"}
-        </button>
-        <button type="button" disabled={!!busy} onClick={() => void run("write", `/api/seo/${id}/report-narrative`)} className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50 disabled:opacity-50">
-          {busy === "write" ? "Claude is writing…" : nar ? "Rewrite summary" : "Write summary"}
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            const before = document.title;
-            document.title = title ?? `${client} ${now} SEO & GEO Report`;
-            window.print();
-            document.title = before;
-          }} className="rounded-full bg-brand-brown px-5 py-2 text-sm font-semibold text-white hover:opacity-90">
-          Download PDF
-        </button>
-        {error && <p className="w-full rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
+        <p className="text-sm text-slate-500">
+          Compared with {monthName(m.prev)}
+          {m.range ? ` · Google data ${m.range.startDate} to ${m.range.endDate}` : ""}
+        </p>
+
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <MonthPicker value={month} disabled={busy} onChange={(next) => void changeMonth(next)} className="w-52" />
+          <input ref={fileInput} type="file" accept=".csv,text/csv" multiple className="hidden" onChange={(event) => { void uploadLinks(Array.from(event.target.files ?? [])); event.target.value = ""; }} />
+          <button type="button" disabled={busy} onClick={() => fileInput.current?.click()} title="Bing Webmaster: Backlinks, Domains, Download all. Search Console: Links, Top linking sites, Export." className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50 disabled:opacity-50">
+            {pending.includes("links") && !pending.includes("search") ? "Checking links…" : "Upload backlinks"}
+          </button>
+          {m.links && m.links.spamDomains > 0 && (
+            <button
+              type="button"
+              onClick={async () => {
+                const { data: s } = await supabaseClient.auth.getSession();
+                window.location.href = `/api/seo/${id}/disavow?month=${month}&token=${encodeURIComponent(s.session?.access_token ?? "")}`;
+              }}
+              className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50"
+            >
+              Disavow file
+            </button>
+          )}
+          <div className="flex-1" />
+          {generatedAny && (
+            <button type="button" disabled={busy} onClick={() => void writeSummary()} className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50 disabled:opacity-50">
+              {writing && pending.length === 1 ? "Claude is writing…" : nar ? "Rewrite summary" : "Write summary"}
+            </button>
+          )}
+          <button type="button" disabled={busy} onClick={() => void generate()} className={`rounded-full px-5 py-2 text-sm font-semibold disabled:opacity-60 ${generatedAny ? "border border-slate-300 bg-white text-slate-900 hover:bg-slate-50" : "bg-brand-brown text-white hover:opacity-90"}`}>
+            {busy && pending.some((x) => x !== "narrative") ? "Generating…" : generatedAny ? "Refresh data" : "Generate report"}
+          </button>
+          {generatedAny && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                const before = document.title;
+                document.title = reportTitle;
+                window.print();
+                document.title = before;
+              }}
+              className="rounded-full bg-brand-brown px-5 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
+            >
+              Download PDF
+            </button>
+          )}
+        </div>
+
+        {busy && (
+          <div className="mt-4 flex flex-wrap gap-2">
+            {[...GROUPS, "narrative"].map((key) => (
+              <span key={key} className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${pending.includes(key) ? "bg-slate-100 text-slate-600" : failures[key] ? "bg-amber-50 text-amber-700" : "bg-emerald-50 text-emerald-700"}`}>
+                {pending.includes(key) ? <span className="h-3 w-3 animate-spin rounded-full border-2 border-slate-300 border-t-brand-brown" /> : failures[key] ? "!" : "✓"}
+                {GROUP_LABEL[key]}
+              </span>
+            ))}
+          </div>
+        )}
+        {!generatedAny && !busy && <p className="mt-4 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600">No data yet. Click Generate report to pull Search Console, Analytics, the site check, links and AI answers for {monthName(month)}. Each section fills in as its data arrives.</p>}
+        {shownFailures.length > 0 && !busy && (
+          <ul className="mt-3 space-y-1 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+            {shownFailures.map(([k, v]) => (
+              <li key={k}>
+                <strong>{GROUP_LABEL[k] ?? k}:</strong> {v}
+              </li>
+            ))}
+          </ul>
+        )}
+        {error && <p className="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
       </div>
 
       <div className="mx-auto max-w-5xl">
@@ -315,7 +517,7 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
         </section>
 
         {/* Deliverables */}
-        <Page kicker="Deliverables" title={`What We Delivered in ${monthName(m.month, false).split(" ")[0]}`} section="Deliverables" n={++n} client={client}>
+        <Page kicker="Deliverables" title={`What We Delivered in ${monthName(m.month, false).split(" ")[0]}`} section="Deliverables" n={++n} client={client} status={st(["search"], !!m.range)}>
           <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Stat value={`${m.deliverables.filter((d) => d.content_type !== "press_release").length}${m.target ? ` of ${m.target}` : ""}`} label={`Articles published in ${nowShort}${m.target ? ` (monthly target: ${m.target})` : ""}`} />
             <Stat value={String(m.deliverables.filter((d) => d.content_type === "press_release").length)} label="News releases published" />
@@ -331,11 +533,11 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
         </Page>
 
         {/* Executive summary */}
-        <Page title="Executive Summary" section="Executive Summary" n={++n} client={client}>
+        <Page title="Executive Summary" section="Executive Summary" n={++n} client={client} status={st(["search"], !!m.range)}>
           <div className="grid h-full gap-6 lg:grid-cols-2">
             <div>
               <p className="rp-kicker text-xs font-semibold uppercase tracking-wide text-slate-500">Where things stand</p>
-              <p className="mt-2 text-sm leading-relaxed text-slate-700 print:text-[11px]">{nar?.summary ?? "Click Write summary to draft this section from the figures."}</p>
+              <p className="mt-2 text-sm leading-relaxed text-slate-700 print:text-[11px]">{writing ? <TextLines lines={4} /> : (nar?.summary ?? "Click Write summary to draft this section from the figures.")}</p>
               <div className="mt-4 grid grid-cols-2 gap-2 lg:grid-cols-4">
                 <Stat value={fmt(g.clicks[1])} label={`Google clicks (from ${fmt(g.clicks[0])})`} />
                 <Stat value={fmt(g.impressions[1])} label={`Google impressions (from ${fmt(g.impressions[0])})`} />
@@ -345,13 +547,13 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
             </div>
             <div className="rp-box rounded-xl border border-slate-200 bg-slate-50 p-5">
               <p className="rp-box-kicker text-xs font-semibold uppercase tracking-wide text-slate-500">The bottom line</p>
-              <p className="mt-3 text-base leading-relaxed text-slate-900 print:text-[14px]">{nar?.bottomLine ?? "Written by Claude from the figures when you click Write summary."}</p>
+              <p className="mt-3 text-base leading-relaxed text-slate-900 print:text-[14px]">{writing ? <TextLines lines={3} /> : (nar?.bottomLine ?? "Written by Claude from the figures when you click Write summary.")}</p>
             </div>
           </div>
         </Page>
 
         {/* Month at a glance */}
-        <Page kicker={`${prevShort} vs ${nowShort}`} title="The Month at a Glance" section="Month at a Glance" n={++n} client={client}>
+        <Page kicker={`${prevShort} vs ${nowShort}`} title="The Month at a Glance" section="Month at a Glance" n={++n} client={client} status={st(["search"], !!m.range)}>
           <Table
             head={["Metric", monthName(m.prev).split(" ")[0], now.split(" ")[0], "Change", "Direction"]}
             align={["l", "r", "r", "r", "l"]}
@@ -378,7 +580,7 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
         </Page>
 
         {/* Google search */}
-        <Page kicker="Google Search" title={`Google Search: ${prevShort} vs ${nowShort}`} section="Google Search" n={++n} client={client}>
+        <Page kicker="Google Search" title={`Google Search: ${prevShort} vs ${nowShort}`} section="Google Search" n={++n} client={client} status={st(["search"], !!m.range)}>
           <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Stat value={`${fmt(g.clicks[0])} → ${fmt(g.clicks[1])}`} label="Clicks" />
             <Stat value={`${fmt(g.impressions[0])} → ${fmt(g.impressions[1])}`} label="Impressions" />
@@ -394,7 +596,7 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
         </Page>
 
         {/* Six months */}
-        <Page kicker="Six-Month Traffic" title="Six Months of Search Traffic" section="Six-Month Traffic" n={++n} client={client}>
+        <Page kicker="Six-Month Traffic" title="Six Months of Search Traffic" section="Six-Month Traffic" n={++n} client={client} status={st(["search"], !!m.range)}>
           <div className="mb-4 flex h-40 items-end gap-3 print:h-[34%]">
             {m.six.map((s) => {
               const max = Math.max(...m.six.map((x) => x.impressions ?? 0), 1);
@@ -418,7 +620,7 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
         </Page>
 
         {/* Keywords */}
-        <Page kicker="New Keywords" title={`New Keywords in ${now.split(" ")[0]}`} section="New Keywords" n={++n} client={client}>
+        <Page kicker="New Keywords" title={`New Keywords in ${now.split(" ")[0]}`} section="New Keywords" n={++n} client={client} status={st(["search"], !!m.range)}>
           <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Stat value={fmt(m.newTermCount)} label={`Search terms with impressions in ${nowShort} and none in ${prevShort}`} />
             <Stat value={fmt(m.newTermsTop10)} label="Of the new terms already in Google's top 10" />
@@ -433,13 +635,13 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
         </Page>
 
         {/* Top pages */}
-        <Page kicker="Google Search" title="Top Pages in Google" section="Google Search" n={++n} client={client}>
+        <Page kicker="Google Search" title="Top Pages in Google" section="Google Search" n={++n} client={client} status={st(["search"], !!m.range)}>
           <Table head={["Page", `${prevShort} (clicks · impr. · position)`, `${nowShort} (clicks · impr. · position)`]} align={["l", "r", "r"]} rows={m.topPages.slice(0, 13).map((p) => [path(p.url), cmp(p.before), cmp(p)])} />
           <Note text={notes.pages} />
         </Page>
 
         {/* Traffic */}
-        <Page kicker="Website Traffic" title="Where Visitors Came From" section="Website Traffic" n={++n} client={client}>
+        <Page kicker="Website Traffic" title="Where Visitors Came From" section="Website Traffic" n={++n} client={client} status={st(["traffic"], !!m.traffic)}>
           <div className="grid gap-5 lg:grid-cols-[3fr_2fr]">
             <Table
               head={["Channel", "Visits", "Engaged", "Average time"]}
@@ -467,7 +669,7 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
         </Page>
 
         {/* AI search */}
-        <Page kicker="AI Search" title="AI Search Visibility" section="AI Search" n={++n} client={client}>
+        <Page kicker="AI Search" title="AI Search Visibility" section="AI Search" n={++n} client={client} status={st(["ai", "answers"], !!m.ai)}>
           <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Stat value={`${fmt(g.aiImpressions[0])} → ${fmt(g.aiImpressions[1])}`} label="Impressions in Google AI features (AI Overviews and AI Mode)" />
             <Stat value={fmt(m.ai?.pageCount)} label="Pages shown in AI features" />
@@ -476,13 +678,13 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
           </div>
           <div className="grid gap-4 lg:grid-cols-2">
             <Table head={["Top pages in Google AI features", "Impr."]} align={["l", "r"]} rows={(m.ai?.pages ?? []).slice(0, 8).map((p) => [path(p.url), fmt(p.i)])} />
-            <Table head={["Question asked (Claude, Dubai)", "Named?"]} rows={(m.aiAnswers?.answers ?? []).slice(0, 8).map((a) => [a.prompt, a.named === null ? "Error" : a.named ? "Named" : `Not yet${a.competitorsNamed.length ? `; names ${a.competitorsNamed.join(", ")}` : ""}`])} />
+            {pending.includes("answers") ? <div className="space-y-2 rounded-xl border border-slate-100 p-3"><TextLines lines={5} /></div> : <Table head={["Question asked (Claude, Dubai)", "Named?"]} rows={(m.aiAnswers?.answers ?? []).slice(0, 8).map((a) => [a.prompt, a.named === null ? "Error" : a.named ? "Named" : `Not yet${a.competitorsNamed.length ? `; names ${a.competitorsNamed.join(", ")}` : ""}`])} />}
           </div>
           <Note text={notes.ai} />
         </Page>
 
         {/* AI search health */}
-        <Page kicker="AI Search" title="AI Search Health" section="AI Search" n={++n} client={client}>
+        <Page kicker="AI Search" title="AI Search Health" section="AI Search" n={++n} client={client} status={st(["health"], !!m.crawl)}>
           <div className="grid gap-5 lg:grid-cols-[3fr_2fr]">
             <Table
               head={["Check", "Result", "Status"]}
@@ -502,7 +704,7 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
         </Page>
 
         {/* Website health */}
-        <Page kicker="Website Health" title="Website Health" section="Website Health" n={++n} client={client}>
+        <Page kicker="Website Health" title="Website Health" section="Website Health" n={++n} client={client} status={st(["health"], !!m.crawl)}>
           <div className="grid gap-5 lg:grid-cols-[1fr_3fr]">
             <div className="rp-stat flex flex-col items-center justify-center rounded-xl border border-slate-200 bg-slate-50 p-4">
               <p className="rp-accent text-4xl font-bold text-brand-olive">
@@ -530,26 +732,26 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
         </Page>
 
         {/* Links */}
-        {m.links && (
-          <Page kicker="Links" title="Websites Linking to the Site" section="Links" n={++n} client={client}>
+        {(m.links || st(["links"], false) !== "ready") && (
+          <Page kicker="Links" title="Websites Linking to the Site" section="Links" n={++n} client={client} status={st(["links"], !!m.links)}>
             <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
-              <Stat value={fmt(m.links.cleanLinkingDomains)} label={`Websites linking (excluding spam)${m.linksBefore ? `, from ${fmt(m.linksBefore.cleanLinkingDomains)}` : ""}`} />
-              <Stat value={fmt(m.links.newDomains.length)} label="New linking websites this month" />
-              <Stat value={fmt(m.links.lostDomains.length)} label="Linking websites lost" />
-              <Stat value={fmt(m.links.spamDomains)} label="Spam domains found, added to the disavow file" dark />
+              <Stat value={fmt(m.links?.cleanLinkingDomains)} label={`Websites linking (excluding spam)${m.linksBefore ? `, from ${fmt(m.linksBefore.cleanLinkingDomains)}` : ""}`} />
+              <Stat value={fmt(m.links?.newDomains.length)} label="New linking websites this month" />
+              <Stat value={fmt(m.links?.lostDomains.length)} label="Linking websites lost" />
+              <Stat value={fmt(m.links?.spamDomains)} label="Spam domains found, added to the disavow file" dark />
             </div>
             <div className="grid gap-4 lg:grid-cols-2">
               <Table
                 head={["Top linking websites", "Links", "Status"]}
                 align={["l", "r", "l"]}
-                rows={m.links.domains
+                rows={(m.links?.domains ?? [])
                   .filter((d) => d.verdict !== "spam")
                   .slice(0, 10)
                   .map((d) => [d.domain, fmt(d.links), d.verdict === "check" ? "To check" : m.links!.newDomains.includes(d.domain) ? "New" : "OK"])}
               />
               <Table
                 head={["Spam domains", "Why"]}
-                rows={m.links.domains
+                rows={(m.links?.domains ?? [])
                   .filter((d) => d.verdict === "spam")
                   .slice(0, 10)
                   .map((d) => [d.domain, d.reason])}
@@ -560,12 +762,12 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
         )}
 
         {/* Competitors */}
-        {m.authority && m.authority.domains.length > 1 && (
-          <Page kicker="Competitors" title={`${client} vs Competitors`} section="Competitors" n={++n} client={client}>
+        {((m.authority && m.authority.domains.length > 1) || st(["links"], false) !== "ready") && (
+          <Page kicker="Competitors" title={`${client} vs Competitors`} section="Competitors" n={++n} client={client} status={st(["links"], !!m.authority)}>
             <Table
               head={["Website", "Authority Index (0 to 100)", "Change", "Named in AI answers"]}
               align={["l", "r", "r", "r"]}
-              rows={m.authority.domains.map((d, i) => [
+              rows={(m.authority?.domains ?? []).map((d, i) => [
                 i === 0 ? `${client} (${d.domain})` : d.domain,
                 d.score ?? "Not ranked yet",
                 d.change === null ? "–" : `${d.change > 0 ? "+" : ""}${d.change}`,
@@ -573,24 +775,24 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
               ])}
             />
             <p className="rp-note mt-2 text-xs text-slate-500">
-              Authority Index compares link strength on the same basis for every website, from the Common Crawl web graph{m.authority.release ? ` (${m.authority.release.replace(/^cc-main-/, "")})` : ""}. Change is since the previous release.
+              Authority Index compares link strength on the same basis for every website, from the Common Crawl web graph{m.authority?.release ? ` (${m.authority.release.replace(/^cc-main-/, "")})` : ""}. Change is since the previous release.
             </p>
             <Note text={notes.competitors} />
           </Page>
         )}
 
         {/* Findings */}
-        {nar && (
-          <Page kicker="Findings" title={`What Moved in ${now.split(" ")[0]}`} section="Findings" n={++n} client={client}>
-            <Table head={["Movement", "What we found", "Business impact"]} rows={nar.findings.map((f) => [<span key={f.movement}><strong>{f.movement}</strong><br /><Pill d={f.direction} /></span>, f.found, f.impact])} />
+        {(nar || st(["narrative"], false) !== "ready") && (
+          <Page kicker="Findings" title={`What Moved in ${now.split(" ")[0]}`} section="Findings" n={++n} client={client} status={st(["narrative"], !!nar)}>
+            <Table head={["Movement", "What we found", "Business impact"]} rows={(nar?.findings ?? []).map((f) => [<span key={f.movement}><strong>{f.movement}</strong><br /><Pill d={f.direction} /></span>, f.found, f.impact])} />
           </Page>
         )}
 
         {/* Priorities */}
-        {nar && (
-          <Page kicker="Next Steps" title={`Priorities for ${monthName(shiftMonth(m.month, 1)).split(" ")[0]}`} section="Next Steps" n={++n} client={client}>
+        {(nar || st(["narrative"], false) !== "ready") && (
+          <Page kicker="Next Steps" title={`Priorities for ${monthName(shiftMonth(m.month, 1)).split(" ")[0]}`} section="Next Steps" n={++n} client={client} status={st(["narrative"], !!nar)}>
             <div className="space-y-2">
-              {nar.priorities.map((p, i) => (
+              {(nar?.priorities ?? []).map((p, i) => (
                 <div key={i} className="flex gap-4 border-b border-slate-100 pb-2">
                   <span className="rp-accent text-xl font-bold text-brand-olive">
                     {i + 1}
@@ -606,7 +808,7 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
             </div>
             <p className="mt-3 text-sm text-slate-700 print:text-[10px]">
               <strong className="text-slate-900">Our focus: </strong>
-              {nar.focus}
+              {nar?.focus}
             </p>
           </Page>
         )}
@@ -632,5 +834,6 @@ export default function ReportPage({ params }: { params: Promise<{ id: string; m
         </section>
       </div>
     </div>
+    </WritingContext.Provider>
   );
 }

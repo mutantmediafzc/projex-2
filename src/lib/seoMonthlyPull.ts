@@ -19,7 +19,12 @@ export function monthRange(month: string, today = new Date()) {
   return { start, end, partial: last >= yesterday };
 }
 
-export async function pullClientMonth(clientId: string, month: string) {
+/** Report sections pulled separately so the report page can fill each one as it arrives. */
+export const PULL_GROUPS = ["search", "ai", "traffic", "health", "links", "answers"] as const;
+export type PullGroup = (typeof PULL_GROUPS)[number];
+
+export async function pullClientMonth(clientId: string, month: string, only?: PullGroup[]) {
+  const want = (g: PullGroup) => !only?.length || only.includes(g);
   const { data: settings } = await supabaseAdmin.from("seo_report_settings").select("*").eq("client_id", clientId).maybeSingle();
   if (!settings) throw new Error("Add this client's website, Search Console and GA4 in the Settings tab first.");
   const { start, end, partial } = monthRange(month);
@@ -51,28 +56,32 @@ export async function pullClientMonth(clientId: string, month: string) {
   const eventMap = (settings.ga4_event_map as Record<string, string[]>) ?? {};
 
   if (gsc) {
-    jobs.push(save("gsc", () => searchConsoleMonth(gsc, start, end)));
-    jobs.push(save("gsc_ai", () => searchConsoleAiMonth(gsc, start, end)));
-  } else results.gsc = "No Search Console property set";
-  if (ga4) jobs.push(save("ga4", () => analyticsMonth(ga4, start, end, eventMap)));
-  else results.ga4 = "No GA4 property set";
-  if (settings.website) {
-    jobs.push(save("crawl", () => crawlSite(settings.website as string)));
+    if (want("search")) jobs.push(save("gsc", () => searchConsoleMonth(gsc, start, end)));
+    if (want("ai")) jobs.push(save("gsc_ai", () => searchConsoleAiMonth(gsc, start, end)));
+  } else if (want("search") || want("ai")) results.gsc = "No Search Console property set in Settings";
+  if (want("traffic")) {
+    if (ga4) jobs.push(save("ga4", () => analyticsMonth(ga4, start, end, eventMap)));
+    else results.ga4 = "No GA4 property set in Settings";
+  }
+  if (!settings.website && (want("health") || want("links"))) results.crawl = "No website set in Settings";
+  if (settings.website && want("health")) jobs.push(save("crawl", () => crawlSite(settings.website as string)));
+  if (settings.website && want("links")) {
     jobs.push(
       (async () => {
         try {
           const links = await linksFor(clientId, month, settings.website as string);
           if (links) await save("links", async () => links);
-          else results.links = "Bing's API returned no links: upload the backlinks export when creating the report";
+          else results.links = "Bing's API returned no links: upload the Bing backlinks file on the report";
         } catch (error) {
           results.links = error instanceof Error ? error.message : String(error);
         }
         await save("authority", () => authorityMonth(clientId, month, settings.website as string, (settings.competitors as string[]) ?? []));
       })(),
     );
-  } else results.crawl = "No website set";
+  }
   const prompts = (settings.ai_prompts as string[]) ?? [];
-  if (prompts.length && settings.website) {
+  if (want("answers") && !prompts.length) results.ai_answers = "No AI questions in Settings yet";
+  if (want("answers") && prompts.length && settings.website) {
     const { data: client } = await supabaseAdmin.from("social_projects").select("name, company:companies(name)").eq("id", clientId).maybeSingle();
     const company = (Array.isArray(client?.company) ? client?.company[0] : client?.company) as { name?: string } | null;
     jobs.push(
@@ -88,9 +97,9 @@ export async function pullClientMonth(clientId: string, month: string) {
   for (let k = 1; k <= 5; k++) {
     const m = shiftMonth(month, -k);
     const r = monthRange(m);
-    if (gsc && !exists(m, "gsc")) jobs.push(saveFor(m, "gsc", () => searchConsoleMonth(gsc, r.start, r.end), false));
-    if (k === 1 && gsc && !exists(m, "gsc_ai")) jobs.push(saveFor(m, "gsc_ai", () => searchConsoleAiMonth(gsc, r.start, r.end), false));
-    if (k === 1 && ga4 && !exists(m, "ga4")) jobs.push(saveFor(m, "ga4", () => analyticsMonth(ga4, r.start, r.end, eventMap), false));
+    if (want("search") && gsc && !exists(m, "gsc")) jobs.push(saveFor(m, "gsc", () => searchConsoleMonth(gsc, r.start, r.end), false));
+    if (want("ai") && k === 1 && gsc && !exists(m, "gsc_ai")) jobs.push(saveFor(m, "gsc_ai", () => searchConsoleAiMonth(gsc, r.start, r.end), false));
+    if (want("traffic") && k === 1 && ga4 && !exists(m, "ga4")) jobs.push(saveFor(m, "ga4", () => analyticsMonth(ga4, r.start, r.end, eventMap), false));
   }
 
   await Promise.all(jobs);

@@ -3,7 +3,7 @@ import { pullAllClients } from "@/lib/seoMonthlyPull";
 
 export const maxDuration = 300;
 
-/** 1st of each month, 07:00 Dubai (vercel.json): save last month's Google figures for every active SEO & GEO client. */
+/** 4th of each month, 07:00 Dubai (vercel.json), once Google's figures have settled: save last month's figures for every active SEO & GEO client. */
 async function run(request: NextRequest) {
   const secret = process.env.CRON_SECRET;
   if (secret && request.headers.get("authorization") !== `Bearer ${secret}`) {

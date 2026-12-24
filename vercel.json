@@ -10,11 +10,11 @@
     },
     {
       "path": "/api/notifications/seo-monthly",
-      "schedule": "0 4 1 * *"
+      "schedule": "0 4 1,4 * *"
     },
     {
       "path": "/api/notifications/seo-report-pull",
-      "schedule": "0 3 1 * *"
+      "schedule": "0 3 4 * *"
     }
   ]
 }

@@ -287,7 +287,7 @@ export const NOTIFICATION_DEFINITIONS: NotificationDefinition[] = [
     key: "seo.monthly_report_due",
     group: "SEO & GEO",
     label: "Monthly SEO & GEO report not yet sent",
-    description: "On the 1st of each month, if \"Monthly SEO & GEO report sent to the client\" was not ticked for the month just ended.",
+    description: "On the 4th of each month, once Google's figures have settled, if \"Monthly SEO & GEO report sent to the client\" was not ticked for the month just ended.",
     roleOptions: SEO_ROLES,
     people: true,
     defaults: { enabled: true, roles: ["website_blogs_specialist_ids"], audiences: [] },

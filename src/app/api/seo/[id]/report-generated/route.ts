@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { notifyUsers } from "@/lib/notify";
 import { getNotificationSetting, onlyActive } from "@/lib/notificationSettingsServer";
+import { reportPeriod } from "@/lib/seoReportTitle";
 
 /** POST { month, title, issues }: tells the client's team (Notification settings > seo.report_generated) that a report is ready to review. */
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -28,7 +29,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const [y, m] = body.month.split("-").map(Number);
   const monthName = new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
   const sent = await notifyUsers(recipients, {
-    name: `SEO & GEO report ready: ${clientName}, ${monthName}`,
+    name: `SEO & GEO Report for ${clientName} for ${reportPeriod(body.month)}`,
     content: `${body.title || `The ${monthName} SEO & GEO report for ${clientName}`} has been generated.${body.issues ? ` ${body.issues} item${body.issues === 1 ? "" : "s"} to check are listed at the top of the report.` : ""} Review it, download the PDF and send it to the client.`,
     source: "seo_workflow",
     link: `/seo/${id}/report/${body.month}`,

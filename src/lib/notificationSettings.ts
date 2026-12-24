@@ -40,6 +40,7 @@ const SOCIAL_ROLES: RecipientOption[] = [
 ];
 
 const SEO_ROLES: RecipientOption[] = [
+  { key: "project_manager_ids", label: "Project Management" },
   { key: "website_blogs_specialist_ids", label: "Technical SEO & GEO" },
   { key: "content_creator_ids", label: "SEO Content Writing" },
   { key: "account_manager_ids", label: "Account Management" },
@@ -311,7 +312,7 @@ export const NOTIFICATION_DEFINITIONS: NotificationDefinition[] = [
     roleOptions: SEO_ROLES,
     audienceOptions: [{ key: "generator", label: "Whoever generated the report" }],
     people: true,
-    defaults: { enabled: true, roles: ["account_manager_ids"], audiences: ["generator"] },
+    defaults: { enabled: true, roles: ["project_manager_ids", "account_manager_ids"], audiences: [] },
     note: "Roles come from the client's team in Team Management.",
   },
   {

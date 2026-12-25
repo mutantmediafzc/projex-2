@@ -105,6 +105,11 @@ function comparable(before: MonthData, cur: MonthData): MonthData {
   return out;
 }
 
+function backlinkCount(links?: Links | null) {
+  if (!links) return undefined;
+  return links.domains.filter((d) => d.verdict !== "spam").reduce((sum, d) => sum + (d.links || 0), 0);
+}
+
 export function buildReport(input: { month: string; months: Record<string, MonthData>; articles: Article[]; target?: number | null; brandNames: string[]; domain?: string; graph?: LinkGraph | null; tracked?: { q: string; page?: string }[] }) {
   const { month, months } = input;
   const prev = shiftMonth(month, -1);
@@ -188,6 +193,8 @@ export function buildReport(input: { month: string; months: Record<string, Month
       authority: [before.authority?.index, cur.authority?.index],
       linking: [before.links?.cleanLinkingDomains, cur.links?.cleanLinkingDomains],
       spam: [before.links?.spamDomains, cur.links?.spamDomains],
+      // Individual links from non-spam websites; only uploads (Bing) count them, the web graph only lists websites.
+      backlinks: [backlinkCount(before.links), rawCur.links ? backlinkCount(cur.links) : undefined] as [number | undefined, number | undefined],
       websiteClicks: [before.ga4 ? Object.values(before.ga4.websiteClicks).reduce((s, n) => s + n, 0) : undefined, cur.ga4 ? Object.values(cur.ga4.websiteClicks).reduce((s, n) => s + n, 0) : undefined],
       impressionsPerDay: [perDay(before.gsc?.totals.impressions, before.gsc?.days), perDay(cur.gsc?.totals.impressions, cur.gsc?.days)],
     },

@@ -204,6 +204,15 @@ const UNRANKED = "Under 5";
 // Shown while the hourly score and link jobs haven't looked up a new client or competitor yet.
 const UPDATING = "Updating";
 
+/** "Top 50K in the UAE", "Top 1M worldwide" or "Below the top lists" from Chrome's popularity bands. */
+function popularityBand(p?: { ae: number | null; global: number | null } | null) {
+  if (!p) return "–";
+  const k = (n: number) => (n >= 1_000_000 ? `${n / 1_000_000}M` : n >= 1000 ? `${n / 1000}K` : String(n));
+  if (p.ae) return `Top ${k(p.ae)} in the UAE`;
+  if (p.global) return `Top ${k(p.global)} worldwide`;
+  return "Below the top lists";
+}
+
 function Kpi({ icon, tile, circle, label, now, before, shown, prev, note }: { icon: string; tile: string; circle: string; label: string; now?: number | null; before?: number | null; shown?: string; prev?: string; note?: string }) {
   const diff = now != null && before != null ? now - before : null;
   return (
@@ -1261,8 +1270,8 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
         {((m.authority && m.authority.domains.length > 1) || st(["links"], false) !== "ready") && (
           <Page kicker="Competitors" title={`${client} vs Competitors`} section="Competitors" n={++n} client={client} status={st(["links"], !!m.authority)}>
             <Table
-              head={["Website", "Authority Index (0 to 100)", "Change", "Named in AI answers"]}
-              align={["l", "r", "r", "r"]}
+              head={["Website", "Authority Index (0 to 100)", "Change", "Chrome popularity", "Google visits a month", ...(m.aiAnswers ? ["Named in AI answers"] : [])]}
+              align={["l", "r", "r", "r", "r", "r"]}
               rows={(m.authority?.domains ?? []).map((d, i) => [
                 <span key={`site-${d.domain}`} className="inline-flex items-center gap-2">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -1271,7 +1280,11 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
                 </span>,
                 d.score ?? (d.pending ? UPDATING : UNRANKED),
                 d.change === null ? "–" : `${d.change > 0 ? "+" : ""}${d.change}`,
-                m.aiAnswers ? (i === 0 ? `${m.aiAnswers.answers.filter((a) => a.named).length} of ${m.aiAnswers.answers.length}` : String(m.aiAnswers.answers.filter((a) => a.competitorsNamed.includes(d.domain)).length)) : "–",
+                popularityBand(d.popularity),
+                i === 0
+                  ? d.visits?.actual != null ? `${fmt(d.visits.actual)} (actual)` : "–"
+                  : d.visits?.adjusted != null ? `≈ ${fmt(d.visits.adjusted)}` : "–",
+                ...(m.aiAnswers ? [i === 0 ? `${m.aiAnswers.answers.filter((a) => a.named).length} of ${m.aiAnswers.answers.length}` : String(m.aiAnswers.answers.filter((a) => a.competitorsNamed.includes(d.domain)).length)] : []),
               ])}
             />
             <p className="rp-note mt-2 text-xs text-slate-500">
@@ -1289,6 +1302,8 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
                   <li><b>The client&apos;s own score moves monthly:</b> between releases it is adjusted by the change in non-spam websites linking to the site, by up to 10 points, so link building shows before the next release.</li>
                   <li><b>Under 5:</b> the website is too small or too new to appear in the web graph yet; Semrush would show it at about 0 to 3.</li>
                   <li><b>Updating:</b> the website was just added and the hourly job hasn&apos;t looked it up yet.</li>
+                  <li><b>Chrome popularity:</b> Google&apos;s own monthly ranking of websites by real Chrome visits (the CrUX top lists), in bands: top 1K, 5K, 10K, 50K, 100K, 500K in the UAE, or top 1M worldwide. It is real usage data, but a band, not a visit count. &quot;Below the top lists&quot; means fewer visits than the smallest band.</li>
+                  <li><b>Google visits a month:</b> the client&apos;s figure is its actual Google clicks this month. Competitors&apos; figures are Semrush&apos;s estimate of their monthly Google visits in the UAE, scaled by how far Semrush&apos;s estimate for the client is from the client&apos;s real clicks (so if Semrush guesses the client at half its real traffic, competitors are doubled too). Treat them as estimates, not facts.</li>
                   <li><b>How to raise it:</b> earn links from relevant websites that are already well linked, starting with those that link to competitors but not to the client (next page).</li>
                 </ul>
               </details>

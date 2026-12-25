@@ -32,6 +32,39 @@ export const DEFAULT_EVENT_GROUPS: Record<string, RegExp> = {
 
 const num = (v?: string) => Number(v ?? 0) || 0;
 
+type ClickGroup = "whatsapp" | "email" | "call" | "address" | "social";
+
+/** A contact_method value ("whatsapp", "phone", "email", "address", "social") to its group. */
+function groupOfMethod(v: string): ClickGroup | null {
+  const t = v.toLowerCase();
+  if (/whats/.test(t)) return "whatsapp";
+  if (/mail/.test(t)) return "email";
+  if (/phone|call|tel/.test(t)) return "call";
+  if (/address|map|direction|location/.test(t)) return "address";
+  if (/social|instagram|facebook|linkedin|tiktok|youtube|twitter|^x$|snapchat/.test(t)) return "social";
+  return null;
+}
+
+/** An outbound link (GA4's automatic "click" event) to its group by where it goes. */
+function groupOfUrl(url: string): ClickGroup | null {
+  const u = url.toLowerCase();
+  if (/wa\.me|whatsapp\.com/.test(u)) return "whatsapp";
+  if (u.startsWith("mailto:")) return "email";
+  if (u.startsWith("tel:")) return "call";
+  if (/google\.[a-z.]+\/maps|maps\.google|maps\.app\.goo\.gl|goo\.gl\/maps|waze\.com|maps\.apple\.com/.test(u)) return "address";
+  if (/instagram\.com|facebook\.com|fb\.com|linkedin\.com|tiktok\.com|youtube\.com|twitter\.com|\/\/x\.com|snapchat\.com|pinterest\.com/.test(u)) return "social";
+  return null;
+}
+
+/** Reports that need a custom dimension or an optional breakdown: an empty result instead of an error when it isn't available. */
+async function optionalReport(propertyId: string, body: Record<string, unknown>) {
+  try {
+    return await runReport(propertyId, body);
+  } catch {
+    return [];
+  }
+}
+
 export async function analyticsMonth(propertyId: string, startDate: string, endDate: string, overrides: Record<string, string[]> = {}) {
   const dateRanges = [{ startDate, endDate }];
   const [channels, totals, events] = await Promise.all([
@@ -53,6 +86,53 @@ export async function analyticsMonth(propertyId: string, startDate: string, endD
     matched[group] = names;
     groups[group] = eventCounts.filter((e) => names.includes(e.name)).reduce((s, e) => s + e.count, 0);
   }
+
+  // Sites that send one contact_click event for every contact link (Mutant's build): split it by its
+  // contact_method parameter where GA4 has it as a custom dimension; what can't be split stays in the total.
+  const contactEvents = eventCounts.filter((e) => /contact_click/i.test(e.name));
+  const contactTotal = contactEvents.reduce((s, e) => s + e.count, 0);
+  let unsorted = 0;
+  const auto = (group: ClickGroup) => !overrides[group]?.length;
+  if (contactTotal) {
+    const rows = await optionalReport(propertyId, {
+      dateRanges,
+      dimensions: [{ name: "eventName" }, { name: "customEvent:contact_method" }],
+      metrics: [{ name: "eventCount" }],
+      dimensionFilter: { filter: { fieldName: "eventName", inListFilter: { values: contactEvents.map((e) => e.name) } } },
+      limit: 100,
+    });
+    let sorted = 0;
+    for (const r of rows) {
+      const group = groupOfMethod(r.dimensionValues?.[1]?.value ?? "");
+      const count = num(r.metricValues?.[0]?.value);
+      if (group && auto(group)) {
+        groups[group] += count;
+        sorted += count;
+        matched[group] = [...new Set([...matched[group], "contact_click"])];
+      }
+    }
+    unsorted = Math.max(0, contactTotal - sorted);
+  } else {
+    // Otherwise GA4's automatic outbound "click" event, sorted by the link it went to (wa.me, maps, Instagram...).
+    // Only for groups no event name already covers, so nothing is counted twice.
+    const rows = await optionalReport(propertyId, {
+      dateRanges,
+      dimensions: [{ name: "linkUrl" }],
+      metrics: [{ name: "eventCount" }],
+      dimensionFilter: { filter: { fieldName: "eventName", stringFilter: { value: "click" } } },
+      limit: 1000,
+    });
+    for (const r of rows) {
+      const group = groupOfUrl(r.dimensionValues?.[0]?.value ?? "");
+      if (group && auto(group) && !matched[group].length) groups[`${group}_links`] = (groups[`${group}_links`] ?? 0) + num(r.metricValues?.[0]?.value);
+    }
+    for (const g of ["whatsapp", "email", "call", "address", "social"] as ClickGroup[]) {
+      if (groups[`${g}_links`]) {
+        groups[g] += groups[`${g}_links`];
+        matched[g] = ["click (outbound links)"];
+      }
+    }
+  }
   const t = totals[0]?.metricValues ?? [];
 
   return {
@@ -66,7 +146,7 @@ export async function analyticsMonth(propertyId: string, startDate: string, endD
       avgSeconds: Math.round(num(r.metricValues?.[2]?.value)),
     })),
     leads: groups.leads,
-    websiteClicks: { whatsapp: groups.whatsapp, email: groups.email, call: groups.call, address: groups.address, social: groups.social },
+    websiteClicks: { whatsapp: groups.whatsapp, email: groups.email, call: groups.call, address: groups.address, social: groups.social, ...(unsorted ? { unsorted } : {}) },
     matchedEvents: matched,
     events: eventCounts,
   };

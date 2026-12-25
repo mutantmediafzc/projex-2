@@ -20,7 +20,7 @@ export type Ga4Month = {
   totals: { sessions: number; engagementRate: number; avgSeconds: number };
   channels: { channel: string; sessions: number; engagementRate: number; avgSeconds: number }[];
   leads: number;
-  websiteClicks: { whatsapp: number; email: number; call: number; address: number; social: number };
+  websiteClicks: { whatsapp: number; email: number; call: number; address: number; social: number; /** Contact clicks GA4 recorded without their type (before the type was registered). */ unsorted?: number };
   range: { startDate: string; endDate: string };
   /** The GA4 property it came from; a month from a different property isn't compared. */
   propertyId?: string;

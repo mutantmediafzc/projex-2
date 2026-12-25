@@ -902,7 +902,7 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
             <Kpi icon="new" tile="bg-orange-500" circle="bg-orange-100/70" label={`New keywords in ${nowShort}`} shown={fmt(m.newTermCount)} note={`${fmt(m.newTermsTop10)} already in the top 10 · ${fmt(m.newTermsArabic)} Arabic`} />
             <Kpi icon="target" tile="bg-brand-olive" circle="bg-brand-olive-tint/60" label="Tracked keywords in Google's top 10" shown={m.tracked.length ? `${fmt(g.trackedTop10[1])} of ${m.tracked.length}` : "–"} now={g.trackedTop10[1]} before={g.trackedTop10[0]} prev={prevShort} note={m.tracked.length ? `${fmt(g.trackedTop3[1])} in the top 3` : undefined} />
             <Kpi icon="visits" tile="bg-amber-500" circle="bg-amber-100/70" label="Website visits" now={g.sessions[1]} before={g.sessions[0]} prev={prevShort} note={m.traffic ? `${m.traffic.totals.engagementRate}% engaged` : undefined} />
-            <Kpi icon="lead" tile="bg-blue-500" circle="bg-blue-100/70" label="Leads and website clicks" now={(g.leads[1] ?? 0) + (g.websiteClicks[1] ?? 0)} before={g.leads[0] != null || g.websiteClicks[0] != null ? (g.leads[0] ?? 0) + (g.websiteClicks[0] ?? 0) : null} prev={prevShort} note={`${fmt(g.leads[1])} leads (forms and purchases)${wc ? ` · WhatsApp ${fmt(wc.whatsapp)} · email ${fmt(wc.email)} · call ${fmt(wc.call)} · address ${fmt(wc.address)} · social ${fmt(wc.social)}` : ""}`} />
+            <Kpi icon="lead" tile="bg-blue-500" circle="bg-blue-100/70" label="Leads and website clicks" now={(g.leads[1] ?? 0) + (g.websiteClicks[1] ?? 0)} before={g.leads[0] != null || g.websiteClicks[0] != null ? (g.leads[0] ?? 0) + (g.websiteClicks[0] ?? 0) : null} prev={prevShort} note={`${fmt(g.leads[1])} leads (forms and purchases)${wc ? ` · WhatsApp ${fmt(wc.whatsapp)} · email ${fmt(wc.email)} · call ${fmt(wc.call)} · address ${fmt(wc.address)} · social ${fmt(wc.social)}${wc.unsorted ? ` · other contact ${fmt(wc.unsorted)}` : ""}` : ""}`} />
             <Kpi icon="link" tile="bg-orange-500" circle="bg-orange-100/70" label="Authority Index (0 to 100)" now={g.authority[1]} before={g.authority[0]} prev={prevShort} shown={g.authority[1] == null && m.authority?.release ? (m.authority.domains[0]?.pending ? UPDATING : UNRANKED) : undefined} note={`${fmt(g.linking[1])} websites link to the site`} />
           </div>
           <div className="mt-5 grid gap-5 lg:grid-cols-[3fr_2fr] print:grid-cols-[3fr_2fr]">
@@ -1142,6 +1142,7 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
                 ["Call clicks", fmt(m.trafficBefore?.websiteClicks.call), fmt(wc?.call)],
                 ["Address (directions) clicks", fmt(m.trafficBefore?.websiteClicks.address), fmt(wc?.address)],
                 ["Social profile clicks", fmt(m.trafficBefore?.websiteClicks.social), fmt(wc?.social)],
+                ...(wc?.unsorted || m.trafficBefore?.websiteClicks.unsorted ? [["Contact clicks, type not recorded", fmt(m.trafficBefore?.websiteClicks.unsorted), fmt(wc?.unsorted)]] : []),
                 ["Website clicks in total", fmt(g.websiteClicks[0]), fmt(g.websiteClicks[1])],
               ]}
             />

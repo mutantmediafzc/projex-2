@@ -56,6 +56,7 @@ export async function analyticsMonth(propertyId: string, startDate: string, endD
   const t = totals[0]?.metricValues ?? [];
 
   return {
+    propertyId,
     range: { startDate, endDate },
     totals: { sessions: num(t[0]?.value), engagementRate: Math.round(num(t[1]?.value) * 1000) / 10, avgSeconds: Math.round(num(t[2]?.value)) },
     channels: channels.map((r) => ({

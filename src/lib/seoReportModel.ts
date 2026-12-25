@@ -32,7 +32,17 @@ export type Authority = {
   index: number | null;
   base: number | null;
   linking: number | null;
-  domains: { domain: string; score: number | null; previous: number | null; change: number | null; pending?: boolean }[];
+  domains: {
+    domain: string;
+    score: number | null;
+    previous: number | null;
+    change: number | null;
+    pending?: boolean;
+    /** Chrome popularity band (CrUX top lists): best rank in the UAE list and worldwide, null when below the list. */
+    popularity?: { ae: number | null; global: number | null; month: string } | null;
+    /** Monthly Google visits: the client's actual clicks, competitors' Semrush estimate scaled by the client's actual-to-estimate ratio. */
+    visits?: { actual?: number | null; estimate?: number | null; adjusted?: number | null } | null;
+  }[];
 };
 export type Links = {
   linkingDomains: number;
@@ -50,7 +60,7 @@ export type Citations = {
   queries?: { q: string; intent?: string; topic?: string; citations: number; share?: string }[];
 };
 export type CompetitorLinks = { competitors: Record<string, { domain: string; links: number; verdict: "spam" | "check" | "ok" }[]> };
-export type MonthData = { ai_citations?: Citations; competitor_links?: CompetitorLinks; gsc?: GscMonth; gsc_ai?: AiMonth; ga4?: Ga4Month; crawl?: Record<string, unknown>; authority?: Authority; links?: Links; ai_answers?: { answers: { engine: string; prompt: string; named: boolean | null; competitorsNamed: string[]; answer?: string }[] } };
+export type MonthData = { traffic_estimates?: { database: string; rows: { domain: string; organicTraffic: number | null; organicKeywords: number | null }[] }; ai_citations?: Citations; competitor_links?: CompetitorLinks; gsc?: GscMonth; gsc_ai?: AiMonth; ga4?: Ga4Month; crawl?: Record<string, unknown>; authority?: Authority; links?: Links; ai_answers?: { answers: { engine: string; prompt: string; named: boolean | null; competitorsNamed: string[]; answer?: string }[] } };
 
 const ARABIC = /[\u0600-\u06FF]/;
 

@@ -32,6 +32,7 @@ export async function loadReport(clientId: string, month: string) {
     const live = await authorityFor([domain, ...competitorDomains]);
     if (live.release && live.release === snap.release) (months[month] as unknown as { authority: unknown }).authority = { ...snap, domains: live.domains };
   }
+  await addPopularityAndVisits(months, month);
   const model = buildReport({
     month,
     months,
@@ -67,4 +68,33 @@ async function loadGraph(domains: string[]): Promise<LinkGraph | null> {
   const sites: LinkGraph["sites"] = {};
   for (const r of rows ?? []) sites[r.domain as string] = ((r.linking as string[]) ?? []).map((d) => ({ domain: d, ...ruleVerdict(d, 1, []) }));
   return { release: latest.release as string, sites };
+}
+
+/**
+ * Adds to the month's competitor table each website's Chrome popularity band (CrUX top lists, UAE and
+ * worldwide) and its monthly Google visits: the client's actual clicks, and competitors' Semrush estimates
+ * scaled by how far Semrush's estimate for the client is from the client's real clicks.
+ */
+async function addPopularityAndVisits(months: Record<string, MonthData>, month: string) {
+  const auth = months[month]?.authority;
+  if (!auth?.domains?.length) return;
+  const domains = auth.domains.map((d) => d.domain);
+  const ym = month.replace("-", "");
+  const { data: pop } = await supabaseAdmin.from("seo_popularity").select("domain, list, month, rank").in("domain", domains).order("month", { ascending: false });
+  const usable = (pop ?? []).filter((r) => (r.month as string) <= ym);
+  const listMonth = (usable[0]?.month as string | undefined) ?? (pop?.[0]?.month as string | undefined) ?? null;
+  const rankOf = (domain: string, list: string) => {
+    const row = (pop ?? []).find((r) => r.domain === domain && r.list === list && r.month === listMonth);
+    return row ? ((row.rank as number | null) ?? null) : null;
+  };
+  const est = months[month]?.traffic_estimates?.rows ?? [];
+  const estOf = (domain: string) => est.find((r) => r.domain === domain)?.organicTraffic ?? null;
+  const actual = months[month]?.gsc?.totals.clicks ?? null;
+  const clientEst = estOf(domains[0]);
+  const ratio = actual && clientEst && clientEst > 0 ? Math.max(0.2, Math.min(5, actual / clientEst)) : 1;
+  auth.domains = auth.domains.map((d, i) => ({
+    ...d,
+    popularity: listMonth ? { ae: rankOf(d.domain, "ae"), global: rankOf(d.domain, "global"), month: listMonth } : null,
+    visits: i === 0 ? { actual, estimate: clientEst } : { estimate: estOf(d.domain), adjusted: estOf(d.domain) === null ? null : Math.round(estOf(d.domain)! * ratio) },
+  }));
 }

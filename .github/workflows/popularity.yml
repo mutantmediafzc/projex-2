@@ -1,0 +1,38 @@
+name: Chrome popularity (CrUX top lists)
+
+# For every client and competitor domain in Cream, looks up its band in Chrome's monthly popularity lists
+# (CrUX top lists, published on GitHub by zakird/crux-top-lists): UAE and worldwide.
+on:
+  schedule:
+    - cron: "23 5 * * *" # daily; cheap, and picks up new competitors and each new month's list
+  workflow_dispatch:
+
+jobs:
+  popularity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Look up bands
+        env:
+          CREAM_URL: https://www.creamcrm.io
+          CREAM_SECRET: ${{ secrets.CREAM_CRON_SECRET }}
+        run: |
+          set -euo pipefail
+          curl -fsS -H "Authorization: Bearer $CREAM_SECRET" "$CREAM_URL/api/seo/authority/domains" | jq -r '.domains[]' | sort -u > domains.txt
+          echo "Domains: $(wc -l < domains.txt)"
+          MONTH=$(curl -fsSL https://api.github.com/repos/zakird/crux-top-lists/contents/data/global | jq -r '.[].name' | grep -E '^[0-9]{6}\.csv\.gz$' | sort | tail -1 | cut -c1-6)
+          echo "Latest list: $MONTH"
+          : > rows.tsv
+          for LIST in ae global; do
+            if [ "$LIST" = global ]; then P="data/global/$MONTH.csv.gz"; else P="data/country/$LIST/$MONTH.csv.gz"; fi
+            curl -fsSL "https://raw.githubusercontent.com/zakird/crux-top-lists/main/$P" | gzip -dc \
+              | awk -F, -v OFS='\t' -v list="$LIST" '
+                  NR==FNR { want[$1]=1; next }
+                  FNR==1 { next }
+                  { o=$1; sub(/^https?:\/\//,"",o); sub(/^www\./,"",o); sub(/[:\/].*$/,"",o); if (o in want && (!(o in best) || $2+0 < best[o])) best[o]=$2+0 }
+                  END { for (d in want) print d, list, ((d in best) ? best[d] : "") }
+                ' domains.txt - >> rows.tsv
+          done
+          awk -F'\t' '$3!=""' rows.tsv | head -50
+          jq -Rn --arg month "$MONTH" '{month:$month, rows:[inputs | split("\t") | {domain:.[0], list:.[1], rank:(if .[2]=="" then null else (.[2]|tonumber) end)}]}' rows.tsv > payload.json
+          curl -fsS -X POST -H "Authorization: Bearer $CREAM_SECRET" -H "Content-Type: application/json" --data @payload.json "$CREAM_URL/api/seo/popularity/import"

@@ -6,6 +6,7 @@ import { authorityFor, domainOf, monthlyIndex } from "@/lib/authorityIndex";
 import { bingInboundLinks } from "@/lib/bingWebmaster";
 import { reviewBorderline, ruleVerdict, type LinkingDomain } from "@/lib/linkSpam";
 import { aiAnswerCheck } from "@/lib/aiAnswerCheck";
+import { semrushTraffic } from "@/lib/semrushTraffic";
 
 /** Server-only: pull one client's month from Search Console and GA4 and save it to seo_monthly_data. */
 
@@ -76,6 +77,11 @@ export async function pullClientMonth(clientId: string, month: string, only?: Pu
           console.warn("Bing links (optional) failed:", error instanceof Error ? error.message : error);
         }
         await save("authority", () => authorityMonth(clientId, month, settings.website as string, (settings.competitors as string[]) ?? []));
+        // Optional: Semrush's traffic estimate for the client and competitors (only with SEMRUSH_API_KEY), not counted as a failure.
+        if (process.env.SEMRUSH_API_KEY) {
+          const domains = [domainOf(settings.website as string), ...((settings.competitors as string[]) ?? []).map(domainOf)].filter(Boolean);
+          await saveFor(month, "traffic_estimates", async () => (await semrushTraffic(domains, "ae")) ?? {}, false);
+        }
       })(),
     );
   }

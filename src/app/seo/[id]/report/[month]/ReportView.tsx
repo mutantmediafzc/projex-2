@@ -340,6 +340,8 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
   const [title, setTitle] = useState<string | null>(null);
   const [editingTitle, setEditingTitle] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  // Which upload button was used, so only that one says "Reading files…" (both share the file picker).
+  const [uploadFrom, setUploadFrom] = useState<"citations" | "backlinks">("citations");
   const [allTermsOpen, setAllTermsOpen] = useState(false);
   const [started, setStarted] = useState(false);
   const competitorInput = useRef<HTMLInputElement>(null);
@@ -835,11 +837,11 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
           <MonthPicker value={month} disabled={busy} onChange={(next) => void changeMonth(next)} className="w-52" />
           <input ref={fileInput} type="file" accept=".csv,text/csv" multiple className="hidden" onChange={(event) => { void uploadFiles(Array.from(event.target.files ?? [])); event.target.value = ""; }} />
           <input ref={competitorInput} type="file" accept=".csv,text/csv" multiple className="hidden" onChange={(event) => { if (competitorTarget) void uploadCompetitor(competitorTarget, Array.from(event.target.files ?? [])); event.target.value = ""; }} />
-          <button type="button" disabled={busy} onClick={() => fileInput.current?.click()} title="Bing Webmaster Tools, AI Performance: the chart (Download) and Pages and Grounding Queries (Download all), as CSV." className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50 disabled:opacity-50">
-            {pending.includes("uploads") ? "Reading files…" : "Upload AI citations"}
+          <button type="button" disabled={busy} onClick={() => { setUploadFrom("citations"); fileInput.current?.click(); }} title="Bing Webmaster Tools, AI Performance: the chart (Download) and Pages and Grounding Queries (Download all), as CSV." className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50 disabled:opacity-50">
+            {pending.includes("uploads") && uploadFrom === "citations" ? "Reading files…" : "Upload AI citations"}
           </button>
-          <button type="button" disabled={busy} onClick={() => fileInput.current?.click()} title="Optional. Bing Webmaster Tools, Backlinks: Domains, Download all (CSV), or Search Console, Links: Top linking sites, Export (CSV). Adds this month's new and lost linking websites on top of the automatic web link graph." className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50 disabled:opacity-50">
-            Upload backlinks
+          <button type="button" disabled={busy} onClick={() => { setUploadFrom("backlinks"); fileInput.current?.click(); }} title="Optional. Bing Webmaster Tools, Backlinks: Domains, Download all (CSV), or Search Console, Links: Top linking sites, Export (CSV). Adds this month's new and lost linking websites on top of the automatic web link graph." className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50 disabled:opacity-50">
+            {pending.includes("uploads") && uploadFrom === "backlinks" ? "Reading files…" : "Upload backlinks"}
           </button>
           {m.links && m.links.spamDomains > 0 && (
             <button

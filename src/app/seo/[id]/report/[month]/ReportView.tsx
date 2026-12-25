@@ -1228,8 +1228,8 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
           </Page>
         )}
 
-        {/* Authority plan */}
-        {(m.linkGap || nar?.authorityPlan?.length || writing) && (
+        {/* Authority plan: internal only (outreach targets), never on the client's link */}
+        {!readOnly && (m.linkGap || nar?.authorityPlan?.length || writing) && (
           <Page kicker="Links and Authority" title="How to Raise the Authority Index" section="Links and Authority" n={++n} client={client} status={writing && !nar?.authorityPlan ? "loading" : hideData ? "empty" : "ready"}>
             <div className="grid gap-5 lg:grid-cols-2 print:grid-cols-2">
               <div>

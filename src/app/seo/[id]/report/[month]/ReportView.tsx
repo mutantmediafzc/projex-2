@@ -672,6 +672,10 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
   const now = monthName(m.month);
   const nowShort = monthName(m.month, true);
   const prevShort = monthName(m.prev, true);
+  // A branded AI question names the client itself, so it shows what AI says about the client but isn't counted as being named.
+  const brandWords = [client, domain, domain.split(".")[0]].filter((w) => w && w.length > 2).map((w) => w.toLowerCase());
+  const isBranded = (prompt: string) => brandWords.some((w) => prompt.toLowerCase().includes(w));
+  const unbranded = (m.aiAnswers?.answers ?? []).filter((a) => !isBranded(a.prompt));
   const notes = nar?.notes ?? {};
   let n = 1;
   const crawl = m.crawl as {
@@ -1097,7 +1101,7 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
             <div className="mt-4 space-y-2 rounded-xl border border-slate-100 p-3"><TextLines lines={4} /></div>
           ) : m.aiAnswers?.answers.length ? (
             <div className="mt-4">
-              <Table head={["Question asked to an AI assistant", "Named?"]} rows={m.aiAnswers.answers.slice(0, 8).map((a) => [a.prompt, a.named === null ? "Error" : a.named ? "Named" : `Not yet${a.competitorsNamed.length ? `; names ${a.competitorsNamed.join(", ")}` : ""}`])} />
+              <Table head={["Question asked to an AI assistant", "Type", "Named?"]} rows={m.aiAnswers.answers.slice(0, 10).map((a) => [a.prompt, isBranded(a.prompt) ? "Branded" : "Non-branded", a.named === null ? "Error" : a.named ? "Named" : `Not yet${a.competitorsNamed.length ? `; names ${a.competitorsNamed.join(", ")}` : ""}`])} />
             </div>
           ) : null}
           <Note text={notes.ai} />
@@ -1284,7 +1288,7 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
                 i === 0
                   ? d.visits?.actual != null ? `${fmt(d.visits.actual)} (actual)` : "–"
                   : d.visits?.adjusted != null ? `≈ ${fmt(d.visits.adjusted)}` : "–",
-                ...(m.aiAnswers ? [i === 0 ? `${m.aiAnswers.answers.filter((a) => a.named).length} of ${m.aiAnswers.answers.length}` : String(m.aiAnswers.answers.filter((a) => a.competitorsNamed.includes(d.domain)).length)] : []),
+                ...(m.aiAnswers ? [i === 0 ? `${unbranded.filter((a) => a.named).length} of ${unbranded.length}` : String(unbranded.filter((a) => a.competitorsNamed.includes(d.domain)).length)] : []),
               ])}
             />
             <p className="rp-note mt-2 text-xs text-slate-500">

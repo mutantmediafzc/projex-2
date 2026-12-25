@@ -228,6 +228,8 @@ function Kpi({ icon, tile, circle, label, now, before, shown, prev, note }: { ic
           </span>
         ) : diff === 0 ? (
           <span className="text-slate-500">Same as {prev}</span>
+        ) : now != null && before == null && prev ? (
+          <span className="block text-slate-400">No {prev} figure to compare yet</span>
         ) : null}
         {note && <span className={`text-slate-500 ${diff !== null ? "block" : ""}`}>{note}</span>}
       </p>
@@ -1260,7 +1262,11 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
               head={["Website", "Authority Index (0 to 100)", "Change", "Named in AI answers"]}
               align={["l", "r", "r", "r"]}
               rows={(m.authority?.domains ?? []).map((d, i) => [
-                i === 0 ? `${client} (${d.domain})` : d.domain,
+                <span key={`site-${d.domain}`} className="inline-flex items-center gap-2">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(d.domain)}&sz=64`} alt="" className="h-5 w-5 shrink-0 rounded print:h-4 print:w-4" />
+                  {i === 0 ? `${client} (${d.domain})` : d.domain}
+                </span>,
                 d.score ?? (d.pending ? UPDATING : UNRANKED),
                 d.change === null ? "–" : `${d.change > 0 ? "+" : ""}${d.change}`,
                 m.aiAnswers ? (i === 0 ? `${m.aiAnswers.answers.filter((a) => a.named).length} of ${m.aiAnswers.answers.length}` : String(m.aiAnswers.answers.filter((a) => a.competitorsNamed.includes(d.domain)).length)) : "–",
@@ -1269,6 +1275,22 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
             <p className="rp-note mt-2 text-xs text-slate-500">
               Authority Index compares link strength on the same basis for every website, from the public web link graph{m.authority?.release ? ` (${m.authority.release.replace(/^cc-main-/, "")})` : ""}. Change is since the previous release.
             </p>
+            {!readOnly && (
+              <details className="no-print mt-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs leading-relaxed text-slate-600" open>
+                <summary className="cursor-pointer font-semibold text-slate-800">How the Authority Index works (team only, not on the client&apos;s link)</summary>
+                <ul className="mt-2 list-disc space-y-1.5 pl-4">
+                  <li><b>What it measures:</b> how strongly the rest of the web links to a website, on a 0 to 100 scale. It is Cream&apos;s own score, calibrated to sit close to Semrush&apos;s Authority Score, so the two can be read the same way.</li>
+                  <li><b>Where it comes from:</b> Common Crawl, a free public crawl of billions of web pages. Every few months it publishes a web graph: a map of which websites link to which, with every website ranked by how well linked it is (harmonic centrality and PageRank). Cream places each website on that ranking and turns its position into a 0 to 100 score.</li>
+                  <li><b>Same basis for everyone:</b> the client and every competitor are scored from the same release, so the comparison is fair even where a paid tool has crawled one site more deeply than another.</li>
+                  <li><b>The release{m.authority?.release ? ` (${m.authority.release.replace(/^cc-main-/, "")})` : ""}:</b> the web graph built from that period&apos;s crawls. A new one comes out about every three months, so competitor scores only change when a new release is loaded.</li>
+                  <li><b>Change column:</b> the movement since the previous release, not since last month. It shows – until a second release has been loaded.</li>
+                  <li><b>The client&apos;s own score moves monthly:</b> between releases it is adjusted by the change in non-spam websites linking to the site, by up to 10 points, so link building shows before the next release.</li>
+                  <li><b>Under 5:</b> the website is too small or too new to appear in the web graph yet; Semrush would show it at about 0 to 3.</li>
+                  <li><b>Updating:</b> the website was just added and the hourly job hasn&apos;t looked it up yet.</li>
+                  <li><b>How to raise it:</b> earn links from relevant websites that are already well linked, starting with those that link to competitors but not to the client (next page).</li>
+                </ul>
+              </details>
+            )}
             {!readOnly && (m.authority?.domains ?? []).some((d) => d.pending) && (
               <p className="no-print mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
                 Still updating: {(m.authority?.domains ?? []).filter((d) => d.pending).map((d) => d.domain).join(", ")}. Scores and linking websites load within the hour, and the team is notified once they are in.

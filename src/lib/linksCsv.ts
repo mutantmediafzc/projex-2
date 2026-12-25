@@ -48,12 +48,31 @@ export function parseLinksCsv(text: string): { source: string; rows: { domain: s
   return { source, rows };
 }
 
-/** "September 24, 2026", "24/09/2026" or "2026-09-24" to "2026-09-24". */
-function isoDate(v: string) {
+/**
+ * Which way round a file's slashed dates are. Bing exports US dates (12/5/2026 = 5 December), so a
+ * file is read month-first unless one of its dates can only be day-first (a first number above 12).
+ */
+function slashOrder(values: string[]): "mdy" | "dmy" {
+  for (const v of values) {
+    const m = v.trim().match(/^(\d{1,2})\/(\d{1,2})\/\d{4}/);
+    if (m && Number(m[1]) > 12) return "dmy";
+  }
+  return "mdy";
+}
+
+/** "September 24, 2026", "9/24/2026", "24/09/2026" or "2026-09-24" to "2026-09-24". Impossible dates are dropped, not rolled over. */
+function isoDate(v: string, order: "mdy" | "dmy" = "mdy") {
   const t = v.trim();
   if (/^\d{4}-\d{2}-\d{2}/.test(t)) return t.slice(0, 10);
-  const dmy = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
-  const d = dmy ? new Date(Number(dmy[3]), Number(dmy[2]) - 1, Number(dmy[1])) : new Date(t);
+  const slash = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if (slash) {
+    const [day, month] = order === "dmy" ? [Number(slash[1]), Number(slash[2])] : [Number(slash[2]), Number(slash[1])];
+    const year = Number(slash[3]);
+    const d = new Date(Date.UTC(year, month - 1, day));
+    if (month < 1 || month > 12 || d.getUTCDate() !== day) return null;
+    return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+  }
+  const d = new Date(t);
   if (Number.isNaN(d.getTime())) return null;
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
@@ -87,9 +106,10 @@ export function readBingFile(text: string): BingFile {
   if (col(/^date|day/) >= 0 && citations >= 0) {
     const date = col(/^date|day/);
     const pages = col(/cited pages|pages/);
+    const order = slashOrder(body.map((r) => r[date] ?? ""));
     return {
       kind: "ai_daily",
-      rows: body.map((r) => ({ date: isoDate(r[date] ?? ""), citations: num(r[citations]), pages: pages >= 0 ? num(r[pages]) : 0 })).filter((r): r is AiDaily => !!r.date),
+      rows: body.map((r) => ({ date: isoDate(r[date] ?? "", order), citations: num(r[citations]), pages: pages >= 0 ? num(r[pages]) : 0 })).filter((r): r is AiDaily => !!r.date),
     };
   }
   if (col(/url|page/) >= 0 && citations >= 0) {

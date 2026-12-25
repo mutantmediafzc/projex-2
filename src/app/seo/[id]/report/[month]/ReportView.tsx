@@ -97,7 +97,7 @@ function Gauge({ icon, tile, circle, label, value, note }: { icon: string; tile:
   const color = v === null ? "#D9CEBB" : v >= 80 ? "#6B6F3A" : v >= 50 ? "#C98A12" : "#B4443A";
   const arc = "M 20 100 A 80 80 0 0 1 180 100";
   return (
-    <div className="rp-kpi relative flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 print:p-3">
+    <div className="rp-kpi relative flex aspect-square flex-col self-start overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 print:p-3">
       <span aria-hidden className={`pointer-events-none absolute -right-6 -top-6 h-20 w-20 rounded-full ${circle}`} />
       <div className="relative flex items-center gap-3">
         <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white print:h-7 print:w-7 ${tile}`}>
@@ -1096,7 +1096,7 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
 
         {/* AI search health */}
         <Page kicker="AI Search" title="AI Search Health" section="AI Search" n={++n} client={client} status={st(["health"], !!m.crawl)}>
-          <div className="grid gap-5 lg:grid-cols-[1fr_2fr_2fr] print:grid-cols-[1fr_2fr_2fr]">
+          <div className="grid gap-5 lg:grid-cols-[minmax(240px,1fr)_2fr_2fr] print:grid-cols-[minmax(150px,1fr)_2fr_2fr]">
             <Gauge icon="ai" tile="bg-blue-500" circle="bg-blue-100/70" label="AI readiness score" value={crawl?.scores?.aiReadiness} note="How easily AI can read and cite the site" />
             <Table
               head={["Check", "Result", "Status"]}
@@ -1366,7 +1366,7 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
 
         {/* Website health */}
         <Page id="health" kicker="Website Health" title="Website Health" section="Website Health" n={++n} client={client} status={st(["health"], !!m.crawl)}>
-          <div className="grid gap-5 lg:grid-cols-[1fr_3fr] print:grid-cols-[1fr_3fr]">
+          <div className="grid gap-5 lg:grid-cols-[minmax(240px,1fr)_3fr] print:grid-cols-[minmax(150px,1fr)_3fr]">
             <Gauge icon="pulse" tile="bg-brand-olive" circle="bg-brand-olive-tint/60" label="Website health score" value={crawl?.scores?.websiteHealth} note="Technical and on-page checks" />
             <Table
               head={["Site check", "Result", "Status"]}

@@ -91,23 +91,32 @@ function Page({ id, kicker, title, section, n, client, children, status = "ready
   );
 }
 
-/** Half-circle score gauge (0-100): olive from 80, amber from 50, red below. */
-function Gauge({ value, label }: { value: number | null | undefined; label: string }) {
+/** A score card in the overview tiles' style (icon, label, soft circle) with a half-circle gauge: olive from 80, amber from 50, red below. */
+function Gauge({ icon, tile, circle, label, value, note }: { icon: string; tile: string; circle: string; label: string; value: number | null | undefined; note?: string }) {
   const v = typeof value === "number" ? Math.max(0, Math.min(100, value)) : null;
   const color = v === null ? "#D9CEBB" : v >= 80 ? "#6B6F3A" : v >= 50 ? "#C98A12" : "#B4443A";
   const arc = "M 20 100 A 80 80 0 0 1 180 100";
   return (
-    <div className="rp-stat flex flex-col items-center justify-center rounded-xl border border-slate-200 bg-slate-50 p-4">
-      <div className="relative w-full max-w-[220px]">
-        <svg viewBox="0 0 200 110" className="w-full" role="img" aria-label={`${label}: ${v ?? "–"}%`}>
-          <path d={arc} fill="none" stroke="#E8DFD0" strokeWidth="18" />
-          {v !== null && v > 0 && <path d={arc} fill="none" stroke={color} strokeWidth="18" pathLength={100} strokeDasharray={`${v} 100`} />}
-        </svg>
-        <p className="absolute inset-x-0 bottom-0 text-center text-4xl font-bold leading-none print:text-3xl" style={{ color }}>
-          {v === null ? "–" : `${v}%`}
-        </p>
+    <div className="rp-kpi relative flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 print:p-3">
+      <span aria-hidden className={`pointer-events-none absolute -right-6 -top-6 h-20 w-20 rounded-full ${circle}`} />
+      <div className="relative flex items-center gap-3">
+        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white print:h-7 print:w-7 ${tile}`}>
+          <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            {(KPI_ICONS[icon] ?? []).map((d) => (
+              <path key={d} d={d} />
+            ))}
+          </svg>
+        </span>
+        <p className="text-sm font-medium text-slate-700 print:text-[9px]">{label}</p>
       </div>
-      <p className="rp-stat-label mt-2 text-center text-xs text-slate-500">{label}</p>
+      <div className="relative mx-auto mt-4 w-full max-w-[200px] flex-1 print:mt-2 print:max-w-[140px]">
+        <svg viewBox="0 0 200 110" className="w-full" role="img" aria-label={`${label}: ${v ?? "–"}%`}>
+          <path d={arc} fill="none" stroke="#EFE8DC" strokeWidth="16" />
+          {v !== null && v > 0 && <path d={arc} fill="none" stroke={color} strokeWidth="16" pathLength={100} strokeDasharray={`${v} 100`} />}
+        </svg>
+        <p className="absolute inset-x-0 bottom-0 text-center text-3xl font-semibold leading-none text-slate-900 tabular-nums print:text-xl">{v === null ? "–" : `${v}%`}</p>
+      </div>
+      {note && <p className="relative mt-3 text-center text-xs text-slate-500 print:mt-1.5 print:text-[8px]">{note}</p>}
     </div>
   );
 }
@@ -181,6 +190,7 @@ const KPI_ICONS: Record<string, string[]> = {
   phone: ["M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2Z"],
   lead: ["M16 21v-2a4 4 0 0 0-8 0v2", "M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z", "M19 8v6", "M22 11h-6"],
   link: ["M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1", "M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"],
+  pulse: ["M3 12h4l3-8 4 16 3-8h4"],
 };
 
 /** An Overview card in the style of the Cream dashboard: icon, figure, and the move since last month. */
@@ -1078,7 +1088,7 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
         {/* AI search health */}
         <Page kicker="AI Search" title="AI Search Health" section="AI Search" n={++n} client={client} status={st(["health"], !!m.crawl)}>
           <div className="grid gap-5 lg:grid-cols-[1fr_2fr_2fr] print:grid-cols-[1fr_2fr_2fr]">
-            <Gauge value={crawl?.scores?.aiReadiness} label="AI readiness score: how easily AI can read and cite the site" />
+            <Gauge icon="ai" tile="bg-blue-500" circle="bg-blue-100/70" label="AI readiness score" value={crawl?.scores?.aiReadiness} note="How easily AI can read and cite the site" />
             <Table
               head={["Check", "Result", "Status"]}
               rows={[
@@ -1328,7 +1338,7 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
         {/* Website health */}
         <Page id="health" kicker="Website Health" title="Website Health" section="Website Health" n={++n} client={client} status={st(["health"], !!m.crawl)}>
           <div className="grid gap-5 lg:grid-cols-[1fr_3fr] print:grid-cols-[1fr_3fr]">
-            <Gauge value={crawl?.scores?.websiteHealth} label="Website health score: technical and on-page" />
+            <Gauge icon="pulse" tile="bg-brand-olive" circle="bg-brand-olive-tint/60" label="Website health score" value={crawl?.scores?.websiteHealth} note="Technical and on-page checks" />
             <Table
               head={["Site check", "Result", "Status"]}
               rows={[

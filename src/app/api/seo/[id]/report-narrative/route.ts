@@ -102,9 +102,21 @@ async function write(request: NextRequest, { params }: { params: Promise<{ id: s
     const { data: row } = await supabaseAdmin.from("seo_monthly_data").select("data").eq("client_id", id).eq("month", `${month}-01`).eq("source", "narrative").maybeSingle();
     const current = row?.data as (Record<string, unknown> & { notes?: Record<string, string>; problems?: string[]; checked?: boolean }) | undefined;
     if (current?.summary) {
-      const draft = read(await ask()) as { notes?: Record<string, string> } | null;
-      if (!draft?.notes) return NextResponse.json({ error: "Claude's draft could not be read. Try again." }, { status: 502 });
-      const fresh = Object.fromEntries(onlyKeys.map((k) => [k, typeof draft.notes?.[k] === "string" ? draft.notes[k] : ""]));
+      // The fast model sometimes drops the { "notes": ... } wrapper or returns something unreadable: accept the
+      // section keys at the top level too, and ask once more before giving up.
+      const notesOf = (raw: unknown) => {
+        const obj = raw as Record<string, unknown> | null;
+        if (!obj || typeof obj !== "object") return null;
+        const inner = obj.notes && typeof obj.notes === "object" ? (obj.notes as Record<string, unknown>) : obj;
+        return onlyKeys.some((k) => typeof inner[k] === "string") ? (inner as Record<string, string>) : null;
+      };
+      let notes = notesOf(read(await ask()));
+      if (!notes) notes = notesOf(read(await ask()));
+      if (!notes) {
+        console.error("Section notes unreadable for", id, month, onlyKeys.join(","));
+        return NextResponse.json({ error: "Claude's draft could not be read. Try again." }, { status: 502 });
+      }
+      const fresh = Object.fromEntries(onlyKeys.map((k) => [k, typeof notes[k] === "string" ? notes[k] : ""]));
       const found = await check({ notes: fresh });
       const merged = {
         ...current,

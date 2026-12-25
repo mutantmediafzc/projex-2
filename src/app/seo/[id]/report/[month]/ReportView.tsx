@@ -48,6 +48,31 @@ function TextLines({ lines = 2 }: { lines?: number }) {
   );
 }
 
+/**
+ * Scrolls to a report section and keeps it at the top for a moment while sections above it are still
+ * loading and growing (a plain #anchor jump lands too high when the page grows after it). Stops as
+ * soon as the reader scrolls themselves.
+ */
+function jumpTo(anchor: string) {
+  const go = () => document.getElementById(anchor)?.scrollIntoView({ block: "start" });
+  history.replaceState(null, "", `#${anchor}`);
+  go();
+  let left = 8;
+  const timer = window.setInterval(() => {
+    go();
+    if (--left <= 0) stop();
+  }, 250);
+  const stop = () => {
+    window.clearInterval(timer);
+    window.removeEventListener("wheel", stop);
+    window.removeEventListener("touchmove", stop);
+    window.removeEventListener("keydown", stop);
+  };
+  window.addEventListener("wheel", stop, { passive: true });
+  window.addEventListener("touchmove", stop, { passive: true });
+  window.addEventListener("keydown", stop);
+}
+
 function Page({ id, kicker, title, section, n, client, children, status = "ready", className = "" }: { id?: string; kicker?: string; title?: string; section: string; n: number; client: string; children: React.ReactNode; status?: Status; className?: string }) {
   return (
     <section id={id} className={`report-page mb-5 scroll-mt-24 rounded-2xl border border-slate-200 bg-white p-6 ${className}`}>
@@ -256,6 +281,14 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
   const readOnly = Boolean(shareToken);
   const router = useRouter();
   const [data, setData] = useState<Payload | null>(null);
+  // Opened with a section in the link (e.g. #authority): go there once the report has loaded.
+  const jumped = useRef(false);
+  useEffect(() => {
+    if (!data || jumped.current) return;
+    jumped.current = true;
+    const anchor = window.location.hash.slice(1);
+    if (anchor && document.getElementById(anchor)) jumpTo(anchor);
+  }, [data]);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<string[]>([]);
   const [failures, setFailures] = useState<Record<string, string>>({});
@@ -865,7 +898,7 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
           ["next", "Findings and priorities"],
           ["terms", "All keywords"],
         ].map(([anchor, label]) => (
-          <a key={anchor} href={`#${anchor}`} className="whitespace-nowrap rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-brand-olive hover:text-brand-olive">
+          <a key={anchor} href={`#${anchor}`} onClick={(e) => { e.preventDefault(); jumpTo(anchor); }} className="whitespace-nowrap rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-brand-olive hover:text-brand-olive">
             {label}
           </a>
         ))}

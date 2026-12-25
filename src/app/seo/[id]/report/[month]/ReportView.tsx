@@ -109,12 +109,14 @@ function Gauge({ icon, tile, circle, label, value, note }: { icon: string; tile:
         </span>
         <p className="text-sm font-medium text-slate-700 print:text-[9px]">{label}</p>
       </div>
-      <div className="relative mx-auto mt-4 w-full max-w-[200px] flex-1 print:mt-2 print:max-w-[140px]">
-        <svg viewBox="0 0 200 110" className="w-full" role="img" aria-label={`${label}: ${v ?? "–"}%`}>
-          <path d={arc} fill="none" stroke="#EFE8DC" strokeWidth="16" />
-          {v !== null && v > 0 && <path d={arc} fill="none" stroke={color} strokeWidth="16" pathLength={100} strokeDasharray={`${v} 100`} />}
-        </svg>
-        <p className="absolute inset-x-0 bottom-0 text-center text-3xl font-semibold leading-none text-slate-900 tabular-nums print:text-xl">{v === null ? "–" : `${v}%`}</p>
+      <div className="relative flex flex-1 items-center justify-center">
+        <div className="relative mt-4 w-full max-w-[200px] print:mt-2 print:max-w-[140px]">
+          <svg viewBox="0 0 200 110" className="block w-full" role="img" aria-label={`${label}: ${v ?? "–"}%`}>
+            <path d={arc} fill="none" stroke="#EFE8DC" strokeWidth="16" />
+            {v !== null && v > 0 && <path d={arc} fill="none" stroke={color} strokeWidth="16" pathLength={100} strokeDasharray={`${v} 100`} />}
+          </svg>
+          <p className="absolute inset-x-0 bottom-[6%] text-center text-3xl font-semibold leading-none text-slate-900 tabular-nums print:text-xl">{v === null ? "–" : `${v}%`}</p>
+        </div>
       </div>
       {note && <p className="relative mt-3 text-center text-xs text-slate-500 print:mt-1.5 print:text-[8px]">{note}</p>}
     </div>

@@ -898,8 +898,8 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
             <Kpi icon="chat" tile="bg-orange-500" circle="bg-orange-100/70" label="Questions people asked that showed the site" now={m.askedCount[1]} before={m.askedCount[0]} prev={prevShort} />
             <Kpi icon="click" tile="bg-brand-olive" circle="bg-brand-olive-tint/60" label="Google clicks" now={g.clicks[1]} before={g.clicks[0]} prev={prevShort} />
             <Kpi icon="eye" tile="bg-amber-500" circle="bg-amber-100/70" label="Google impressions" now={g.impressions[1]} before={g.impressions[0]} prev={prevShort} note={g.position[1] != null ? `Average position ${g.position[1]}` : undefined} />
-            <Kpi icon="search" tile="bg-blue-500" circle="bg-blue-100/70" label="Keywords showing the site" now={g.terms[1]} before={g.terms[0]} prev={prevShort} note={`${fmt(g.top10[1])} in Google's top 10`} />
-            <Kpi icon="new" tile="bg-orange-500" circle="bg-orange-100/70" label={`New keywords in ${nowShort}`} shown={fmt(m.newTermCount)} note={`${fmt(m.newTermsTop10)} already in the top 10 · ${fmt(m.newTermsArabic)} Arabic`} />
+            <Kpi icon="search" tile="bg-blue-500" circle="bg-blue-100/70" label="Keywords showing the site" now={g.terms[1]} before={g.terms[0]} prev={prevShort} note={m.newTermCount !== undefined ? `${fmt(m.newTermCount)} new keywords in ${nowShort}` : `${fmt(g.top10[1])} in Google's top 10`} />
+            <Kpi icon="link" tile="bg-orange-500" circle="bg-orange-100/70" label="Backlinks" now={g.backlinks[1]} before={g.backlinks[0]} prev={prevShort} note={`${fmt(m.links?.cleanLinkingDomains)} referring domains`} />
             <Kpi icon="target" tile="bg-brand-olive" circle="bg-brand-olive-tint/60" label="Tracked keywords in Google's top 10" shown={m.tracked.length ? `${fmt(g.trackedTop10[1])} of ${m.tracked.length}` : "–"} now={g.trackedTop10[1]} before={g.trackedTop10[0]} prev={prevShort} note={m.tracked.length ? `${fmt(g.trackedTop3[1])} in the top 3` : undefined} />
             <Kpi icon="visits" tile="bg-amber-500" circle="bg-amber-100/70" label="Website visits" now={g.sessions[1]} before={g.sessions[0]} prev={prevShort} note={m.traffic ? `${m.traffic.totals.engagementRate}% engaged` : undefined} />
             <Kpi icon="lead" tile="bg-blue-500" circle="bg-blue-100/70" label="Leads and website clicks" now={(g.leads[1] ?? 0) + (g.websiteClicks[1] ?? 0)} before={g.leads[0] != null || g.websiteClicks[0] != null ? (g.leads[0] ?? 0) + (g.websiteClicks[0] ?? 0) : null} prev={prevShort} note={`${fmt(g.leads[1])} leads (forms and purchases)${wc ? ` · WhatsApp ${fmt(wc.whatsapp)} · email ${fmt(wc.email)} · call ${fmt(wc.call)} · address ${fmt(wc.address)} · social ${fmt(wc.social)}${wc.unsorted ? ` · other contact ${fmt(wc.unsorted)}` : ""}` : ""}`} />
@@ -1153,8 +1153,9 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
         {/* Links */}
         {(m.links || st(["links"], false) !== "ready") && (
           <Page id="authority" kicker="Links" title="Websites Linking to the Site" section="Links" n={++n} client={client} status={st(["links"], !!m.links)}>
-            <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4 print:grid-cols-4">
-              <Stat value={fmt(m.links?.cleanLinkingDomains)} label={`Websites linking (excluding spam)${m.linksBefore ? `, from ${fmt(m.linksBefore.cleanLinkingDomains)}` : ""}`} />
+            <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-5 print:grid-cols-5">
+              <Stat value={fmt(g.backlinks[1])} label={`Backlinks (links from websites, excluding spam)${g.backlinks[0] != null ? `, from ${fmt(g.backlinks[0])}` : ""}`} />
+              <Stat value={fmt(m.links?.cleanLinkingDomains)} label={`Referring domains (websites linking, excluding spam)${m.linksBefore ? `, from ${fmt(m.linksBefore.cleanLinkingDomains)}` : ""}`} />
               <Stat value={m.linksFromGraph ? "–" : fmt(m.links?.newDomains.length)} label="New linking websites this month" />
               <Stat value={m.linksFromGraph ? "–" : fmt(m.links?.lostDomains.length)} label="Linking websites lost" />
               <Stat value={fmt(m.links?.spamDomains)} label="Spam domains found, added to the disavow file" dark />

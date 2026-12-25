@@ -91,6 +91,27 @@ function Page({ id, kicker, title, section, n, client, children, status = "ready
   );
 }
 
+/** Half-circle score gauge (0-100): olive from 80, amber from 50, red below. */
+function Gauge({ value, label }: { value: number | null | undefined; label: string }) {
+  const v = typeof value === "number" ? Math.max(0, Math.min(100, value)) : null;
+  const color = v === null ? "#D9CEBB" : v >= 80 ? "#6B6F3A" : v >= 50 ? "#C98A12" : "#B4443A";
+  const arc = "M 20 100 A 80 80 0 0 1 180 100";
+  return (
+    <div className="rp-stat flex flex-col items-center justify-center rounded-xl border border-slate-200 bg-slate-50 p-4">
+      <div className="relative w-full max-w-[220px]">
+        <svg viewBox="0 0 200 110" className="w-full" role="img" aria-label={`${label}: ${v ?? "–"}%`}>
+          <path d={arc} fill="none" stroke="#E8DFD0" strokeWidth="18" />
+          {v !== null && v > 0 && <path d={arc} fill="none" stroke={color} strokeWidth="18" pathLength={100} strokeDasharray={`${v} 100`} />}
+        </svg>
+        <p className="absolute inset-x-0 bottom-0 text-center text-4xl font-bold leading-none print:text-3xl" style={{ color }}>
+          {v === null ? "–" : `${v}%`}
+        </p>
+      </div>
+      <p className="rp-stat-label mt-2 text-center text-xs text-slate-500">{label}</p>
+    </div>
+  );
+}
+
 function Stat({ value, label, dark }: { value: string; label: string; dark?: boolean }) {
   return (
     <div className={`rp-stat rounded-xl border border-slate-200 bg-slate-50 px-4 py-3.5 ${dark ? "rp-stat-dark" : ""}`}>
@@ -1056,7 +1077,8 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
 
         {/* AI search health */}
         <Page kicker="AI Search" title="AI Search Health" section="AI Search" n={++n} client={client} status={st(["health"], !!m.crawl)}>
-          <div className="grid gap-5 lg:grid-cols-[3fr_2fr] print:grid-cols-[3fr_2fr]">
+          <div className="grid gap-5 lg:grid-cols-[1fr_2fr_2fr] print:grid-cols-[1fr_2fr_2fr]">
+            <Gauge value={crawl?.scores?.aiReadiness} label="AI readiness score: how easily AI can read and cite the site" />
             <Table
               head={["Check", "Result", "Status"]}
               rows={[
@@ -1066,7 +1088,6 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
                 ["FAQ answers marked up", `${fmt(sc?.faqMarkup)} pages`, sc?.faqMarkup ? "✓" : "◐"],
                 ["Articles marked up as articles", `${fmt(sc?.articleMarkup)} pages`, sc?.articleMarkup ? "✓" : "◐"],
                 ["Arabic pages", fmt(sc?.arabicPages), sc?.arabicPages ? "✓" : "–"],
-                ["AI readiness score", crawl?.scores ? `${crawl.scores.aiReadiness}%` : "–", ""],
               ]}
             />
             <Table head={["AI crawler in robots.txt", "Owner", "Status"]} rows={(crawl?.ai?.crawlers ?? []).map((c) => [c.bot, c.owner, c.allowed ? "✓ Allowed" : "✗ Blocked"])} />
@@ -1307,14 +1328,7 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
         {/* Website health */}
         <Page id="health" kicker="Website Health" title="Website Health" section="Website Health" n={++n} client={client} status={st(["health"], !!m.crawl)}>
           <div className="grid gap-5 lg:grid-cols-[1fr_3fr] print:grid-cols-[1fr_3fr]">
-            <div className="rp-stat flex flex-col items-center justify-center rounded-xl border border-slate-200 bg-slate-50 p-4">
-              <p className="rp-accent text-4xl font-bold text-brand-olive">
-                {crawl?.scores ? `${crawl.scores.websiteHealth}%` : "–"}
-              </p>
-              <p className="rp-stat-label text-center text-xs text-slate-500">
-                Website health score
-              </p>
-            </div>
+            <Gauge value={crawl?.scores?.websiteHealth} label="Website health score: technical and on-page" />
             <Table
               head={["Site check", "Result", "Status"]}
               rows={[

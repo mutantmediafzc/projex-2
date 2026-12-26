@@ -15,6 +15,7 @@ import {
   toDropboxRawLink,
 } from "@/lib/dropbox";
 import {
+  defaultPlatforms,
   ARTICLE_FIELDS,
   ARTICLE_PLATFORMS,
   ARTICLE_STATUSES,
@@ -89,7 +90,7 @@ export default function ArticleModal({
     article?.content_type ?? "on_page",
   );
   const [platforms, setPlatforms] = useState<ArticlePlatform[]>(
-    article?.platforms ?? ["website"],
+    article?.platforms ?? defaultPlatforms(article?.content_type ?? "on_page"),
   );
   const [author, setAuthor] = useState(article?.author ?? "");
   const [imageUrl, setImageUrl] = useState(article?.image_url ?? "");
@@ -561,7 +562,10 @@ export default function ArticleModal({
                         <button
                           key={item.key}
                           type="button"
-                          onClick={() => setContentType(item.key)}
+                          onClick={() => {
+                            setContentType(item.key);
+                            if (!article) setPlatforms(defaultPlatforms(item.key));
+                          }}
                           aria-pressed={contentType === item.key}
                           className={`h-10 text-sm font-medium ${contentType === item.key ? "bg-brand-olive text-white" : "bg-white text-slate-600 hover:bg-slate-50"}`}
                         >

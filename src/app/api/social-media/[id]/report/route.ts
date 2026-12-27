@@ -9,8 +9,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const { id } = await params;
   // ?months=1: every pulled month's figures per platform (the Reports list totals them).
   if (request.nextUrl.searchParams.get("months")) {
-    const { data } = await supabaseAdmin.from("social_monthly_metrics").select("month, platform, metrics").eq("project_id", id);
-    return NextResponse.json({ rows: (data ?? []).map((r) => ({ month: (r.month as string).slice(0, 7), platform: r.platform, metrics: r.metrics ?? {} })) });
+    const { data } = await supabaseAdmin.from("social_monthly_metrics").select("month, platform, metrics, fetched_at").eq("project_id", id);
+    return NextResponse.json({ rows: (data ?? []).map((r) => ({ month: (r.month as string).slice(0, 7), platform: r.platform, metrics: r.metrics ?? {}, fetched_at: r.fetched_at })) });
   }
   const month = request.nextUrl.searchParams.get("month") ?? "";
   if (!/^\d{4}-\d{2}$/.test(month)) return NextResponse.json({ error: "Pick a month." }, { status: 400 });

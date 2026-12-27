@@ -5,9 +5,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { PLATFORM_ICONS } from "../../socialMediaUtils";
+import { liveTitle, periodLabel } from "@/lib/seoReportTitle";
 import { assetPreviewSrc, fallBackToFullImage } from "@/lib/dropbox";
 import { formatTime12 } from "@/lib/social/time";
-import { PLATFORM_NAMES, SOCIAL_DELIVERABLES, countDeliverables, monthLabel, reportPeriod, shiftMonth, totalFigures, socialReportTitle, type SocialDeliverables, type SocialNarrative, type SocialTarget } from "@/lib/socialStrategy";
+import { PLATFORM_NAMES, SOCIAL_DELIVERABLES, countDeliverables, monthLabel, shiftMonth, throughDay, totalFigures, socialReportTitle, type SocialDeliverables, type SocialNarrative, type SocialTarget } from "@/lib/socialStrategy";
 
 type Metrics = Partial<Record<"views" | "reach" | "engagement" | "engagement_rate" | "net_followers" | "followers_total" | "profile_taps" | "watch_minutes" | "posts", number>>;
 type TopPost = { id: string; url: string | null; caption: string; image: string | null; date: string; views: number | null; engagement: number | null };
@@ -230,7 +231,9 @@ export default function SocialReportView({ id, month }: { id: string; month: str
   if (!data) return <div className="mx-auto mt-8 h-64 max-w-5xl animate-pulse rounded-2xl bg-slate-100" />;
   const n = narrative;
   const setN = (patch: Partial<SocialNarrative>) => setNarrative((x) => ({ summary: "", bottomLine: "", findings: [], priorities: [], focus: "", notes: {}, ...(x ?? {}), ...patch }));
-  const reportTitle = data.report?.title || socialReportTitle(data.clientName, month);
+  const lastPulledAt = data.current.map((r) => r.fetched_at).sort().pop();
+  const through = lastPulledAt ? throughDay(lastPulledAt, month) : null;
+  const reportTitle = liveTitle(data.report?.title, socialReportTitle(data.clientName, month), month, through);
   async function saveTitle(title: string) {
     const { error } = await supabaseClient
       .from("social_monthly_reports")
@@ -289,7 +292,7 @@ export default function SocialReportView({ id, month }: { id: string; month: str
           </div>
         )}
         <p className="text-sm text-slate-500">
-          Compared with {monthLabel(shiftMonth(month, -1))}
+          Period {periodLabel(month, through)} · compared with {monthLabel(shiftMonth(month, -1))}
           {lastPulled ? ` · Figures pulled ${new Date(lastPulled).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}` : ""}
         </p>
         <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -348,7 +351,7 @@ export default function SocialReportView({ id, month }: { id: string; month: str
           .slice(0, 6);
         return (
           <>
-            <Page id="overview" kicker={`${reportPeriod(month)} · compared with ${monthLabel(shiftMonth(month, -1))}`} title="Overview">
+            <Page id="overview" kicker={`${periodLabel(month, through)} · compared with ${monthLabel(shiftMonth(month, -1))}`} title="Overview">
               {busy === "pull" && !data.current.length && <p className="mb-3 text-sm text-slate-500">Pulling the figures…</p>}
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 {OVERVIEW.map((k, i) => {

@@ -54,10 +54,10 @@ export function readMetaState(state: string | null): { p: string; u: string } | 
 type GraphError = { error?: { message?: string; error_user_msg?: string; code?: number } };
 
 /** A Graph API call; throws Meta's own message on failure. */
-export async function graph<T>(path: string, params: Record<string, string | number | boolean | undefined> = {}, method: "GET" | "POST" = "GET"): Promise<T> {
+export async function graph<T>(path: string, params: Record<string, string | number | boolean | undefined> = {}, method: "GET" | "POST" | "DELETE" = "GET"): Promise<T> {
   const query = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)]));
   const url = `${GRAPH}/${path.replace(/^\//, "")}`;
-  const res = method === "GET" ? await fetch(`${url}?${query}`) : await fetch(url, { method: "POST", body: query });
+  const res = method === "POST" ? await fetch(url, { method: "POST", body: query }) : await fetch(`${url}?${query}`, { method });
   const data = (await res.json().catch(() => ({}))) as T & GraphError;
   if (!res.ok || (data as GraphError).error) {
     const e = (data as GraphError).error;

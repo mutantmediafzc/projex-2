@@ -1978,7 +1978,7 @@ function Timeline({ items }: { items: { id: string; at: string; title: string; t
           <p className="text-sm font-semibold text-slate-900">{item.title}</p>
           <p className="text-sm text-slate-700">{item.text}</p>
           <p className="text-xs text-slate-500">
-            {new Date(item.at).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}
+            {new Date(item.at).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", hour12: true, minute: "2-digit" }).replace(/\b(am|pm)\b/i, (x) => x.toUpperCase())}
             {item.by ? ` · ${item.by}` : ""}
           </p>
         </li>
@@ -2032,7 +2032,7 @@ function DealNotes({ notes, onAdd }: { notes: DealNote[]; onAdd: (body: string) 
             <li key={note.id} className="border-t border-slate-100 pt-3">
               <p className="whitespace-pre-line text-sm text-slate-800">{note.body}</p>
               <p className="mt-1 text-xs text-slate-500">
-                {[note.author_name, new Date(note.created_at).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })].filter(Boolean).join(" · ")}
+                {[note.author_name, new Date(note.created_at).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", hour12: true, minute: "2-digit" }).replace(/\b(am|pm)\b/i, (x) => x.toUpperCase())].filter(Boolean).join(" · ")}
               </p>
             </li>
           ))}

@@ -347,7 +347,7 @@ export default function ChatThread({
                     )}
                     <span className={`absolute bottom-1 right-2 flex items-center gap-0.5 text-[10px] ${media && !message.body ? "rounded-full bg-black/40 px-1.5 text-white" : "text-slate-500"}`}>
                       {message.edited_at && !deleted && <span className="mr-0.5 italic">edited</span>}
-                      {message.pending && message.attachments.length === 0 && message.body === "" ? "Uploading…" : new Date(message.created_at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}
+                      {message.pending && message.attachments.length === 0 && message.body === "" ? "Uploading…" : new Date(message.created_at).toLocaleTimeString("en-GB", { hour: "2-digit", hour12: true, minute: "2-digit" }).replace(/\b(am|pm)\b/i, (x) => x.toUpperCase())}
                       {mine && !deleted && <Ticks read={read} pending={message.pending} />}
                     </span>
 

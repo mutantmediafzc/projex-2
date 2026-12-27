@@ -43,6 +43,6 @@ export function formatQaDate(value: string | null | undefined, withTime = true):
     day: "2-digit",
     month: "short",
     year: "numeric",
-    ...(withTime ? { hour: "2-digit", minute: "2-digit" } : {}),
+    ...(withTime ? { hour: "2-digit", hour12: true, minute: "2-digit" } : {}),
   }).format(new Date(value));
 }

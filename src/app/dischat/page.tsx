@@ -1305,9 +1305,9 @@ export default function DischatPage() {
     yesterday.setDate(yesterday.getDate() - 1);
 
     if (d.toDateString() === today.toDateString()) {
-      return `Today at ${d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+      return `Today at ${d.toLocaleTimeString([], { hour: "2-digit", hour12: true, minute: "2-digit" }).replace(/\b(am|pm)\b/i, (x) => x.toUpperCase())}`;
     } else if (d.toDateString() === yesterday.toDateString()) {
-      return `Yesterday at ${d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+      return `Yesterday at ${d.toLocaleTimeString([], { hour: "2-digit", hour12: true, minute: "2-digit" }).replace(/\b(am|pm)\b/i, (x) => x.toUpperCase())}`;
     }
     return d.toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" });
   };
@@ -1442,7 +1442,7 @@ export default function DischatPage() {
                         <p className="text-sm font-medium text-slate-900">{notif.authorName}</p>
                         <p className="text-xs text-slate-600 truncate">{notif.message}</p>
                         <p className="text-xs text-slate-400 mt-1">
-                          {new Date(notif.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                          {new Date(notif.timestamp).toLocaleTimeString([], { hour: "2-digit", hour12: true, minute: "2-digit" }).replace(/\b(am|pm)\b/i, (x) => x.toUpperCase())}
                         </p>
                       </div>
                     </button>
@@ -1891,7 +1891,7 @@ export default function DischatPage() {
                           ) : (
                             <div className="w-10 flex-shrink-0">
                               <span className="hidden text-xs text-slate-500 group-hover:block">
-                                {new Date(message.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                                {new Date(message.created_at).toLocaleTimeString([], { hour: "2-digit", hour12: true, minute: "2-digit" }).replace(/\b(am|pm)\b/i, (x) => x.toUpperCase())}
                               </span>
                             </div>
                           )}
@@ -2117,7 +2117,7 @@ export default function DischatPage() {
                             ) : (
                               <div className="w-10 flex-shrink-0">
                                 <span className="hidden text-xs text-slate-500 group-hover:block">
-                                  {new Date(message.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                                  {new Date(message.created_at).toLocaleTimeString([], { hour: "2-digit", hour12: true, minute: "2-digit" }).replace(/\b(am|pm)\b/i, (x) => x.toUpperCase())}
                                 </span>
                               </div>
                             )}

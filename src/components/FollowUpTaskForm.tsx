@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { supabaseClient } from "@/lib/supabaseClient";
+import TimeField from "@/components/TimeField";
 
 /** The bits of a completed task a follow-up inherits. */
 export type FollowUpSource = {
@@ -194,13 +195,7 @@ export default function FollowUpTaskForm({ task, onCreated, onSkip, variant = "i
             className="h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900"
             aria-label="Due date"
           />
-          <input
-            type="time"
-            value={time}
-            onChange={(event) => setTime(event.target.value)}
-            className="h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900"
-            aria-label="Due time"
-          />
+          <TimeField value={time} onChange={setTime} className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900" />
         </div>
       </div>
 

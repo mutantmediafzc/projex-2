@@ -57,7 +57,7 @@ function formatDate(value: string | null) {
     day: "2-digit",
     month: "short",
     year: "numeric",
-    hour: "2-digit",
+    hour: "2-digit", hour12: true,
     minute: "2-digit",
   }).format(new Date(value));
 }

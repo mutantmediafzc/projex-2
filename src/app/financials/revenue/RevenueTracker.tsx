@@ -437,7 +437,7 @@ export default function RevenueTracker() {
       }
       apply(await fetchAll());
       setDraft(null);
-      setSavedAt(new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }));
+      setSavedAt(new Date().toLocaleTimeString("en-GB", { hour: "2-digit", hour12: true, minute: "2-digit" }).replace(/\b(am|pm)\b/i, (x) => x.toUpperCase()));
     } catch (saveError) {
       setError(saveError instanceof Error ? `Couldn't save: ${saveError.message}` : "Couldn't save.");
     } finally {

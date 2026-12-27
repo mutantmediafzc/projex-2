@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { formatTime12 } from "@/lib/social/time";
 import { supabaseClient } from "@/lib/supabaseClient";
 import FilterPopover from "@/components/FilterPopover";
 import OverdueBadge, { OVERDUE_CARD, isOverdue } from "@/components/OverdueBadge";
@@ -295,7 +296,7 @@ export default function CampaignCalendar({ client }: { client: CampaignClient })
                                 <div className="px-1.5 py-1">
                                   <div className="mb-0.5 flex items-center gap-1">
                                     <span className="flex-1 truncate text-[9px] font-medium text-slate-600">
-                                      {article.scheduled_time ? `${article.scheduled_time.slice(0, 5)} · ` : ""}
+                                      {article.scheduled_time ? `${formatTime12(article.scheduled_time)} · ` : ""}
                                       {channelLabel(article.campaign_type)}
                                     </span>
                                     {overdue && <OverdueBadge />}
@@ -394,7 +395,7 @@ function CampaignRow({ article, onOpen }: { article: Campaign; onOpen: () => voi
         <p className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-slate-500">
           <span>
             {formatLongDate(article.scheduled_date)}
-            {article.scheduled_time ? `, ${article.scheduled_time.slice(0, 5)}` : ""}
+            {article.scheduled_time ? `, ${formatTime12(article.scheduled_time)}` : ""}
           </span>
           <span>{hasArabic ? "English and Arabic" : "English only"}</span>
         </p>

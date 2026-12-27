@@ -1,6 +1,7 @@
 "use client";
 
 import ArticleKind from "@/components/seo/ArticleKind";
+import { formatTime12 } from "@/lib/social/time";
 import { useEffect, useMemo, useState } from "react";
 import { supabaseClient } from "@/lib/supabaseClient";
 import FilterPopover from "@/components/FilterPopover";
@@ -432,7 +433,7 @@ function ArticleRow({ article, writer, onOpen }: { article: Article; writer?: st
         <p className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-slate-500">
           <span>
             {formatLongDate(article.scheduled_date)}
-            {article.scheduled_time ? `, ${article.scheduled_time.slice(0, 5)}` : ""}
+            {article.scheduled_time ? `, ${formatTime12(article.scheduled_time)}` : ""}
           </span>
           {writer && <span>Author: {writer}</span>}
           {faqCount > 0 && <span>{faqCount === 1 ? "1 FAQ" : `${faqCount} FAQs`}</span>}

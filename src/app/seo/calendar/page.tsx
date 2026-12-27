@@ -1,6 +1,7 @@
 "use client";
 
 import ArticleKind from "@/components/seo/ArticleKind";
+import { formatTime12 } from "@/lib/social/time";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { supabaseClient } from "@/lib/supabaseClient";
@@ -388,7 +389,7 @@ export default function SeoAllClientsCalendar() {
                   <p className="truncate text-sm font-semibold text-slate-900">{article.title || "Untitled"}</p>
                   <p className="mt-1 text-xs text-slate-500">
                     {formatLongDate(article.scheduled_date)}
-                    {article.scheduled_time ? `, ${article.scheduled_time.slice(0, 5)}` : ""}
+                    {article.scheduled_time ? `, ${formatTime12(article.scheduled_time)}` : ""}
                   </p>
                 </div>
               </button>

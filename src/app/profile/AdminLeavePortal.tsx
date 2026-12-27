@@ -210,7 +210,7 @@ export default function AdminLeavePortal({ canDelete = true }: { canDelete?: boo
                           <span className="font-semibold">Reason for denial:</span> {leave.review_notes}
                         </p>
                       )}
-                      <p className="mt-1 text-[10px] text-slate-400">Submitted: {new Date(leave.created_at).toLocaleDateString("en-AE", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}</p>
+                      <p className="mt-1 text-[10px] text-slate-400">Submitted: {new Date(leave.created_at).toLocaleDateString("en-AE", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", hour12: true, minute: "2-digit" }).replace(/\b(am|pm)\b/i, (x) => x.toUpperCase())}</p>
                     </div>
                   </button>
                   <div className="flex shrink-0 gap-2">
@@ -291,14 +291,14 @@ export default function AdminLeavePortal({ canDelete = true }: { canDelete?: boo
                   <dt className="text-xs text-slate-500">
                     {viewingLeave.status === "rejected" ? "Rejected" : viewingLeave.status === "approved" ? "Approved" : "Reviewed"}
                     {viewingLeave.reviewer?.full_name ? ` by ${viewingLeave.reviewer.full_name}` : ""}
-                    {viewingLeave.reviewed_at ? ` on ${new Date(viewingLeave.reviewed_at).toLocaleDateString("en-AE", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}` : ""}
+                    {viewingLeave.reviewed_at ? ` on ${new Date(viewingLeave.reviewed_at).toLocaleDateString("en-AE", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", hour12: true, minute: "2-digit" }).replace(/\b(am|pm)\b/i, (x) => x.toUpperCase())}` : ""}
                   </dt>
                   {viewingLeave.review_notes && (
                     <dd className={`mt-1 whitespace-pre-wrap rounded-lg px-3 py-2 ${viewingLeave.status === "rejected" ? "bg-red-50 text-red-700" : "bg-slate-50 text-slate-800"}`}>{viewingLeave.review_notes}</dd>
                   )}
                 </div>
               )}
-              <p className="text-xs text-slate-400">Submitted {new Date(viewingLeave.created_at).toLocaleDateString("en-AE", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}</p>
+              <p className="text-xs text-slate-400">Submitted {new Date(viewingLeave.created_at).toLocaleDateString("en-AE", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", hour12: true, minute: "2-digit" }).replace(/\b(am|pm)\b/i, (x) => x.toUpperCase())}</p>
             </dl>
             <div className="flex justify-end gap-2 border-t border-slate-100 px-6 py-4">
               {viewingLeave.status === "pending" && (

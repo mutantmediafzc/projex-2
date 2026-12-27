@@ -1,6 +1,7 @@
 "use client";
 
 import { notifyContentStatus } from "@/lib/notifications";
+import { formatTime12 } from "@/lib/social/time";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
@@ -28,6 +29,7 @@ import {
   htmlIsEmpty,
   legacyPublicationType,
 } from "@/lib/seoArticles";
+import TimeField from "@/components/TimeField";
 
 export type ArticleClient = {
   id: string;
@@ -333,7 +335,7 @@ export default function ArticleModal({
                   {client.name}
                 </Link>
                 {date
-                  ? ` · ${new Date(`${date}T00:00:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" })}${time ? `, ${time}` : ""}`
+                  ? ` · ${new Date(`${date}T00:00:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" })}${time ? `, ${formatTime12(time)}` : ""}`
                   : ""}
                 {` · ${contentTypeLabel(contentType)}`}
               </p>
@@ -608,12 +610,7 @@ export default function ArticleModal({
                     </div>
                     <div>
                       <label className={label}>Publish time</label>
-                      <input
-                        type="time"
-                        value={time}
-                        onChange={(event) => setTime(event.target.value)}
-                        className={field}
-                      />
+                      <TimeField value={time} onChange={setTime} className={field} />
                     </div>
                   </div>
                   <div className="sm:max-w-md">

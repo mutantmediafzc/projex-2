@@ -1,6 +1,7 @@
 "use client";
 
 import { notifyContentStatus } from "@/lib/notifications";
+import { formatTime12 } from "@/lib/social/time";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
@@ -9,6 +10,7 @@ import RichTextEditor from "@/components/RichTextEditor";
 import { IMAGE_EXTENSIONS, assetPreviewSrc, chooseFromDropbox, fallBackToFullImage, isDropboxConfigured, toDropboxRawLink } from "@/lib/dropbox";
 import { ARTICLE_STATUSES, type ArticleStatus, htmlIsEmpty } from "@/lib/seoArticles";
 import { CAMPAIGN_FIELDS, CHANNELS, type Campaign, type Channel, channelLabel } from "@/lib/emailCampaigns";
+import TimeField from "@/components/TimeField";
 
 export type CampaignClient = { id: string; name: string; brand_color: string | null; logo_url: string | null };
 
@@ -168,7 +170,7 @@ export default function CampaignModal({ client, campaign, defaultDate, onClose, 
                   {client.name}
                 </Link>
                 {date
-                  ? ` · ${new Date(`${date}T00:00:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" })}${time ? `, ${time}` : ""}`
+                  ? ` · ${new Date(`${date}T00:00:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" })}${time ? `, ${formatTime12(time)}` : ""}`
                   : ""}
                 {` · ${channelLabel(channel)}`}
               </p>
@@ -336,7 +338,7 @@ export default function CampaignModal({ client, campaign, defaultDate, onClose, 
                   </div>
                   <div>
                     <label className={label}>Send time</label>
-                    <input type="time" value={time} onChange={(event) => setTime(event.target.value)} className={field} />
+                    <TimeField value={time} onChange={setTime} className={field} />
                   </div>
                 </div>
                 <div className="sm:max-w-md">

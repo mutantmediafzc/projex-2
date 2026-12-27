@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { formatTime12 } from "@/lib/social/time";
 import { assetPreviewSrc, downloadUrl, fallBackToFullImage } from "@/lib/dropbox";
 import { articleKind, dayKey, monthCells, monthLabel, type Faq } from "@/lib/seoArticles";
 import { channelLabel } from "@/lib/emailCampaigns";
@@ -294,7 +295,7 @@ function ArticlePanel({
             <h2 className="truncate text-lg font-semibold text-slate-900">{article.title || "Untitled"}</h2>
             <p className="text-xs text-slate-500">
               {article.scheduled_date && new Date(`${article.scheduled_date.slice(0, 10)}T00:00:00`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}
-              {article.scheduled_time ? `, ${article.scheduled_time.slice(0, 5)}` : ""} · {kindLabel(article)}
+              {article.scheduled_time ? `, ${formatTime12(article.scheduled_time)}` : ""} · {kindLabel(article)}
             </p>
           </div>
           <button type="button" onClick={onClose} aria-label="Close" className="rounded-lg p-2 text-xl leading-none text-slate-500 hover:bg-slate-100">

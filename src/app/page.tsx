@@ -471,7 +471,7 @@ export default function DashboardPage() {
                   return (
                     <li key={meeting.id} className="flex gap-3">
                       <span className="w-12 shrink-0 text-sm font-semibold text-brand-brown">
-                        {new Date(meeting.start_time).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}
+                        {new Date(meeting.start_time).toLocaleTimeString("en-GB", { hour: "2-digit", hour12: true, minute: "2-digit" }).replace(/\b(am|pm)\b/i, (x) => x.toUpperCase())}
                       </span>
                       <span className="min-w-0 text-sm">
                         <span className="block truncate font-medium text-slate-900">{meeting.reason || "Meeting"}</span>

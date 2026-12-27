@@ -91,10 +91,7 @@ export default function SharedCalendarPage({ params }: { params: Promise<{ token
   useEffect(() => {
     // Phones get the list view; the month grid is too wide for them.
     const timer = setTimeout(() => {
-      if (window.matchMedia("(max-width: 767px)").matches) {
-        setLoading(true);
-        setView("list");
-      }
+      if (window.matchMedia("(max-width: 767px)").matches) setView("list");
     }, 0);
     return () => clearTimeout(timer);
   }, []);

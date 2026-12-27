@@ -100,12 +100,30 @@ export default function SharedArticles({
 
   return (
     <>
-      <p className="text-sm text-slate-600">
-        {loading ? "Loading" : `${articles.length} ${articles.length === 1 ? noun : `${noun}s`} in ${monthLabel(month)}.`}
-        {!loading && waiting > 0 && <strong className="text-amber-800"> {waiting} ready for your review.</strong>} Open {noun === "article" ? "an article" : "a campaign"} to read it in full and approve it or ask for changes.
-      </p>
+      {loading ? (
+        <span className="block h-4 w-72 max-w-full animate-pulse rounded bg-slate-200/70" />
+      ) : (
+        <p className="text-sm text-slate-600">
+          {`${articles.length} ${articles.length === 1 ? noun : `${noun}s`} in ${monthLabel(month)}.`}
+          {waiting > 0 && <strong className="text-amber-800"> {waiting} ready for your review.</strong>} Open {noun === "article" ? "an article" : "a campaign"} to read it in full and approve it or ask for changes.
+        </p>
+      )}
 
-      {view === "calendar" ? (
+      {loading && view !== "calendar" ? (
+        // Same pulsing placeholders as the reports while the month loads.
+        <div className="grid animate-pulse grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <div key={i} className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+              <div className="aspect-[16/9] bg-slate-100" />
+              <div className="space-y-2 p-4">
+                <div className="h-3 w-1/3 rounded bg-slate-100" />
+                <div className="h-4 w-11/12 rounded bg-slate-100" />
+                <div className="h-4 w-2/3 rounded bg-slate-100" />
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : view === "calendar" ? (
         <div className="overflow-x-auto">
           <div className="min-w-[760px] overflow-hidden rounded-2xl border border-slate-200 bg-white">
             <div className="grid grid-cols-7 border-b border-slate-200">
@@ -124,11 +142,15 @@ export default function SharedArticles({
                     {day && (
                       <>
                         <span className={`mb-1.5 inline-flex text-sm font-medium ${key === today ? "h-7 w-7 items-center justify-center rounded-full bg-brand-olive text-white" : "text-slate-700"}`}>{day}</span>
-                        <div className="space-y-1">
-                          {items.map((article) => (
-                            <ArticleCard key={article.id} article={article} feedback={latest.get(article.id)} onOpen={() => setOpenId(article.id)} compact />
-                          ))}
-                        </div>
+                        {loading ? (
+                          (day + index) % 3 === 0 && <div className="h-[72px] animate-pulse rounded-lg bg-slate-100" />
+                        ) : (
+                          <div className="space-y-1">
+                            {items.map((article) => (
+                              <ArticleCard key={article.id} article={article} feedback={latest.get(article.id)} onOpen={() => setOpenId(article.id)} compact />
+                            ))}
+                          </div>
+                        )}
                       </>
                     )}
                   </div>

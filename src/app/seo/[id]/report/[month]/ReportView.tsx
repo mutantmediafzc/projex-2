@@ -936,7 +936,8 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
 
         </>
       )}
-      <nav className="no-print sticky top-0 z-10 -mx-1 mb-4 flex gap-1.5 overflow-x-auto bg-[#F4EEE4]/95 px-1 py-2 backdrop-blur">
+      {/* Section shortcuts: desktop only; on phones the report just scrolls. */}
+      <nav className="no-print sticky top-0 z-10 -mx-1 mb-4 hidden gap-1.5 overflow-x-auto bg-[#F4EEE4]/95 px-1 py-2 backdrop-blur md:flex">
         {[
           ["overview", "Overview"],
           ["glance", "At a glance"],

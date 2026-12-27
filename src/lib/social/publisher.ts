@@ -2,7 +2,7 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { notifyUsers } from "@/lib/notify";
 import { graph } from "@/lib/social/meta";
 import { approvedPostIds } from "@/lib/social/approval";
-import { fileUrl } from "@/lib/social/media";
+import { fileUrl, proxiedUrl } from "@/lib/social/media";
 import { deleteLinkedinPost, publishLinkedin, refreshLinkedinToken } from "@/lib/social/linkedin";
 import { publishTiktok, refreshTiktokToken } from "@/lib/social/tiktok";
 import { deleteYoutubeVideo, publishYoutube, refreshYoutubeToken } from "@/lib/social/youtube";
@@ -143,6 +143,19 @@ function splitStory(post: Post): { feed: Media[]; story: Media | null; storyOnly
   return { feed: media, story: null, storyOnly: false };
 }
 
+/**
+ * Meta fetches each creative from the address it is given, and it can't read Dropbox shared links reliably
+ * ("format could not be recognised"). So Facebook and Instagram get Cream's own signed creamcrm.io address,
+ * which serves images as JPEG, turned upright and kept within Instagram's size limit. Videos keep their direct
+ * link for now (a function response can't carry a whole video).
+ */
+const forMeta = (m: Media): Media => (m.type === "image" ? { ...m, url: proxiedUrl(m.url, { jpeg: true }) } : m);
+
+function metaSplit(post: Post) {
+  const { feed, story, storyOnly } = splitStory(post);
+  return { feed: feed.map(forMeta), story: story ? forMeta(story) : null, storyOnly };
+}
+
 /** A Facebook Page photo Story (Facebook's API takes photo Stories; a video Story is left to the team). */
 async function facebookStory(page: string, token: string, story: Media) {
   if (story.type !== "image") return;
@@ -157,7 +170,7 @@ async function publishFacebook(post: Post, conn: Connection): Promise<{ id: stri
   const page = conn.facebook_page_id;
   const token = conn.page_token;
   const message = captionOf(post, "facebook");
-  const { feed: media, story, storyOnly } = splitStory(post);
+  const { feed: media, story, storyOnly } = metaSplit(post);
   if (story) await facebookStory(page, token, story);
   if (storyOnly) {
     if (!story) throw new Error("A Story needs an image. Add the creative to the post.");
@@ -220,7 +233,7 @@ async function publishInstagram(post: Post, conn: Connection): Promise<{ id: str
   const ig = conn.instagram_id;
   const token = conn.page_token;
   const caption = captionOf(post, "instagram");
-  const { feed: media, story, storyOnly } = splitStory(post);
+  const { feed: media, story, storyOnly } = metaSplit(post);
   if (!media.length && !story) throw new Error("Instagram needs an image or video. Add the creative to the post.");
 
   const item = (m: Media, extra: Record<string, string | boolean | undefined> = {}) =>
@@ -239,7 +252,7 @@ async function publishInstagram(post: Post, conn: Connection): Promise<{ id: str
     result = await publishContainer(ig, token, id);
   } else {
     const m = media[0];
-    const cover = m.type === "video" && post.image_asset_url && post.image_asset_url !== m.url ? post.image_asset_url : undefined;
+    const cover = m.type === "video" && post.image_asset_url ? proxiedUrl(post.image_asset_url, { jpeg: true }) : undefined;
     const id = await container(ig, token, item(m, { caption, cover_url: cover }));
     result = await publishContainer(ig, token, id);
   }

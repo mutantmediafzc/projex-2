@@ -6,12 +6,13 @@ import { signMedia } from "@/lib/social/state";
 export const maxDuration = 300;
 
 /**
- * Public, signed media address that TikTok pulls creatives from (creamcrm.io is the domain verified in
+ * Public, signed media address that TikTok, Facebook and Instagram pull creatives from (creamcrm.io is the domain verified in
  * TikTok's developer portal). Streams the Dropbox or Supabase file through Cream; only addresses Cream
  * signed are served, so this is not an open proxy.
  *
- * An address ending in .jpg is served as JPEG: a PNG (or other image) creative is converted on the way,
- * because TikTok photo posts accept only JPEG and WEBP.
+ * An address ending in .jpg is served as JPEG: the image is converted (PNG and others), turned upright and
+ * kept to 2160px, because TikTok photo posts accept only JPEG/WEBP and Instagram refuses files over 8 MB.
+ * Facebook and Instagram get these addresses too, since Meta can't reliably read Dropbox links itself.
  *
  * TikTok's URL-prefix verification file is served here too: TIKTOK_VERIFICATION="<file name>:<file content>".
  */
@@ -32,9 +33,15 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   if (/\.jpe?g$/i.test(parts[parts.length - 1] ?? "")) {
     const upstream = await fetch(link, { redirect: "follow" });
     if (!upstream.ok) return new NextResponse("Not found", { status: 404 });
-    const type = upstream.headers.get("content-type") ?? "";
     const input = Buffer.from(await upstream.arrayBuffer());
-    const jpeg = /image\/jpe?g/i.test(type) ? input : await sharp(input).flatten({ background: "#ffffff" }).jpeg({ quality: 92 }).toBuffer();
+    // Upright (camera rotation applied), at most 2160px on the long side, JPEG: well inside Instagram's 8 MB
+    // and Facebook's 10 MB limits even for full-size event photos.
+    const jpeg = await sharp(input)
+      .rotate()
+      .resize({ width: 2160, height: 2160, fit: "inside", withoutEnlargement: true })
+      .flatten({ background: "#ffffff" })
+      .jpeg({ quality: 90, mozjpeg: true })
+      .toBuffer();
     return new NextResponse(new Uint8Array(jpeg), {
       headers: { "Content-Type": "image/jpeg", "Content-Length": String(jpeg.length), "Cache-Control": "private, max-age=3600" },
     });

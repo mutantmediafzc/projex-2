@@ -5,8 +5,8 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
  * Server-only: Cream's own Dropbox connection, used to read creatives for auto-publishing.
  *
  * Mutant's Dropbox shared links are team-only: they open for a signed-in team member but give Meta, TikTok,
- * YouTube and Cream's server the Dropbox sign-in page. So one team member connects Dropbox once (Settings tab
- * of any social client) and Cream downloads each file through the Dropbox API as that member
+ * YouTube and Cream's server the Dropbox sign-in page. So a Super Admin connects a team Dropbox account once
+ * (Company Settings > Integrations) and Cream downloads each file through the Dropbox API as that account
  * (sharing/get_shared_link_file), whatever the link's sharing setting.
  *
  * The app ("Cream by Mutant Media", NEXT_PUBLIC_DROPBOX_APP_KEY) allows public clients, so sign-in uses PKCE
@@ -45,7 +45,7 @@ export function readDropboxState(state: string | null): { u: string; b: string; 
   if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
   const data = JSON.parse(Buffer.from(payload, "base64url").toString()) as { u: string; t: number; b: string; v: string };
   if (Date.now() - data.t > 15 * 60_000) return null;
-  return { u: data.u, b: data.b.startsWith("/") ? data.b : "/social-media", v: data.v };
+  return { u: data.u, b: data.b.startsWith("/") ? data.b : "/integrations", v: data.v };
 }
 
 async function token(body: Record<string, string>) {
@@ -74,6 +74,11 @@ export async function connectDropbox(code: string, verifier: string, origin: str
     connected_by: userId,
     updated_at: new Date().toISOString(),
   });
+  if (error) throw new Error(error.message);
+}
+
+export async function disconnectDropbox() {
+  const { error } = await supabaseAdmin.from("app_integrations").delete().eq("provider", "dropbox");
   if (error) throw new Error(error.message);
 }
 

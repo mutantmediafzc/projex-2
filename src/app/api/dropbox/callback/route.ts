@@ -10,7 +10,7 @@ export async function GET(request: NextRequest) {
     to.searchParams.set("dropbox", note);
     return NextResponse.redirect(to);
   };
-  if (!state) return back("/social-media", "expired");
+  if (!state) return back("/integrations", "expired");
   const code = url.searchParams.get("code");
   if (!code) return back(state.b, url.searchParams.get("error") === "access_denied" ? "denied" : "failed");
   try {

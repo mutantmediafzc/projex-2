@@ -108,7 +108,7 @@ export async function fetchMedia(link: string, init: { range?: string | null } =
 export async function fetchFile(link: string) {
   const res = await fetchMedia(link);
   if (!res || (!res.ok && res.status !== 206) || /text\/html/i.test(res.headers.get("content-type") ?? "")) {
-    throw new Error("Couldn't download the creative. If it's in Dropbox, connect Dropbox in the client's Settings tab.");
+    throw new Error("Couldn't download the creative. If it's in Dropbox, a Super Admin needs to connect Dropbox in Company Settings > Integrations.");
   }
   return res;
 }

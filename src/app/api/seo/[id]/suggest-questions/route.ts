@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { brandProfileForProject, brandProfilePrompt } from "@/lib/brandProfile";
 import { askClaudeJson } from "@/lib/claudeJson";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { readWebsite } from "@/lib/siteReader";
@@ -18,6 +19,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const { data: auth } = token ? await supabaseAdmin.auth.getUser(token) : { data: { user: null } };
   if (!auth.user) return NextResponse.json({ error: "Sign in to Cream first." }, { status: 401 });
   const { id } = await params;
+  const brand = brandProfilePrompt(await brandProfileForProject(id).catch(() => null));
 
   const latest = (source: string) =>
     supabaseAdmin.from("seo_monthly_data").select("data").eq("client_id", id).eq("source", source).is("error", null).order("month", { ascending: false }).limit(1).maybeSingle();
@@ -43,6 +45,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     model: MODEL,
     max_tokens: 2000,
     system: [
+      ...(brand ? [brand] : []),
       "You write the questions a potential customer would type into ChatGPT, Claude, Gemini or Copilot when looking for a business like this one in the UAE.",
       "First read the website (title, description, headings and page addresses) to learn exactly which services and products the business offers and where.",
       "Then use the client's report data to see what buyers really ask: question-style Google searches, the tracked money searches, the searches that led AI answers to the site, the searches that showed it in Google's AI features, and the pages AI answers already cite. Favour the services that matter most in that data, and include a couple of questions where AI could recommend a competitor instead.",

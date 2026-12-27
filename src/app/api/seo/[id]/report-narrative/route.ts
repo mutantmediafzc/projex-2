@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { brandProfileForProject, brandProfilePrompt } from "@/lib/brandProfile";
 import Anthropic from "@anthropic-ai/sdk";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { askClaudeJson } from "@/lib/claudeJson";
@@ -25,6 +26,7 @@ async function write(request: NextRequest, { params }: { params: Promise<{ id: s
   const { data: auth } = token ? await supabaseAdmin.auth.getUser(token) : { data: { user: null } };
   if (!auth.user) return NextResponse.json({ error: "Sign in to Cream first." }, { status: 401 });
   const { id } = await params;
+  const brand = brandProfilePrompt(await brandProfileForProject(id).catch(() => null));
   const { month, only } = (await request.json().catch(() => ({}))) as { month?: string; only?: string[] };
   if (!month || !/^\d{4}-\d{2}$/.test(month)) return NextResponse.json({ error: "Pick the month." }, { status: 400 });
 
@@ -47,6 +49,7 @@ async function write(request: NextRequest, { params }: { params: Promise<{ id: s
     model: MODEL,
     max_tokens: maxTokens ?? (onlyKeys.length ? 4000 : 12000),
     system: [
+      ...(brand ? [brand] : []),
       "You write the written sections of Mutant Media's monthly SEO & GEO report for a client. Mutant Media is a Dubai creative and growth agency.",
       "Use only the figures provided. Never invent numbers. Plain language a business owner understands. British English. Never use em dashes.",
       "Call Google searches \"keywords\" (keywords showing the site, new keywords, tracked keywords), never \"search terms\", so the wording matches the report's headings.",

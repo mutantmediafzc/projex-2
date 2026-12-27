@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { brandProfileForProject, brandProfilePrompt } from "@/lib/brandProfile";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { askClaudeJson } from "@/lib/claudeJson";
 import { creamUser } from "@/lib/social/auth";
@@ -14,6 +15,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const user = await creamUser(request);
   if (!user) return NextResponse.json({ error: "Sign in to Cream first." }, { status: 401 });
   const { id } = await params;
+  const brand = brandProfilePrompt(await brandProfileForProject(id).catch(() => null));
   const { month } = (await request.json().catch(() => ({}))) as { month?: string };
   if (!month || !/^\d{4}-\d{2}$/.test(month)) return NextResponse.json({ error: "Pick the month." }, { status: 400 });
   try {
@@ -37,6 +39,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       model: MODEL,
       max_tokens: 6000,
       system: [
+      ...(brand ? [brand] : []),
         "You write the written sections of Mutant Media's monthly social media report for a client. Mutant Media is a Dubai creative and growth agency.",
         "Use only the figures provided. Never invent numbers. Plain language a business owner understands. British English. Never use em dashes.",
         "Views are the times content was seen; reach is unique accounts; engagement is likes, comments, shares and saves; net new followers is follows minus unfollows.",

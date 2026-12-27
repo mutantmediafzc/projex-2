@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { brandProfileForProject, brandProfilePrompt } from "@/lib/brandProfile";
 import { askClaudeJson } from "@/lib/claudeJson";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { readWebsite } from "@/lib/siteReader";
@@ -23,6 +24,7 @@ async function suggest(request: NextRequest, { params }: { params: Promise<{ id:
   const { data: auth } = token ? await supabaseAdmin.auth.getUser(token) : { data: { user: null } };
   if (!auth.user) return NextResponse.json({ error: "Sign in to Cream first." }, { status: 401 });
   const { id } = await params;
+  const brand = brandProfilePrompt(await brandProfileForProject(id).catch(() => null));
 
   const [{ data: settings }, { data: gsc }, { data: client }] = await Promise.all([
     supabaseAdmin.from("seo_report_settings").select("website, tracked_searches").eq("client_id", id).maybeSingle(),
@@ -41,6 +43,7 @@ async function suggest(request: NextRequest, { params }: { params: Promise<{ id:
     model: MODEL,
     max_tokens: 10000,
     system: [
+      ...(brand ? [brand] : []),
       "You choose the searches an SEO agency tracks every month for a client: the money searches that bring enquiries, not the brand name.",
       "Pick about 40: every service the website shows the business offers, in English and in Arabic (roughly 25 English, 15 Arabic), each mapped to the one page on the site that should rank for it.",
       "Prefer real searches from the list given (exact wording as written), with real demand. Only add a search that is not in the list when a service has no real search yet. Never include the brand name or the domain.",

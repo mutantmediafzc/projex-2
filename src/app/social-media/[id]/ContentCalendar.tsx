@@ -1,5 +1,6 @@
 "use client";
 
+import { formatTime12 } from "@/lib/social/time";
 import { useState, useEffect } from "react";
 import OverdueBadge, { OVERDUE_CARD, isOverdue } from "@/components/OverdueBadge";
 import { supabaseClient } from "@/lib/supabaseClient";
@@ -10,6 +11,11 @@ import { STAGE_LABELS, stageProblems, type StageKey } from "@/lib/postStageRules
 import { assetPreviewSrc, fallBackToFullImage, isVideoFile } from "@/lib/dropbox";
 
 // Helper to properly encode image URLs with spaces in path
+/** The picture shown on a calendar card: the cover, else the first image of the creative. */
+function thumbOf(post: { image_asset_url: string | null; media_urls: { url: string; type: "image" | "video" }[] | null }): string | null {
+  return post.image_asset_url || (Array.isArray(post.media_urls) ? post.media_urls.find((m) => m?.type === "image")?.url : null) || null;
+}
+
 function getImageUrl(url: string | null): string {
   if (!url) return "";
   // If it's already a full URL (http/https) or a data URL, return as-is
@@ -30,6 +36,8 @@ type Post = {
   scheduled_time: string | null;
   status: "draft" | "pending" | "approved" | "published";
   workflow_status: WorkflowStatus;
+  auto_publish?: boolean | null;
+  publish_results?: Record<string, { status: "published" | "failed" | "removed"; url?: string | null; error?: string; at: string }> | null;
   hashtags: string[];
   post_type: "organic" | "boosted";
   content_type: string | null;
@@ -136,6 +144,26 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
   useEffect(() => {
     loadPosts();
   }, [projectId]);
+
+  // While a post set to publish automatically is due (from 10 minutes before its time), refresh quietly every
+  // 20 seconds so it turns Live on the calendar the moment Cream posts it, without reloading the page.
+  useEffect(() => {
+    const waiting = () =>
+      posts.some((p) => {
+        if (!p.auto_publish || p.workflow_status !== "for_publishing" || !p.scheduled_date) return false;
+        const due = new Date(`${p.scheduled_date.slice(0, 10)}T${(p.scheduled_time || "12:00").slice(0, 5)}:00+04:00`).getTime();
+        return Date.now() >= due - 10 * 60_000 && Date.now() <= due + 60 * 60_000;
+      });
+    if (!waiting()) return;
+    const timer = window.setInterval(() => void refreshPosts(), 20_000);
+    return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [posts]);
+
+  async function refreshPosts() {
+    const { data } = await supabaseClient.from("social_posts").select("*").eq("project_id", projectId).order("scheduled_date", { ascending: true });
+    if (data) setPosts(data as Post[]);
+  }
 
   async function loadPosts() {
     setLoading(true);
@@ -623,36 +651,36 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
                                     <svg className="ml-px h-2 w-2" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M6 4l15 8-15 8z" /></svg>
                                   </span>
                                 )}
-                                                                  {post.image_asset_url ? (
+                                                                  {thumbOf(post) ? (
                                     <img
-                                      src={assetPreviewSrc(getImageUrl(post.image_asset_url), 256)}
+                                      src={assetPreviewSrc(getImageUrl(thumbOf(post)), 256)}
                                       loading="lazy"
                                       alt=""
                                       draggable={false}
                                       className="h-full w-full object-cover"
                                       onError={(e) => {
-                                        if (fallBackToFullImage(e.currentTarget, getImageUrl(post.image_asset_url))) return;
+                                        if (fallBackToFullImage(e.currentTarget, getImageUrl(thumbOf(post)))) return;
                                         const target = e.target as HTMLImageElement;
                                         target.style.display = "none";
                                         target.nextElementSibling?.classList.remove("hidden");
                                       }}
                                     />
                                   ) : null}
-                                  <div className={`absolute inset-0 flex items-center justify-center bg-gradient-to-br from-slate-100 to-slate-200 ${post.image_asset_url ? "hidden" : ""}`}>
+                                  <div className={`absolute inset-0 flex items-center justify-center bg-gradient-to-br from-slate-100 to-slate-200 ${thumbOf(post) ? "hidden" : ""}`}>
                                     <span className="flex items-center gap-1 text-[8px] font-medium text-slate-400">
                                       <svg className="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
                                         <rect x="3" y="3" width="18" height="18" rx="2" />
                                         <circle cx="8.5" cy="8.5" r="1.5" />
                                         <path d="M21 15l-5-5L5 21" />
                                       </svg>
-                                      {post.image_asset_url ? "Missing" : isVideoFile(post.video_url) ? "Video" : "No image"}
+                                      {thumbOf(post) ? "Missing" : isVideoFile(post.video_url) ? "Video" : "No image"}
                                     </span>
                                   </div>
                                 </div>
                                 <div className="px-1.5 py-1">
                                   <div className="mb-0.5 flex items-center gap-1">
                                     <span className="flex-1 truncate text-[9px] font-medium text-slate-600">
-                                      {post.scheduled_time ? post.scheduled_time.slice(0, 5) : ""}
+                                      {post.scheduled_time ? formatTime12(post.scheduled_time) : ""}
                                       {post.scheduled_time && post.content_type ? " · " : ""}
                                       {post.content_type ? post.content_type.replace(/ \([^)]*\)/g, "") : ""}
                                     </span>
@@ -734,13 +762,13 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
                   )}
                   {/* Image Preview or Placeholder */}
                   <div className="w-24 h-24 flex-shrink-0 overflow-hidden bg-slate-100 relative">
-                    {post.image_asset_url ? (
+                    {thumbOf(post) ? (
                       <img 
-                        src={assetPreviewSrc(getImageUrl(post.image_asset_url), 256)} 
+                        src={assetPreviewSrc(getImageUrl(thumbOf(post)), 256)} 
                         alt="" 
                         className="w-full h-full object-cover"
                         onError={(e) => {
-                          if (fallBackToFullImage(e.currentTarget, getImageUrl(post.image_asset_url))) return;
+                          if (fallBackToFullImage(e.currentTarget, getImageUrl(thumbOf(post)))) return;
                           const target = e.target as HTMLImageElement;
                           target.style.display = 'none';
                           target.nextElementSibling?.classList.remove('hidden');
@@ -748,7 +776,7 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
                       />
                     ) : null}
                     {/* No image placeholder */}
-                    <div className={`absolute inset-0 flex items-center justify-center bg-gradient-to-br from-slate-100 to-slate-200 ${post.image_asset_url ? 'hidden' : ''}`}>
+                    <div className={`absolute inset-0 flex items-center justify-center bg-gradient-to-br from-slate-100 to-slate-200 ${thumbOf(post) ? 'hidden' : ''}`}>
                       <div className="flex flex-col items-center gap-1 text-slate-400">
                         <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                           <rect x="3" y="3" width="18" height="18" rx="2" />
@@ -790,7 +818,7 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
                     <p className="mb-1 line-clamp-2 text-xs text-slate-600">{post.caption || "No caption"}</p>
                     <div className="flex items-center gap-3 text-xs text-slate-500">
                       <span>{post.scheduled_date ? new Date(post.scheduled_date).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }) : "Not scheduled"}</span>
-                      {post.scheduled_time && <span className="font-medium text-slate-600">{post.scheduled_time}</span>}
+                      {post.scheduled_time && <span className="font-medium text-slate-600">{formatTime12(post.scheduled_time)}</span>}
                       {post.content_type && <span className="text-slate-400">• {post.content_type}</span>}
                     </div>
                   </div>
@@ -847,8 +875,8 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
                           )}
                         </div>
                       )}
-                      {post.image_asset_url ? (
-                        <img src={assetPreviewSrc(getImageUrl(post.image_asset_url), 640)} onError={(e) => fallBackToFullImage(e.currentTarget, getImageUrl(post.image_asset_url))} loading="lazy" alt="" className="w-full h-full object-cover transition-transform" />
+                      {thumbOf(post) ? (
+                        <img src={assetPreviewSrc(getImageUrl(thumbOf(post)), 640)} onError={(e) => fallBackToFullImage(e.currentTarget, getImageUrl(thumbOf(post)))} loading="lazy" alt="" className="w-full h-full object-cover transition-transform" />
                       ) : (
                         <div className="w-full h-full flex items-center justify-center">
                           <svg className="w-12 h-12 text-slate-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
@@ -869,7 +897,7 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
                       <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-900">
                         {overdue && <OverdueBadge />}
                         {post.scheduled_date ? new Date(post.scheduled_date).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : "No date"}
-                        {post.scheduled_time && <span className="font-normal text-slate-500 ml-1">{post.scheduled_time}</span>}
+                        {post.scheduled_time && <span className="font-normal text-slate-500 ml-1">{formatTime12(post.scheduled_time)}</span>}
                       </p>
                       
                       {/* Subject */}

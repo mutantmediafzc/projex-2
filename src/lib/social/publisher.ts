@@ -1,6 +1,7 @@
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { notifyUsers } from "@/lib/notify";
 import { graph } from "@/lib/social/meta";
+import { approvedPostIds } from "@/lib/social/approval";
 
 /**
  * Server-only: publishes approved Content Calendar posts to Facebook and Instagram at their scheduled time.
@@ -63,6 +64,31 @@ export function dueAt(post: { scheduled_date: string | null; scheduled_time: str
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+// ---------- Stories ----------
+
+/**
+ * Which creative goes to the feed and which to Stories.
+ * "Story (9:16)": the first creative is the Story. "Static Post (4:5) + Story (9:16)": the first creative is the
+ * feed post and the second (the 9:16 version, when added) is the Story; with only one creative, it is used for both.
+ */
+function splitStory(post: Post): { feed: Media[]; story: Media | null; storyOnly: boolean } {
+  const media = mediaOf(post);
+  const type = (post.content_type ?? "").toLowerCase();
+  if (type.startsWith("carousel") && media.length < 2) {
+    throw new Error(`A carousel needs 2 to 10 slides and this post has ${media.length}. Add the slides (or change the content type), then press Publish now.`);
+  }
+  if (type.startsWith("story")) return { feed: [], story: media[0] ?? null, storyOnly: true };
+  if (type.includes("+ story")) return { feed: media.slice(0, 1), story: media[1] ?? media[0] ?? null, storyOnly: false };
+  return { feed: media, story: null, storyOnly: false };
+}
+
+/** A Facebook Page photo Story (Facebook's API takes photo Stories; a video Story is left to the team). */
+async function facebookStory(page: string, token: string, story: Media) {
+  if (story.type !== "image") return;
+  const photo = await graph<{ id: string }>(`${page}/photos`, { url: story.url, published: false, access_token: token }, "POST");
+  await graph(`${page}/photo_stories`, { photo_id: photo.id, access_token: token }, "POST");
+}
+
 // ---------- Facebook ----------
 
 async function publishFacebook(post: Post, conn: Connection): Promise<{ id: string; url: string | null }> {
@@ -70,7 +96,12 @@ async function publishFacebook(post: Post, conn: Connection): Promise<{ id: stri
   const page = conn.facebook_page_id;
   const token = conn.page_token;
   const message = captionOf(post);
-  const media = mediaOf(post);
+  const { feed: media, story, storyOnly } = splitStory(post);
+  if (story) await facebookStory(page, token, story);
+  if (storyOnly) {
+    if (!story) throw new Error("A Story needs an image. Add the creative to the post.");
+    return { id: `story:${page}`, url: `https://www.facebook.com/${page}` };
+  }
   const videos = media.filter((m) => m.type === "video");
   const images = media.filter((m) => m.type === "image");
 
@@ -128,18 +159,15 @@ async function publishInstagram(post: Post, conn: Connection): Promise<{ id: str
   const ig = conn.instagram_id;
   const token = conn.page_token;
   const caption = captionOf(post);
-  const media = mediaOf(post);
-  if (!media.length) throw new Error("Instagram needs an image or video. Add the creative to the post.");
-  const type = (post.content_type ?? "").toLowerCase();
-  const storyOnly = type.startsWith("story");
-  const withStory = type.includes("+ story");
+  const { feed: media, story, storyOnly } = splitStory(post);
+  if (!media.length && !story) throw new Error("Instagram needs an image or video. Add the creative to the post.");
 
   const item = (m: Media, extra: Record<string, string | boolean | undefined> = {}) =>
     m.type === "video" ? { media_type: extra.media_type ?? "REELS", video_url: m.url, ...extra } : { image_url: m.url, ...extra };
 
   let result: { id: string; url: string | null };
   if (storyOnly) {
-    const id = await container(ig, token, item(media[0], { media_type: "STORIES" }));
+    const id = await container(ig, token, item(story!, { media_type: "STORIES" }));
     result = await publishContainer(ig, token, id);
   } else if (media.length > 1) {
     const children: string[] = [];
@@ -155,9 +183,9 @@ async function publishInstagram(post: Post, conn: Connection): Promise<{ id: str
     result = await publishContainer(ig, token, id);
   }
 
-  // "Static Post + Story": the same creative also goes to Stories.
-  if (withStory && !storyOnly) {
-    const storyId = await container(ig, token, item(media[0], { media_type: "STORIES" }));
+  // "Static Post + Story": the Story creative (or the same one) also goes to Stories.
+  if (story && !storyOnly) {
+    const storyId = await container(ig, token, item(story, { media_type: "STORIES" }));
     await publishContainer(ig, token, storyId);
   }
   if (post.first_comment?.trim() && !storyOnly) {
@@ -264,13 +292,19 @@ async function notifyFailure(post: Post, lines: string[]) {
 export async function publishDuePosts(now = new Date()) {
   const { data, error } = await supabaseAdmin
     .from("social_posts")
-    .select("id, scheduled_date, scheduled_time, platforms, publish_results")
+    .select("id, project_id, scheduled_date, scheduled_time, platforms, publish_results")
     .eq("auto_publish", true)
     .eq("workflow_status", "for_publishing")
     .not("scheduled_date", "is", null)
     .lte("scheduled_date", new Date(now.getTime() + 86_400_000).toISOString());
   if (error) throw new Error(error.message);
+  // Only clients whose Facebook Page is connected (Settings tab); the rest are published by the team as before.
+  const { data: conns } = await supabaseAdmin.from("social_connections").select("project_id").eq("provider", "meta").not("facebook_page_id", "is", null);
+  const connected = new Set((conns ?? []).map((c) => c.project_id as string));
+  // And only posts actually approved: by the client on the shared calendar, or internally by a Super Admin.
+  const approved = await approvedPostIds((data ?? []).map((p) => p.id as string));
   const due = (data ?? []).filter((p) => {
+    if (!connected.has(p.project_id as string) || !approved.has(p.id as string)) return false;
     const at = dueAt(p as { scheduled_date: string | null; scheduled_time: string | null });
     if (!at || at > now) return false;
     const results = (p.publish_results as Record<string, Result> | null) ?? {};
@@ -300,6 +334,12 @@ export async function removePost(postId: string) {
   const out: Record<string, string> = {};
   for (const [platform, r] of Object.entries(results)) {
     if (r.status !== "published" || !r.id) continue;
+    if (platform === "instagram") {
+      // Meta's API has no way to delete an Instagram post; it has to be deleted in the Instagram app.
+      results[platform] = { ...r, error: "Instagram doesn't let apps delete posts. Delete it in the Instagram app." };
+      out[platform] = "delete it in the Instagram app";
+      continue;
+    }
     try {
       await graph(r.id, { access_token: conn.page_token as string }, "DELETE");
       results[platform] = { ...r, status: "removed", at: new Date().toISOString(), error: undefined };

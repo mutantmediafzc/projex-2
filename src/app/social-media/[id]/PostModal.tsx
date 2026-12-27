@@ -1,5 +1,6 @@
 "use client";
 
+import { formatTime12 } from "@/lib/social/time";
 import { useState, useRef, useEffect } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
@@ -128,9 +129,89 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
   const [videoUrl, setVideoUrl] = useState(post?.video_url || "");
   const [mediaUrls, setMediaUrls] = useState<MediaItem[]>(Array.isArray(post?.media_urls) ? post.media_urls : []);
   const [firstComment, setFirstComment] = useState(post?.first_comment || "");
-  const [autoPublish, setAutoPublish] = useState(Boolean(post?.auto_publish));
+  // New posts publish automatically by default; existing posts keep their own setting.
+  const [autoPublish, setAutoPublish] = useState(post ? Boolean(post.auto_publish) : true);
   const [publishResults, setPublishResults] = useState(post?.publish_results ?? {});
   const [confirmRemove, setConfirmRemove] = useState(false);
+  // Approval: a post only publishes once the client approved it on the shared calendar, or a Super Admin did here.
+  const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+  const [approved, setApproved] = useState<boolean | null>(null);
+  const [approving, setApproving] = useState(false);
+  const [approveNote, setApproveNote] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const { data: auth } = await supabaseClient.auth.getUser();
+      const [me, client, internal] = await Promise.all([
+        auth.user ? supabaseClient.from("users").select("role").eq("id", auth.user.id).maybeSingle() : Promise.resolve({ data: null }),
+        post?.id ? supabaseClient.from("social_content_feedback").select("id").eq("post_id", post.id).eq("action", "approved").limit(1) : Promise.resolve({ data: [] }),
+        post?.id ? supabaseClient.from("social_post_history").select("id").eq("post_id", post.id).eq("event", "approved_internally").limit(1) : Promise.resolve({ data: [] }),
+      ]);
+      if (cancelled) return;
+      setIsSuperAdmin((me.data as { role?: string } | null)?.role === "super_admin");
+      setApproved(Boolean((client.data ?? []).length || (internal.data ?? []).length));
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [post?.id]);
+
+  async function approveInternally() {
+    if (!post?.id) return;
+    setApproving(true);
+    setApproveNote(null);
+    try {
+      const { data } = await supabaseClient.auth.getSession();
+      const res = await fetch(`/api/social-media/${projectId}/approve`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${data.session?.access_token ?? ""}` },
+        body: JSON.stringify({ postId: post.id }),
+      });
+      const body = (await res.json().catch(() => ({}))) as { error?: string; rescheduled?: { date: string; time: string } | null };
+      if (!res.ok) throw new Error(body.error ?? "Could not approve");
+      setApproved(true);
+      setWorkflowStatus("for_publishing");
+      if (body.rescheduled) {
+        setScheduledDate(body.rescheduled.date);
+        setScheduledTime(body.rescheduled.time);
+        setApproveNote(`Approved. Its time had passed, so it now publishes at ${formatTime12(body.rescheduled.time)} today.`);
+      } else {
+        setApproveNote("Approved. It publishes at its date and time.");
+      }
+    } catch (e) {
+      setApproveNote(e instanceof Error ? e.message : "Could not approve");
+    } finally {
+      setApproving(false);
+    }
+  }
+
+  // What would stop Cream from publishing this post automatically, shown in the Publish automatically box.
+  const slideCount = mediaUrls.length;
+  const lowerType = contentType.toLowerCase();
+  const publishProblem =
+    slideCount === 0
+      ? "Add the creative before the publish time, or nothing can post."
+      : lowerType.startsWith("carousel") && slideCount < 2
+        ? `A carousel needs 2 to 10 slides to publish. It has ${slideCount}. Add more slides or change the content type.`
+        : lowerType.startsWith("carousel") && slideCount > 10
+          ? `Instagram takes up to 10 slides. This carousel has ${slideCount}; only the first 10 will post.`
+          : null;
+
+  // While this post is waiting to publish automatically, check every 10 seconds so the result appears here
+  // (and the stage moves to Live) the moment Cream posts it.
+  useEffect(() => {
+    if (!post?.id || !autoPublish || workflowStatus !== "for_publishing" || !scheduledDate) return;
+    const due = new Date(`${scheduledDate}T${(scheduledTime || "12:00").slice(0, 5)}:00+04:00`).getTime();
+    if (Date.now() < due - 10 * 60_000 || Date.now() > due + 60 * 60_000) return;
+    const timer = window.setInterval(async () => {
+      const { data } = await supabaseClient.from("social_posts").select("publish_results, workflow_status").eq("id", post.id).maybeSingle();
+      if (!data) return;
+      if (data.publish_results) setPublishResults(data.publish_results as typeof publishResults);
+      if (data.workflow_status === "published") setWorkflowStatus("published");
+    }, 10_000);
+    return () => window.clearInterval(timer);
+  }, [post?.id, autoPublish, workflowStatus, scheduledDate, scheduledTime]);
+
   // This client's Facebook Page and Instagram connection (Settings tab), for the Publish automatically note.
   const [metaLink, setMetaLink] = useState<{ pageName: string | null; instagramUsername: string | null } | null | undefined>(undefined);
   useEffect(() => {
@@ -772,7 +853,7 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
                   <>
                     {projectInfo ? " · " : ""}
                     {new Date(`${scheduledDate}T00:00:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" })}
-                    {scheduledTime ? `, ${scheduledTime.slice(0, 5)}` : ""}
+                    {scheduledTime ? `, ${formatTime12(scheduledTime)}` : ""}
                   </>
                 )}
                 {contentType ? ` · ${contentType}` : ""}
@@ -965,6 +1046,25 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
                               </span>
                             </span>
                           </label>
+                          {autoPublish && publishProblem && <p className="mt-2 text-xs font-semibold text-rose-600">{publishProblem}</p>}
+                          {autoPublish && post && approved === false && workflowStatus !== "published" && (
+                            <div className="mt-2 flex flex-wrap items-center gap-3">
+                              <p className="text-xs text-slate-600">
+                                Waiting for approval. It only publishes once the client approves it on the shared calendar{isSuperAdmin ? ", or you approve it here as Super Admin" : " or a Super Admin approves it"}.
+                              </p>
+                              {isSuperAdmin && (
+                                <button
+                                  type="button"
+                                  disabled={approving}
+                                  onClick={() => void approveInternally()}
+                                  className="rounded-full bg-brand-olive px-4 py-1.5 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-50"
+                                >
+                                  {approving ? "Approving…" : "Approve as Super Admin"}
+                                </button>
+                              )}
+                            </div>
+                          )}
+                          {approveNote && <p className="mt-2 text-xs text-slate-600">{approveNote}</p>}
                           {Object.keys(publishResults).length > 0 && (
                             <ul className="mt-3 space-y-1 text-xs">
                               {Object.entries(publishResults).map(([platform, r]) => (

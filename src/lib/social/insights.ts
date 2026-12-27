@@ -76,7 +76,8 @@ const rate = (engagement?: number, reach?: number) => (engagement != null && rea
 async function attempt<T>(fn: () => Promise<T>): Promise<T | undefined> {
   try {
     return await fn();
-  } catch {
+  } catch (e) {
+    console.warn("[social insights]", e instanceof Error ? e.message : e);
     return undefined;
   }
 }
@@ -126,18 +127,12 @@ async function facebookMonth(conn: Connection, month: string): Promise<{ metrics
     reactions?: { summary?: { total_count?: number } };
     comments?: { summary?: { total_count?: number } };
   };
-  const posts =
-    (await attempt(async () =>
-      (
-        await graph<{ data?: FbPost[] }>(`${page}/posts`, {
-          fields: "id,message,permalink_url,created_time,full_picture,shares,reactions.summary(total_count).limit(0),comments.summary(total_count).limit(0)",
-          since,
-          until,
-          limit: 50,
-          access_token: token,
-        })
-      ).data ?? [],
-    )) ?? [];
+  const fields = "id,message,permalink_url,created_time,full_picture,shares,reactions.summary(total_count).limit(0),comments.summary(total_count).limit(0)";
+  const listPosts = (edge: string) =>
+    attempt(async () => (await graph<{ data?: FbPost[] }>(`${page}/${edge}`, { fields, since, until, limit: 100, access_token: token })).data ?? []);
+  // published_posts is the Page's own posts; fall back to /posts. If both fail the count is unknown, not zero.
+  const listed = (await listPosts("published_posts")) ?? (await listPosts("posts"));
+  const posts = listed ?? [];
   const top = await Promise.all(
     posts.slice(0, 30).map(async (p) => {
       const postViews = await attempt(async () => {
@@ -167,7 +162,7 @@ async function facebookMonth(conn: Connection, month: string): Promise<{ metrics
       unfollows,
       net_followers: follows != null ? follows - (unfollows ?? 0) : undefined,
       followers_total: info?.followers_count ?? info?.fan_count,
-      posts: posts.length,
+      posts: listed ? posts.length : undefined,
     },
     top: top.slice(0, 5),
   };

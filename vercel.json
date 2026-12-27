@@ -20,5 +20,8 @@
       "path": "/api/notifications/press-release-due",
       "schedule": "0 4 * * *"
     }
+  ],
+  "regions": [
+    "sin1"
   ]
 }

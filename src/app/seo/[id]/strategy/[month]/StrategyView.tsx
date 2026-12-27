@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { articleKind, monthLabel, shiftMonth } from "@/lib/seoArticles";
-import { DELIVERABLES, TARGET_METRICS, strategyTitle, type StrategyData, type StrategyDeliverables, type StrategyRow } from "@/lib/seoStrategy";
+import { DELIVERABLES, TARGET_METRICS, strategyTitle, type StrategyAi, type StrategyData, type StrategyDeliverables, type StrategyRow } from "@/lib/seoStrategy";
 
 type Article = { id: string; title: string | null; scheduled_date: string | null; content_type: "on_page" | "press_release"; platforms: ("website" | "linkedin" | "press_distribution" | "google_business_profile")[] | null; status: string };
 type Loaded = { strategy: StrategyRow; clientName: string; articles: Article[]; monthTargets: Partial<StrategyDeliverables> | null };
@@ -87,6 +87,21 @@ export default function StrategyView({ id = "", month, shareToken }: { id?: stri
           supabaseClient.from("website_blogs").select("id, title, scheduled_date, content_type, platforms, status").eq("project_id", id).gte("scheduled_date", `${month}-01`).lt("scheduled_date", `${shiftMonth(month, 1)}-01`).order("scheduled_date"),
         ]);
         if (!s.data) throw new Error(`There's no strategy for ${monthLabel(month)} yet. Add one from the Strategy tab.`);
+        // Strategies drafted before AI plans existed: add the AI plan from the same report once.
+        const sd = s.data.data as StrategyData | null;
+        if (sd?.basedOn && !sd.ai) {
+          const { data: session } = await supabaseClient.auth.getSession();
+          const res = await fetch(`/api/seo/${id}/strategy-draft`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.session?.access_token ?? ""}` },
+            body: JSON.stringify({ aiFor: month }),
+          }).catch(() => null);
+          const filled = res?.ok ? ((await res.json().catch(() => ({}))) as { filled?: boolean }).filled : false;
+          if (filled) {
+            const again = await supabaseClient.from("seo_strategies").select("*").eq("id", s.data.id).maybeSingle();
+            if (again.data) s.data = again.data;
+          }
+        }
         const company = (Array.isArray(p.data?.company) ? p.data?.company[0] : p.data?.company) as { name?: string } | null;
         const targets = (p.data?.article_targets ?? {}) as Record<string, Partial<StrategyDeliverables>>;
         result = { strategy: s.data as StrategyRow, clientName: company?.name || (p.data?.name as string) || "Client", articles: (a.data ?? []) as Article[], monthTargets: targets[month] ?? null };
@@ -135,6 +150,16 @@ export default function StrategyView({ id = "", month, shareToken }: { id?: stri
   const basedOn = draft.basedOn;
   const targets = TARGET_METRICS.map((m) => draft.targets?.find((t) => t.key === m.key) ?? { ...m, baseline: null, target: null });
   const set = (patch: Partial<StrategyData>) => setDraft((d) => (d ? { ...d, ...patch } : d));
+  const ai = draft.ai;
+  const setAi = (patch: Partial<StrategyAi>) => setDraft((d) => (d && d.ai ? { ...d, ai: { ...d.ai, ...patch } } : d));
+  const moveAction = (from: number, to: number) =>
+    setDraft((d) => {
+      if (!d?.ai || to < 0 || to >= d.ai.actions.length) return d;
+      const actions = [...d.ai.actions];
+      const [item] = actions.splice(from, 1);
+      actions.splice(to, 0, item);
+      return { ...d, ai: { ...d.ai, actions } };
+    });
   const movePriority = (from: number, to: number) =>
     setDraft((d) => {
       if (!d || to < 0 || to >= d.priorities.length) return d;
@@ -250,15 +275,147 @@ export default function StrategyView({ id = "", month, shareToken }: { id?: stri
           <textarea value={draft.focus} onChange={(e) => set({ focus: e.target.value })} rows={3} placeholder="One or two sentences on what this month is about." className={input} />
         )}
         <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {targets
-            .filter((t) => ["clicks", "search_queries", "top10", "leads"].includes(t.key))
+          {[
+            ...(ai?.targets ?? [])
+              .filter((t) => t.key === "ai_named" || t.key === "ai_impressions")
+              .map((t) => ({ key: t.key, value: t.key === "ai_named" && t.outOf ? `${fmt(t.target)} of ${t.outOf}` : fmt(t.target), label: `${t.label} target` })),
+            ...targets
+              .filter((t) => ["clicks", "top10", "leads", "search_queries"].includes(t.key))
+              .map((t) => ({ key: t.key, value: fmt(t.target), label: `${t.label} target` })),
+          ]
+            .slice(0, 4)
             .map((t) => (
-              <Stat key={t.key} value={fmt(t.target)} label={`${t.label} target`} />
+              <Stat key={t.key} value={t.value} label={t.label} />
             ))}
         </div>
       </Page>
 
-      <Page id="targets" kicker="Targets" title={`Where we aim to be by the end of ${name}`}>
+      {(ai || !readOnly) && (
+        <Page id="ai" kicker="AI Search" title={`How we will grow AI visibility in ${name}`}>
+          {!ai ? (
+            <p className="text-sm text-slate-500">There&apos;s no AI data in the {basedOn ? monthLabel(basedOn) : "latest"} report yet, so there&apos;s no AI plan to draft.</p>
+          ) : (
+            <>
+              {ai.targets.length > 0 && (
+                <div className="rp-table-wrap overflow-x-auto rounded-xl border border-slate-200">
+                  <table className="rp-table w-full text-sm">
+                    <thead>
+                      <tr className="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
+                        <th className="px-4 py-2.5">AI measure</th>
+                        <th className="px-4 py-2.5 text-right">{basedOn ? short(basedOn) : "Last month"}</th>
+                        <th className="px-4 py-2.5 text-right">{short(month)} target</th>
+                        <th className="px-4 py-2.5 text-right">Change</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {ai.targets.map((t, i) => {
+                        const change = t.baseline !== null && t.target !== null ? t.target - t.baseline : null;
+                        const of = t.outOf ? ` of ${t.outOf}` : "";
+                        return (
+                          <tr key={t.key} className="border-t border-slate-100">
+                            <td className="px-4 py-2.5 text-slate-800">{t.label}</td>
+                            <td className="px-4 py-2.5 text-right text-slate-600">{fmt(t.baseline)}{of}</td>
+                            <td className="px-4 py-2.5 text-right font-semibold text-slate-900">
+                              {readOnly ? (
+                                `${fmt(t.target)}${of}`
+                              ) : (
+                                <input
+                                  type="number"
+                                  inputMode="numeric"
+                                  value={t.target ?? ""}
+                                  onChange={(e) => {
+                                    const next = [...ai.targets];
+                                    next[i] = { ...t, target: e.target.value === "" ? null : Number(e.target.value) };
+                                    setAi({ targets: next });
+                                  }}
+                                  className="w-28 rounded-lg border border-slate-300 px-2 py-1 text-right text-sm font-semibold focus:border-brand-olive focus:outline-none"
+                                />
+                              )}
+                            </td>
+                            <td className={`px-4 py-2.5 text-right text-xs font-semibold ${change === null ? "text-slate-400" : change >= 0 ? "text-green-700" : "text-rose-600"}`}>
+                              {change === null ? "–" : `${change >= 0 ? "+" : ""}${change.toLocaleString("en-GB")}${t.baseline && !t.outOf ? ` (${change >= 0 ? "+" : ""}${Math.round((change / t.baseline) * 100)}%)` : ""}`}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              {ai.actions.length > 0 || !readOnly ? (
+                <div className="mt-5">
+                  <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">What we will do for AI search</p>
+                  <div className="space-y-3">
+                    {ai.actions.map((p, i) => (
+                      <div key={i} className="rp-box flex gap-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-olive text-sm font-bold text-white">{i + 1}</span>
+                        <div className="min-w-0 flex-1 space-y-2">
+                          {readOnly ? (
+                            <>
+                              <p className="font-semibold text-slate-900">{p.title}</p>
+                              <p className="text-sm leading-relaxed text-slate-700">{p.detail}</p>
+                            </>
+                          ) : (
+                            <>
+                              <input value={p.title} placeholder="AI action" onChange={(e) => setAi({ actions: ai.actions.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)) })} className={`${input} font-semibold`} />
+                              <textarea value={p.detail} rows={2} placeholder="What we will do and why" onChange={(e) => setAi({ actions: ai.actions.map((x, j) => (j === i ? { ...x, detail: e.target.value } : x)) })} className={input} />
+                              <div className="no-print flex items-center gap-4 text-xs font-semibold text-slate-500">
+                                <button type="button" disabled={i === 0} onClick={() => moveAction(i, i - 1)} className="hover:text-slate-900 disabled:opacity-30">
+                                  ↑ Move up
+                                </button>
+                                <button type="button" disabled={i === ai.actions.length - 1} onClick={() => moveAction(i, i + 1)} className="hover:text-slate-900 disabled:opacity-30">
+                                  ↓ Move down
+                                </button>
+                                <button type="button" onClick={() => setAi({ actions: ai.actions.filter((_, j) => j !== i) })} className="hover:text-rose-600">
+                                  Remove
+                                </button>
+                              </div>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                    {!readOnly && (
+                      <button type="button" onClick={() => setAi({ actions: [...ai.actions, { title: "", detail: "" }] })} className="no-print rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50">
+                        Add AI action
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ) : null}
+
+              {ai.questions.length > 0 && (
+                <div className="mt-5">
+                  <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">AI questions we are working to win</p>
+                  <div className="rp-table-wrap overflow-x-auto rounded-xl border border-slate-200">
+                    <table className="rp-table w-full text-sm">
+                      <thead>
+                        <tr className="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
+                          <th className="px-4 py-2.5">Question asked to an AI assistant</th>
+                          <th className="px-4 py-2.5">{basedOn ? short(basedOn) : "Now"}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {ai.questions.map((q) => (
+                          <tr key={q.prompt} className="border-t border-slate-100">
+                            <td className="px-4 py-2.5 text-slate-800">{q.prompt}</td>
+                            <td className="px-4 py-2.5 text-slate-600">
+                              {q.named ? <span className="font-semibold text-green-700">Named</span> : q.named === null ? "–" : `Not yet${q.competitors.length ? `; names ${q.competitors.join(", ")}` : ""}`}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+        </Page>
+      )}
+
+      <Page id="targets" kicker="Search targets" title={`Where we aim to be in Google by the end of ${name}`}>
         <div className="rp-table-wrap overflow-x-auto rounded-xl border border-slate-200">
           <table className="rp-table w-full text-sm">
             <thead>

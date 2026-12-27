@@ -1,6 +1,7 @@
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { shiftMonth } from "@/lib/seoArticles";
-import { projectTargets, strategyMonthFor, strategyTitle, type StrategyData, type StrategyDeliverables, type TargetKey } from "@/lib/seoStrategy";
+import { projectAiTargets, projectTargets, strategyMonthFor, strategyTitle, type AiTargetKey, type StrategyAi, type StrategyData, type StrategyDeliverables, type StrategyPriority, type TargetKey } from "@/lib/seoStrategy";
+import type { MonthData } from "@/lib/seoReportModel";
 
 type Narrative = { focus?: string; priorities?: { title?: string; detail?: string }[] };
 type Blog = { content_type: string | null; platforms: string[] | null };
@@ -15,6 +16,114 @@ function countDeliverables(targets: Record<string, number> | undefined, blogs: B
     gmb: has("gmb") ? targets!.gmb : on("google_business_profile"),
     pr: has("pr") ? targets!.pr : blogs.filter((b) => b.content_type === "press_release").length,
   };
+}
+
+const path = (url: string) => {
+  try {
+    const u = new URL(url);
+    return u.pathname === "/" ? u.hostname.replace(/^www\./, "") : decodeURIComponent(u.pathname).replace(/\/$/, "");
+  } catch {
+    return url;
+  }
+};
+const list = (items: string[]) => (items.length <= 1 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`);
+const quote = (items: string[]) => list(items.map((x) => `"${x}"`));
+
+/**
+ * The AI part of a strategy, from the report month's AI data: Google AI features (Search Console),
+ * AI citations (Bing), the tracked AI questions and the AI readiness checks.
+ */
+export async function buildAiPlan(projectId: string, reportMonth: string, prCount: number | null): Promise<StrategyAi | null> {
+  const prev = shiftMonth(reportMonth, -1);
+  const { data: rows } = await supabaseAdmin
+    .from("seo_monthly_data")
+    .select("month, source, data")
+    .eq("client_id", projectId)
+    .in("source", ["gsc_ai", "ai_citations", "ai_answers", "crawl"])
+    .gte("month", `${prev}-01`)
+    .lte("month", `${reportMonth}-01`);
+  const months: Record<string, MonthData> = {};
+  for (const r of rows ?? []) (months[(r.month as string).slice(0, 7)] ??= {} as MonthData)[r.source as keyof MonthData] = r.data as never;
+  const cur = months[reportMonth] ?? {};
+  const before = months[prev] ?? {};
+  if (!cur.gsc_ai && !cur.ai_citations && !cur.ai_answers && !cur.crawl) return null;
+
+  const answers = (cur.ai_answers?.answers ?? []).filter((a) => a.prompt);
+  const crawl = cur.crawl as { scores?: { aiReadiness?: number }; ai?: { llmsTxt?: { found?: boolean }; crawlers?: { bot: string; allowed: boolean }[]; sitemapInRobots?: boolean }; site?: { structuredData?: number; pagesLoad?: number; businessMarkup?: number; faqMarkup?: number } } | undefined;
+  const beforeCrawl = before.crawl as typeof crawl;
+  const stat = (m: MonthData, c: typeof crawl): Partial<Record<AiTargetKey, number | null>> => ({
+    ai_named: m.ai_answers?.answers.length ? m.ai_answers.answers.filter((a) => a.named).length : null,
+    ai_impressions: m.gsc_ai?.totals.impressions ?? null,
+    ai_pages: m.gsc_ai?.pageCount ?? null,
+    ai_citations: m.ai_citations?.total ?? null,
+    ai_readiness: c?.scores?.aiReadiness ?? null,
+  });
+  const targets = projectAiTargets(stat(cur, crawl), stat(before, beforeCrawl), answers.length || null);
+
+  const actions: StrategyPriority[] = [];
+  const unnamed = answers.filter((a) => a.named === false);
+  const rivals = new Map<string, number>();
+  for (const a of answers) for (const c of a.competitorsNamed ?? []) rivals.set(c, (rivals.get(c) ?? 0) + 1);
+  const topRivals = [...rivals.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([d]) => d);
+  if (unnamed.length) {
+    actions.push({
+      title: "Get named in AI answers",
+      detail: `AI assistants name the business in ${answers.length - unnamed.length} of the ${answers.length} questions we track. This month we publish clear, direct answers on the site for ${quote(unnamed.slice(0, 3).map((a) => a.prompt))}${topRivals.length ? `, where AI currently names ${list(topRivals)}` : ""}.`,
+    });
+  }
+  const aiPages = [...(cur.gsc_ai?.pages ?? [])].sort((a, b) => b.i - a.i).slice(0, 3);
+  if (aiPages.length) {
+    actions.push({
+      title: "Strengthen the pages AI already shows",
+      detail: `Google's AI features show ${list(aiPages.map((p) => path(p.url)))} the most. We keep them up to date and add short question-and-answer sections with FAQ markup, so AI keeps choosing them.`,
+    });
+  }
+  const aiQueries = [...(cur.ai_citations?.queries ?? []).map((q) => ({ q: q.q, n: q.citations })), ...(cur.gsc_ai?.queries ?? []).map((q) => ({ q: q.q, n: q.i }))]
+    .filter((q) => q.q && !answers.some((a) => a.prompt.toLowerCase() === q.q.toLowerCase()))
+    .sort((a, b) => b.n - a.n);
+  const seen = new Set<string>();
+  const topQueries = aiQueries.filter((q) => !seen.has(q.q.toLowerCase()) && seen.add(q.q.toLowerCase())).slice(0, 3).map((q) => q.q);
+  if (topQueries.length) {
+    actions.push({
+      title: "Cover the searches that bring up AI answers",
+      detail: `The searches where AI already draws on the site include ${quote(topQueries)}. We build out the answers to these and the questions around them in this month's articles.`,
+    });
+  }
+  if (crawl) {
+    const fixes: string[] = [];
+    const blocked = (crawl.ai?.crawlers ?? []).filter((c) => !c.allowed).map((c) => c.bot);
+    if (blocked.length) fixes.push(`allow ${list(blocked)} in robots.txt`);
+    if (crawl.ai?.llmsTxt && !crawl.ai.llmsTxt.found) fixes.push("publish an llms.txt summary of the site");
+    if (crawl.ai && crawl.ai.sitemapInRobots === false) fixes.push("list the sitemap in robots.txt");
+    const sc = crawl.site;
+    if (sc && typeof sc.structuredData === "number" && typeof sc.pagesLoad === "number" && sc.structuredData < sc.pagesLoad) fixes.push(`add structured data to the ${sc.pagesLoad - sc.structuredData} pages without it`);
+    if (sc && sc.businessMarkup === 0) fixes.push("mark up the business details");
+    if (sc && sc.faqMarkup === 0) fixes.push("mark up the FAQ answers");
+    if (fixes.length) actions.push({ title: "Make the site easier for AI to read", detail: `To raise the AI readiness score we ${list(fixes)}.` });
+  }
+  if (topRivals.length) {
+    actions.push({
+      title: "Earn mentions on the sites AI reads",
+      detail: `AI answers lean on other websites, not only the business's own. ${list(topRivals)} ${topRivals.length === 1 ? "is" : "are"} named more often, so ${prCount ? `this month's ${prCount === 1 ? "press release" : `${prCount} press releases`} and ` : ""}LinkedIn articles go out to build mentions on the sites AI draws from.`,
+    });
+  }
+  return {
+    targets,
+    questions: answers.slice(0, 10).map((a) => ({ prompt: a.prompt, named: a.named, competitors: a.competitorsNamed ?? [] })),
+    actions,
+  };
+}
+
+/** Adds the AI plan to a strategy that was drafted before AI plans existed. Never replaces one. */
+export async function fillAiPlan(projectId: string, month: string) {
+  const { data: row } = await supabaseAdmin.from("seo_strategies").select("id, data").eq("project_id", projectId).eq("month", `${month}-01`).maybeSingle();
+  const data = row?.data as StrategyData | undefined;
+  if (!row || !data || data.ai || !data.basedOn) return { filled: false };
+  const ai = await buildAiPlan(projectId, data.basedOn, data.deliverables?.pr ?? null);
+  if (!ai) return { filled: false };
+  const { error } = await supabaseAdmin.from("seo_strategies").update({ data: { ...data, ai }, updated_at: new Date().toISOString() }).eq("id", row.id);
+  if (error) throw new Error(error.message);
+  return { filled: true };
 }
 
 /**
@@ -52,6 +161,8 @@ export async function draftStrategyFromReport(projectId: string, reportMonth: st
     targets: projectTargets(history),
     deliverables: countDeliverables(targets, (blogs.data ?? []) as Blog[]),
   };
+  const ai = await buildAiPlan(projectId, reportMonth, data.deliverables.pr);
+  if (ai) data.ai = ai;
 
   const { error } = await supabaseAdmin
     .from("seo_strategies")

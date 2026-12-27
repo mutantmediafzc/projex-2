@@ -11,7 +11,21 @@ export type StrategyData = {
   priorities: StrategyPriority[];
   targets: StrategyTarget[];
   deliverables: StrategyDeliverables;
+  /** AI search plan: targets, the AI questions we track, and the actions for the month. */
+  ai?: StrategyAi;
 };
+export type AiTargetKey = "ai_named" | "ai_impressions" | "ai_pages" | "ai_citations" | "ai_readiness";
+export type StrategyAiTarget = { key: AiTargetKey; label: string; baseline: number | null; target: number | null; outOf?: number | null };
+export type StrategyAiQuestion = { prompt: string; named: boolean | null; competitors: string[] };
+export type StrategyAi = { targets: StrategyAiTarget[]; questions: StrategyAiQuestion[]; actions: StrategyPriority[] };
+
+export const AI_TARGET_METRICS: { key: AiTargetKey; label: string }[] = [
+  { key: "ai_named", label: "AI questions that name the business" },
+  { key: "ai_impressions", label: "Impressions in Google AI features" },
+  { key: "ai_pages", label: "Pages shown in Google AI features" },
+  { key: "ai_citations", label: "Times AI answers cited the site" },
+  { key: "ai_readiness", label: "AI readiness score" },
+];
 export type StrategyRow = { id: string; project_id: string; month: string; title: string | null; status: "draft" | "published"; data: StrategyData; created_at: string; updated_at: string };
 
 export type TargetKey = "clicks" | "impressions" | "search_queries" | "top10" | "top3" | "leads";
@@ -71,5 +85,27 @@ export function projectTargets(history: Kpi[]): StrategyTarget[] {
     if (key === "top10" || key === "top3" || key === "leads") target = Math.max(baseline + 1, Math.round(baseline * (1 + growth)));
     if ((key === "top10" || key === "top3") && tracked !== null) target = Math.min(target, tracked);
     return { key, label, baseline, target };
+  });
+}
+
+/**
+ * AI targets. Named questions rise by two (never past the number asked); AI impressions and
+ * citations carry last month's growth forward between +10% and +30% (+15% with one month);
+ * pages shown rise by at least two; the readiness score aims one check higher (each is 20 points).
+ */
+export function projectAiTargets(now: Partial<Record<AiTargetKey, number | null>>, before: Partial<Record<AiTargetKey, number | null>>, asked: number | null): StrategyAiTarget[] {
+  const grow = (n: number, b: number | null | undefined) => {
+    const rate = typeof b === "number" && b > 0 ? Math.min(0.3, Math.max(0.1, n / b - 1)) : 0.15;
+    return round(n * (1 + rate));
+  };
+  return AI_TARGET_METRICS.flatMap(({ key, label }) => {
+    const base = now[key];
+    if (typeof base !== "number") return [];
+    let target: number;
+    if (key === "ai_named") target = Math.min(asked ?? base + 2, base + 2);
+    else if (key === "ai_pages") target = Math.max(base + 2, Math.round(base * 1.1));
+    else if (key === "ai_readiness") target = Math.min(100, base + 20);
+    else target = grow(base, before[key]);
+    return [{ key, label, baseline: base, target, outOf: key === "ai_named" ? asked : null }];
   });
 }

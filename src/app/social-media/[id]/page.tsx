@@ -4,12 +4,13 @@ import ShootHours from "@/components/ShootHours";
 import { useEffect, useState, use, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { supabaseClient } from "@/lib/supabaseClient";
 import EditableCalendarName from "@/components/EditableCalendarName";
 import ContentCalendar from "./ContentCalendar";
 import AnalyticsKPIs from "./AnalyticsKPIs";
 import ClientAccess from "./ClientAccess";
+import SocialSettings from "./SocialSettings";
 import QuarterlyReports from "./QuarterlyReports";
 import StrategyLinkManager from "./StrategyLinkManager";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
@@ -40,8 +41,17 @@ const TABS = [
   { id: "shoot-hours", label: "Shoot Hours", icon: ClockIcon },
   { id: "analytics", label: "Strategies & KPIs", icon: ChartIcon },
   { id: "quarterly", label: "Reports", icon: ReportIcon },
-  { id: "client", label: "Share Calendar", icon: LinkIcon },
+  { id: "settings", label: "Settings", icon: GearIcon },
 ];
+
+function GearIcon() {
+  return (
+    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="3" />
+      <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z" />
+    </svg>
+  );
+}
 
 function ClockIcon() {
   return (
@@ -72,14 +82,6 @@ function ChartIcon() {
   );
 }
 
-function LinkIcon() {
-  return (
-    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
-      <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
-    </svg>
-  );
-}
 
 function ReportIcon() {
   return (
@@ -179,7 +181,12 @@ export default function SocialProjectPage({ params }: { params: Promise<{ id: st
   const [project, setProject] = useState<SocialProject | null>(null);
   const [teamIds, setTeamIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState("calendar");
+  const searchParams = useSearchParams();
+  const [activeTab, setActiveTab] = useState(() => {
+    // The share link moved into Settings; old ?tab=client links land there.
+    const requested = searchParams.get("tab") === "client" ? "settings" : searchParams.get("tab");
+    return TABS.some((t) => t.id === requested) ? (requested as string) : "calendar";
+  });
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [isEditingPlatforms, setIsEditingPlatforms] = useState(false);
@@ -529,8 +536,12 @@ export default function SocialProjectPage({ params }: { params: Promise<{ id: st
             <StrategyLinkManager projectId={project.id} projectName={clientName} />
           </div>
         )}
-        {activeTab === "client" && (
-          <ClientAccess projectId={project.id} projectName={clientName} />
+        {activeTab === "settings" && (
+          <div className="space-y-6">
+            <SocialSettings projectId={project.id} />
+            {/* The client's shared calendar link */}
+            <ClientAccess projectId={project.id} projectName={clientName} />
+          </div>
         )}
         {activeTab === "quarterly" && (
           <QuarterlyReports projectId={project.id} projectName={clientName} platforms={project.platforms} />

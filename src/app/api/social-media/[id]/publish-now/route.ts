@@ -1,0 +1,21 @@
+import { NextRequest, NextResponse } from "next/server";
+import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { creamUser } from "@/lib/social/auth";
+import { publishPost } from "@/lib/social/publisher";
+
+export const maxDuration = 300;
+
+/** POST { postId }: publishes the post to its connected platforms now, retrying any that failed. */
+export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  if (!(await creamUser(request))) return NextResponse.json({ error: "Sign in to Cream first." }, { status: 401 });
+  const { id } = await params;
+  const { postId } = (await request.json().catch(() => ({}))) as { postId?: string };
+  const { data: post } = await supabaseAdmin.from("social_posts").select("id, project_id, workflow_status").eq("id", postId ?? "").maybeSingle();
+  if (!post || post.project_id !== id) return NextResponse.json({ error: "Post not found." }, { status: 404 });
+  if (post.workflow_status !== "for_publishing") return NextResponse.json({ error: "Only posts in For Publishing (approved by the client) can be published." }, { status: 400 });
+  try {
+    return NextResponse.json(await publishPost(post.id as string, { retryFailed: true }));
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : "Publishing failed" }, { status: 500 });
+  }
+}

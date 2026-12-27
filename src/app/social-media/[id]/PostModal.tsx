@@ -49,7 +49,7 @@ type Post = {
   video_url: string | null;
   first_comment: string | null;
   auto_publish?: boolean | null;
-  publish_results?: Record<string, { status: "published" | "failed"; url?: string | null; error?: string; at: string }> | null;
+  publish_results?: Record<string, { status: "published" | "failed" | "removed"; url?: string | null; error?: string; at: string }> | null;
   shoot_status: ShootStatus;
   shoot_date: string | null;
   shoot_time: string | null;
@@ -130,6 +130,7 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
   const [firstComment, setFirstComment] = useState(post?.first_comment || "");
   const [autoPublish, setAutoPublish] = useState(Boolean(post?.auto_publish));
   const [publishResults, setPublishResults] = useState(post?.publish_results ?? {});
+  const [confirmRemove, setConfirmRemove] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [publishNote, setPublishNote] = useState<string | null>(null);
   const [platformBudgets, setPlatformBudgets] = useState<Record<string, number>>(post?.platform_budgets || {});
@@ -942,7 +943,7 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
                           {Object.keys(publishResults).length > 0 && (
                             <ul className="mt-3 space-y-1 text-xs">
                               {Object.entries(publishResults).map(([platform, r]) => (
-                                <li key={platform} className={r.status === "published" ? "text-green-700" : "text-rose-600"}>
+                                <li key={platform} className={r.status === "published" ? "text-green-700" : r.status === "removed" ? "text-slate-500" : "text-rose-600"}>
                                   {platform === "instagram" ? "Instagram" : platform === "facebook" ? "Facebook" : platform}:{" "}
                                   {r.status === "published" ? (
                                     r.url ? (
@@ -952,9 +953,12 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
                                     ) : (
                                       "published"
                                     )
+                                  ) : r.status === "removed" ? (
+                                    "removed"
                                   ) : (
                                     `failed: ${r.error ?? "unknown error"}`
                                   )}
+                                  {r.status === "published" && r.error ? ` (${r.error})` : ""}
                                 </li>
                               ))}
                             </ul>
@@ -991,6 +995,48 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
                                 {publishing ? "Publishing…" : "Publish now"}
                               </button>
                               {publishNote && <span className="text-xs text-slate-600">{publishNote}</span>}
+                            </div>
+                          )}
+                          {post && Object.values(publishResults).some((r) => r.status === "published") && (
+                            <div className="mt-3 flex flex-wrap items-center gap-3">
+                              <button
+                                type="button"
+                                disabled={publishing}
+                                onClick={async () => {
+                                  if (!confirmRemove) {
+                                    setConfirmRemove(true);
+                                    return;
+                                  }
+                                  setConfirmRemove(false);
+                                  setPublishing(true);
+                                  setPublishNote(null);
+                                  try {
+                                    const { data } = await supabaseClient.auth.getSession();
+                                    const res = await fetch(`/api/social-media/${projectId}/remove`, {
+                                      method: "POST",
+                                      headers: { "Content-Type": "application/json", Authorization: `Bearer ${data.session?.access_token ?? ""}` },
+                                      body: JSON.stringify({ postId: post.id }),
+                                    });
+                                    const body = (await res.json().catch(() => ({}))) as { error?: string };
+                                    if (!res.ok) throw new Error(body.error ?? "Removal failed");
+                                    const fresh = await supabaseClient.from("social_posts").select("publish_results").eq("id", post.id).maybeSingle();
+                                    setPublishResults((fresh.data?.publish_results as typeof publishResults) ?? {});
+                                    setPublishNote("Done. See the results above.");
+                                  } catch (e) {
+                                    setPublishNote(e instanceof Error ? e.message : "Removal failed");
+                                  } finally {
+                                    setPublishing(false);
+                                  }
+                                }}
+                                className="rounded-full border border-rose-200 bg-white px-4 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-50"
+                              >
+                                {confirmRemove ? "Yes, delete it (can't be undone)" : "Delete from Facebook and Instagram"}
+                              </button>
+                              {confirmRemove && (
+                                <button type="button" onClick={() => setConfirmRemove(false)} className="text-xs font-semibold text-slate-500 hover:text-slate-900">
+                                  Cancel
+                                </button>
+                              )}
                             </div>
                           )}
                         </div>

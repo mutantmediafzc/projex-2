@@ -15,7 +15,7 @@ export const AUTO_PLATFORMS = ["facebook", "instagram"] as const;
 type AutoPlatform = (typeof AUTO_PLATFORMS)[number];
 
 type Media = { url: string; type: "image" | "video" };
-type Result = { status: "published" | "failed"; id?: string; url?: string | null; at: string; error?: string };
+type Result = { status: "published" | "failed" | "removed"; id?: string; url?: string | null; at: string; error?: string };
 type Post = {
   id: string;
   project_id: string;
@@ -285,4 +285,31 @@ export async function publishDuePosts(now = new Date()) {
     }
   }
   return { checked: data?.length ?? 0, due: due.length, results: out };
+}
+
+/**
+ * Takes a published post down from Facebook and Instagram (the ids saved in publish_results).
+ * Each platform's result becomes "removed"; one that Meta refuses keeps "published" with the error noted.
+ */
+export async function removePost(postId: string) {
+  const { data: post } = await supabaseAdmin.from("social_posts").select("id, project_id, publish_results").eq("id", postId).maybeSingle();
+  if (!post) throw new Error("Post not found.");
+  const { data: conn } = await supabaseAdmin.from("social_connections").select("page_token").eq("project_id", post.project_id).eq("provider", "meta").maybeSingle();
+  if (!conn?.page_token) throw new Error("This client's Facebook Page isn't connected.");
+  const results: Record<string, Result> = { ...((post.publish_results as Record<string, Result> | null) ?? {}) };
+  const out: Record<string, string> = {};
+  for (const [platform, r] of Object.entries(results)) {
+    if (r.status !== "published" || !r.id) continue;
+    try {
+      await graph(r.id, { access_token: conn.page_token as string }, "DELETE");
+      results[platform] = { ...r, status: "removed", at: new Date().toISOString(), error: undefined };
+      out[platform] = "removed";
+    } catch (e) {
+      const error = e instanceof Error ? e.message : "Meta refused the removal";
+      results[platform] = { ...r, error: `Couldn't remove: ${error}` };
+      out[platform] = error;
+    }
+  }
+  await supabaseAdmin.from("social_posts").update({ publish_results: results }).eq("id", postId);
+  return out;
 }

@@ -5,9 +5,10 @@ import { approvedPostIds } from "@/lib/social/approval";
 import { fileUrl } from "@/lib/social/media";
 import { deleteLinkedinPost, publishLinkedin, refreshLinkedinToken } from "@/lib/social/linkedin";
 import { publishTiktok, refreshTiktokToken } from "@/lib/social/tiktok";
+import { deleteYoutubeVideo, publishYoutube, refreshYoutubeToken } from "@/lib/social/youtube";
 
 /**
- * Server-only: publishes approved Content Calendar posts to Facebook, Instagram, LinkedIn Pages and TikTok
+ * Server-only: publishes approved Content Calendar posts to Facebook, Instagram, LinkedIn Pages, TikTok and YouTube
  * at their scheduled time, for each platform whose account is connected in the client's Settings tab.
  *
  * A post is published automatically when it has "Publish automatically" ticked, it sits in Scheduled
@@ -16,11 +17,11 @@ import { publishTiktok, refreshTiktokToken } from "@/lib/social/tiktok";
  * platform waits for someone to press Publish now again.
  */
 
-export const AUTO_PLATFORMS = ["facebook", "instagram", "linkedin", "tiktok"] as const;
+export const AUTO_PLATFORMS = ["facebook", "instagram", "linkedin", "tiktok", "youtube"] as const;
 type AutoPlatform = (typeof AUTO_PLATFORMS)[number];
-type Provider = "meta" | "linkedin" | "tiktok";
-const PROVIDER_OF: Record<AutoPlatform, Provider> = { facebook: "meta", instagram: "meta", linkedin: "linkedin", tiktok: "tiktok" };
-export const PLATFORM_NAMES: Record<string, string> = { facebook: "Facebook", instagram: "Instagram", linkedin: "LinkedIn", tiktok: "TikTok" };
+type Provider = "meta" | "linkedin" | "tiktok" | "youtube";
+const PROVIDER_OF: Record<AutoPlatform, Provider> = { facebook: "meta", instagram: "meta", linkedin: "linkedin", tiktok: "tiktok", youtube: "youtube" };
+export const PLATFORM_NAMES: Record<string, string> = { facebook: "Facebook", instagram: "Instagram", linkedin: "LinkedIn", tiktok: "TikTok", youtube: "YouTube" };
 
 type Media = { url: string; type: "image" | "video" };
 type Result = { status: "published" | "failed" | "removed"; id?: string; url?: string | null; at: string; error?: string };
@@ -66,15 +67,20 @@ async function connectionsFor(projectId: string) {
   return out;
 }
 
-/** A LinkedIn or TikTok access token that is still valid, refreshed (and saved) when it is about to expire. */
+/** A LinkedIn, TikTok or YouTube access token that is still valid, refreshed (and saved) when it is about to expire. */
 async function freshToken(conn: Connection) {
   const expires = conn.token_expires_at ? new Date(conn.token_expires_at).getTime() : 0;
   if (conn.user_token && expires - Date.now() > 10 * 60_000) return conn.user_token;
   if (!conn.refresh_token) {
     if (conn.user_token && expires > Date.now()) return conn.user_token;
-    throw new Error(`The ${conn.provider === "linkedin" ? "LinkedIn" : "TikTok"} sign-in has expired. Reconnect it in the Settings tab.`);
+    throw new Error(`The ${{ linkedin: "LinkedIn", tiktok: "TikTok", youtube: "YouTube", meta: "Facebook" }[conn.provider]} sign-in has expired. Reconnect it in the Settings tab.`);
   }
-  const next = conn.provider === "linkedin" ? await refreshLinkedinToken(conn.refresh_token) : await refreshTiktokToken(conn.refresh_token);
+  const next =
+    conn.provider === "linkedin"
+      ? await refreshLinkedinToken(conn.refresh_token)
+      : conn.provider === "youtube"
+        ? await refreshYoutubeToken(conn.refresh_token)
+        : await refreshTiktokToken(conn.refresh_token);
   await supabaseAdmin
     .from("social_connections")
     .update({
@@ -274,11 +280,22 @@ async function publishToTiktok(post: Post, conn: Connection) {
   });
 }
 
+async function publishToYoutube(post: Post, conn: Connection) {
+  const { feed, story, storyOnly } = splitStory(post);
+  const description = captionOf(post, "youtube");
+  return publishYoutube(await freshToken(conn), {
+    title: post.subject || description.split("\n")[0] || "",
+    description,
+    media: storyOnly && story ? [story] : feed,
+  });
+}
+
 const PUBLISHERS: Record<AutoPlatform, (post: Post, conn: Connection) => Promise<{ id: string; url: string | null }>> = {
   facebook: publishFacebook,
   instagram: publishInstagram,
   linkedin: publishToLinkedin,
   tiktok: publishToTiktok,
+  youtube: publishToYoutube,
 };
 
 /** Publishes one post to every connected platform it hasn't been published to yet. */
@@ -406,7 +423,7 @@ export async function publishDuePosts(now = new Date()) {
 }
 
 /**
- * Takes a published post down (the ids saved in publish_results). Facebook and LinkedIn posts are deleted;
+ * Takes a published post down (the ids saved in publish_results). Facebook, LinkedIn and YouTube posts are deleted;
  * Instagram and TikTok don't let apps delete posts, so those are left for the team to delete in the app.
  * Each removed platform's result becomes "removed"; one that is refused keeps "published" with the error noted.
  */
@@ -431,6 +448,9 @@ export async function removePost(postId: string) {
       } else if (platform === "linkedin") {
         if (!conns.linkedin) throw new Error("This client's LinkedIn Page isn't connected.");
         await deleteLinkedinPost(await freshToken(conns.linkedin), r.id);
+      } else if (platform === "youtube") {
+        if (!conns.youtube) throw new Error("This client's YouTube channel isn't connected.");
+        await deleteYoutubeVideo(await freshToken(conns.youtube), r.id);
       } else continue;
       results[platform] = { ...r, status: "removed", at: new Date().toISOString(), error: undefined };
       out[platform] = "removed";

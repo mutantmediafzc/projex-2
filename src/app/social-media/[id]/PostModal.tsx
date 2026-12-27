@@ -235,6 +235,7 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
             meta?: { pageId: string | null; pageName: string | null; instagramUsername: string | null } | null;
             linkedin?: { connection: { orgId: string | null; orgName: string | null } | null };
             tiktok?: { connection: { username: string | null; displayName: string | null } | null };
+            youtube?: { connection: { handle: string | null; channelName: string | null } | null };
           } | null)
         : null;
       const out: Record<string, string> = {};
@@ -245,13 +246,15 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
       if (body?.linkedin?.connection?.orgId) out.linkedin = `LinkedIn (${body.linkedin.connection.orgName ?? "the client's Page"})`;
       const tt = body?.tiktok?.connection;
       if (tt) out.tiktok = `TikTok (${tt.username ? `@${tt.username}` : tt.displayName ?? "the client's account"})`;
+      const yt = body?.youtube?.connection;
+      if (yt) out.youtube = `YouTube (${yt.channelName ?? yt.handle ?? "the client's channel"})`;
       if (!cancelled) setConnectedTo(out);
     })();
     return () => {
       cancelled = true;
     };
   }, [projectId]);
-  const AUTO_PLATFORM_KEYS = ["facebook", "instagram", "linkedin", "tiktok"];
+  const AUTO_PLATFORM_KEYS = ["facebook", "instagram", "linkedin", "tiktok", "youtube"];
   const autoTargets = connectedTo ? platforms.filter((p) => connectedTo[p]).map((p) => connectedTo[p]) : [];
   const notConnected = connectedTo ? platforms.filter((p) => AUTO_PLATFORM_KEYS.includes(p) && !connectedTo[p]) : [];
   const [publishing, setPublishing] = useState(false);

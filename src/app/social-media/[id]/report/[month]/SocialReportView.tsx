@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { PLATFORM_ICONS } from "../../socialMediaUtils";
 import { liveTitle, periodLabel } from "@/lib/seoReportTitle";
+import { CompetitorTable, CompetitorTopPosts, type CompetitorAccount } from "../../SocialCompetitors";
 import { assetPreviewSrc, fallBackToFullImage } from "@/lib/dropbox";
 import { formatTime12 } from "@/lib/social/time";
 import { PLATFORM_NAMES, SOCIAL_DELIVERABLES, countDeliverables, monthLabel, shiftMonth, throughDay, totalFigures, socialReportTitle, type SocialDeliverables, type SocialNarrative, type SocialTarget } from "@/lib/socialStrategy";
@@ -22,6 +23,7 @@ type Loaded = {
   targets: SocialTarget[];
   deliverables: { planned: SocialDeliverables; done: SocialDeliverables };
   stories: Record<string, { count: number; views: number; reach: number }>;
+  competitors: CompetitorAccount[];
   posts: {
     id: string;
     subject: string | null;
@@ -340,6 +342,7 @@ export default function SocialReportView({ id, month }: { id: string; month: str
           ["top", "Top posts"],
           ["delivered", "Delivered"],
           ["posts", "Posts"],
+          ...(data.competitors?.some((c) => !c.is_self) ? [["competitors", "Competitors"]] : []),
           ["next", "Findings and priorities"],
         ].map(([anchor, label]) => (
           <a key={anchor} href={`#${anchor}`} onClick={(e) => { e.preventDefault(); jumpTo(anchor); }} className="whitespace-nowrap rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-brand-olive hover:text-brand-olive">
@@ -546,6 +549,27 @@ export default function SocialReportView({ id, month }: { id: string; month: str
           </Page>
         );
       })()}
+
+      {data.competitors?.some((c) => !c.is_self) && (
+        <Page id="competitors" kicker="Competitors" title="Against Competitors">
+          <div className="space-y-6">
+            {(["instagram", "youtube"] as const).map((p) => {
+              const list = data.competitors.filter((c) => c.platform === p);
+              if (!list.some((c) => !c.is_self)) return null;
+              return (
+                <div key={p}>
+                  <p className="mb-2 flex items-center gap-2 text-sm font-semibold text-slate-900">
+                    <span className="flex h-5 w-5 items-center justify-center">{PLATFORM_ICONS[p]}</span>
+                    {PLATFORM_NAMES[p]}
+                  </p>
+                  <CompetitorTable platform={p} accounts={list} />
+                  <CompetitorTopPosts accounts={list} />
+                </div>
+              );
+            })}
+          </div>
+        </Page>
+      )}
 
       <Page id="posts" kicker="Content" title={`Posts this month (${data.posts.length})`}>
         {data.posts.length === 0 ? (

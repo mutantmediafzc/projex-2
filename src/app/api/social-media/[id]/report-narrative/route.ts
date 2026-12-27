@@ -31,6 +31,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         topPosts: (row.top_posts ?? []).map((p) => ({ caption: p.caption.slice(0, 100), views: p.views, engagement: p.engagement })),
       })),
       targets: r.targets.map((t) => ({ platform: PLATFORM_NAMES[t.platform] ?? t.platform, metric: t.label, target: t.target, startedFrom: t.baseline })),
+      competitors: r.competitors.length
+        ? r.competitors.map((c) => ({ account: c.is_self ? `${r.clientName} (the client)` : (c.name ?? c.handle), platform: PLATFORM_NAMES[c.platform] ?? c.platform, ...c.metrics }))
+        : null,
       deliverables: SOCIAL_DELIVERABLES.map((d) => ({ type: d.label, planned: r.deliverables.planned[d.key], published: r.deliverables.done[d.key] })),
     };
     const narrative = await askClaudeJson<SocialNarrative>({
@@ -40,6 +43,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         "You write the written sections of Mutant Media's monthly social media report for a client. Mutant Media is a Dubai creative and growth agency.",
         "Use only the figures provided. Never invent numbers. Plain language a business owner understands. British English. Never use em dashes.",
         "Views are the times content was seen; reach is unique accounts; engagement is likes, comments, shares and saves; net new followers is follows minus unfollows.",
+        "Where competitors are given (public figures: followers, posts this month, average likes, comments and views per post, engagement rate per post), say plainly how the client compares and what competitors' best content suggests. Never call a competitor's figures the client's.",
         "Compare this month with last month and with the targets where given. Name the platform for every figure. Mention the best performing posts by what they were about.",
         "Never mention tools, data providers or internal setup: the client reads this.",
         "Return only JSON with keys: summary (one paragraph, 3 to 4 sentences), bottomLine (2 to 3 sentences), notes { platforms, deliverables, topPosts } (each at most one short sentence, empty string if nothing notable), findings [4 to 6 of { movement, direction: UP|DOWN|NEW|LEVEL|CHECK, found, impact }], priorities [exactly 5 of { title, detail }] for next month, focus (one sentence for next month).",

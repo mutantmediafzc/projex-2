@@ -11,6 +11,7 @@ import ContentCalendar from "./ContentCalendar";
 import ClientAccess from "./ClientAccess";
 import SocialSettings from "./SocialSettings";
 import SocialReports from "./SocialReports";
+import SocialCompetitors from "./SocialCompetitors";
 import SocialStrategies from "./SocialStrategies";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
 
@@ -40,6 +41,7 @@ const TABS = [
   { id: "shoot-hours", label: "Shoot Hours", icon: ClockIcon },
   { id: "analytics", label: "Strategy", icon: ChartIcon },
   { id: "quarterly", label: "Reports", icon: ReportIcon },
+  { id: "competitors", label: "Competitors", icon: ChartIcon },
   { id: "settings", label: "Settings", icon: GearIcon },
 ];
 
@@ -490,6 +492,7 @@ export default function SocialProjectPage({ params }: { params: Promise<{ id: st
             <ClientAccess projectId={project.id} projectName={clientName} />
           </div>
         )}
+        {activeTab === "competitors" && <SocialCompetitors projectId={project.id} />}
         {activeTab === "quarterly" && (
           <SocialReports projectId={project.id} clientName={clientName} />
         )}

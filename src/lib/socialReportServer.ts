@@ -1,6 +1,7 @@
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { reportPlatforms, savedMonth } from "@/lib/social/insights";
 import { storiesInMonth } from "@/lib/social/stories";
+import { competitorMonth } from "@/lib/social/competitors";
 import {
   countDeliverables,
   emptyDeliverables,
@@ -30,7 +31,7 @@ type ReportPost = {
 /** Server-only: everything a social client's monthly report needs (figures, targets, deliverables, write-up). */
 export async function loadSocialReport(projectId: string, month: string) {
   const next = `${shiftMonth(month, 1)}-01`;
-  const [client, platforms, current, previous, strategy, posts, report, stories] = await Promise.all([
+  const [client, platforms, current, previous, strategy, posts, report, stories, competitors] = await Promise.all([
     supabaseAdmin.from("social_projects").select("name, calendar_name, company:companies(name, logo_url)").eq("id", projectId).maybeSingle(),
     reportPlatforms(projectId),
     savedMonth(projectId, month),
@@ -46,6 +47,7 @@ export async function loadSocialReport(projectId: string, month: string) {
       .order("scheduled_time"),
     supabaseAdmin.from("social_monthly_reports").select("title, status, narrative, generated_at").eq("project_id", projectId).eq("month", `${month}-01`).maybeSingle(),
     storiesInMonth(projectId, month),
+    competitorMonth(projectId, month),
   ]);
   const company = (Array.isArray(client.data?.company) ? client.data?.company[0] : client.data?.company) as { name?: string; logo_url?: string } | null;
   const clientName = (client.data?.calendar_name as string | null)?.trim() || company?.name || (client.data?.name as string) || "Client";
@@ -77,6 +79,7 @@ export async function loadSocialReport(projectId: string, month: string) {
         .map(([platform, r]) => ({ platform, url: r.url as string })),
     })),
     stories,
+    competitors: competitors.filter((c) => c.error == null && Object.keys(c.metrics).length > 0),
     report: (report.data as { title: string | null; status: "draft" | "published"; narrative: SocialNarrative | null; generated_at: string | null } | null) ?? null,
   };
 }

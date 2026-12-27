@@ -49,6 +49,7 @@ type Post = {
   image_asset_url: string | null;
   video_url: string | null;
   first_comment: string | null;
+  platform_captions?: Record<string, string> | null;
   auto_publish?: boolean | null;
   publish_results?: Record<string, { status: "published" | "failed" | "removed"; url?: string | null; error?: string; at: string }> | null;
   shoot_status: ShootStatus;
@@ -109,6 +110,9 @@ const CONTENT_TYPES = [
   "WhatsApp (1:1)",
 ];
 
+/** Caption length each platform accepts. */
+const CAPTION_LIMITS: Record<string, number> = { instagram: 2200, facebook: 63206, linkedin: 3000, tiktok: 2200, x: 280, youtube: 5000 };
+
 const PLATFORM_LABELS: Record<string, string> = { tiktok: "TikTok", youtube: "YouTube", whatsapp: "WhatsApp", linkedin: "LinkedIn", x: "X" };
 
 export default function PostModal({ post, projectId, projectInfo, availablePlatforms, onClose, onSaved }: Props) {
@@ -116,6 +120,9 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
   const [platforms, setPlatforms] = useState<string[]>(post?.platforms || ["instagram", "facebook"]);
   const [subject, setSubject] = useState(post?.subject || "");
   const [caption, setCaption] = useState(post?.caption || "");
+  // Captions written for one platform; a platform with none uses the main caption.
+  const [platformCaptions, setPlatformCaptions] = useState<Record<string, string>>(post?.platform_captions ?? {});
+  const [captionTab, setCaptionTab] = useState<string>("all");
   const [scheduledDate, setScheduledDate] = useState(post?.scheduled_date ? post.scheduled_date.slice(0, 10) : "");
   const [scheduledTime, setScheduledTime] = useState(post?.scheduled_time || "12:00");
   const [status, setStatus] = useState<Post["status"]>(post?.status || "draft");
@@ -323,6 +330,8 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
       setPlatforms(post.platforms || ["instagram", "facebook"]);
       setSubject(post.subject || "");
       setCaption(post.caption || "");
+      setPlatformCaptions(post.platform_captions ?? {});
+      setCaptionTab("all");
       setScheduledDate(post.scheduled_date ? post.scheduled_date.slice(0, 10) : "");
       setScheduledTime(post.scheduled_time || "12:00");
       setStatus(post.status || "draft");
@@ -466,14 +475,18 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
     };
   }, [activeTab, post?.id]);
 
-  const hashtagCount = (caption.match(/#\w+/g) || []).length + (hashtags.match(/#?\w+/g) || []).length;
+  // Platforms that can take their own caption: the ones ticked on the post.
+  const captionPlatforms = platforms.filter((p) => p !== "whatsapp" && p !== "pinterest");
+  const shownCaption = captionTab === "all" ? caption : platformCaptions[captionTab] ?? caption;
+  const hashtagCount = (shownCaption.match(/#\w+/g) || []).length + (hashtags.match(/#?\w+/g) || []).length;
 
   const togglePlatform = (p: string) => {
     setPlatforms((prev) => prev.includes(p) ? prev.filter((x) => x !== p) : [...prev, p]);
   };
 
   const insertEmoji = (emoji: string) => {
-    setCaption((prev) => prev + emoji);
+    if (captionTab === "all") setCaption((prev) => prev + emoji);
+    else setPlatformCaptions((prev) => ({ ...prev, [captionTab]: (prev[captionTab] ?? caption) + emoji }));
     setShowEmojiPicker(false);
   };
 
@@ -665,6 +678,10 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
       image_asset_url: validImageUrl || null,
       video_url: videoUrl || null,
       first_comment: firstComment || null,
+      // Only platforms still on the post, and only captions that differ from the main one.
+      platform_captions: Object.fromEntries(
+        Object.entries(platformCaptions).filter(([p, text]) => platforms.includes(p) && text.trim() && text.trim() !== caption.trim()),
+      ),
       auto_publish: autoPublish,
       shoot_status: shootStatus,
       shoot_date: shootDate || null,
@@ -1246,19 +1263,45 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
                         .filter((p) => !["whatsapp", "pinterest"].includes(p.toLowerCase()) || platforms.includes(p))
                         .map((p) => {
                         const on = platforms.includes(p);
+                        const key = p.toLowerCase();
+                        const name = PLATFORM_LABELS[key] || p.charAt(0).toUpperCase() + p.slice(1);
+                        // Greyed out when Cream can't post there for this client: still pickable, the team posts it by hand.
+                        const notConnected = connectedTo !== undefined && !connectedTo[key];
+                        const tip = !notConnected
+                          ? null
+                          : AUTO_PLATFORM_KEYS.includes(key)
+                            ? `${name} isn't connected for this client, so Cream won't post it automatically. Connect it in the Settings tab first.`
+                            : `Cream can't post to ${name} automatically yet, so the team posts it by hand.`;
                         return (
-                          <button
-                            key={p}
-                            type="button"
-                            onClick={() => togglePlatform(p)}
-                            aria-pressed={on}
-                            className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
-                              on ? "border-brand-olive bg-brand-olive-tint text-brand-brown" : "border-slate-300 bg-white text-slate-500 hover:border-slate-400"
-                            }`}
-                          >
-                            {PLATFORM_ICONS[p.toLowerCase()]}
-                            <span>{PLATFORM_LABELS[p.toLowerCase()] || p.charAt(0).toUpperCase() + p.slice(1)}</span>
-                          </button>
+                          <span key={p} className="group relative">
+                            <button
+                              type="button"
+                              onClick={() => togglePlatform(p)}
+                              aria-pressed={on}
+                              aria-describedby={tip ? `platform-tip-${key}` : undefined}
+                              className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
+                                notConnected
+                                  ? on
+                                    ? "border-dashed border-slate-400 bg-slate-100 text-slate-500"
+                                    : "border-dashed border-slate-300 bg-white text-slate-400 hover:border-slate-400"
+                                  : on
+                                    ? "border-brand-olive bg-brand-olive-tint text-brand-brown"
+                                    : "border-slate-300 bg-white text-slate-500 hover:border-slate-400"
+                              }`}
+                            >
+                              <span className={notConnected ? "opacity-60" : ""}>{PLATFORM_ICONS[key]}</span>
+                              <span>{name}</span>
+                            </button>
+                            {tip && (
+                              <span
+                                id={`platform-tip-${key}`}
+                                role="tooltip"
+                                className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-2 hidden w-60 -translate-x-1/2 rounded-lg bg-slate-900 px-3 py-2 text-xs leading-snug text-white shadow-lg group-hover:block group-focus-within:block"
+                              >
+                                {tip}
+                              </span>
+                            )}
+                          </span>
                         );
                       })}
                     </div>
@@ -1277,14 +1320,15 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
                         <label className="text-xs font-medium text-slate-600">Caption</label>
                         <span className="flex items-center gap-2 text-xs text-slate-400">
                           <span>
-                            {caption.length.toLocaleString("en-GB")} characters
+                            {shownCaption.length.toLocaleString("en-GB")}
+                            {CAPTION_LIMITS[captionTab] ? ` / ${CAPTION_LIMITS[captionTab].toLocaleString("en-GB")}` : ""} characters
                             {hashtagCount > 0 ? ` · ${hashtagCount} hashtags` : ""}
                           </span>
                           <button
                             type="button"
-                            disabled={!caption}
+                            disabled={!shownCaption}
                             onClick={() => {
-                              void navigator.clipboard.writeText(caption).then(() => {
+                              void navigator.clipboard.writeText(shownCaption).then(() => {
                                 setCaptionCopied(true);
                                 setTimeout(() => setCaptionCopied(false), 1500);
                               });
@@ -1307,7 +1351,56 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
                           </button>
                         </span>
                       </div>
-                      {clientCaptionEdit && (
+                      {captionPlatforms.length > 1 && (
+                        <div className="mb-2 flex flex-wrap items-center gap-1.5">
+                          {["all", ...captionPlatforms].map((p) => {
+                            const on = captionTab === p;
+                            const own = p !== "all" && platformCaptions[p] !== undefined && platformCaptions[p].trim() !== caption.trim();
+                            return (
+                              <button
+                                key={p}
+                                type="button"
+                                onClick={() => setCaptionTab(p)}
+                                aria-pressed={on}
+                                className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium ${
+                                  on ? "border-brand-olive bg-brand-olive-tint text-brand-brown" : "border-slate-300 bg-white text-slate-500 hover:border-slate-400"
+                                }`}
+                              >
+                                {p === "all" ? "All platforms" : (
+                                  <>
+                                    {PLATFORM_ICONS[p]}
+                                    <span>{PLATFORM_LABELS[p] || p.charAt(0).toUpperCase() + p.slice(1)}</span>
+                                  </>
+                                )}
+                                {own && <span className="h-1.5 w-1.5 rounded-full bg-brand-olive" aria-label="Own caption" />}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                      {captionTab !== "all" && (
+                        <p className="mb-1.5 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                          {platformCaptions[captionTab] !== undefined && platformCaptions[captionTab].trim() !== caption.trim()
+                            ? `This caption is only used on ${PLATFORM_LABELS[captionTab] || captionTab.charAt(0).toUpperCase() + captionTab.slice(1)}.`
+                            : `Same as the main caption. Edit it here to change it for ${PLATFORM_LABELS[captionTab] || captionTab.charAt(0).toUpperCase() + captionTab.slice(1)} only.`}
+                          {platformCaptions[captionTab] !== undefined && platformCaptions[captionTab].trim() !== caption.trim() && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setPlatformCaptions((prev) => {
+                                  const next = { ...prev };
+                                  delete next[captionTab];
+                                  return next;
+                                })
+                              }
+                              className="font-semibold text-slate-600 underline hover:no-underline"
+                            >
+                              Use the main caption
+                            </button>
+                          )}
+                        </p>
+                      )}
+                      {clientCaptionEdit && captionTab === "all" && (
                         <p className="mb-1.5 rounded-lg bg-blue-50 px-3 py-1.5 text-xs text-blue-800">
                           Edited by the client: <span className="font-semibold">{clientCaptionEdit.client_name}</span> on{" "}
                           {new Date(clientCaptionEdit.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
@@ -1322,7 +1415,16 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
                         </p>
                       )}
                       <div className="relative">
-                        <textarea ref={captionRef} value={caption} onChange={(e) => setCaption(e.target.value)} rows={8} placeholder="Write the caption" className={area} />
+                        <textarea
+                          ref={captionRef}
+                          value={captionTab === "all" ? caption : platformCaptions[captionTab] ?? caption}
+                          onChange={(e) =>
+                            captionTab === "all" ? setCaption(e.target.value) : setPlatformCaptions((prev) => ({ ...prev, [captionTab]: e.target.value }))
+                          }
+                          rows={8}
+                          placeholder="Write the caption"
+                          className={`${area} ${CAPTION_LIMITS[captionTab] && shownCaption.length > CAPTION_LIMITS[captionTab] ? "border-rose-400" : ""}`}
+                        />
                         <button
                           type="button"
                           onClick={() => setShowEmojiPicker(!showEmojiPicker)}

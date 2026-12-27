@@ -305,6 +305,17 @@ export const NOTIFICATION_DEFINITIONS: NotificationDefinition[] = [
     note: SEO_NOTE,
   },
   {
+    key: "seo.press_release_due",
+    group: "SEO & GEO",
+    label: "Press release due to publish today",
+    description: "At 8:00 Dubai time on the day a press release is scheduled to publish, if it is not marked Live yet.",
+    roleOptions: SEO_ROLES,
+    audienceOptions: [{ key: "author", label: "The press release's author" }],
+    people: true,
+    defaults: { enabled: true, roles: ["content_creator_ids"], audiences: ["author"] },
+    note: "Roles come from each SEO & GEO client's team in Team Management.",
+  },
+  {
     key: "seo.report_generated",
     group: "SEO & GEO",
     label: "Monthly SEO & GEO report generated",

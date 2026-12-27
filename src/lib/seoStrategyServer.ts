@@ -1,7 +1,7 @@
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { shiftMonth } from "@/lib/seoArticles";
 import { projectAiTargets, projectTargets, strategyMonthFor, strategyTitle, type AiTargetKey, type StrategyAi, type StrategyData, type StrategyDeliverables, type StrategyPriority, type TargetKey } from "@/lib/seoStrategy";
-import type { MonthData } from "@/lib/seoReportModel";
+import { asked, type MonthData } from "@/lib/seoReportModel";
 
 type Narrative = { focus?: string; priorities?: { title?: string; detail?: string }[] };
 type Blog = { content_type: string | null; platforms: string[] | null };
@@ -35,20 +35,30 @@ const quote = (items: string[]) => list(items.map((x) => `"${x}"`));
  */
 export async function buildAiPlan(projectId: string, reportMonth: string, prCount: number | null): Promise<StrategyAi | null> {
   const prev = shiftMonth(reportMonth, -1);
-  const { data: rows } = await supabaseAdmin
-    .from("seo_monthly_data")
-    .select("month, source, data")
-    .eq("client_id", projectId)
-    .in("source", ["gsc_ai", "ai_citations", "ai_answers", "crawl"])
-    .gte("month", `${prev}-01`)
-    .lte("month", `${reportMonth}-01`);
+  const [{ data: rows }, { data: settings }] = await Promise.all([
+    supabaseAdmin
+      .from("seo_monthly_data")
+      .select("month, source, data")
+      .eq("client_id", projectId)
+      .in("source", ["gsc", "gsc_ai", "ai_citations", "ai_answers", "crawl"])
+      .is("error", null)
+      .gte("month", `${prev}-01`)
+      .lte("month", `${reportMonth}-01`),
+    supabaseAdmin.from("seo_report_settings").select("ai_prompts, competitors").eq("client_id", projectId).maybeSingle(),
+  ]);
   const months: Record<string, MonthData> = {};
   for (const r of rows ?? []) (months[(r.month as string).slice(0, 7)] ??= {} as MonthData)[r.source as keyof MonthData] = r.data as never;
   const cur = months[reportMonth] ?? {};
   const before = months[prev] ?? {};
-  if (!cur.gsc_ai && !cur.ai_citations && !cur.ai_answers && !cur.crawl) return null;
+  if (!cur.gsc_ai && !cur.ai_citations && !cur.ai_answers && !cur.crawl && !(settings?.ai_prompts as string[] | null)?.length) return null;
 
-  const answers = (cur.ai_answers?.answers ?? []).filter((a) => a.prompt);
+  const checked = (cur.ai_answers?.answers ?? []).filter((a) => a.prompt);
+  // Questions set in Settings but not yet checked against the AI assistants still belong in the plan.
+  const prompts = ((settings?.ai_prompts as string[] | null) ?? []).filter(Boolean);
+  const answers = checked.length
+    ? checked
+    : prompts.map((prompt) => ({ engine: "", prompt, named: null as boolean | null, competitorsNamed: [] as string[] }));
+  const competitors = ((settings?.competitors as string[] | null) ?? []).map((d) => d.replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/.*$/, "")).filter(Boolean);
   const crawl = cur.crawl as { scores?: { aiReadiness?: number }; ai?: { llmsTxt?: { found?: boolean }; crawlers?: { bot: string; allowed: boolean }[]; sitemapInRobots?: boolean }; site?: { structuredData?: number; pagesLoad?: number; businessMarkup?: number; faqMarkup?: number } } | undefined;
   const beforeCrawl = before.crawl as typeof crawl;
   const stat = (m: MonthData, c: typeof crawl): Partial<Record<AiTargetKey, number | null>> => ({
@@ -58,37 +68,71 @@ export async function buildAiPlan(projectId: string, reportMonth: string, prCoun
     ai_citations: m.ai_citations?.total ?? null,
     ai_readiness: c?.scores?.aiReadiness ?? null,
   });
-  const targets = projectAiTargets(stat(cur, crawl), stat(before, beforeCrawl), answers.length || null);
+  const targets = projectAiTargets(stat(cur, crawl), stat(before, beforeCrawl), checked.length || null).filter((t) => !(t.key === "ai_readiness" && (t.baseline ?? 0) >= 100));
 
   const actions: StrategyPriority[] = [];
   const unnamed = answers.filter((a) => a.named === false);
   const rivals = new Map<string, number>();
   for (const a of answers) for (const c of a.competitorsNamed ?? []) rivals.set(c, (rivals.get(c) ?? 0) + 1);
-  const topRivals = [...rivals.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([d]) => d);
-  if (unnamed.length) {
+  const namedRivals = [...rivals.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([d]) => d);
+
+  // 1. The AI questions we track.
+  if (checked.length && unnamed.length) {
     actions.push({
       title: "Get named in AI answers",
-      detail: `AI assistants name the business in ${answers.length - unnamed.length} of the ${answers.length} questions we track. This month we publish clear, direct answers on the site for ${quote(unnamed.slice(0, 3).map((a) => a.prompt))}${topRivals.length ? `, where AI currently names ${list(topRivals)}` : ""}.`,
+      detail: `AI assistants name the business in ${checked.length - unnamed.length} of the ${checked.length} questions we track. This month we publish clear, direct answers on the site for ${quote(unnamed.slice(0, 3).map((a) => a.prompt))}${namedRivals.length ? `, where AI currently names ${list(namedRivals)}` : ""}.`,
+    });
+  } else if (!checked.length && answers.length) {
+    actions.push({
+      title: "Win the AI questions we track",
+      detail: `We track ${answers.length} questions people ask AI assistants, such as ${quote(answers.slice(0, 3).map((a) => a.prompt))}. This month we publish clear, direct answers to them on the site and check which assistants name the business.`,
     });
   }
+
+  // 2. Pages Google's AI already shows.
   const aiPages = [...(cur.gsc_ai?.pages ?? [])].sort((a, b) => b.i - a.i).slice(0, 3);
   if (aiPages.length) {
     actions.push({
       title: "Strengthen the pages AI already shows",
-      detail: `Google's AI features show ${list(aiPages.map((p) => path(p.url)))} the most. We keep them up to date and add short question-and-answer sections with FAQ markup, so AI keeps choosing them.`,
+      detail: `Google's AI features showed the site ${(cur.gsc_ai?.totals.impressions ?? 0).toLocaleString("en-GB")} times across ${cur.gsc_ai?.pageCount ?? aiPages.length} pages. ${list(aiPages.map((p) => path(p.url)))} lead, so we keep them current and add short question-and-answer sections with FAQ markup, so AI keeps choosing them.`,
     });
   }
-  const aiQueries = [...(cur.ai_citations?.queries ?? []).map((q) => ({ q: q.q, n: q.citations })), ...(cur.gsc_ai?.queries ?? []).map((q) => ({ q: q.q, n: q.i }))]
-    .filter((q) => q.q && !answers.some((a) => a.prompt.toLowerCase() === q.q.toLowerCase()))
-    .sort((a, b) => b.n - a.n);
-  const seen = new Set<string>();
-  const topQueries = aiQueries.filter((q) => !seen.has(q.q.toLowerCase()) && seen.add(q.q.toLowerCase())).slice(0, 3).map((q) => q.q);
-  if (topQueries.length) {
+
+  // 3. Searches that bring up AI answers, or failing that, the questions people ask Google.
+  const seen = new Set<string>(answers.map((a) => a.prompt.toLowerCase()));
+  const pick = (qs: { q: string; n: number }[]) =>
+    qs
+      .filter((q) => q.q && !seen.has(q.q.toLowerCase()))
+      .sort((a, b) => b.n - a.n)
+      .filter((q) => !seen.has(q.q.toLowerCase()) && seen.add(q.q.toLowerCase()))
+      .slice(0, 3)
+      .map((q) => q.q);
+  const aiQueries = pick([...(cur.ai_citations?.queries ?? []).map((q) => ({ q: q.q, n: q.citations })), ...(cur.gsc_ai?.queries ?? []).map((q) => ({ q: q.q, n: q.i }))]);
+  const questions = asked(cur);
+  if (aiQueries.length) {
     actions.push({
       title: "Cover the searches that bring up AI answers",
-      detail: `The searches where AI already draws on the site include ${quote(topQueries)}. We build out the answers to these and the questions around them in this month's articles.`,
+      detail: `The searches where AI already draws on the site include ${quote(aiQueries)}. We build out the answers to these and the questions around them in this month's articles.`,
+    });
+  } else if (questions.length) {
+    const top = pick(questions.map((t) => ({ q: t.q, n: t.i })));
+    if (top.length)
+      actions.push({
+        title: "Answer the questions people ask",
+        detail: `${questions.length.toLocaleString("en-GB")} question-style searches showed the site on Google, led by ${quote(top)}. AI assistants answer these same questions, so each article this month opens with a short, direct answer they can quote.`,
+      });
+  }
+
+  // 4. Arabic answers.
+  const ai = cur.gsc_ai;
+  if (ai && ai.pageCount > 0 && ai.arabicPageCount < Math.max(3, ai.pageCount * 0.1)) {
+    actions.push({
+      title: "Add Arabic answers",
+      detail: `Only ${ai.arabicPageCount} of the ${ai.pageCount} pages in Google's AI features are in Arabic (${(ai.arabicImpressions ?? 0).toLocaleString("en-GB")} impressions). Arabic versions of the leading AI pages give assistants an Arabic source to quote.`,
     });
   }
+
+  // 5. Technical AI readiness.
   if (crawl) {
     const fixes: string[] = [];
     const blocked = (crawl.ai?.crawlers ?? []).filter((c) => !c.allowed).map((c) => c.bot);
@@ -101,12 +145,16 @@ export async function buildAiPlan(projectId: string, reportMonth: string, prCoun
     if (sc && sc.faqMarkup === 0) fixes.push("mark up the FAQ answers");
     if (fixes.length) actions.push({ title: "Make the site easier for AI to read", detail: `To raise the AI readiness score we ${list(fixes)}.` });
   }
-  if (topRivals.length) {
+
+  // 6. Mentions on other sites.
+  const rivalsToName = namedRivals.length ? namedRivals : competitors.slice(0, 3);
+  if (rivalsToName.length || prCount) {
     actions.push({
       title: "Earn mentions on the sites AI reads",
-      detail: `AI answers lean on other websites, not only the business's own. ${list(topRivals)} ${topRivals.length === 1 ? "is" : "are"} named more often, so ${prCount ? `this month's ${prCount === 1 ? "press release" : `${prCount} press releases`} and ` : ""}LinkedIn articles go out to build mentions on the sites AI draws from.`,
+      detail: `AI answers lean on other websites, not only the business's own.${rivalsToName.length ? ` ${namedRivals.length ? `${list(rivalsToName)} ${rivalsToName.length === 1 ? "is" : "are"} named more often` : `Competitors such as ${list(rivalsToName)} compete for the same answers`}, so` : " So"} ${prCount ? `this month's ${prCount === 1 ? "press release" : `${prCount} press releases`} and ` : ""}LinkedIn articles go out to build mentions on the sites AI draws from.`,
     });
   }
+
   return {
     targets,
     questions: answers.slice(0, 10).map((a) => ({ prompt: a.prompt, named: a.named, competitors: a.competitorsNamed ?? [] })),
@@ -114,11 +162,11 @@ export async function buildAiPlan(projectId: string, reportMonth: string, prCoun
   };
 }
 
-/** Adds the AI plan to a strategy that was drafted before AI plans existed. Never replaces one. */
-export async function fillAiPlan(projectId: string, month: string) {
+/** Adds the AI plan to a strategy that has none. With force (the Redraft button) it replaces only the AI section. */
+export async function fillAiPlan(projectId: string, month: string, force = false) {
   const { data: row } = await supabaseAdmin.from("seo_strategies").select("id, data").eq("project_id", projectId).eq("month", `${month}-01`).maybeSingle();
   const data = row?.data as StrategyData | undefined;
-  if (!row || !data || data.ai || !data.basedOn) return { filled: false };
+  if (!row || !data || (data.ai && !force) || !data.basedOn) return { filled: false };
   const ai = await buildAiPlan(projectId, data.basedOn, data.deliverables?.pr ?? null);
   if (!ai) return { filled: false };
   const { error } = await supabaseAdmin.from("seo_strategies").update({ data: { ...data, ai }, updated_at: new Date().toISOString() }).eq("id", row.id);

@@ -71,6 +71,7 @@ export default function StrategyView({ id = "", month, shareToken }: { id?: stri
   const [dragArmed, setDragArmed] = useState<number | null>(null);
   const [dragFrom, setDragFrom] = useState<number | null>(null);
   const [dragOver, setDragOver] = useState<number | null>(null);
+  const [redrafting, setRedrafting] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -178,6 +179,34 @@ export default function StrategyView({ id = "", month, shareToken }: { id?: stri
     if (saveError) return setError(saveError.message);
     setLoaded((l) => (l ? { ...l, strategy: { ...l.strategy, ...next, data: draft! } as StrategyRow } : l));
     setNotice(status === "published" ? "Published. The client sees it on their link." : status === "draft" ? "Unpublished. It's hidden from the client." : "Saved.");
+  }
+
+  async function redraftAi() {
+    if (!loaded) return;
+    setRedrafting(true);
+    setNotice(null);
+    try {
+      const { data: session } = await supabaseClient.auth.getSession();
+      const res = await fetch(`/api/seo/${id}/strategy-draft`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.session?.access_token ?? ""}` },
+        body: JSON.stringify({ aiFor: month, force: true }),
+      });
+      const body = (await res.json().catch(() => ({}))) as { filled?: boolean; error?: string };
+      if (!res.ok) throw new Error(body.error ?? "Could not redraft the AI section");
+      const again = await supabaseClient.from("seo_strategies").select("*").eq("id", loaded.strategy.id).maybeSingle();
+      if (again.data) {
+        const fresh = again.data as StrategyRow;
+        // Keep any unsaved edits elsewhere; take only the new AI section.
+        setDraft((d) => (d ? { ...d, ai: fresh.data.ai } : d));
+        setLoaded((l) => (l ? { ...l, strategy: { ...l.strategy, data: { ...l.strategy.data, ai: fresh.data.ai } } } : l));
+      }
+      setNotice(body.filled ? "AI section redrafted." : "There's no AI data in that report to draft from.");
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : "Could not redraft the AI section");
+    } finally {
+      setRedrafting(false);
+    }
   }
 
   function print() {
@@ -292,6 +321,14 @@ export default function StrategyView({ id = "", month, shareToken }: { id?: stri
 
       {(ai || !readOnly) && (
         <Page id="ai" kicker="AI Search" title={`How we will grow AI visibility in ${name}`}>
+          {!readOnly && basedOn && (
+            <div className="no-print -mt-2 mb-4 flex flex-wrap items-center gap-3">
+              <button type="button" disabled={redrafting} onClick={() => void redraftAi()} className="rounded-full border border-slate-300 bg-white px-4 py-1.5 text-xs font-semibold text-slate-900 hover:bg-slate-50 disabled:opacity-50">
+                {redrafting ? "Redrafting…" : `Redraft AI section from the ${monthLabel(basedOn)} report`}
+              </button>
+              <span className="text-xs text-slate-500">Replaces this AI section only. Everything else stays as it is.</span>
+            </div>
+          )}
           {!ai ? (
             <p className="text-sm text-slate-500">There&apos;s no AI data in the {basedOn ? monthLabel(basedOn) : "latest"} report yet, so there&apos;s no AI plan to draft.</p>
           ) : (
@@ -401,7 +438,7 @@ export default function StrategyView({ id = "", month, shareToken }: { id?: stri
                           <tr key={q.prompt} className="border-t border-slate-100">
                             <td className="px-4 py-2.5 text-slate-800">{q.prompt}</td>
                             <td className="px-4 py-2.5 text-slate-600">
-                              {q.named ? <span className="font-semibold text-green-700">Named</span> : q.named === null ? "–" : `Not yet${q.competitors.length ? `; names ${q.competitors.join(", ")}` : ""}`}
+                              {q.named ? <span className="font-semibold text-green-700">Named</span> : q.named === null ? "Checking this month" : `Not yet${q.competitors.length ? `; names ${q.competitors.join(", ")}` : ""}`}
                             </td>
                           </tr>
                         ))}

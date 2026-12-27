@@ -10,7 +10,7 @@ import { proxiedUrl } from "@/lib/social/media";
  */
 
 const OPEN = "https://open.tiktokapis.com/v2";
-const clientKey = () => process.env.TIKTOK_CLIENT_KEY ?? "";
+const clientKey = () => process.env.TIKTOK_CLIENT_KEY || "awotia1d8w78okvf";
 const clientSecret = () => process.env.TIKTOK_CLIENT_SECRET ?? "";
 export const tiktokConfigured = () => Boolean(clientKey() && clientSecret());
 const audited = () => process.env.TIKTOK_AUDITED === "true";

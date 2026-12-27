@@ -42,22 +42,24 @@ async function write(request: NextRequest, { params }: { params: Promise<{ id: s
   const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
   const NOTE_KEYS = ["citations", "deliverables", "search", "tracked", "sixMonths", "keywords", "pages", "traffic", "ai", "aiHealth", "health", "links", "competitors"];
   const onlyKeys = (only ?? []).filter((k) => NOTE_KEYS.includes(k));
-  const ask = (fix?: string[]) => client.messages.create({
+  // Section notes get a roomier budget: a reply cut short at the limit is unreadable JSON (the "draft could not be read" error).
+  const ask = (fix?: string[], maxTokens?: number) => client.messages.create({
     model: MODEL,
-    max_tokens: onlyKeys.length ? 1500 : 10000,
+    max_tokens: maxTokens ?? (onlyKeys.length ? 4000 : 12000),
     system: [
       "You write the written sections of Mutant Media's monthly SEO & GEO report for a client. Mutant Media is a Dubai creative and growth agency.",
       "Use only the figures provided. Never invent numbers. Plain language a business owner understands. British English. Never use em dashes.",
       "Call Google searches \"keywords\" (keywords showing the site, new keywords, tracked keywords), never \"search terms\", so the wording matches the report's headings.",
       "Never name AI products, tools or data providers (no Claude, ChatGPT, Copilot, Bing, Gemini, Perplexity, Common Crawl, Semrush, Cream, GA4, Search Console). Say AI assistants, AI answers, AI search, Google's AI features, Google search and website analytics instead. \"citations\" means the number of times AI answers cited the site as a source.",
       "Each note is at most ONE short sentence, and only where something notable changed: name the figure and why it matters. Do not repeat what the section's table already shows. If nothing notable changed in a section, its note is an empty string.",
-      "AI visibility comes first. The summary, the bottom line, the first findings and the first two priorities lead with AI: the number of times AI answers cited the site (citations), the real questions people asked that showed the site (askedSearches, and aiQueries for searches in Google AI features), impressions and pages in Google AI features (ai), and whether AI answers name the client (aiAnswers, if present), before Google clicks and traffic. Where a source has no data, leave it out rather than guessing, and never mention tools, uploads or internal setup: the client reads this.",
+      ...(onlyKeys.length ? [] : ["AI visibility comes first. The summary, the bottom line, the first findings and the first two priorities lead with AI: the number of times AI answers cited the site (citations), the real questions people asked that showed the site (askedSearches, and aiQueries for searches in Google AI features), impressions and pages in Google AI features (ai), and whether AI answers name the client (aiAnswers, if present), before Google clicks and traffic. Where a source has no data, leave it out rather than guessing, and never mention tools, uploads or internal setup: the client reads this."]),
+      onlyKeys.length ? "Never mention tools, uploads or internal setup: the client reads this." : "",
       "tracked lists the client's tracked money searches with last month's and this month's Google position (null = not showing). The tracked note names how many are in the top 10 and top 3 and the biggest moves.",
-      "authorityPlan is 5 specific actions to raise the Authority Index, each naming a real website from linkGap.domains (sites linking to competitors but not the client), or, if linkGap is empty, a named type of site relevant to the client's industry in the UAE. Each has action (what to do), target (the website or site type) and why (one sentence).",
+      ...(onlyKeys.length ? [] : ["authorityPlan is 5 specific actions to raise the Authority Index, each naming a real website from linkGap.domains (sites linking to competitors but not the client), or, if linkGap is empty, a named type of site relevant to the client's industry in the UAE. Each has action (what to do), target (the website or site type) and why (one sentence)."]),
       onlyKeys.length
         ? `Write ONLY these section notes, nothing else. Return only JSON: { "notes": { ${onlyKeys.map((k) => `"${k}": "..."`).join(", ")} } }.`
         : "Return only JSON with keys: summary (one paragraph, 3 to 4 sentences), bottomLine (2 to 3 sentences), notes { citations, deliverables, search, tracked, sixMonths, keywords, pages, traffic, ai, aiHealth, health, links, competitors }, findings [5 to 7 of { movement, direction: UP|DOWN|NEW|LEVEL|CHECK, found, impact }], priorities [exactly 5 of { title, detail }], authorityPlan [exactly 5 of { action, target, why }], focus (one sentence for next month).",
-    ].join("\n"),
+    ].filter(Boolean).join("\n"),
     messages: [
       {
         role: "user",
@@ -65,14 +67,32 @@ async function write(request: NextRequest, { params }: { params: Promise<{ id: s
       },
     ],
   });
+  const textOf = (response: Awaited<ReturnType<typeof ask>>) => response.content.map((b) => (b.type === "text" ? b.text : "")).join("");
   const read = (response: Awaited<ReturnType<typeof ask>>) => {
-    const text = response.content.map((b) => (b.type === "text" ? b.text : "")).join("");
+    const text = textOf(response);
     const json = text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1).replace(/,\s*([}\]])/g, "$1");
     try {
       return JSON.parse(json) as unknown;
     } catch {
+      console.error("Narrative unreadable", id, month, response.stop_reason, text.slice(0, 300));
       return null;
     }
+  };
+  // Last resort for section notes: pull each "key": "text" pair straight out of the reply, so a reply with extra
+  // text, a missing wrapper or a cut-off tail still gives the notes that are complete.
+  const pickNotes = (response: Awaited<ReturnType<typeof ask>>) => {
+    const text = textOf(response);
+    const found: Record<string, string> = {};
+    for (const k of onlyKeys) {
+      const m = text.match(new RegExp(`"${k}"\\s*:\\s*"((?:[^"\\\\]|\\\\.)*)"`));
+      if (!m) continue;
+      try {
+        found[k] = JSON.parse(`"${m[1]}"`) as string;
+      } catch {
+        found[k] = m[1];
+      }
+    }
+    return Object.keys(found).length ? found : null;
   };
   // Fact check: every number in the draft must come from the figures. One rewrite if not; if numbers still fail, the report shows them to the team.
   const check = async (draft: unknown) => {
@@ -110,8 +130,12 @@ async function write(request: NextRequest, { params }: { params: Promise<{ id: s
         const inner = obj.notes && typeof obj.notes === "object" ? (obj.notes as Record<string, unknown>) : obj;
         return onlyKeys.some((k) => typeof inner[k] === "string") ? (inner as Record<string, string>) : null;
       };
-      let notes = notesOf(read(await ask()));
-      if (!notes) notes = notesOf(read(await ask()));
+      const first = await ask();
+      let notes = notesOf(read(first)) ?? pickNotes(first);
+      if (!notes) {
+        const second = await ask();
+        notes = notesOf(read(second)) ?? pickNotes(second);
+      }
       if (!notes) {
         console.error("Section notes unreadable for", id, month, onlyKeys.join(","));
         return NextResponse.json({ error: "Claude's draft could not be read. Try again." }, { status: 502 });
@@ -131,8 +155,10 @@ async function write(request: NextRequest, { params }: { params: Promise<{ id: s
     }
   }
   // One retry: a long month (many linking websites, findings) occasionally comes back cut short or malformed.
-  let narrative = read(await ask());
-  if (!narrative) narrative = read(await ask());
+  const firstDraft = await ask();
+  let narrative = read(firstDraft);
+  // Cut short at the token limit: ask again with more room; otherwise one plain retry.
+  if (!narrative) narrative = read(await ask(undefined, firstDraft.stop_reason === "max_tokens" ? 20000 : undefined));
   if (!narrative) return NextResponse.json({ error: "Claude's draft could not be read. Try again." }, { status: 502 });
 
   let problems = await check(narrative);

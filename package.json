@@ -25,6 +25,7 @@
     "react-quill-new": "^3.8.3",
     "remark-gfm": "^4.0.1",
     "resend": "^6.12.2",
+    "sharp": "^0.35.6",
     "xlsx": "^0.18.5"
   },
   "devDependencies": {

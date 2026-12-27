@@ -44,10 +44,15 @@ function fileName(link: string) {
   }
 }
 
-export function proxiedUrl(link: string) {
+/**
+ * The signed creamcrm.io address for a creative. With { jpeg: true } the address ends in .jpg and the proxy
+ * converts the image to JPEG: TikTok photo posts only accept JPEG and WEBP, and most creatives are PNG.
+ */
+export function proxiedUrl(link: string, options: { jpeg?: boolean } = {}) {
   const base = (process.env.PUBLIC_SITE_URL || "https://www.creamcrm.io").replace(/\/$/, "");
   const source = Buffer.from(fileUrl(link)).toString("base64url");
-  return `${base}/api/social-media/media/${source}.${signMedia(source)}/${fileName(link)}`;
+  const name = options.jpeg ? fileName(link).replace(/\.[A-Za-z0-9]{2,5}$/, "") + ".jpg" : fileName(link);
+  return `${base}/api/social-media/media/${source}.${signMedia(source)}/${name}`;
 }
 
 /** Downloads a creative (images, and videos for LinkedIn's upload). */

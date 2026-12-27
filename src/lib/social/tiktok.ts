@@ -130,7 +130,7 @@ export async function publishTiktok(
         disable_comment: Boolean(creator.data?.comment_disabled),
         auto_add_music: true,
       },
-      source_info: { source: "PULL_FROM_URL", photo_cover_index: 0, photo_images: photos.map((p) => proxiedUrl(p.url)) },
+      source_info: { source: "PULL_FROM_URL", photo_cover_index: 0, photo_images: photos.map((p) => proxiedUrl(p.url, { jpeg: true })) },
       post_mode: "DIRECT_POST",
       media_type: "PHOTO",
     });

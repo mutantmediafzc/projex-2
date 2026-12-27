@@ -103,7 +103,7 @@ async function creamFacebookPosts(projectId: string, month: string, token: strin
   const { startDate, endDate } = monthRange(month);
   const { data } = await supabaseAdmin
     .from("social_posts")
-    .select("caption, scheduled_date, scheduled_time, platforms, workflow_status, publish_results")
+    .select("caption, scheduled_date, scheduled_time, platforms, workflow_status, publish_results, image_asset_url, media_urls")
     .eq("project_id", projectId)
     .gte("scheduled_date", startDate)
     .lte("scheduled_date", endDate);
@@ -122,7 +122,11 @@ async function creamFacebookPosts(projectId: string, month: string, token: strin
           id: result?.id ?? `cream-${i}`,
           message: (p.caption as string | null) ?? "",
           permalink_url: result?.url ?? undefined,
-          created_time: `${p.scheduled_date}T${(p.scheduled_time as string | null) ?? "12:00"}`,
+          created_time: `${String(p.scheduled_date).slice(0, 10)}T${((p.scheduled_time as string | null) ?? "12:00").slice(0, 5)}:00+04:00`,
+          full_picture:
+            (p.image_asset_url as string | null) ||
+            ((p.media_urls as { url: string; type: string }[] | null) ?? []).find((m) => m?.type === "image")?.url ||
+            undefined,
         }
       );
     }),

@@ -43,6 +43,9 @@ type Answer = {
   answer: string | number | string[] | null;
 };
 type CRMUser = { id: string; full_name: string | null; email: string };
+type LmsPayload = { leads: Lead[]; users: CRMUser[]; contacts: CRMContact[]; companies: CRMCompany[] };
+/** Last deals list, kept for the session so moving between the board and a deal is instant. */
+let lmsCache: LmsPayload | null = null;
 type CRMContact = {
   id: string;
   company_id: string | null;
@@ -296,35 +299,79 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
       },
     });
   }, []);
+  const applyResult = useCallback(
+    (result: LmsPayload, full: boolean) => {
+      const normalized = result.leads.map((lead: Lead) => ({
+        ...lead,
+        contact: getContact(lead),
+        questionnaire: lead.questionnaire.filter((item) => !isContactAnswer(item)),
+      }));
+      if (full) {
+        setLeads(normalized);
+        lmsCache = { ...result, leads: normalized };
+      } else {
+        // A single deal: merge it into whatever list we already have.
+        setLeads((items) => {
+          const found = normalized[0];
+          if (!found) return items;
+          return items.some((lead) => lead.id === found.id) ? items.map((lead) => (lead.id === found.id ? found : lead)) : [found, ...items];
+        });
+      }
+      setUsers(result.users);
+      setContacts(result.contacts);
+      setCompanies(result.companies);
+      setSelected((current) => {
+        const wanted = dealId ?? current?.id;
+        if (!wanted) return null;
+        return normalized.find((lead: Lead) => lead.id === wanted) || (full ? current : current ?? null);
+      });
+    },
+    [dealId],
+  );
+  const fetchLms = useCallback(
+    async (id?: string) => {
+      const response = await authFetch(id ? `/api/lms?id=${encodeURIComponent(id)}` : "/api/lms");
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Unable to load deals.");
+      return result as LmsPayload;
+    },
+    [authFetch],
+  );
   const loadLeads = useCallback(async () => {
-    const response = await authFetch("/api/lms");
-    const result = await response.json();
-    if (!response.ok) throw new Error(result.error || "Unable to load deals.");
-    const normalized = result.leads.map((lead: Lead) => ({
-      ...lead,
-      contact: getContact(lead),
-      questionnaire: lead.questionnaire.filter(
-        (item) => !isContactAnswer(item),
-      ),
-    }));
-    setLeads(normalized);
-    setUsers(result.users);
-    setContacts(result.contacts);
-    setCompanies(result.companies);
-    setSelected((current) => {
-      const wanted = dealId ?? current?.id;
-      return wanted ? normalized.find((lead: Lead) => lead.id === wanted) || current : null;
-    });
-  }, [authFetch, dealId]);
+    applyResult(await fetchLms(), true);
+  }, [applyResult, fetchLms]);
   useEffect(() => {
-    loadLeads()
-      .catch((reason) =>
-        setError(
-          reason instanceof Error ? reason.message : "Unable to load deals.",
-        ),
-      )
-      .finally(() => setLoading(false));
-  }, [loadLeads]);
+    let cancelled = false;
+    (async () => {
+      // Show what we already have straight away (from the last visit), then refresh in the background.
+      if (lmsCache) {
+        applyResult(lmsCache, true);
+        setLoading(false);
+      } else if (dealId) {
+        // Opening one deal: load just that deal first, the rest of the list follows.
+        try {
+          const single = await fetchLms(dealId);
+          if (!cancelled) {
+            applyResult(single, false);
+            setLoading(false);
+          }
+        } catch {
+          /* fall through to the full load */
+        }
+      }
+      try {
+        const full = await fetchLms();
+        if (!cancelled) applyResult(full, true);
+      } catch (reason) {
+        if (!cancelled) setError(reason instanceof Error ? reason.message : "Unable to load deals.");
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [applyResult, fetchLms, dealId]);
   const filteredLeads = useMemo(() => {
     const term = dealSearch.trim().toLowerCase();
     const rows = leads.filter(

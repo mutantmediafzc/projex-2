@@ -423,9 +423,14 @@ export default function SocialReportView({ id, month }: { id: string; month: str
                             return (
                               <td key={p} className="px-4 py-2.5 text-right align-top">
                                 <span className="font-semibold text-slate-900">{value == null ? "—" : fmt(value, t.percent, t.signed)}</span>
-                                {change != null && Math.round(change) !== 0 && (
-                                  <span className={`block text-xs font-semibold ${change > 0 ? "text-green-700" : "text-rose-600"}`}>
-                                    {change > 0 ? "▲" : "▼"} {Math.abs(change).toFixed(0)}% vs last month
+                                {prev != null && t.key !== "followers_total" && (
+                                  <span className="block text-xs text-slate-500">
+                                    {change != null && Math.round(change) !== 0 && (
+                                      <span className={`font-semibold ${change > 0 ? "text-green-700" : "text-rose-600"}`}>
+                                        {change > 0 ? "▲" : "▼"} {Math.abs(change).toFixed(0)}%{" "}
+                                      </span>
+                                    )}
+                                    {prevShort}: {fmt(prev, t.percent, t.signed)}
                                   </span>
                                 )}
                                 {target != null && value != null && (

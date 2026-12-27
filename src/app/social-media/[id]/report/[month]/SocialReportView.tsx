@@ -354,6 +354,8 @@ export default function SocialReportView({ id, month }: { id: string; month: str
         const missing = data.platforms.filter((p) => !data.current.some((r) => r.platform === p));
         const topPosts = data.current
           .flatMap((r) => r.top_posts.map((p) => ({ ...p, platform: r.platform })))
+          // Only posts published in the report's month.
+          .filter((p) => !p.date || p.date.slice(0, 7) === month)
           .sort((a, b) => (b.views ?? -1) - (a.views ?? -1) || (b.engagement ?? 0) - (a.engagement ?? 0))
           .slice(0, 6);
         return (

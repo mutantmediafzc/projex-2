@@ -12,7 +12,12 @@ const clientId = () => process.env.GOOGLE_CALENDAR_CLIENT_ID ?? "";
 const clientSecret = () => process.env.GOOGLE_CALENDAR_CLIENT_SECRET ?? "";
 export const youtubeConfigured = () => Boolean(clientId() && clientSecret());
 
-const SCOPES = ["https://www.googleapis.com/auth/youtube.upload", "https://www.googleapis.com/auth/youtube.readonly"];
+const SCOPES = [
+  "https://www.googleapis.com/auth/youtube.upload",
+  "https://www.googleapis.com/auth/youtube.readonly",
+  // Monthly report figures (views, watch time, subscribers) from the YouTube Analytics API.
+  "https://www.googleapis.com/auth/yt-analytics.readonly",
+];
 export const youtubeRedirectUri = (origin: string) => `${origin}/api/social-media/youtube/callback`;
 
 export function youtubeAuthUrl(state: string, origin: string) {

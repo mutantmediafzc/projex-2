@@ -135,3 +135,191 @@ export function ReportsTab({ token }: { token: string }) {
     </div>
   );
 }
+
+type DashboardArticle = { id: string; scheduled_date: string | null; title: string | null; status: string };
+
+const changeOf = (cur: number | null, prev: number | null) => {
+  if (cur === null || cur === undefined || prev === null || prev === undefined) return null;
+  const diff = cur - prev;
+  const pct = prev ? Math.round((diff / prev) * 100) : null;
+  return { diff, pct };
+};
+
+function articleStatus(status: string) {
+  if (status === "live") return { label: "Live", tone: "bg-green-100 text-green-800" };
+  if (status === "scheduled") return { label: "Scheduled", tone: "bg-blue-100 text-blue-800" };
+  if (status === "client_approval") return { label: "Ready for your review", tone: "bg-amber-100 text-amber-800" };
+  return { label: "In progress", tone: "bg-slate-100 text-slate-700" };
+}
+
+const plain = (html: string | null) => (html ?? "").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
+
+/** The first view of an SEO & GEO link: latest results, this month's articles and the current strategy, each opening its tab. */
+export function DashboardTab({
+  token,
+  articles,
+  monthName,
+  loadingArticles,
+  onOpen,
+}: {
+  token: string;
+  articles: DashboardArticle[];
+  monthName: string;
+  loadingArticles: boolean;
+  onOpen: (tab: "strategy" | "calendar" | "reports") => void;
+}) {
+  const { hub, error } = useHub(token);
+  if (error) return <Empty text={error} />;
+  if (!hub) return <div className="h-40 animate-pulse rounded-2xl bg-white" />;
+
+  const [latest, previous] = hub.reports;
+  const strategy = hub.strategies[0];
+  const today = new Date().toISOString().slice(0, 10);
+  const count = (status: string) => articles.filter((a) => a.status === status).length;
+  const upcoming = articles
+    .filter((a) => a.scheduled_date && a.scheduled_date.slice(0, 10) >= today && a.status !== "live")
+    .sort((a, b) => (a.scheduled_date ?? "").localeCompare(b.scheduled_date ?? ""))
+    .slice(0, 4);
+
+  const tiles: [string, number | null, number | null, string?][] = latest
+    ? [
+        ["Google clicks", latest.clicks, previous?.clicks ?? null],
+        ["Google impressions", latest.impressions, previous?.impressions ?? null],
+        ["Keywords showing the site", latest.keywords, previous?.keywords ?? null],
+        ["Tracked keywords in the top 10", latest.top10, previous?.top10 ?? null, latest.tracked ? `of ${fmt(latest.tracked)}` : undefined],
+        ["Leads", latest.leads, previous?.leads ?? null],
+      ]
+    : [];
+
+  return (
+    <div className="space-y-4">
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Latest results</p>
+            <h2 className="mt-1 text-lg font-semibold text-slate-900">{latest ? latest.title || `${monthLabel(latest.month)} SEO & GEO Report` : "Your first report is on its way"}</h2>
+            {latest && previous && <p className="text-xs text-slate-500">Compared with {monthLabel(previous.month)}</p>}
+          </div>
+          {latest && (
+            <a href={`/seo/view/${token}/report/${latest.month}`} className="rounded-full bg-brand-brown px-4 py-1.5 text-sm font-semibold text-white">
+              Open report
+            </a>
+          )}
+        </div>
+        {latest ? (
+          <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-5">
+            {tiles.map(([label, cur, prev, suffix]) => {
+              const change = changeOf(cur, prev);
+              return (
+                <div key={label} className="rounded-xl border border-slate-200 p-3">
+                  <p className="text-lg font-bold text-slate-900">
+                    {fmt(cur)}
+                    {suffix && <span className="ml-1 text-xs font-medium text-slate-500">{suffix}</span>}
+                  </p>
+                  <p className="text-[11px] leading-tight text-slate-600">{label}</p>
+                  {change && change.diff !== 0 && (
+                    <p className={`mt-1 text-[11px] font-semibold ${change.diff > 0 ? "text-green-700" : "text-red-700"}`}>
+                      {change.diff > 0 ? "▲" : "▼"} {fmt(Math.abs(change.diff))}
+                      {change.pct !== null && ` (${change.diff > 0 ? "+" : ""}${change.pct}%)`}
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <p className="mt-3 text-sm text-slate-600">Each month&apos;s report will appear here with your Google, AI and lead results.</p>
+        )}
+        {hub.reports.length > 1 && (
+          <button type="button" onClick={() => onOpen("reports")} className="mt-3 text-sm font-semibold text-brand-brown hover:underline">
+            See all {hub.reports.length} reports
+          </button>
+        )}
+      </section>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Articles</p>
+              <h2 className="mt-1 text-lg font-semibold text-slate-900">{monthName}</h2>
+            </div>
+            <button type="button" onClick={() => onOpen("calendar")} className="rounded-full bg-brand-brown px-4 py-1.5 text-sm font-semibold text-white">
+              Open calendar
+            </button>
+          </div>
+          {loadingArticles ? (
+            <div className="mt-4 h-24 animate-pulse rounded-xl bg-slate-50" />
+          ) : (
+            <>
+              <div className="mt-4 grid grid-cols-3 gap-2">
+                {(
+                  [
+                    ["Live", count("live")],
+                    ["Scheduled", count("scheduled")],
+                    ["For your review", count("client_approval")],
+                  ] as const
+                ).map(([label, n]) => (
+                  <div key={label} className="rounded-xl border border-slate-200 p-3">
+                    <p className="text-lg font-bold text-slate-900">{n}</p>
+                    <p className="text-[11px] leading-tight text-slate-600">{label}</p>
+                  </div>
+                ))}
+              </div>
+              {upcoming.length ? (
+                <ul className="mt-4 divide-y divide-slate-100">
+                  {upcoming.map((a) => {
+                    const s = articleStatus(a.status);
+                    return (
+                      <li key={a.id} className="flex items-center justify-between gap-3 py-2.5">
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-medium text-slate-900">{a.title || "Untitled article"}</p>
+                          <p className="text-xs text-slate-500">
+                            {new Date(`${a.scheduled_date!.slice(0, 10)}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })}
+                          </p>
+                        </div>
+                        <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold ${s.tone}`}>{s.label}</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <p className="mt-4 text-sm text-slate-600">{articles.length ? "Every article for this month is live." : "No articles planned for this month yet."}</p>
+              )}
+            </>
+          )}
+        </section>
+
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Strategy{strategy ? ` · ${strategy.quarter.replace("-", " ")}` : ""}</p>
+              <h2 className="mt-1 text-lg font-semibold text-slate-900">{strategy ? strategy.title : "Your strategy is being prepared"}</h2>
+            </div>
+            {strategy && (
+              <button type="button" onClick={() => onOpen("strategy")} className="rounded-full bg-brand-brown px-4 py-1.5 text-sm font-semibold text-white">
+                Read strategy
+              </button>
+            )}
+          </div>
+          {strategy ? (
+            <div className="mt-4 space-y-3">
+              {(["objectives", "core_goals", "kpi_description"] as const)
+                .map((key) => [SECTIONS.find((s) => s.key === key)!.label, plain(strategy[key])] as const)
+                .filter(([, text]) => text)
+                .slice(0, 2)
+                .map(([label, text]) => (
+                  <div key={label} className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                    <p className="text-sm font-semibold text-slate-900">{label}</p>
+                    <p className="mt-1 line-clamp-3 text-sm leading-relaxed text-slate-700">{text}</p>
+                  </div>
+                ))}
+            </div>
+          ) : (
+            <p className="mt-4 text-sm text-slate-600">It will appear here once it is published.</p>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}

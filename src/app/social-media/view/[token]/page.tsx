@@ -13,6 +13,7 @@ type Post = {
   scheduled_time: string | null;
   subject: string | null;
   caption: string | null;
+  platform_captions?: Record<string, string> | null;
   content_type: string | null;
   platforms: string[] | null;
   image_asset_url: string | null;
@@ -594,6 +595,16 @@ function PostPanel({
               )}
             </div>
           )}
+          {Object.entries(post.platform_captions ?? {})
+            .filter(([platform, text]) => text?.trim() && (post.platforms ?? []).includes(platform))
+            .map(([platform, text]) => (
+              <div key={platform}>
+                <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-900">
+                  Caption for {({ x: "X", linkedin: "LinkedIn", tiktok: "TikTok", youtube: "YouTube" } as Record<string, string>)[platform] ?? platform.charAt(0).toUpperCase() + platform.slice(1)}
+                </p>
+                <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-800">{text}</p>
+              </div>
+            ))}
           {post.first_comment && (
             <div>
               <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-900">First comment</p>

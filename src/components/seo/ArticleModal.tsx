@@ -106,6 +106,54 @@ export default function ArticleModal({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const imageRef = useRef<HTMLImageElement>(null);
   const [indexCheck, setIndexCheck] = useState<"ask" | "refused" | null>(null);
+  // Client Approval (Team Management) or a Super Admin can approve this piece on the client's behalf.
+  const [canApproveForClient, setCanApproveForClient] = useState(false);
+  const [approving, setApproving] = useState(false);
+  const [approveNote, setApproveNote] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const { data: auth } = await supabaseClient.auth.getUser();
+      if (!auth.user) return;
+      const [me, owner] = await Promise.all([
+        supabaseClient.from("users").select("role").eq("id", auth.user.id).maybeSingle(),
+        supabaseClient.from("social_projects").select("client_approver_ids").eq("id", client.id).maybeSingle(),
+      ]);
+      const ids = ((owner.data as { client_approver_ids?: string[] | null } | null)?.client_approver_ids ?? []) as string[];
+      if (!cancelled) setCanApproveForClient(ids.includes(auth.user.id) || (me.data as { role?: string } | null)?.role === "super_admin");
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [client.id]);
+
+  async function approveForClient() {
+    if (!article) return;
+    setApproving(true);
+    setApproveNote(null);
+    try {
+      const { data } = await supabaseClient.auth.getSession();
+      const res = await fetch(`/api/seo/${client.id}/approve-article`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${data.session?.access_token ?? ""}` },
+        body: JSON.stringify({ articleId: article.id }),
+      });
+      const body = (await res.json().catch(() => ({}))) as { error?: string; status?: ArticleStatus };
+      if (!res.ok) throw new Error(body.error ?? "Could not approve");
+      if (body.status) setStatus(body.status);
+      const { data: rows } = await supabaseClient
+        .from("social_content_feedback")
+        .select("id, action, client_name, comment, created_at")
+        .eq("blog_id", article.id)
+        .order("created_at", { ascending: false });
+      setFeedback((rows ?? []) as Feedback[]);
+      setApproveNote(body.status === "scheduled" ? "Approved on behalf of the client and moved to Scheduled." : "Approved on behalf of the client. Set the date and platforms to schedule it.");
+    } catch (e) {
+      setApproveNote(e instanceof Error ? e.message : "Could not approve");
+    } finally {
+      setApproving(false);
+    }
+  }
   const [indexingConfirmedAt, setIndexingConfirmedAt] = useState<string | null>(
     article?.indexing_confirmed_at ?? null,
   );
@@ -365,6 +413,19 @@ export default function ArticleModal({
               );
             })}
           </ol>
+          {article && canApproveForClient && (status === "content_approval" || status === "client_approval") && (
+            <div className="mt-2 flex flex-wrap items-center justify-center gap-3">
+              <button
+                type="button"
+                disabled={approving}
+                onClick={() => void approveForClient()}
+                className="rounded-full bg-brand-olive px-4 py-1.5 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-50"
+              >
+                {approving ? "Approving…" : "Approve on behalf of the client"}
+              </button>
+            </div>
+          )}
+          {approveNote && <p className="mt-1 text-center text-xs text-slate-600">{approveNote}</p>}
           {nextStep && nextBlocked && (
             <p className="mt-1 text-center text-xs font-medium text-amber-700">
               To move to {nextStep.label}:{" "}

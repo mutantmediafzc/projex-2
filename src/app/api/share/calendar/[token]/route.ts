@@ -26,7 +26,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ tok
   const all = request.nextUrl.searchParams.get("all") === "1";
   let postsQuery = supabaseAdmin
     .from("social_posts")
-    .select("id, scheduled_date, scheduled_time, subject, caption, content_type, platforms, image_asset_url, video_url, media_urls, workflow_status, first_comment")
+    .select("id, scheduled_date, scheduled_time, subject, caption, content_type, platforms, image_asset_url, video_url, media_urls, workflow_status, first_comment, platform_captions")
     .eq("project_id", link.project_id)
     .not("scheduled_date", "is", null)
     .order("scheduled_date", { ascending: true })

@@ -9,6 +9,7 @@ export type TeamRoleKey =
   | "project_manager_ids"
   | "account_manager_ids"
   | "content_approver_ids"
+  | "client_approver_ids"
   | "creative_team_lead_ids"
   | "creative_ids"
   | "content_creator_ids"
@@ -31,6 +32,7 @@ export const TEAM_ROLES: Record<TeamRoleKey, { label: string; description: strin
   project_manager_ids: { label: "Project Management", description: "Oversees project execution" },
   account_manager_ids: { label: "Account Management", description: "Manages the client relationship" },
   content_approver_ids: { label: "Content Approval", description: "Approves content before it goes to the client" },
+  client_approver_ids: { label: "Client Approval", description: "Approves social posts, articles and press releases on the client's behalf" },
   creative_team_lead_ids: { label: "Creative Team Lead", description: "Leads creative direction" },
   creative_ids: { label: "Creative", description: "Creates visual and video assets" },
   content_creator_ids: { label: "Content Creation", description: "Creates content for all platforms" },
@@ -74,9 +76,13 @@ const TYPE_GROUPS: Record<string, { title: string; keys: TeamRoleKey[] }[]> = {
 };
 
 /** The role groups shown for a project, merging its types and never repeating a role. */
+/** Project types whose content the client approves (social posts, SEO & GEO articles and press releases). */
+const CLIENT_APPROVAL_TYPES = ["social_media_seo", "seo_aeo", "digital_marketing", "content_creation"];
+
 export function teamGroupsFor(projectTypes: string[]) {
-  const groups: { title: string; keys: TeamRoleKey[] }[] = [{ title: "Client and project", keys: [...COMMON] }];
-  const seen = new Set<TeamRoleKey>(COMMON);
+  const common: TeamRoleKey[] = projectTypes.some((t) => CLIENT_APPROVAL_TYPES.includes(t)) ? [...COMMON, "client_approver_ids"] : [...COMMON];
+  const groups: { title: string; keys: TeamRoleKey[] }[] = [{ title: "Client and project", keys: common }];
+  const seen = new Set<TeamRoleKey>(common);
   projectTypes.forEach((type) =>
     (TYPE_GROUPS[type] ?? []).forEach((group) => {
       const keys = group.keys.filter((key) => !seen.has(key));
@@ -96,6 +102,7 @@ export const CLIENT_TEAM_MAP: Record<"social" | "seo" | "email", Partial<Record<
     project_manager_ids: "project_manager_ids",
     account_manager_ids: "account_manager_ids",
     content_approver_ids: "content_approver_ids",
+    client_approver_ids: "client_approver_ids",
     creative_team_lead_ids: "creative_team_lead_ids",
     creative_ids: "creative_ids",
     content_creator_ids: "content_creator_ids",
@@ -108,6 +115,7 @@ export const CLIENT_TEAM_MAP: Record<"social" | "seo" | "email", Partial<Record<
     project_manager_ids: "project_manager_ids",
     account_manager_ids: "account_manager_ids",
     content_approver_ids: "content_approver_ids",
+    client_approver_ids: "client_approver_ids",
     website_blogs_specialist_ids: "website_blogs_specialist_ids",
     content_creator_ids: "seo_content_writer_ids",
   },

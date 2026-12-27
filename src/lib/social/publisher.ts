@@ -10,7 +10,7 @@ import { publishTiktok, refreshTiktokToken } from "@/lib/social/tiktok";
  * Server-only: publishes approved Content Calendar posts to Facebook, Instagram, LinkedIn Pages and TikTok
  * at their scheduled time, for each platform whose account is connected in the client's Settings tab.
  *
- * A post is published automatically when it has "Publish automatically" ticked, it sits in For Publishing
+ * A post is published automatically when it has "Publish automatically" ticked, it sits in Scheduled
  * (which only the client's approval can reach), and its date and time (Dubai) have arrived. Each platform is
  * tried once; its result is saved on the post (publish_results), so nothing is ever posted twice. A failed
  * platform waits for someone to press Publish now again.
@@ -35,6 +35,7 @@ type Post = {
   image_asset_url: string | null;
   content_type: string | null;
   first_comment: string | null;
+  platform_captions: Record<string, string> | null;
   subject: string | null;
   scheduled_date: string | null;
   scheduled_time: string | null;
@@ -88,7 +89,7 @@ async function freshToken(conn: Connection) {
 }
 
 const POST_FIELDS =
-  "id, project_id, platforms, caption, hashtags, media_urls, video_url, image_asset_url, content_type, first_comment, subject, scheduled_date, scheduled_time, publish_results, workflow_status";
+  "id, project_id, platforms, caption, hashtags, media_urls, video_url, image_asset_url, content_type, first_comment, platform_captions, subject, scheduled_date, scheduled_time, publish_results, workflow_status";
 
 const isVideo = (url: string) => /\.(mp4|mov|m4v|webm)(\?|$)/i.test(url);
 
@@ -101,9 +102,11 @@ function mediaOf(post: Post): Media[] {
   return [];
 }
 
-function captionOf(post: Post) {
+/** The caption for one platform: its own caption if the team wrote one, else the main caption; hashtags after. */
+function captionOf(post: Post, platform?: string) {
+  const own = platform ? post.platform_captions?.[platform]?.trim() : "";
   const tags = (post.hashtags ?? []).filter(Boolean).map((t) => `#${t.replace(/^#/, "")}`).join(" ");
-  return [post.caption?.trim() ?? "", tags].filter(Boolean).join("\n\n");
+  return [own || post.caption?.trim() || "", tags].filter(Boolean).join("\n\n");
 }
 
 /** The post's go-live moment: its calendar date at its time, Dubai time (UTC+4, no daylight saving). */
@@ -147,7 +150,7 @@ async function publishFacebook(post: Post, conn: Connection): Promise<{ id: stri
   if (!conn.facebook_page_id || !conn.page_token) throw new Error("No Facebook Page is connected for this client.");
   const page = conn.facebook_page_id;
   const token = conn.page_token;
-  const message = captionOf(post);
+  const message = captionOf(post, "facebook");
   const { feed: media, story, storyOnly } = splitStory(post);
   if (story) await facebookStory(page, token, story);
   if (storyOnly) {
@@ -210,7 +213,7 @@ async function publishInstagram(post: Post, conn: Connection): Promise<{ id: str
   if (!conn.instagram_id || !conn.page_token) throw new Error("No Instagram account is connected for this client.");
   const ig = conn.instagram_id;
   const token = conn.page_token;
-  const caption = captionOf(post);
+  const caption = captionOf(post, "instagram");
   const { feed: media, story, storyOnly } = splitStory(post);
   if (!media.length && !story) throw new Error("Instagram needs an image or video. Add the creative to the post.");
 
@@ -254,7 +257,7 @@ async function publishToLinkedin(post: Post, conn: Connection) {
   if (!conn.account_id) throw new Error("No LinkedIn Page is chosen for this client (Settings tab).");
   const { feed, story, storyOnly } = splitStory(post);
   return publishLinkedin(await freshToken(conn), conn.account_id, {
-    text: captionOf(post),
+    text: captionOf(post, "linkedin"),
     title: post.subject ?? "",
     media: storyOnly && story ? [story] : feed,
   });
@@ -262,7 +265,7 @@ async function publishToLinkedin(post: Post, conn: Connection) {
 
 async function publishToTiktok(post: Post, conn: Connection) {
   const { feed, story, storyOnly } = splitStory(post);
-  const caption = captionOf(post);
+  const caption = captionOf(post, "tiktok");
   return publishTiktok(await freshToken(conn), {
     caption,
     title: post.subject || caption.split("\n")[0] || "",
@@ -360,7 +363,7 @@ async function notifyFailure(post: Post, lines: string[]) {
   });
 }
 
-/** Every post due now: ticked for auto-publishing, client-approved (For Publishing), and its time has arrived. */
+/** Every post due now: ticked for auto-publishing, client-approved (Scheduled), and its time has arrived. */
 export async function publishDuePosts(now = new Date()) {
   const { data, error } = await supabaseAdmin
     .from("social_posts")

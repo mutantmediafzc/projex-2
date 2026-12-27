@@ -48,6 +48,8 @@ type Post = {
   image_asset_url: string | null;
   video_url: string | null;
   first_comment: string | null;
+  auto_publish?: boolean | null;
+  publish_results?: Record<string, { status: "published" | "failed"; url?: string | null; error?: string; at: string }> | null;
   shoot_status: ShootStatus;
   shoot_date: string | null;
   shoot_time: string | null;
@@ -126,6 +128,10 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
   const [videoUrl, setVideoUrl] = useState(post?.video_url || "");
   const [mediaUrls, setMediaUrls] = useState<MediaItem[]>(Array.isArray(post?.media_urls) ? post.media_urls : []);
   const [firstComment, setFirstComment] = useState(post?.first_comment || "");
+  const [autoPublish, setAutoPublish] = useState(Boolean(post?.auto_publish));
+  const [publishResults, setPublishResults] = useState(post?.publish_results ?? {});
+  const [publishing, setPublishing] = useState(false);
+  const [publishNote, setPublishNote] = useState<string | null>(null);
   const [platformBudgets, setPlatformBudgets] = useState<Record<string, number>>(post?.platform_budgets || {});
   
   // Shoot details
@@ -214,6 +220,8 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
       setVideoUrl(post.video_url || "");
       setMediaUrls(Array.isArray(post.media_urls) ? post.media_urls : []);
       setFirstComment(post.first_comment || "");
+      setAutoPublish(Boolean(post.auto_publish));
+      setPublishResults(post.publish_results ?? {});
       setPlatformBudgets(post.platform_budgets || {});
       setShootStatus(post.shoot_status || "pending");
       setShootDate(post.shoot_date || "");
@@ -543,6 +551,7 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
       image_asset_url: validImageUrl || null,
       video_url: videoUrl || null,
       first_comment: firstComment || null,
+      auto_publish: autoPublish,
       shoot_status: shootStatus,
       shoot_date: shootDate || null,
       shoot_time: shootTime || null,
@@ -919,6 +928,73 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
                         <label className={label}>Time</label>
                         <input type="time" value={scheduledTime} onChange={(e) => setScheduledTime(e.target.value)} className={field} />
                       </div>
+                      {(platforms.includes("instagram") || platforms.includes("facebook")) && (
+                        <div className="sm:col-span-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+                          <label className="flex items-start gap-3 text-sm text-slate-800">
+                            <input type="checkbox" checked={autoPublish} onChange={(e) => setAutoPublish(e.target.checked)} className="mt-0.5 h-4 w-4 accent-brand-olive" />
+                            <span>
+                              <span className="font-semibold">Publish automatically</span>
+                              <span className="block text-xs text-slate-500">
+                                Cream posts it to {platforms.filter((p) => p === "instagram" || p === "facebook").map((p) => (p === "instagram" ? "Instagram" : "Facebook")).join(" and ")} at this date and time (Dubai), once the client has approved it. Connect the accounts in Settings.
+                              </span>
+                            </span>
+                          </label>
+                          {Object.keys(publishResults).length > 0 && (
+                            <ul className="mt-3 space-y-1 text-xs">
+                              {Object.entries(publishResults).map(([platform, r]) => (
+                                <li key={platform} className={r.status === "published" ? "text-green-700" : "text-rose-600"}>
+                                  {platform === "instagram" ? "Instagram" : platform === "facebook" ? "Facebook" : platform}:{" "}
+                                  {r.status === "published" ? (
+                                    r.url ? (
+                                      <a href={r.url} target="_blank" rel="noopener noreferrer" className="underline">
+                                        published
+                                      </a>
+                                    ) : (
+                                      "published"
+                                    )
+                                  ) : (
+                                    `failed: ${r.error ?? "unknown error"}`
+                                  )}
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                          {post && workflowStatus === "for_publishing" && (
+                            <div className="mt-3 flex flex-wrap items-center gap-3">
+                              <button
+                                type="button"
+                                disabled={publishing}
+                                onClick={async () => {
+                                  setPublishing(true);
+                                  setPublishNote(null);
+                                  try {
+                                    const { data } = await supabaseClient.auth.getSession();
+                                    const res = await fetch(`/api/social-media/${projectId}/publish-now`, {
+                                      method: "POST",
+                                      headers: { "Content-Type": "application/json", Authorization: `Bearer ${data.session?.access_token ?? ""}` },
+                                      body: JSON.stringify({ postId: post.id }),
+                                    });
+                                    const body = (await res.json().catch(() => ({}))) as { error?: string; skipped?: string };
+                                    if (!res.ok) throw new Error(body.error ?? "Publishing failed");
+                                    const fresh = await supabaseClient.from("social_posts").select("publish_results, workflow_status").eq("id", post.id).maybeSingle();
+                                    setPublishResults((fresh.data?.publish_results as typeof publishResults) ?? {});
+                                    if (fresh.data?.workflow_status === "published") setWorkflowStatus("published");
+                                    setPublishNote(body.skipped ? "It's already being published." : "Done. See the results above.");
+                                  } catch (e) {
+                                    setPublishNote(e instanceof Error ? e.message : "Publishing failed");
+                                  } finally {
+                                    setPublishing(false);
+                                  }
+                                }}
+                                className="rounded-full bg-brand-brown px-4 py-1.5 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-50"
+                              >
+                                {publishing ? "Publishing…" : "Publish now"}
+                              </button>
+                              {publishNote && <span className="text-xs text-slate-600">{publishNote}</span>}
+                            </div>
+                          )}
+                        </div>
+                      )}
                       <div>
                         <label className={label}>
                           Content type <span className="text-rose-500">*</span>

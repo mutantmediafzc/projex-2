@@ -21,6 +21,7 @@ type Loaded = {
   previous: Row[];
   targets: SocialTarget[];
   deliverables: { planned: SocialDeliverables; done: SocialDeliverables };
+  stories: Record<string, { count: number; views: number; reach: number }>;
   posts: {
     id: string;
     subject: string | null;
@@ -491,7 +492,16 @@ export default function SocialReportView({ id, month }: { id: string; month: str
       {(() => {
         const cols = [...new Set([...data.platforms, ...data.posts.flatMap((p) => p.platforms.map((x) => x.toLowerCase()))])].filter((p) => PLATFORM_NAMES[p]);
         const livePosts = data.posts.filter((p) => p.workflow_status === "published");
-        const perPlatform = Object.fromEntries(cols.map((c) => [c, countDeliverables(livePosts.filter((p) => p.platforms.some((x) => x.toLowerCase() === c)))]));
+        const perPlatform = Object.fromEntries(
+          cols.map((c) => {
+            const counts = countDeliverables(livePosts.filter((p) => p.platforms.some((x) => x.toLowerCase() === c)));
+            // Stories posted straight on the app are recorded by the stories job; take whichever count is higher.
+            const logged = data.stories?.[c]?.count ?? 0;
+            return [c, { ...counts, stories: Math.max(counts.stories ?? 0, logged) }];
+          }),
+        );
+        const loggedStories = Math.max(0, ...Object.values(data.stories ?? {}).map((x) => x.count));
+        const published = { ...data.deliverables.done, stories: Math.max(data.deliverables.done.stories ?? 0, loggedStories) };
         return (
           <Page id="delivered" kicker="Deliverables" title={`What We Delivered in ${monthLabel(month).split(" ")[0]}`}>
             <div className="overflow-x-auto rounded-xl border border-slate-200">
@@ -521,13 +531,16 @@ export default function SocialReportView({ id, month }: { id: string; month: str
                           {perPlatform[c][d.key] ?? 0}
                         </td>
                       ))}
-                      <td className="px-4 py-2.5 text-right font-semibold text-slate-900">{data.deliverables.done[d.key] ?? 0}</td>
+                      <td className="px-4 py-2.5 text-right font-semibold text-slate-900">{published[d.key] ?? 0}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-            <p className="mt-2 text-xs text-slate-500">Published counts each post once; a post that went to several platforms appears under each of them.</p>
+            <p className="mt-2 text-xs text-slate-500">
+              Published counts each post once; a post that went to several platforms appears under each of them. Stories include the ones posted straight on Instagram and Facebook, recorded automatically from 28 December 2026.
+              {Object.entries(data.stories ?? {}).map(([p, v]) => (v.views ? ` ${PLATFORM_NAMES[p] ?? p} stories: ${v.views.toLocaleString("en-GB")} views.` : "")).join("")}
+            </p>
           </Page>
         );
       })()}

@@ -435,7 +435,7 @@ export default function SocialProjectPage({ params }: { params: Promise<{ id: st
                       <span className="text-[11px] text-slate-500">{editedPlatforms.length} selected</span>
                     </div>
                     <div className="grid grid-cols-2 gap-1.5">
-                      {Object.entries(PLATFORM_ICONS).map(([platform, pData]) => {
+                      {Object.entries(PLATFORM_ICONS).filter(([platform]) => ["instagram", "facebook", "tiktok", "youtube"].includes(platform)).map(([platform, pData]) => {
                         const on = editedPlatforms.includes(platform);
                         return (
                           <button

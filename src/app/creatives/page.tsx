@@ -100,13 +100,14 @@ function CreativesList() {
 
   const stats = useMemo(() => {
     const byClient: Record<string, { stages: Record<string, number>; next: string | null; overdue: number }> = {};
-    const today = todayKey();
     items.forEach((item) => {
       if (!item.companyId || DONE_STATUSES.includes(item.status)) return;
       const entry = (byClient[item.companyId] ??= { stages: {}, next: null, overdue: 0 });
       entry.stages[item.status] = (entry.stages[item.status] || 0) + 1;
       if (isCreativeOverdue(item)) entry.overdue += 1;
-      else if (item.date && item.date >= today && (!entry.next || item.date < entry.next)) entry.next = item.date;
+      // Next deadline: the earliest piece the creative team still has (not yet moved on to Copywriting),
+      // including ones whose date has already passed.
+      if (CREATIVE_WORK_STATUSES.includes(item.status) && item.date && (!entry.next || item.date < entry.next)) entry.next = item.date;
     });
     return byClient;
   }, [items]);
@@ -294,7 +295,14 @@ function CreativesList() {
                         )}
                       </td>
                       <td className={`${td} whitespace-nowrap text-slate-700`}>
-                        {clientStats?.next ? formatCreativeDate(clientStats.next) : <span className="text-slate-400">None</span>}
+                        {clientStats?.next ? (
+                          <span className={clientStats.next < todayKey() ? "font-medium text-rose-600" : ""}>
+                            {formatCreativeDate(clientStats.next)}
+                            {clientStats.next < todayKey() ? " · overdue" : ""}
+                          </span>
+                        ) : (
+                          <span className="text-slate-400">None</span>
+                        )}
                       </td>
                       <td className={`${td} whitespace-nowrap text-right`}>
                         <span className="text-sm font-semibold text-brand-olive group-hover:underline">Open calendar →</span>
@@ -333,6 +341,9 @@ function CreativesList() {
     </div>
   );
 }
+
+/** Stages where a piece is still with the creative team (before Copywriting). */
+const CREATIVE_WORK_STATUSES = ["production", "creatives_approval", "creative_approval"];
 
 export default function CreativesPage() {
   return (

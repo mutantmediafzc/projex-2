@@ -131,6 +131,21 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
   const [autoPublish, setAutoPublish] = useState(Boolean(post?.auto_publish));
   const [publishResults, setPublishResults] = useState(post?.publish_results ?? {});
   const [confirmRemove, setConfirmRemove] = useState(false);
+  // While this post is waiting to publish automatically, check every 10 seconds so the result appears here
+  // (and the stage moves to Live) the moment Cream posts it.
+  useEffect(() => {
+    if (!post?.id || !autoPublish || workflowStatus !== "for_publishing" || !scheduledDate) return;
+    const due = new Date(`${scheduledDate}T${(scheduledTime || "12:00").slice(0, 5)}:00+04:00`).getTime();
+    if (Date.now() < due - 10 * 60_000 || Date.now() > due + 60 * 60_000) return;
+    const timer = window.setInterval(async () => {
+      const { data } = await supabaseClient.from("social_posts").select("publish_results, workflow_status").eq("id", post.id).maybeSingle();
+      if (!data) return;
+      if (data.publish_results) setPublishResults(data.publish_results as typeof publishResults);
+      if (data.workflow_status === "published") setWorkflowStatus("published");
+    }, 10_000);
+    return () => window.clearInterval(timer);
+  }, [post?.id, autoPublish, workflowStatus, scheduledDate, scheduledTime]);
+
   // This client's Facebook Page and Instagram connection (Settings tab), for the Publish automatically note.
   const [metaLink, setMetaLink] = useState<{ pageName: string | null; instagramUsername: string | null } | null | undefined>(undefined);
   useEffect(() => {

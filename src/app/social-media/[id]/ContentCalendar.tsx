@@ -30,6 +30,8 @@ type Post = {
   scheduled_time: string | null;
   status: "draft" | "pending" | "approved" | "published";
   workflow_status: WorkflowStatus;
+  auto_publish?: boolean | null;
+  publish_results?: Record<string, { status: "published" | "failed" | "removed"; url?: string | null; error?: string; at: string }> | null;
   hashtags: string[];
   post_type: "organic" | "boosted";
   content_type: string | null;
@@ -136,6 +138,26 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
   useEffect(() => {
     loadPosts();
   }, [projectId]);
+
+  // While a post set to publish automatically is due (from 10 minutes before its time), refresh quietly every
+  // 20 seconds so it turns Live on the calendar the moment Cream posts it, without reloading the page.
+  useEffect(() => {
+    const waiting = () =>
+      posts.some((p) => {
+        if (!p.auto_publish || p.workflow_status !== "for_publishing" || !p.scheduled_date) return false;
+        const due = new Date(`${p.scheduled_date.slice(0, 10)}T${(p.scheduled_time || "12:00").slice(0, 5)}:00+04:00`).getTime();
+        return Date.now() >= due - 10 * 60_000 && Date.now() <= due + 60 * 60_000;
+      });
+    if (!waiting()) return;
+    const timer = window.setInterval(() => void refreshPosts(), 20_000);
+    return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [posts]);
+
+  async function refreshPosts() {
+    const { data } = await supabaseClient.from("social_posts").select("*").eq("project_id", projectId).order("scheduled_date", { ascending: true });
+    if (data) setPosts(data as Post[]);
+  }
 
   async function loadPosts() {
     setLoading(true);

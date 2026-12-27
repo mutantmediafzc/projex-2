@@ -222,7 +222,7 @@ export default function ContentCalendar2026() {
         status, workflow_status, hashtags, post_type, content_type, image_asset_url, video_url,
         first_comment, shoot_status, shoot_date, shoot_time, shoot_count, requires_shoot, shoot_hours, raw_assets_link, shoot_notes,
         creative_notes, danote_board_id, platform_budgets, published_urls, assigned_creative_ids, created_at, creative_brief,
-        project:social_projects!inner(id, name, calendar_name, brand_color, status, company:companies(id, name, logo_url))
+        project:social_projects!inner(id, name, calendar_name, brand_color, status, platforms, company:companies(id, name, logo_url))
       `)
       .in("project.status", ["active", "paused"])
       .order("scheduled_date", { ascending: true });
@@ -817,7 +817,7 @@ export default function ContentCalendar2026() {
           post={editingPost as any}
           projectId={editingPost.project_id}
           projectInfo={editingPost.project as any}
-          availablePlatforms={["instagram", "facebook", "tiktok", "linkedin", "x", "youtube", "whatsapp", "pinterest"]}
+          availablePlatforms={((editingPost.project as { platforms?: string[] | null } | null)?.platforms ?? []) as string[]}
           onClose={() => { setShowPostModal(false); setEditingPost(null); }}
           onSaved={() => { setShowPostModal(false); setEditingPost(null); loadData(); }}
         />

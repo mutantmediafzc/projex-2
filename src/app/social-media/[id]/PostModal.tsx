@@ -115,11 +115,14 @@ const CAPTION_LIMITS: Record<string, number> = { instagram: 2200, facebook: 6320
 
 // The platforms a post can go to: the ones Cream publishes to automatically. Each can only be ticked once its
 // account is connected in the client's Settings tab, so a post never waits on a platform posted by hand.
-const OFFERED_PLATFORMS = ["instagram", "facebook", "tiktok"];
+const OFFERED_PLATFORMS = ["instagram", "facebook", "tiktok", "youtube"];
 
 const PLATFORM_LABELS: Record<string, string> = { tiktok: "TikTok", youtube: "YouTube", whatsapp: "WhatsApp", linkedin: "LinkedIn", x: "X" };
 
-export default function PostModal({ post, projectId, projectInfo, onClose, onSaved }: Props) {
+export default function PostModal({ post, projectId, projectInfo, availablePlatforms, onClose, onSaved }: Props) {
+  // Only the platforms assigned to this calendar (its Settings) that Cream can publish to.
+  const assigned = new Set((availablePlatforms ?? []).map((p) => p.toLowerCase()));
+  const offeredPlatforms = OFFERED_PLATFORMS.filter((p) => assigned.has(p));
   // Basic fields - auto-select IG and FB for new posts
   const [platforms, setPlatforms] = useState<string[]>((post?.platforms || ["instagram", "facebook"]).filter((p) => OFFERED_PLATFORMS.includes(p.toLowerCase())));
   const [subject, setSubject] = useState(post?.subject || "");
@@ -212,7 +215,9 @@ export default function PostModal({ post, projectId, projectInfo, onClose, onSav
         ? `A carousel needs 2 to 10 slides to publish. It has ${slideCount}. Add more slides or change the content type.`
         : lowerType.startsWith("carousel") && slideCount > 10
           ? `Instagram takes up to 10 slides. This carousel has ${slideCount}; only the first 10 will post.`
-          : null;
+          : platforms.includes("youtube") && !isVideoFile(videoUrl) && !mediaUrls.some((m) => m.type === "video")
+            ? "YouTube only takes videos. Add a video, or untick YouTube."
+            : null;
 
   // While this post is waiting to publish automatically, check every 10 seconds so the result appears here
   // (and the stage moves to Live) the moment Cream posts it.
@@ -1287,7 +1292,10 @@ export default function PostModal({ post, projectId, projectInfo, onClose, onSav
                       Platforms <span className="text-rose-500">*</span>
                     </p>
                     <div className="flex flex-wrap gap-2">
-                      {OFFERED_PLATFORMS.map((p) => {
+                      {offeredPlatforms.length === 0 && (
+                        <p className="text-xs text-slate-500">No platforms are assigned to this calendar. Pick them in the calendar&apos;s Settings.</p>
+                      )}
+                      {offeredPlatforms.map((p) => {
                         const on = platforms.includes(p);
                         const key = p;
                         const name = PLATFORM_LABELS[key] || p.charAt(0).toUpperCase() + p.slice(1);

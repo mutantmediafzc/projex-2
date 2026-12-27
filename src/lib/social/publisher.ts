@@ -1,6 +1,7 @@
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { notifyUsers } from "@/lib/notify";
 import { graph } from "@/lib/social/meta";
+import { approvedPostIds } from "@/lib/social/approval";
 
 /**
  * Server-only: publishes approved Content Calendar posts to Facebook and Instagram at their scheduled time.
@@ -73,6 +74,9 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 function splitStory(post: Post): { feed: Media[]; story: Media | null; storyOnly: boolean } {
   const media = mediaOf(post);
   const type = (post.content_type ?? "").toLowerCase();
+  if (type.startsWith("carousel") && media.length < 2) {
+    throw new Error(`A carousel needs 2 to 10 slides and this post has ${media.length}. Add the slides (or change the content type), then press Publish now.`);
+  }
   if (type.startsWith("story")) return { feed: [], story: media[0] ?? null, storyOnly: true };
   if (type.includes("+ story")) return { feed: media.slice(0, 1), story: media[1] ?? media[0] ?? null, storyOnly: false };
   return { feed: media, story: null, storyOnly: false };
@@ -288,13 +292,19 @@ async function notifyFailure(post: Post, lines: string[]) {
 export async function publishDuePosts(now = new Date()) {
   const { data, error } = await supabaseAdmin
     .from("social_posts")
-    .select("id, scheduled_date, scheduled_time, platforms, publish_results")
+    .select("id, project_id, scheduled_date, scheduled_time, platforms, publish_results")
     .eq("auto_publish", true)
     .eq("workflow_status", "for_publishing")
     .not("scheduled_date", "is", null)
     .lte("scheduled_date", new Date(now.getTime() + 86_400_000).toISOString());
   if (error) throw new Error(error.message);
+  // Only clients whose Facebook Page is connected (Settings tab); the rest are published by the team as before.
+  const { data: conns } = await supabaseAdmin.from("social_connections").select("project_id").eq("provider", "meta").not("facebook_page_id", "is", null);
+  const connected = new Set((conns ?? []).map((c) => c.project_id as string));
+  // And only posts actually approved: by the client on the shared calendar, or internally by a Super Admin.
+  const approved = await approvedPostIds((data ?? []).map((p) => p.id as string));
   const due = (data ?? []).filter((p) => {
+    if (!connected.has(p.project_id as string) || !approved.has(p.id as string)) return false;
     const at = dueAt(p as { scheduled_date: string | null; scheduled_time: string | null });
     if (!at || at > now) return false;
     const results = (p.publish_results as Record<string, Result> | null) ?? {};

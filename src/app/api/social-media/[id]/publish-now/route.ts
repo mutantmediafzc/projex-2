@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { creamUser } from "@/lib/social/auth";
 import { publishPost } from "@/lib/social/publisher";
+import { approvedPostIds } from "@/lib/social/approval";
 
 export const maxDuration = 300;
 
@@ -13,6 +14,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const { data: post } = await supabaseAdmin.from("social_posts").select("id, project_id, workflow_status").eq("id", postId ?? "").maybeSingle();
   if (!post || post.project_id !== id) return NextResponse.json({ error: "Post not found." }, { status: 404 });
   if (post.workflow_status !== "for_publishing") return NextResponse.json({ error: "Only posts in For Publishing (approved by the client) can be published." }, { status: 400 });
+  if (!(await approvedPostIds([post.id as string])).has(post.id as string)) {
+    return NextResponse.json({ error: "This post hasn't been approved by the client or a Super Admin yet." }, { status: 400 });
+  }
   try {
     return NextResponse.json(await publishPost(post.id as string, { retryFailed: true }));
   } catch (e) {

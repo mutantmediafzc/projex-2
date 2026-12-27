@@ -1,3 +1,4 @@
+import { rescheduleIfPast } from "@/lib/social/approval";
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { findShareLink } from "@/lib/shareCalendar";
@@ -84,6 +85,8 @@ export async function POST(request: NextRequest, context: { params: Promise<{ to
     const { data: moved } = await supabaseAdmin.from("social_posts").update({ workflow_status: "for_publishing" }).eq("id", postId).eq("workflow_status", "final_approval").select("id");
     if (moved?.length) {
       await supabaseAdmin.from("social_post_history").insert({ post_id: postId, actor_name: name, event: "moved", from_status: "final_approval", to_status: "for_publishing", detail: "Moved automatically when the client approved" });
+      // Approved after its date and time had passed: it goes out 5 minutes from now instead.
+      await rescheduleIfPast(postId);
     }
   }
 

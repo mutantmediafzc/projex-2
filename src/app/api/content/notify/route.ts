@@ -21,7 +21,7 @@ export async function POST(request: NextRequest) {
     .eq("id", itemId)
     .maybeSingle();
   if (!item?.project_id) return NextResponse.json({ error: "Not found." }, { status: 404 });
-  if (item.status !== "content_approval") return NextResponse.json({ sent: 0 });
+  if (item.status !== "content_approval" && !(kind === "seo" && item.status === "client_approval")) return NextResponse.json({ sent: 0 });
 
   const team = await clientTeam(item.project_id as string);
   if (!team) return NextResponse.json({ sent: 0 });
@@ -29,6 +29,22 @@ export async function POST(request: NextRequest) {
   const { data: me } = await supabaseAdmin.from("users").select("full_name").eq("id", user.id).maybeSingle();
   const actor = (me?.full_name as string | null) || user.email || "A teammate";
   const noun = kind === "seo" ? "article" : "campaign";
+
+  // Client Approval: the Super Admin assigned to approve on the client's behalf.
+  if (item.status === "client_approval") {
+    const sent = await notifyUsers(
+      team.clientApprovers,
+      {
+        name: `${SERVICE_LABEL[kind]}: Client Approval`,
+        content: `${actor} sent the ${noun} "${item.title || "Untitled"}" for ${team.name} to Client Approval. You can approve it on the client's behalf.`,
+        source: "seo_workflow",
+        link: `${SERVICE_PATH[kind]}/${team.id}?open=${item.id}`,
+        createdByName: actor,
+      },
+      { exclude: user.id },
+    );
+    return NextResponse.json({ sent });
+  }
   const sent = await notifyUsers(
     team.approvers,
     {

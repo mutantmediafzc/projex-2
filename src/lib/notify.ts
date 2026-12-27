@@ -51,7 +51,7 @@ export async function notifyUsers(
 export async function clientTeam(clientId: string) {
   const { data } = await supabaseAdmin
     .from("social_projects")
-    .select("id, name, service, content_approver_ids, social_media_specialist_ids, website_blogs_specialist_ids, email_whatsapp_specialist_ids, company:companies(name)")
+    .select("id, name, service, content_approver_ids, client_approver_ids, social_media_specialist_ids, website_blogs_specialist_ids, email_whatsapp_specialist_ids, company:companies(name)")
     .eq("id", clientId)
     .maybeSingle();
   if (!data) return null;
@@ -68,6 +68,7 @@ export async function clientTeam(clientId: string) {
     name: ((company as { name?: string } | null)?.name || (data.name as string)) ?? "Client",
     service,
     approvers: (data.content_approver_ids as string[] | null) ?? [],
+    clientApprovers: (data.client_approver_ids as string[] | null) ?? [],
     owners: owners ?? [],
   };
 }

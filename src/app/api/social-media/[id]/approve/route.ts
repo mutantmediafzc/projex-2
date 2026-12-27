@@ -4,13 +4,13 @@ import { creamUser } from "@/lib/social/auth";
 import { clientApprover, rescheduleIfPast } from "@/lib/social/approval";
 import { stageProblems, type StageKey } from "@/lib/postStageRules";
 
-/** POST { postId }: approves the post on the client's behalf (Client Approval role or a Super Admin), moving it to Scheduled. */
+/** POST { postId }: approves the post on the client's behalf (the Super Admin in the Client Approval role), moving it to Scheduled. */
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await creamUser(request);
   if (!user) return NextResponse.json({ error: "Sign in to Cream first." }, { status: 401 });
   const { id } = await params;
   const approver = await clientApprover(user.id, id);
-  if (!approver.allowed) return NextResponse.json({ error: "Only the client's Client Approval team member or a Super Admin can approve on the client's behalf." }, { status: 403 });
+  if (!approver.allowed) return NextResponse.json({ error: "Only the Super Admin assigned to this client's Client Approval role can approve on the client's behalf. With nobody assigned, only the client can approve." }, { status: 403 });
 
   const { postId } = (await request.json().catch(() => ({}))) as { postId?: string };
   const { data: post } = await supabaseAdmin.from("social_posts").select("*").eq("id", postId ?? "").maybeSingle();
@@ -47,7 +47,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     event: "approved_internally",
     from_status: post.workflow_status,
     to_status: "for_publishing",
-    detail: `Approved by ${name} on behalf of the client${approver.viaRole ? "" : " (Super Admin)"}`,
+    detail: `Approved by ${name} on behalf of the client`,
   });
   const moved = await rescheduleIfPast(post.id as string);
   return NextResponse.json({ ok: true, rescheduled: moved });

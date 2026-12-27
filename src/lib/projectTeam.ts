@@ -32,7 +32,7 @@ export const TEAM_ROLES: Record<TeamRoleKey, { label: string; description: strin
   project_manager_ids: { label: "Project Management", description: "Oversees project execution" },
   account_manager_ids: { label: "Account Management", description: "Manages the client relationship" },
   content_approver_ids: { label: "Content Approval", description: "Approves content before it goes to the client" },
-  client_approver_ids: { label: "Client Approval", description: "Approves social posts, articles and press releases on the client's behalf" },
+  client_approver_ids: { label: "Client Approval", description: "A Super Admin who approves social posts, articles and press releases on the client's behalf. Empty: only the client approves" },
   creative_team_lead_ids: { label: "Creative Team Lead", description: "Leads creative direction" },
   creative_ids: { label: "Creative", description: "Creates visual and video assets" },
   content_creator_ids: { label: "Content Creation", description: "Creates content for all platforms" },

@@ -39,8 +39,8 @@ export async function approvedPostIds(ids: string[]) {
 }
 
 /**
- * Whether this Cream user may approve on the client's behalf for this client: a Super Admin, or someone in the
- * client's Client Approval role (Team Management). Returns their name for the history line.
+ * Whether this Cream user may approve on the client's behalf for this client: a Super Admin who is assigned to the
+ * client's Client Approval role (Team Management). With nobody assigned, only the client can approve.
  */
 export async function clientApprover(userId: string, projectId: string) {
   const [{ data: me }, { data: client }] = await Promise.all([
@@ -49,5 +49,5 @@ export async function clientApprover(userId: string, projectId: string) {
   ]);
   const name = (me?.full_name as string | null) || (me?.email as string | null) || "A team member";
   const inRole = ((client?.client_approver_ids as string[] | null) ?? []).includes(userId);
-  return { allowed: inRole || me?.role === "super_admin", name, viaRole: inRole };
+  return { allowed: inRole && me?.role === "super_admin", name, viaRole: inRole };
 }

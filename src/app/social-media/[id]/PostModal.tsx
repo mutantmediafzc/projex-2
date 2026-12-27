@@ -170,8 +170,9 @@ export default function PostModal({ post, projectId, projectInfo, onClose, onSav
     };
   }, [post?.id, projectId]);
 
-  async function approveInternally() {
-    if (!post?.id) return;
+  /** Approves on the client's behalf. `live`: it is being marked Live (already posted), so its date stays as it is. */
+  async function approveInternally(options: { live?: boolean } = {}) {
+    if (!post?.id) return false;
     setApproving(true);
     setApproveNote(null);
     try {
@@ -179,7 +180,7 @@ export default function PostModal({ post, projectId, projectInfo, onClose, onSav
       const res = await fetch(`/api/social-media/${projectId}/approve`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${data.session?.access_token ?? ""}` },
-        body: JSON.stringify({ postId: post.id }),
+        body: JSON.stringify({ postId: post.id, reschedule: !options.live && autoPublish }),
       });
       const body = (await res.json().catch(() => ({}))) as { error?: string; rescheduled?: { date: string; time: string } | null };
       if (!res.ok) throw new Error(body.error ?? "Could not approve");
@@ -190,10 +191,12 @@ export default function PostModal({ post, projectId, projectInfo, onClose, onSav
         setScheduledTime(body.rescheduled.time);
         setApproveNote(`Approved. Its time had passed, so it now publishes at ${formatTime12(body.rescheduled.time)} today.`);
       } else {
-        setApproveNote("Approved. It publishes at its date and time.");
+        setApproveNote(options.live ? "Approved on behalf of the client. Save to mark it Live." : autoPublish ? "Approved. It publishes at its date and time." : "Approved on behalf of the client.");
       }
+      return true;
     } catch (e) {
       setApproveNote(e instanceof Error ? e.message : "Could not approve");
+      return false;
     } finally {
       setApproving(false);
     }
@@ -653,6 +656,7 @@ export default function PostModal({ post, projectId, projectInfo, onClose, onSav
       },
       workflowStatus as StageKey,
       (post?.workflow_status as StageKey | undefined) ?? null,
+      { approver: isSuperAdmin },
     );
     if (requiresShoot && Number(shootHours || 0) > 0 && shootStatus !== "cancelled") {
       if (!hoursInfo || hoursInfo.allotted === null) errors.push("This client has no shoot hours set for that month. Set them in the Shoot Hours tab first");
@@ -822,6 +826,7 @@ export default function PostModal({ post, projectId, projectInfo, onClose, onSav
       },
       stepKey as StageKey,
       workflowStatus as StageKey,
+      { approver: isSuperAdmin },
     );
     return problems[0] ?? "";
   }
@@ -846,6 +851,7 @@ export default function PostModal({ post, projectId, projectInfo, onClose, onSav
         },
         attemptedStep.key as StageKey,
         workflowStatus as StageKey,
+        { approver: isSuperAdmin },
       )
     : [];
   const brandColor = projectInfo?.brand_color || "#66683F";
@@ -934,6 +940,14 @@ export default function PostModal({ post, projectId, projectInfo, onClose, onSav
                           return;
                         }
                         setStageAttempt(null);
+                        // The Super Admin approving on the client's behalf: moving an unapproved post to Scheduled or
+                        // Live records the approval (History shows who), then the stage is saved as usual.
+                        if (isSuperAdmin && post && approved === false && (step.key === "for_publishing" || step.key === "published")) {
+                          void approveInternally({ live: step.key === "published" }).then((ok) => {
+                            if (ok && step.key === "published") setWorkflowStatus("published");
+                          });
+                          return;
+                        }
                         setWorkflowStatus(step.key);
                       }}
                       title={reason ? `${step.label}: not ready yet` : `Move to ${step.label}`}

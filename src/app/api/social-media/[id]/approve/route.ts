@@ -12,7 +12,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const approver = await clientApprover(user.id, id);
   if (!approver.allowed) return NextResponse.json({ error: "Only the Super Admin assigned to this client's Client Approval role can approve on the client's behalf. With nobody assigned, only the client can approve." }, { status: 403 });
 
-  const { postId } = (await request.json().catch(() => ({}))) as { postId?: string };
+  // reschedule: false when the post is being marked Live (already posted) or isn't published automatically.
+  const { postId, reschedule = true } = (await request.json().catch(() => ({}))) as { postId?: string; reschedule?: boolean };
   const { data: post } = await supabaseAdmin.from("social_posts").select("*").eq("id", postId ?? "").maybeSingle();
   if (!post || post.project_id !== id) return NextResponse.json({ error: "Post not found." }, { status: 404 });
   if (post.workflow_status === "for_publishing" || post.workflow_status === "published") return NextResponse.json({ error: "This post is already approved." }, { status: 400 });
@@ -49,6 +50,6 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     to_status: "for_publishing",
     detail: `Approved by ${name} on behalf of the client`,
   });
-  const moved = await rescheduleIfPast(post.id as string);
+  const moved = reschedule ? await rescheduleIfPast(post.id as string) : null;
   return NextResponse.json({ ok: true, rescheduled: moved });
 }

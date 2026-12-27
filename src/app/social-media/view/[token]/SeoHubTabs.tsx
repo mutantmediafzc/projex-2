@@ -262,7 +262,7 @@ export function DashboardTab({
                 ).map(([label, n]) => (
                   <div key={label} className="min-w-0 rounded-xl border border-slate-200 p-3">
                     <p className="text-lg font-bold text-slate-900">{n}</p>
-                    <p className="truncate text-[11px] leading-tight text-slate-600">{label}</p>
+                    <p className="text-[11px] leading-tight text-slate-600">{label}</p>
                   </div>
                 ))}
               </div>

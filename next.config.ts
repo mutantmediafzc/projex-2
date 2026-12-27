@@ -21,6 +21,19 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "**.dropboxusercontent.com" },
     ],
   },
+  // People who open Cream at the Vercel address are sent to www.creamcrm.io, the domain Dropbox, Meta,
+  // LinkedIn and TikTok are set up for (the Dropbox picker says "App is misconfigured" anywhere else).
+  // API routes are left alone so scheduled jobs and webhooks that call the Vercel address keep working.
+  async redirects() {
+    return [
+      {
+        source: "/:path((?!api/).*)",
+        has: [{ type: "host", value: "crm-projex.vercel.app" }],
+        destination: "https://www.creamcrm.io/:path",
+        permanent: false,
+      },
+    ];
+  },
   webpack: (config) => {
     config.resolve = config.resolve || {};
     config.resolve.alias = {

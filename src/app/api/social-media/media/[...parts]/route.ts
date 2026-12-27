@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import sharp from "sharp";
-import { allowedSource } from "@/lib/social/media";
+import { allowedSource, fetchMedia } from "@/lib/social/media";
 import { signMedia } from "@/lib/social/state";
 
 export const maxDuration = 300;
@@ -31,8 +31,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   if (!allowedSource(link)) return new NextResponse("Not found", { status: 404 });
 
   if (/\.jpe?g$/i.test(parts[parts.length - 1] ?? "")) {
-    const upstream = await fetch(link, { redirect: "follow" });
-    if (!upstream.ok) return new NextResponse("Not found", { status: 404 });
+    const upstream = await fetchMedia(link);
+    if (!upstream?.ok || /text\/html/i.test(upstream.headers.get("content-type") ?? "")) return new NextResponse("Not found", { status: 404 });
     const input = Buffer.from(await upstream.arrayBuffer());
     // Upright (camera rotation applied), at most 2160px on the long side, JPEG: well inside Instagram's 8 MB
     // and Facebook's 10 MB limits even for full-size event photos.
@@ -48,8 +48,10 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   }
 
   const range = request.headers.get("range");
-  const upstream = await fetch(link, { headers: range ? { Range: range } : undefined, redirect: "follow" });
-  if (!upstream.ok && upstream.status !== 206) return new NextResponse("Not found", { status: 404 });
+  const upstream = await fetchMedia(link, { range });
+  if (!upstream || (!upstream.ok && upstream.status !== 206) || /text\/html/i.test(upstream.headers.get("content-type") ?? "")) {
+    return new NextResponse("Not found", { status: 404 });
+  }
   const headers = new Headers();
   for (const h of ["content-type", "content-length", "content-range", "accept-ranges", "last-modified", "etag"]) {
     const v = upstream.headers.get(h);

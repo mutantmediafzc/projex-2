@@ -55,6 +55,46 @@ export function proxiedUrl(link: string, options: { jpeg?: boolean } = {}) {
   return `${base}/api/social-media/media/${source}.${signMedia(source)}/${name}`;
 }
 
+const BROWSER_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36";
+
+/**
+ * Fetches a creative's bytes for Cream's proxy. Dropbox sometimes answers a server with a web page instead of
+ * the file; when the answer isn't media, the direct-download forms of the link are tried, and what Dropbox
+ * actually sent is logged so the cause shows in the runtime logs.
+ */
+export async function fetchMedia(link: string, init: { range?: string | null } = {}) {
+  const tries = [fileUrl(link)];
+  try {
+    const url = new URL(link);
+    if (/(^|\.)dropbox\.com$/.test(url.hostname)) {
+      const dl = new URL(url.toString());
+      dl.searchParams.delete("raw");
+      dl.searchParams.set("dl", "1");
+      tries.push(dl.toString());
+      const direct = new URL(dl.toString());
+      direct.hostname = "dl.dropboxusercontent.com";
+      tries.push(direct.toString());
+    }
+  } catch {}
+  let last: Response | null = null;
+  for (const attempt of tries) {
+    const res = await fetch(attempt, { headers: { "User-Agent": BROWSER_UA, ...(init.range ? { Range: init.range } : {}) }, redirect: "follow" });
+    const type = res.headers.get("content-type") ?? "";
+    if ((res.ok || res.status === 206) && !/text\/html/i.test(type)) return res;
+    const body = await res.text().catch(() => "");
+    console.error("Creative fetch did not return media", {
+      host: new URL(attempt).hostname,
+      form: attempt.includes("dl=1") ? "dl=1" : "raw=1",
+      status: res.status,
+      type,
+      finalHost: (() => { try { return new URL(res.url).hostname; } catch { return ""; } })(),
+      body: body.replace(/\s+/g, " ").slice(0, 300),
+    });
+    last = res;
+  }
+  return last;
+}
+
 /** Downloads a creative (images, and videos for LinkedIn's upload). */
 export async function fetchFile(link: string, range?: { start: number; end: number }) {
   const res = await fetch(fileUrl(link), { headers: range ? { Range: `bytes=${range.start}-${range.end}` } : undefined, redirect: "follow" });

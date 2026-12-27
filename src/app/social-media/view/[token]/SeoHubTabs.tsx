@@ -193,7 +193,7 @@ export function DashboardTab({
 
   return (
     <div className="space-y-4">
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+      <section className="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Latest results</p>
@@ -208,10 +208,10 @@ export function DashboardTab({
         </div>
         {latest ? (
           <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-5">
-            {tiles.map(([label, cur, prev, suffix]) => {
+            {tiles.map(([label, cur, prev, suffix], i) => {
               const change = changeOf(cur, prev);
               return (
-                <div key={label} className="rounded-xl border border-slate-200 p-3">
+                <div key={label} className={`min-w-0 rounded-xl border border-slate-200 p-3 ${i === tiles.length - 1 && tiles.length % 2 ? "col-span-2 sm:col-span-1" : ""}`}>
                   <p className="text-lg font-bold text-slate-900">
                     {fmt(cur)}
                     {suffix && <span className="ml-1 text-xs font-medium text-slate-500">{suffix}</span>}
@@ -237,8 +237,8 @@ export function DashboardTab({
         )}
       </section>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <section className="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Articles</p>
@@ -260,9 +260,9 @@ export function DashboardTab({
                     ["For your review", count("client_approval")],
                   ] as const
                 ).map(([label, n]) => (
-                  <div key={label} className="rounded-xl border border-slate-200 p-3">
+                  <div key={label} className="min-w-0 rounded-xl border border-slate-200 p-3">
                     <p className="text-lg font-bold text-slate-900">{n}</p>
-                    <p className="text-[11px] leading-tight text-slate-600">{label}</p>
+                    <p className="truncate text-[11px] leading-tight text-slate-600">{label}</p>
                   </div>
                 ))}
               </div>
@@ -290,7 +290,7 @@ export function DashboardTab({
           )}
         </section>
 
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+        <section className="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Strategy{strategy ? ` · ${strategy.quarter.replace("-", " ")}` : ""}</p>

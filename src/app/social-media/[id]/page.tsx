@@ -538,7 +538,7 @@ export default function SocialProjectPage({ params }: { params: Promise<{ id: st
         )}
         {activeTab === "settings" && (
           <div className="space-y-6">
-            <SocialSettings projectId={project.id} />
+            <SocialSettings projectId={project.id} clientName={clientName} />
             {/* The client's shared calendar link */}
             <ClientAccess projectId={project.id} projectName={clientName} />
           </div>

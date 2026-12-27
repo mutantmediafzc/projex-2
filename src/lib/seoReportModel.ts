@@ -293,7 +293,8 @@ function linkGap(cur: MonthData, domain: string, graph: LinkGraph | null) {
 
 /** Real searches phrased the way people ask AI assistants: questions, or long conversational searches, in English or Arabic. */
 const QUESTION = /^(who|what|when|where|why|how|which|can|could|does|do|is|are|should|best|top|cost|price)\b|\?|(كيف|ما |ماذا|هل|متى|أين|لماذا|كم|أفضل|افضل|سعر|تكلفة)/i;
-function asked(m: MonthData) {
+/** Searches phrased as questions (or long, AI-style prompts), most seen first. */
+export function asked(m: MonthData) {
   return (m.gsc?.terms ?? []).filter((t) => QUESTION.test(t.q) || t.q.trim().split(/\s+/).length >= 6).sort((a, b) => b.i - a.i);
 }
 

@@ -35,6 +35,23 @@ async function call(url: string, init: RequestInit = {}) {
   return body;
 }
 
+const words = (v: string) => v.toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]+/g, " ").split(" ").filter((w) => w.length > 2);
+
+/** The Page whose name best matches the client, so setup is usually one click. */
+function suggestPage(pages: PageChoice[], clientName: string, currentId: string | null): PageChoice | null {
+  const want = new Set(words(clientName));
+  if (!want.size) return null;
+  let best: PageChoice | null = null;
+  let bestScore = 0;
+  for (const p of pages) {
+    if (p.id === currentId) continue;
+    const have = words(`${p.name} ${p.instagram?.username ?? ""}`);
+    const score = have.filter((w) => want.has(w)).length / Math.max(want.size, 1);
+    if (score > bestScore) { best = p; bestScore = score; }
+  }
+  return bestScore >= 0.5 ? best : null;
+}
+
 function MetaLogo() {
   return (
     <svg className="h-6 w-6" viewBox="0 0 24 24" aria-hidden>
@@ -47,10 +64,12 @@ function MetaLogo() {
  * Settings tab for a social client: the Facebook Page and Instagram account Cream publishes approved posts to.
  * Whoever connects must be an admin of the client's Page (the client, or Mutant's production login with access).
  */
-export default function SocialSettings({ projectId }: { projectId: string }) {
+export default function SocialSettings({ projectId, clientName }: { projectId: string; clientName: string }) {
   const [status, setStatus] = useState<Status | null>(null);
   const [message, setMessage] = useState<string | null>(() => (typeof window === "undefined" ? null : NOTES[new URLSearchParams(window.location.search).get("meta") ?? ""] ?? null));
   const [busy, setBusy] = useState(false);
+  const [choosing, setChoosing] = useState(false);
+  const [query, setQuery] = useState("");
 
   const load = useCallback(async () => {
     try {
@@ -82,6 +101,8 @@ export default function SocialSettings({ projectId }: { projectId: string }) {
     try {
       await call(`/api/social-media/${projectId}/connections`, { method: "PATCH", body: JSON.stringify({ pageId }) });
       setMessage("Saved.");
+      setChoosing(false);
+      setQuery("");
       await load();
     } catch (e) {
       setMessage(e instanceof Error ? e.message : "Could not save");
@@ -106,6 +127,11 @@ export default function SocialSettings({ projectId }: { projectId: string }) {
   if (!status) return <div className="h-40 animate-pulse rounded-2xl bg-slate-100" />;
   const meta = status.meta;
   const ready = Boolean(meta?.pageId);
+  const showPicker = Boolean(meta && meta.pages.length > 0 && (!ready || choosing));
+  const q = query.trim().toLowerCase();
+  // Only matches are ever listed, never every Page the Facebook login manages.
+  const pageList = q ? (meta?.pages ?? []).filter((p) => p.name.toLowerCase().includes(q) || (p.instagram?.username ?? "").toLowerCase().includes(q)).slice(0, 6) : [];
+  const suggested = suggestPage(meta?.pages ?? [], clientName, meta?.pageId ?? null);
 
   return (
     <div className="space-y-4">
@@ -151,26 +177,71 @@ export default function SocialSettings({ projectId }: { projectId: string }) {
           )}
         </div>
 
-        {meta && meta.pages.length > 0 && (
-          <div>
-            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Client&apos;s Facebook Page</p>
-            <div className="grid gap-2 sm:grid-cols-2">
-              {meta.pages.map((p) => {
-                const active = p.id === meta.pageId;
-                return (
+        {ready && meta && !choosing && (
+          <div className="grid gap-2 sm:grid-cols-2">
+            <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm">
+              <span className="block text-xs font-semibold uppercase tracking-wide text-slate-500">Facebook Page</span>
+              <span className="block font-semibold text-slate-900">{meta.pageName}</span>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm">
+              <span className="block text-xs font-semibold uppercase tracking-wide text-slate-500">Instagram</span>
+              <span className="block font-semibold text-slate-900">{meta.instagramUsername ? `@${meta.instagramUsername}` : "Not linked to this Page"}</span>
+            </div>
+            {meta.pages.length > 1 && (
+              <button type="button" disabled={busy} onClick={() => setChoosing(true)} className="justify-self-start text-sm font-semibold text-slate-500 hover:text-slate-900 disabled:opacity-50">
+                Change Page
+              </button>
+            )}
+          </div>
+        )}
+
+        {showPicker && meta && (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Choose {clientName}&apos;s Facebook Page</p>
+              {ready && (
+                <button type="button" onClick={() => { setChoosing(false); setQuery(""); }} className="text-sm font-semibold text-slate-500 hover:text-slate-900">
+                  Cancel
+                </button>
+              )}
+            </div>
+            {suggested && !q && (
+              <div className="flex flex-wrap items-center gap-3 rounded-xl border border-brand-olive bg-brand-olive-tint px-4 py-3 text-sm">
+                <div className="min-w-0 flex-1">
+                  <span className="block font-semibold text-slate-900">{suggested.name}</span>
+                  <span className="block text-xs text-slate-500">{suggested.instagram ? `Instagram: @${suggested.instagram.username}` : "No Instagram linked"}</span>
+                </div>
+                <button type="button" disabled={busy} onClick={() => void pick(suggested.id)} className="rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50">
+                  Use this Page
+                </button>
+              </div>
+            )}
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={suggested ? "Not this one? Search for the Page by name" : "Search for the Page by name"}
+              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm text-slate-900 outline-none focus:border-brand-olive"
+            />
+            {q && (
+              <div className="space-y-2">
+                {pageList.map((p) => (
                   <button
                     key={p.id}
                     type="button"
-                    disabled={busy || active}
+                    disabled={busy || p.id === meta.pageId}
                     onClick={() => void pick(p.id)}
-                    className={`rounded-xl border px-4 py-3 text-left text-sm ${active ? "border-brand-olive bg-brand-olive-tint" : "border-slate-200 bg-white hover:bg-slate-50"}`}
+                    className="flex w-full items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-left text-sm hover:bg-slate-50 disabled:opacity-50"
                   >
-                    <span className="block font-semibold text-slate-900">{p.name}</span>
-                    <span className="block text-xs text-slate-500">{p.instagram ? `Instagram: @${p.instagram.username}` : "No Instagram linked"}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-semibold text-slate-900">{p.name}</span>
+                      <span className="block text-xs text-slate-500">{p.instagram ? `Instagram: @${p.instagram.username}` : "No Instagram linked"}</span>
+                    </span>
+                    <span className="text-sm font-semibold text-slate-500">{p.id === meta.pageId ? "Connected" : "Use"}</span>
                   </button>
-                );
-              })}
-            </div>
+                ))}
+                {pageList.length === 0 && <p className="text-sm text-slate-500">No Page matches.</p>}
+              </div>
+            )}
           </div>
         )}
 

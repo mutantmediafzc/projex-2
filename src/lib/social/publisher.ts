@@ -2,9 +2,13 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { notifyUsers } from "@/lib/notify";
 import { graph } from "@/lib/social/meta";
 import { approvedPostIds } from "@/lib/social/approval";
+import { fileUrl } from "@/lib/social/media";
+import { deleteLinkedinPost, publishLinkedin, refreshLinkedinToken } from "@/lib/social/linkedin";
+import { publishTiktok, refreshTiktokToken } from "@/lib/social/tiktok";
 
 /**
- * Server-only: publishes approved Content Calendar posts to Facebook and Instagram at their scheduled time.
+ * Server-only: publishes approved Content Calendar posts to Facebook, Instagram, LinkedIn Pages and TikTok
+ * at their scheduled time, for each platform whose account is connected in the client's Settings tab.
  *
  * A post is published automatically when it has "Publish automatically" ticked, it sits in For Publishing
  * (which only the client's approval can reach), and its date and time (Dubai) have arrived. Each platform is
@@ -12,8 +16,11 @@ import { approvedPostIds } from "@/lib/social/approval";
  * platform waits for someone to press Publish now again.
  */
 
-export const AUTO_PLATFORMS = ["facebook", "instagram"] as const;
+export const AUTO_PLATFORMS = ["facebook", "instagram", "linkedin", "tiktok"] as const;
 type AutoPlatform = (typeof AUTO_PLATFORMS)[number];
+type Provider = "meta" | "linkedin" | "tiktok";
+const PROVIDER_OF: Record<AutoPlatform, Provider> = { facebook: "meta", instagram: "meta", linkedin: "linkedin", tiktok: "tiktok" };
+export const PLATFORM_NAMES: Record<string, string> = { facebook: "Facebook", instagram: "Instagram", linkedin: "LinkedIn", tiktok: "TikTok" };
 
 type Media = { url: string; type: "image" | "video" };
 type Result = { status: "published" | "failed" | "removed"; id?: string; url?: string | null; at: string; error?: string };
@@ -34,7 +41,51 @@ type Post = {
   publish_results: Record<string, Result> | null;
   workflow_status: string | null;
 };
-type Connection = { facebook_page_id: string | null; page_token: string | null; instagram_id: string | null };
+type Connection = {
+  id: string;
+  provider: Provider;
+  facebook_page_id: string | null;
+  page_token: string | null;
+  instagram_id: string | null;
+  user_token: string | null;
+  token_expires_at: string | null;
+  refresh_token: string | null;
+  account_id: string | null;
+  account_label: string | null;
+};
+const CONNECTION_FIELDS = "id, provider, facebook_page_id, page_token, instagram_id, user_token, token_expires_at, refresh_token, account_id, account_label";
+
+/** The client's connected accounts by provider; only ones ready to publish (a Page or account chosen). */
+async function connectionsFor(projectId: string) {
+  const { data } = await supabaseAdmin.from("social_connections").select(CONNECTION_FIELDS).eq("project_id", projectId);
+  const out: Partial<Record<Provider, Connection>> = {};
+  for (const c of (data ?? []) as Connection[]) {
+    if (c.provider === "meta" ? c.facebook_page_id : c.account_id) out[c.provider] = c;
+  }
+  return out;
+}
+
+/** A LinkedIn or TikTok access token that is still valid, refreshed (and saved) when it is about to expire. */
+async function freshToken(conn: Connection) {
+  const expires = conn.token_expires_at ? new Date(conn.token_expires_at).getTime() : 0;
+  if (conn.user_token && expires - Date.now() > 10 * 60_000) return conn.user_token;
+  if (!conn.refresh_token) {
+    if (conn.user_token && expires > Date.now()) return conn.user_token;
+    throw new Error(`The ${conn.provider === "linkedin" ? "LinkedIn" : "TikTok"} sign-in has expired. Reconnect it in the Settings tab.`);
+  }
+  const next = conn.provider === "linkedin" ? await refreshLinkedinToken(conn.refresh_token) : await refreshTiktokToken(conn.refresh_token);
+  await supabaseAdmin
+    .from("social_connections")
+    .update({
+      user_token: next.accessToken,
+      token_expires_at: next.expiresAt,
+      refresh_token: next.refreshToken ?? conn.refresh_token,
+      ...(next.refreshExpiresAt ? { refresh_expires_at: next.refreshExpiresAt } : {}),
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", conn.id);
+  return next.accessToken;
+}
 
 const POST_FIELDS =
   "id, project_id, platforms, caption, hashtags, media_urls, video_url, image_asset_url, content_type, first_comment, subject, scheduled_date, scheduled_time, publish_results, workflow_status";
@@ -42,10 +93,11 @@ const POST_FIELDS =
 const isVideo = (url: string) => /\.(mp4|mov|m4v|webm)(\?|$)/i.test(url);
 
 function mediaOf(post: Post): Media[] {
-  const saved = (post.media_urls ?? []).filter((m) => m && typeof m.url === "string" && m.url);
+  // Dropbox shared links open a page; fileUrl() makes them serve the file itself.
+  const saved = (post.media_urls ?? []).filter((m) => m && typeof m.url === "string" && m.url).map((m) => ({ ...m, url: fileUrl(m.url) }));
   if (saved.length) return saved;
-  if (post.video_url && isVideo(post.video_url)) return [{ url: post.video_url, type: "video" }];
-  if (post.image_asset_url) return [{ url: post.image_asset_url, type: "image" }];
+  if (post.video_url && isVideo(post.video_url)) return [{ url: fileUrl(post.video_url), type: "video" }];
+  if (post.image_asset_url) return [{ url: fileUrl(post.image_asset_url), type: "image" }];
   return [];
 }
 
@@ -196,9 +248,34 @@ async function publishInstagram(post: Post, conn: Connection): Promise<{ id: str
 
 // ---------- Running ----------
 
+// ---------- LinkedIn and TikTok ----------
+
+async function publishToLinkedin(post: Post, conn: Connection) {
+  if (!conn.account_id) throw new Error("No LinkedIn Page is chosen for this client (Settings tab).");
+  const { feed, story, storyOnly } = splitStory(post);
+  return publishLinkedin(await freshToken(conn), conn.account_id, {
+    text: captionOf(post),
+    title: post.subject ?? "",
+    media: storyOnly && story ? [story] : feed,
+  });
+}
+
+async function publishToTiktok(post: Post, conn: Connection) {
+  const { feed, story, storyOnly } = splitStory(post);
+  const caption = captionOf(post);
+  return publishTiktok(await freshToken(conn), {
+    caption,
+    title: post.subject || caption.split("\n")[0] || "",
+    media: storyOnly && story ? [story] : feed,
+    username: conn.account_label,
+  });
+}
+
 const PUBLISHERS: Record<AutoPlatform, (post: Post, conn: Connection) => Promise<{ id: string; url: string | null }>> = {
   facebook: publishFacebook,
   instagram: publishInstagram,
+  linkedin: publishToLinkedin,
+  tiktok: publishToTiktok,
 };
 
 /** Publishes one post to every connected platform it hasn't been published to yet. */
@@ -216,14 +293,11 @@ export async function publishPost(postId: string, options: { retryFailed?: boole
   const post = claimed as unknown as Post;
 
   try {
-    const { data: conn } = await supabaseAdmin
-      .from("social_connections")
-      .select("facebook_page_id, page_token, instagram_id")
-      .eq("project_id", post.project_id)
-      .eq("provider", "meta")
-      .maybeSingle();
+    const conns = await connectionsFor(post.project_id);
     const results: Record<string, Result> = { ...(post.publish_results ?? {}) };
-    const targets = AUTO_PLATFORMS.filter((p) => (post.platforms ?? []).includes(p)).filter((p) => {
+    // Platforms Cream publishes for this client: on the post, and with the account connected in Settings.
+    const autoOnes = AUTO_PLATFORMS.filter((p) => (post.platforms ?? []).includes(p) && conns[PROVIDER_OF[p]]);
+    const targets = autoOnes.filter((p) => {
       const done = results[p];
       return !done || (done.status === "failed" && options.retryFailed);
     });
@@ -231,8 +305,7 @@ export async function publishPost(postId: string, options: { retryFailed?: boole
     for (const platform of targets) {
       const at = new Date().toISOString();
       try {
-        if (!conn) throw new Error("Facebook and Instagram are not connected for this client (Settings tab).");
-        const out = await PUBLISHERS[platform](post, conn as Connection);
+        const out = await PUBLISHERS[platform](post, conns[PROVIDER_OF[platform]]!);
         results[platform] = { status: "published", id: out.id, url: out.url, at };
       } catch (error) {
         results[platform] = { status: "failed", at, error: error instanceof Error ? error.message : "Publishing failed" };
@@ -245,8 +318,7 @@ export async function publishPost(postId: string, options: { retryFailed?: boole
     for (const [platform, r] of Object.entries(results)) if (r.status === "published" && r.url) urls[platform] = r.url;
 
     // Live once every platform on the post that Cream publishes to has gone out, and no others need doing by hand.
-    const autoOnes = AUTO_PLATFORMS.filter((p) => (post.platforms ?? []).includes(p));
-    const manualOnes = (post.platforms ?? []).filter((p) => !(AUTO_PLATFORMS as readonly string[]).includes(p));
+    const manualOnes = (post.platforms ?? []).filter((p) => !(autoOnes as readonly string[]).includes(p));
     const allLive = autoOnes.length > 0 && autoOnes.every((p) => results[p]?.status === "published") && manualOnes.length === 0;
 
     await supabaseAdmin
@@ -261,7 +333,7 @@ export async function publishPost(postId: string, options: { retryFailed?: boole
       .eq("id", post.id);
 
     const failed = targets.filter((p) => results[p]?.status === "failed");
-    if (failed.length) await notifyFailure(post, failed.map((p) => `${p === "instagram" ? "Instagram" : "Facebook"}: ${results[p].error}`));
+    if (failed.length) await notifyFailure(post, failed.map((p) => `${PLATFORM_NAMES[p]}: ${results[p].error}`));
     return { postId, published: targets.filter((p) => results[p]?.status === "published"), failed, live: allLive };
   } catch (error) {
     await supabaseAdmin.from("social_posts").update({ publishing_at: null }).eq("id", post.id);
@@ -298,17 +370,26 @@ export async function publishDuePosts(now = new Date()) {
     .not("scheduled_date", "is", null)
     .lte("scheduled_date", new Date(now.getTime() + 86_400_000).toISOString());
   if (error) throw new Error(error.message);
-  // Only clients whose Facebook Page is connected (Settings tab); the rest are published by the team as before.
-  const { data: conns } = await supabaseAdmin.from("social_connections").select("project_id").eq("provider", "meta").not("facebook_page_id", "is", null);
-  const connected = new Set((conns ?? []).map((c) => c.project_id as string));
+  // Only platforms whose account is connected for the client (Settings tab); the rest are published by the team.
+  const { data: conns } = await supabaseAdmin.from("social_connections").select("project_id, provider, facebook_page_id, account_id");
+  const connected = new Map<string, Set<Provider>>();
+  for (const c of conns ?? []) {
+    if (!(c.provider === "meta" ? c.facebook_page_id : c.account_id)) continue;
+    const set = connected.get(c.project_id as string) ?? new Set<Provider>();
+    set.add(c.provider as Provider);
+    connected.set(c.project_id as string, set);
+  }
   // And only posts actually approved: by the client on the shared calendar, or internally by a Super Admin.
   const approved = await approvedPostIds((data ?? []).map((p) => p.id as string));
   const due = (data ?? []).filter((p) => {
-    if (!connected.has(p.project_id as string) || !approved.has(p.id as string)) return false;
+    const providers = connected.get(p.project_id as string);
+    if (!providers || !approved.has(p.id as string)) return false;
     const at = dueAt(p as { scheduled_date: string | null; scheduled_time: string | null });
     if (!at || at > now) return false;
     const results = (p.publish_results as Record<string, Result> | null) ?? {};
-    return AUTO_PLATFORMS.some((platform) => ((p.platforms as string[] | null) ?? []).includes(platform) && !results[platform]);
+    return AUTO_PLATFORMS.some(
+      (platform) => ((p.platforms as string[] | null) ?? []).includes(platform) && providers.has(PROVIDER_OF[platform]) && !results[platform],
+    );
   });
   const out = [];
   for (const p of due) {
@@ -322,30 +403,36 @@ export async function publishDuePosts(now = new Date()) {
 }
 
 /**
- * Takes a published post down from Facebook and Instagram (the ids saved in publish_results).
- * Each platform's result becomes "removed"; one that Meta refuses keeps "published" with the error noted.
+ * Takes a published post down (the ids saved in publish_results). Facebook and LinkedIn posts are deleted;
+ * Instagram and TikTok don't let apps delete posts, so those are left for the team to delete in the app.
+ * Each removed platform's result becomes "removed"; one that is refused keeps "published" with the error noted.
  */
 export async function removePost(postId: string) {
   const { data: post } = await supabaseAdmin.from("social_posts").select("id, project_id, publish_results").eq("id", postId).maybeSingle();
   if (!post) throw new Error("Post not found.");
-  const { data: conn } = await supabaseAdmin.from("social_connections").select("page_token").eq("project_id", post.project_id).eq("provider", "meta").maybeSingle();
-  if (!conn?.page_token) throw new Error("This client's Facebook Page isn't connected.");
+  const conns = await connectionsFor(post.project_id as string);
   const results: Record<string, Result> = { ...((post.publish_results as Record<string, Result> | null) ?? {}) };
   const out: Record<string, string> = {};
   for (const [platform, r] of Object.entries(results)) {
     if (r.status !== "published" || !r.id) continue;
-    if (platform === "instagram") {
-      // Meta's API has no way to delete an Instagram post; it has to be deleted in the Instagram app.
-      results[platform] = { ...r, error: "Instagram doesn't let apps delete posts. Delete it in the Instagram app." };
-      out[platform] = "delete it in the Instagram app";
+    if (platform === "instagram" || platform === "tiktok") {
+      const app = PLATFORM_NAMES[platform];
+      results[platform] = { ...r, error: `${app} doesn't let apps delete posts. Delete it in the ${app} app.` };
+      out[platform] = `delete it in the ${app} app`;
       continue;
     }
     try {
-      await graph(r.id, { access_token: conn.page_token as string }, "DELETE");
+      if (platform === "facebook") {
+        if (!conns.meta?.page_token) throw new Error("This client's Facebook Page isn't connected.");
+        await graph(r.id, { access_token: conns.meta.page_token }, "DELETE");
+      } else if (platform === "linkedin") {
+        if (!conns.linkedin) throw new Error("This client's LinkedIn Page isn't connected.");
+        await deleteLinkedinPost(await freshToken(conns.linkedin), r.id);
+      } else continue;
       results[platform] = { ...r, status: "removed", at: new Date().toISOString(), error: undefined };
       out[platform] = "removed";
     } catch (e) {
-      const error = e instanceof Error ? e.message : "Meta refused the removal";
+      const error = e instanceof Error ? e.message : "The removal was refused";
       results[platform] = { ...r, error: `Couldn't remove: ${error}` };
       out[platform] = error;
     }

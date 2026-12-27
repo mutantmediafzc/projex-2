@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { supabaseClient } from "@/lib/supabaseClient";
+import LinkedinTiktokSettings from "./LinkedinTiktokSettings";
 
 type PageChoice = { id: string; name: string; instagram: { id: string; username: string } | null };
 type Status = {
@@ -247,9 +248,11 @@ export default function SocialSettings({ projectId, clientName }: { projectId: s
 
         <div className="rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-600">
           Posts publish automatically when <strong>Publish automatically</strong> is ticked on the post, the client has approved it (For Publishing), and its date and time
-          (Dubai) arrive. Facebook and Instagram go out from Cream; any other platform on the post is still published by the team.
+          (Dubai) arrive. Every platform on the post whose account is connected here goes out from Cream (Facebook, Instagram, LinkedIn, TikTok); any other is still published by the team.
         </div>
       </section>
+
+      <LinkedinTiktokSettings projectId={projectId} clientName={clientName} />
     </div>
   );
 }

@@ -51,6 +51,8 @@ export default function SocialSettings({ projectId }: { projectId: string }) {
   const [status, setStatus] = useState<Status | null>(null);
   const [message, setMessage] = useState<string | null>(() => (typeof window === "undefined" ? null : NOTES[new URLSearchParams(window.location.search).get("meta") ?? ""] ?? null));
   const [busy, setBusy] = useState(false);
+  const [choosing, setChoosing] = useState(false);
+  const [query, setQuery] = useState("");
 
   const load = useCallback(async () => {
     try {
@@ -82,6 +84,8 @@ export default function SocialSettings({ projectId }: { projectId: string }) {
     try {
       await call(`/api/social-media/${projectId}/connections`, { method: "PATCH", body: JSON.stringify({ pageId }) });
       setMessage("Saved.");
+      setChoosing(false);
+      setQuery("");
       await load();
     } catch (e) {
       setMessage(e instanceof Error ? e.message : "Could not save");
@@ -106,6 +110,9 @@ export default function SocialSettings({ projectId }: { projectId: string }) {
   if (!status) return <div className="h-40 animate-pulse rounded-2xl bg-slate-100" />;
   const meta = status.meta;
   const ready = Boolean(meta?.pageId);
+  const showPicker = Boolean(meta && meta.pages.length > 0 && (!ready || choosing));
+  const q = query.trim().toLowerCase();
+  const pageList = (meta?.pages ?? []).filter((p) => !q || p.name.toLowerCase().includes(q) || (p.instagram?.username ?? "").toLowerCase().includes(q));
 
   return (
     <div className="space-y-4">
@@ -151,11 +158,42 @@ export default function SocialSettings({ projectId }: { projectId: string }) {
           )}
         </div>
 
-        {meta && meta.pages.length > 0 && (
-          <div>
-            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Client&apos;s Facebook Page</p>
-            <div className="grid gap-2 sm:grid-cols-2">
-              {meta.pages.map((p) => {
+        {ready && meta && !choosing && (
+          <div className="grid gap-2 sm:grid-cols-2">
+            <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm">
+              <span className="block text-xs font-semibold uppercase tracking-wide text-slate-500">Facebook Page</span>
+              <span className="block font-semibold text-slate-900">{meta.pageName}</span>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm">
+              <span className="block text-xs font-semibold uppercase tracking-wide text-slate-500">Instagram</span>
+              <span className="block font-semibold text-slate-900">{meta.instagramUsername ? `@${meta.instagramUsername}` : "Not linked to this Page"}</span>
+            </div>
+            {meta.pages.length > 1 && (
+              <button type="button" disabled={busy} onClick={() => setChoosing(true)} className="justify-self-start text-sm font-semibold text-slate-500 hover:text-slate-900 disabled:opacity-50">
+                Change Page
+              </button>
+            )}
+          </div>
+        )}
+
+        {showPicker && meta && (
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-3">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Pick this client&apos;s Facebook Page</p>
+              {ready && (
+                <button type="button" onClick={() => { setChoosing(false); setQuery(""); }} className="text-sm font-semibold text-slate-500 hover:text-slate-900">
+                  Cancel
+                </button>
+              )}
+            </div>
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={`Search ${meta.pages.length} Pages`}
+              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm text-slate-900 outline-none focus:border-brand-olive"
+            />
+            <div className="grid max-h-80 gap-2 overflow-y-auto sm:grid-cols-2">
+              {pageList.map((p) => {
                 const active = p.id === meta.pageId;
                 return (
                   <button
@@ -170,6 +208,7 @@ export default function SocialSettings({ projectId }: { projectId: string }) {
                   </button>
                 );
               })}
+              {pageList.length === 0 && <p className="text-sm text-slate-500">No Page matches.</p>}
             </div>
           </div>
         )}

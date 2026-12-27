@@ -83,6 +83,8 @@ export default function InvoiceEditModal({ invoice, settings, onClose, onSaved }
   const [formInvoiceNumber, setFormInvoiceNumber] = useState(invoice.invoice_number);
   const [legalNameMissing, setLegalNameMissing] = useState(false);
   const [formClientName, setFormClientName] = useState(invoice.client_name || "");
+  const [formProjectId, setFormProjectId] = useState(invoice.project_id || "");
+  const [projects, setProjects] = useState<{ id: string; name: string; company_id: string | null }[]>([]);
   const [formContactName, setFormContactName] = useState(invoice.contact_name || "");
   const [companyContacts, setCompanyContacts] = useState<{ name: string; email: string | null; phone: string | null }[]>([]);
   const [formClientEmail, setFormClientEmail] = useState(invoice.client_email || "");
@@ -103,6 +105,15 @@ export default function InvoiceEditModal({ invoice, settings, onClose, onSaved }
   const [generatedPdfInvoice, setGeneratedPdfInvoice] = useState<ManagedInvoice | null>(null);
   const [loadingItems, setLoadingItems] = useState(true);
   const [formError, setFormError] = useState<string | null>(null);
+
+  // Projects, for moving the invoice to another project.
+  useEffect(() => {
+    void supabaseClient
+      .from("projects")
+      .select("id, name, company_id")
+      .order("name")
+      .then(({ data }) => setProjects((data as { id: string; name: string; company_id: string | null }[]) ?? []));
+  }, []);
 
   // Load companies
   useEffect(() => {
@@ -324,7 +335,7 @@ export default function InvoiceEditModal({ invoice, settings, onClose, onSaved }
       const childTax = Number((childTotal - childSubtotal + childDiscount).toFixed(2));
 
       const { error: invoiceError } = await supabaseClient.from("invoices").update({
-        project_id: invoice.project_id || null,
+        project_id: formProjectId || null,
         invoice_type: "invoice",
         status: formStatus,
         client_name: formClientName,
@@ -405,7 +416,7 @@ export default function InvoiceEditModal({ invoice, settings, onClose, onSaved }
       const { data: generatedInvoice, error: invoiceError } = await supabaseClient
         .from("invoices")
         .insert({
-          project_id: invoice.project_id || null,
+          project_id: formProjectId || null,
           invoice_number: childInvoiceNumber,
           invoice_type: "invoice",
           status: formStatus,
@@ -496,6 +507,7 @@ export default function InvoiceEditModal({ invoice, settings, onClose, onSaved }
 
       // Update the invoice
       const { error: updateError } = await supabaseClient.from("invoices").update({
+        project_id: formProjectId || null,
         invoice_number: formInvoiceNumber,
         status: formStatus,
         client_name: formClientName,
@@ -675,6 +687,35 @@ export default function InvoiceEditModal({ invoice, settings, onClose, onSaved }
                     </div>
                   )}
                 </div>
+
+{/* Project */}
+                {(() => {
+                  const billed = formClientName.trim().toLowerCase();
+                  const company = companies.find((c) => c.name.trim().toLowerCase() === billed || (c.legal_name || "").trim().toLowerCase() === billed);
+                  const own = projects.filter((p) => company && p.company_id === company.id);
+                  const others = projects.filter((p) => !own.includes(p));
+                  return (
+                    <div>
+                      <label className="mb-1.5 block text-sm font-semibold text-slate-900">Project</label>
+                      <select
+                        value={formProjectId}
+                        onChange={(e) => setFormProjectId(e.target.value)}
+                        className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-brand-olive focus:outline-none"
+                      >
+                        <option value="">No project</option>
+                        {own.length > 0 && (
+                          <optgroup label={`${company?.name ?? "This company"}'s projects`}>
+                            {own.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                          </optgroup>
+                        )}
+                        <optgroup label={own.length ? "Other projects" : "All projects"}>
+                          {others.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                        </optgroup>
+                      </select>
+                      <p className="mt-1 text-xs text-slate-500">The project this invoice belongs to. It decides where the invoice shows and which revenue it counts towards.</p>
+                    </div>
+                  );
+                })()}
 
 <div className="grid grid-cols-2 gap-4">
                   <div>

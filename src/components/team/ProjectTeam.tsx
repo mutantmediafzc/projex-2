@@ -5,6 +5,7 @@ import { supabaseClient } from "@/lib/supabaseClient";
 import { TEAM_ROLES, clientUpdatesFor, teamGroupsFor, type ProjectTeam as Team, type TeamRoleKey } from "@/lib/projectTeam";
 
 export type TeamUser = {
+  superAdmin?: boolean;
   id: string;
   email: string | null;
   firstName: string | null;
@@ -131,13 +132,13 @@ export default function ProjectTeam({ projectId, projectTypes, links }: Props) {
 
   const load = useCallback(async () => {
     const [usersRes, projectRes] = await Promise.all([
-      supabaseClient.from("users").select("id, email, full_name, designation:job_title, avatar_url").eq("is_active", true).order("full_name"),
+      supabaseClient.from("users").select("id, email, full_name, designation:job_title, avatar_url, role").eq("is_active", true).order("full_name"),
       supabaseClient.from("projects").select("team").eq("id", projectId).maybeSingle(),
     ]);
     setUsers(
-      ((usersRes.data ?? []) as { id: string; email: string | null; full_name: string | null; designation: string | null; avatar_url: string | null }[]).map((row) => {
+      ((usersRes.data ?? []) as { id: string; email: string | null; full_name: string | null; designation: string | null; avatar_url: string | null; role: string | null }[]).map((row) => {
         const parts = (row.full_name || "").split(" ");
-        return { id: row.id, email: row.email, firstName: parts[0] || null, lastName: parts.slice(1).join(" ") || null, designation: row.designation, avatar_url: row.avatar_url };
+        return { id: row.id, email: row.email, firstName: parts[0] || null, lastName: parts.slice(1).join(" ") || null, designation: row.designation, avatar_url: row.avatar_url, superAdmin: row.role === "super_admin" };
       }),
     );
     setTeam(((projectRes.data?.team as Team | null) ?? {}) as Team);
@@ -249,7 +250,13 @@ export default function ProjectTeam({ projectId, projectTypes, links }: Props) {
                     {assigned.length === 0 && <span className="text-sm text-amber-700">Not assigned</span>}
                   </div>
                   <div className="sm:ml-auto">
-                    <AddPersonPicker users={users} selectedIds={ids} onChange={(next) => void change(key, next)} disabled={saving} />
+                    <AddPersonPicker
+                      // Client Approval approves on the client's behalf, so only Super Admins can hold it.
+                      users={key === "client_approver_ids" ? users.filter((user) => user.superAdmin) : users}
+                      selectedIds={ids}
+                      onChange={(next) => void change(key, next)}
+                      disabled={saving}
+                    />
                   </div>
                 </div>
               );

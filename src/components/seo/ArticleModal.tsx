@@ -106,7 +106,7 @@ export default function ArticleModal({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const imageRef = useRef<HTMLImageElement>(null);
   const [indexCheck, setIndexCheck] = useState<"ask" | "refused" | null>(null);
-  // Client Approval (Team Management) or a Super Admin can approve this piece on the client's behalf.
+  // The Super Admin assigned to Client Approval (Team Management) can approve this piece on the client's behalf.
   const [canApproveForClient, setCanApproveForClient] = useState(false);
   const [approving, setApproving] = useState(false);
   const [approveNote, setApproveNote] = useState<string | null>(null);
@@ -120,7 +120,7 @@ export default function ArticleModal({
         supabaseClient.from("social_projects").select("client_approver_ids").eq("id", client.id).maybeSingle(),
       ]);
       const ids = ((owner.data as { client_approver_ids?: string[] | null } | null)?.client_approver_ids ?? []) as string[];
-      if (!cancelled) setCanApproveForClient(ids.includes(auth.user.id) || (me.data as { role?: string } | null)?.role === "super_admin");
+      if (!cancelled) setCanApproveForClient(ids.includes(auth.user.id) && (me.data as { role?: string } | null)?.role === "super_admin");
     })();
     return () => {
       cancelled = true;
@@ -274,6 +274,7 @@ export default function ArticleModal({
     }
     const saved = result.data as unknown as Article;
     if (saved.status === "content_approval" && article?.status !== "content_approval") void notifyContentStatus("seo", saved.id);
+    if (saved.status === "client_approval" && article?.status !== "client_approval") void notifyContentStatus("seo", saved.id);
     onSaved(saved);
   }
 

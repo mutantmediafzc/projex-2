@@ -13,7 +13,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (!user) return NextResponse.json({ error: "Sign in to Cream first." }, { status: 401 });
   const { id } = await params;
   const approver = await clientApprover(user.id, id);
-  if (!approver.allowed) return NextResponse.json({ error: "Only the client's Client Approval team member or a Super Admin can approve on the client's behalf." }, { status: 403 });
+  if (!approver.allowed) return NextResponse.json({ error: "Only the Super Admin assigned to this client's Client Approval role can approve on the client's behalf. With nobody assigned, only the client can approve." }, { status: 403 });
 
   const { articleId } = (await request.json().catch(() => ({}))) as { articleId?: string };
   const { data: article } = await supabaseAdmin

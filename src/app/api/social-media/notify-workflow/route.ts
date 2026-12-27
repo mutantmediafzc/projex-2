@@ -47,7 +47,8 @@ export async function POST(request: NextRequest) {
         social_media_specialist_ids,
         performance_marketer_ids,
         content_creator_ids,
-        content_approver_ids
+        content_approver_ids,
+        client_approver_ids
       `)
       .eq("id", projectId)
       .single();
@@ -77,6 +78,11 @@ export async function POST(request: NextRequest) {
         }
       }
       for (const userId of await onlyActive(setting.user_ids)) usersToNotify.add(userId);
+    }
+
+    // Client Approval: the Super Admin assigned to approve on the client's behalf hears about every post waiting on the client.
+    if (newStatus === "final_approval") {
+      for (const userId of ((project as Record<string, unknown>).client_approver_ids as string[] | null) ?? []) if (userId) usersToNotify.add(userId);
     }
 
     console.log(`[Notify-Workflow] Total users to notify: ${usersToNotify.size}`);

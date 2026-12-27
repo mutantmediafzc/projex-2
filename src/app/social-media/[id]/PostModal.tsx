@@ -157,8 +157,8 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
       ]);
       if (cancelled) return;
       const approvers = ((owner.data as { client_approver_ids?: string[] | null } | null)?.client_approver_ids ?? []) as string[];
-      // "Super Admin" here means anyone who may approve on the client's behalf: the Client Approval role or a Super Admin.
-      setIsSuperAdmin((me.data as { role?: string } | null)?.role === "super_admin" || Boolean(auth.user && approvers.includes(auth.user.id)));
+      // May approve on the client's behalf: a Super Admin assigned to the client's Client Approval role.
+      setIsSuperAdmin((me.data as { role?: string } | null)?.role === "super_admin" && Boolean(auth.user && approvers.includes(auth.user.id)));
       setApproved(Boolean((client.data ?? []).length || (internal.data ?? []).length));
     })();
     return () => {
@@ -1085,7 +1085,7 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
                           {autoPublish && post && approved === false && workflowStatus !== "published" && (
                             <div className="mt-2 flex flex-wrap items-center gap-3">
                               <p className="text-xs text-slate-600">
-                                Waiting for approval. It only publishes once the client approves it on the shared calendar{isSuperAdmin ? ", or you approve it here on their behalf" : ", or the Client Approval team member approves it on their behalf"}.
+                                Waiting for approval. It only publishes once the client approves it on the shared calendar{isSuperAdmin ? ", or you approve it here on their behalf" : ""}.
                               </p>
                               {isSuperAdmin && (
                                 <button

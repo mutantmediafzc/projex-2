@@ -66,7 +66,7 @@ export function stageProblems(post: StagePostFields, stage: StageKey, from?: Sta
   if (index >= STAGE_ORDER.indexOf("creative_approval") && !post.has_creative) problems.push("Add the creative from Dropbox");
   if (index >= STAGE_ORDER.indexOf("creative_approval") && post.has_creative && (post.content_type ?? "").startsWith("Reel") && !post.has_cover) problems.push("Add the Reel's cover image");
   if (index >= STAGE_ORDER.indexOf("captions") && !post.caption?.trim()) problems.push("Caption is required");
-  if (stage === "for_publishing" && from !== "for_publishing" && from !== "published") problems.push("Only an approval moves a post to Scheduled: the client on the shared calendar, or the Client Approval team member on their behalf");
+  if (stage === "for_publishing" && from !== "for_publishing" && from !== "published") problems.push("Only an approval moves a post to Scheduled: the client on the shared calendar, or the Super Admin in the Client Approval role on their behalf");
   if (stage === "published" && from !== "for_publishing" && from !== "published") problems.push("A post can only go Live from Scheduled, after the client approves it");
   if (stage === "published" && post.post_type === "boosted" && !(post.boost_budget > 0)) problems.push("Set the boost budget before going Live");
   return problems;

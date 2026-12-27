@@ -246,10 +246,6 @@ export default function SocialSettings({ projectId, clientName }: { projectId: s
           </div>
         )}
 
-        <div className="rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-600">
-          Posts publish automatically when <strong>Publish automatically</strong> is ticked on the post, the client has approved it (Scheduled), and its date and time
-          (Dubai) arrive. Every platform on the post whose account is connected here goes out from Cream (Facebook, Instagram, LinkedIn, TikTok); any other is still published by the team.
-        </div>
       </section>
 
       <LinkedinTiktokSettings projectId={projectId} clientName={clientName} />

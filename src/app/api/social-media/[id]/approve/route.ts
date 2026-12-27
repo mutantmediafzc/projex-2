@@ -1,17 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { creamUser } from "@/lib/social/auth";
-import { rescheduleIfPast } from "@/lib/social/approval";
+import { clientApprover, rescheduleIfPast } from "@/lib/social/approval";
 import { stageProblems, type StageKey } from "@/lib/postStageRules";
 
-/** POST { postId }: a Super Admin approves the post internally, moving it to For Publishing. */
+/** POST { postId }: approves the post on the client's behalf (Client Approval role or a Super Admin), moving it to For Publishing. */
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await creamUser(request);
   if (!user) return NextResponse.json({ error: "Sign in to Cream first." }, { status: 401 });
-  const { data: me } = await supabaseAdmin.from("users").select("full_name, email, role").eq("id", user.id).maybeSingle();
-  if (me?.role !== "super_admin") return NextResponse.json({ error: "Only a Super Admin can approve a post internally." }, { status: 403 });
-
   const { id } = await params;
+  const approver = await clientApprover(user.id, id);
+  if (!approver.allowed) return NextResponse.json({ error: "Only the client's Client Approval team member or a Super Admin can approve on the client's behalf." }, { status: 403 });
+
   const { postId } = (await request.json().catch(() => ({}))) as { postId?: string };
   const { data: post } = await supabaseAdmin.from("social_posts").select("*").eq("id", postId ?? "").maybeSingle();
   if (!post || post.project_id !== id) return NextResponse.json({ error: "Post not found." }, { status: 404 });
@@ -39,7 +39,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   );
   if (problems.length) return NextResponse.json({ error: problems[0] }, { status: 400 });
 
-  const name = (me.full_name as string | null) || (me.email as string | null) || "A Super Admin";
+  const name = approver.name;
   await supabaseAdmin.from("social_posts").update({ workflow_status: "for_publishing" }).eq("id", post.id);
   await supabaseAdmin.from("social_post_history").insert({
     post_id: post.id,
@@ -47,7 +47,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     event: "approved_internally",
     from_status: post.workflow_status,
     to_status: "for_publishing",
-    detail: `Approved internally by ${name} (Super Admin)`,
+    detail: `Approved by ${name} on behalf of the client${approver.viaRole ? "" : " (Super Admin)"}`,
   });
   const moved = await rescheduleIfPast(post.id as string);
   return NextResponse.json({ ok: true, rescheduled: moved });

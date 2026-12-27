@@ -149,19 +149,22 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
     let cancelled = false;
     void (async () => {
       const { data: auth } = await supabaseClient.auth.getUser();
-      const [me, client, internal] = await Promise.all([
+      const [me, client, internal, owner] = await Promise.all([
         auth.user ? supabaseClient.from("users").select("role").eq("id", auth.user.id).maybeSingle() : Promise.resolve({ data: null }),
         post?.id ? supabaseClient.from("social_content_feedback").select("id").eq("post_id", post.id).eq("action", "approved").limit(1) : Promise.resolve({ data: [] }),
         post?.id ? supabaseClient.from("social_post_history").select("id").eq("post_id", post.id).eq("event", "approved_internally").limit(1) : Promise.resolve({ data: [] }),
+        supabaseClient.from("social_projects").select("client_approver_ids").eq("id", projectId).maybeSingle(),
       ]);
       if (cancelled) return;
-      setIsSuperAdmin((me.data as { role?: string } | null)?.role === "super_admin");
+      const approvers = ((owner.data as { client_approver_ids?: string[] | null } | null)?.client_approver_ids ?? []) as string[];
+      // "Super Admin" here means anyone who may approve on the client's behalf: the Client Approval role or a Super Admin.
+      setIsSuperAdmin((me.data as { role?: string } | null)?.role === "super_admin" || Boolean(auth.user && approvers.includes(auth.user.id)));
       setApproved(Boolean((client.data ?? []).length || (internal.data ?? []).length));
     })();
     return () => {
       cancelled = true;
     };
-  }, [post?.id]);
+  }, [post?.id, projectId]);
 
   async function approveInternally() {
     if (!post?.id) return;
@@ -1082,7 +1085,7 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
                           {autoPublish && post && approved === false && workflowStatus !== "published" && (
                             <div className="mt-2 flex flex-wrap items-center gap-3">
                               <p className="text-xs text-slate-600">
-                                Waiting for approval. It only publishes once the client approves it on the shared calendar{isSuperAdmin ? ", or you approve it here as Super Admin" : " or a Super Admin approves it"}.
+                                Waiting for approval. It only publishes once the client approves it on the shared calendar{isSuperAdmin ? ", or you approve it here on their behalf" : ", or the Client Approval team member approves it on their behalf"}.
                               </p>
                               {isSuperAdmin && (
                                 <button
@@ -1091,7 +1094,7 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
                                   onClick={() => void approveInternally()}
                                   className="rounded-full bg-brand-olive px-4 py-1.5 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-50"
                                 >
-                                  {approving ? "Approving…" : "Approve as Super Admin"}
+                                  {approving ? "Approving…" : "Approve on behalf of the client"}
                                 </button>
                               )}
                             </div>

@@ -21,7 +21,7 @@ function listedCounts(articles: Article[]): Record<keyof StrategyDeliverables, n
 }
 
 const PENDING_LABEL: Record<keyof StrategyDeliverables, [string, string, string]> = {
-  on_page: ["website article", "website articles", "On-page · Website"],
+  on_page: ["website article", "website articles", "On-page · Website, LinkedIn, Google Business Profile"],
   linkedin: ["LinkedIn article", "LinkedIn articles", "LinkedIn"],
   gmb: ["Google Business Profile post", "Google Business Profile posts", "Google Business Profile"],
   pr: ["press release", "press releases", "Press release"],
@@ -119,7 +119,13 @@ export default function StrategyView({ id = "", month, shareToken }: { id?: stri
     return typeof target === "number" ? target : draft.deliverables?.[key] ?? null;
   };
   const listed = listedCounts(articles);
-  const pending = DELIVERABLES.map((x) => ({ key: x.key, missing: Math.max(0, (countFor(x.key) ?? 0) - listed[x.key]) })).filter((x) => x.missing > 0);
+  const missing = (key: keyof StrategyDeliverables) => Math.max(0, (countFor(key) ?? 0) - listed[key]);
+  // Every website article also goes to LinkedIn and Google Business Profile, so one row covers all three.
+  const webMissing = missing("on_page");
+  const pending = DELIVERABLES.map((x) => ({
+    key: x.key,
+    missing: x.key === "linkedin" || x.key === "gmb" ? Math.max(0, missing(x.key) - webMissing) : missing(x.key),
+  })).filter((x) => x.missing > 0);
   const dirty = JSON.stringify(draft) !== JSON.stringify(strategy.data) || title !== (strategy.title || strategyTitle(clientName, month));
   const name = monthLabel(month);
   const basedOn = draft.basedOn;

@@ -115,7 +115,7 @@ const CAPTION_LIMITS: Record<string, number> = { instagram: 2200, facebook: 6320
 
 // The platforms a post can go to: the ones Cream publishes to automatically. Each can only be ticked once its
 // account is connected in the client's Settings tab, so a post never waits on a platform posted by hand.
-const OFFERED_PLATFORMS = ["instagram", "facebook", "tiktok"];
+const OFFERED_PLATFORMS = ["instagram", "facebook", "tiktok", "youtube"];
 
 const PLATFORM_LABELS: Record<string, string> = { tiktok: "TikTok", youtube: "YouTube", whatsapp: "WhatsApp", linkedin: "LinkedIn", x: "X" };
 
@@ -212,7 +212,9 @@ export default function PostModal({ post, projectId, projectInfo, onClose, onSav
         ? `A carousel needs 2 to 10 slides to publish. It has ${slideCount}. Add more slides or change the content type.`
         : lowerType.startsWith("carousel") && slideCount > 10
           ? `Instagram takes up to 10 slides. This carousel has ${slideCount}; only the first 10 will post.`
-          : null;
+          : platforms.includes("youtube") && !isVideoFile(videoUrl) && !mediaUrls.some((m) => m.type === "video")
+            ? "YouTube only takes videos. Add a video, or untick YouTube."
+            : null;
 
   // While this post is waiting to publish automatically, check every 10 seconds so the result appears here
   // (and the stage moves to Live) the moment Cream posts it.

@@ -1,0 +1,409 @@
+import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { graph } from "@/lib/social/meta";
+import { refreshYoutubeToken } from "@/lib/social/youtube";
+
+/**
+ * Server-only: a social client's monthly figures, pulled from the platforms it is connected to.
+ *
+ * Only platforms that are both assigned to the calendar (social_projects.platforms) and connected in its Settings
+ * tab are reported. Each month is saved in social_monthly_metrics, so a report loads instantly and the previous
+ * month is there to compare against. A nightly run refreshes the current month (and the previous one early in a
+ * new month, while late data settles).
+ *
+ * Meta replaced Page and Instagram "impressions" and Page "reach" with views and unique viewers in 2025/26, so
+ * Views is Meta's views and Reach is unique viewers (Instagram reach; Facebook unique media viewers, 28 days to
+ * month end). Every metric is fetched on its own, so one Meta deprecation doesn't blank the whole report.
+ */
+
+export const REPORTED_PLATFORMS = ["facebook", "instagram", "youtube", "tiktok"] as const;
+export type ReportedPlatform = (typeof REPORTED_PLATFORMS)[number];
+
+export type MonthMetrics = {
+  views?: number;
+  reach?: number;
+  engagement?: number;
+  engagement_rate?: number;
+  follows?: number;
+  unfollows?: number;
+  net_followers?: number;
+  followers_total?: number;
+  profile_taps?: number;
+  watch_minutes?: number;
+  posts?: number;
+};
+
+export type TopPost = { id: string; url: string | null; caption: string; image: string | null; date: string; views: number | null; engagement: number | null };
+
+type Connection = {
+  provider: string;
+  facebook_page_id: string | null;
+  page_token: string | null;
+  instagram_id: string | null;
+  account_id: string | null;
+  user_token: string | null;
+  token_expires_at: string | null;
+  refresh_token: string | null;
+  id: string;
+};
+
+/** First and last moment of a month (YYYY-MM) in Dubai time, as unix seconds and dates. */
+export function monthRange(month: string) {
+  const [y, m] = month.split("-").map(Number);
+  const start = Date.UTC(y, m - 1, 1) - 4 * 3_600_000;
+  const end = Date.UTC(y, m, 1) - 4 * 3_600_000;
+  const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return {
+    since: Math.floor(start / 1000),
+    until: Math.floor(Math.min(end, Date.now()) / 1000),
+    startDate: `${month}-01`,
+    endDate: `${month}-${String(lastDay).padStart(2, "0")}`,
+  };
+}
+
+export const previousMonth = (month: string) => {
+  const [y, m] = month.split("-").map(Number);
+  const d = new Date(Date.UTC(y, m - 2, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+};
+
+export const currentMonth = () => {
+  const d = new Date(Date.now() + 4 * 3_600_000);
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+};
+
+const rate = (engagement?: number, reach?: number) => (engagement != null && reach ? Math.round((engagement / reach) * 10_000) / 100 : undefined);
+
+async function attempt<T>(fn: () => Promise<T>): Promise<T | undefined> {
+  try {
+    return await fn();
+  } catch {
+    return undefined;
+  }
+}
+
+/** Windows of at most 30 days covering since..until (Instagram limits total_value ranges to 30 days). */
+function windows(since: number, until: number) {
+  const out: [number, number][] = [];
+  for (let s = since; s < until; s += 30 * 86_400) out.push([s, Math.min(s + 30 * 86_400, until)]);
+  return out;
+}
+
+// ---------- Facebook ----------
+
+type DayValues = { data?: { name: string; values?: { value: number | Record<string, number>; end_time?: string }[] }[] };
+
+async function facebookDaySum(page: string, token: string, metric: string, since: number, until: number) {
+  const res = await graph<DayValues>(`${page}/insights`, { metric, period: "day", since, until, access_token: token });
+  return (res.data?.[0]?.values ?? []).reduce((sum, v) => sum + (typeof v.value === "number" ? v.value : 0), 0);
+}
+
+async function facebookMonth(conn: Connection, month: string): Promise<{ metrics: MonthMetrics; top: TopPost[] }> {
+  if (!conn.facebook_page_id || !conn.page_token) throw new Error("No Facebook Page is chosen for this client.");
+  const page = conn.facebook_page_id;
+  const token = conn.page_token;
+  const { since, until } = monthRange(month);
+  const [views, engagement, follows, unfollows, reach28, info] = await Promise.all([
+    attempt(() => facebookDaySum(page, token, "page_media_view", since, until)),
+    attempt(() => facebookDaySum(page, token, "page_post_engagements", since, until)),
+    attempt(() => facebookDaySum(page, token, "page_daily_follows_unique", since, until)),
+    attempt(() => facebookDaySum(page, token, "page_daily_unfollows_unique", since, until)),
+    attempt(async () => {
+      const res = await graph<DayValues>(`${page}/insights`, { metric: "page_total_media_view_unique", period: "days_28", since: until - 86_400, until, access_token: token });
+      const values = res.data?.[0]?.values ?? [];
+      const last = values[values.length - 1]?.value;
+      return typeof last === "number" ? last : undefined;
+    }),
+    attempt(() => graph<{ followers_count?: number; fan_count?: number }>(page, { fields: "followers_count,fan_count", access_token: token })),
+  ]);
+
+  type FbPost = {
+    id: string;
+    message?: string;
+    permalink_url?: string;
+    created_time: string;
+    full_picture?: string;
+    shares?: { count?: number };
+    reactions?: { summary?: { total_count?: number } };
+    comments?: { summary?: { total_count?: number } };
+  };
+  const posts =
+    (await attempt(async () =>
+      (
+        await graph<{ data?: FbPost[] }>(`${page}/posts`, {
+          fields: "id,message,permalink_url,created_time,full_picture,shares,reactions.summary(total_count).limit(0),comments.summary(total_count).limit(0)",
+          since,
+          until,
+          limit: 50,
+          access_token: token,
+        })
+      ).data ?? [],
+    )) ?? [];
+  const top = await Promise.all(
+    posts.slice(0, 30).map(async (p) => {
+      const postViews = await attempt(async () => {
+        const res = await graph<DayValues>(`${p.id}/insights`, { metric: "post_media_view", access_token: token });
+        const v = res.data?.[0]?.values?.[0]?.value;
+        return typeof v === "number" ? v : undefined;
+      });
+      return {
+        id: p.id,
+        url: p.permalink_url ?? null,
+        caption: (p.message ?? "").slice(0, 160),
+        image: p.full_picture ?? null,
+        date: p.created_time,
+        views: postViews ?? null,
+        engagement: (p.reactions?.summary?.total_count ?? 0) + (p.comments?.summary?.total_count ?? 0) + (p.shares?.count ?? 0),
+      } satisfies TopPost;
+    }),
+  );
+  top.sort((a, b) => (b.views ?? -1) - (a.views ?? -1) || (b.engagement ?? 0) - (a.engagement ?? 0));
+  return {
+    metrics: {
+      views,
+      reach: reach28,
+      engagement,
+      engagement_rate: rate(engagement, reach28),
+      follows,
+      unfollows,
+      net_followers: follows != null ? follows - (unfollows ?? 0) : undefined,
+      followers_total: info?.followers_count ?? info?.fan_count,
+      posts: posts.length,
+    },
+    top: top.slice(0, 5),
+  };
+}
+
+// ---------- Instagram ----------
+
+type TotalValue = {
+  data?: { name: string; total_value?: { value?: number; breakdowns?: { results?: { dimension_values?: string[]; value?: number }[] }[] } }[];
+};
+
+async function instagramTotals(ig: string, token: string, metric: string, since: number, until: number, breakdown?: string) {
+  let total = 0;
+  const parts: Record<string, number> = {};
+  for (const [s, u] of windows(since, until)) {
+    const res = await graph<TotalValue>(`${ig}/insights`, { metric, period: "day", metric_type: "total_value", since: s, until: u, breakdown, access_token: token });
+    const tv = res.data?.[0]?.total_value;
+    total += tv?.value ?? 0;
+    for (const r of tv?.breakdowns?.[0]?.results ?? []) {
+      const key = r.dimension_values?.[0] ?? "";
+      parts[key] = (parts[key] ?? 0) + (r.value ?? 0);
+    }
+  }
+  return { total, parts };
+}
+
+async function instagramMonth(conn: Connection, month: string): Promise<{ metrics: MonthMetrics; top: TopPost[] }> {
+  if (!conn.instagram_id || !conn.page_token) throw new Error("No Instagram account is linked to this client's Facebook Page.");
+  const ig = conn.instagram_id;
+  const token = conn.page_token;
+  const { since, until } = monthRange(month);
+  const [reach, views, engagement, profileTaps, followFlow, info] = await Promise.all([
+    attempt(async () => (await instagramTotals(ig, token, "reach", since, until)).total),
+    attempt(async () => (await instagramTotals(ig, token, "views", since, until)).total),
+    attempt(async () => (await instagramTotals(ig, token, "total_interactions", since, until)).total),
+    attempt(async () => (await instagramTotals(ig, token, "profile_links_taps", since, until)).total),
+    attempt(async () => (await instagramTotals(ig, token, "follows_and_unfollows", since, until, "follow_type")).parts),
+    attempt(() => graph<{ followers_count?: number }>(ig, { fields: "followers_count", access_token: token })),
+  ]);
+  const follows = followFlow ? (followFlow.FOLLOWER ?? 0) : undefined;
+  const unfollows = followFlow ? (followFlow.NON_FOLLOWER ?? 0) : undefined;
+
+  type IgMedia = { id: string; caption?: string; permalink?: string; timestamp: string; media_url?: string; thumbnail_url?: string; media_type?: string };
+  const media =
+    (await attempt(async () =>
+      (
+        await graph<{ data?: IgMedia[] }>(`${ig}/media`, {
+          fields: "id,caption,permalink,timestamp,media_url,thumbnail_url,media_type",
+          since,
+          until,
+          limit: 50,
+          access_token: token,
+        })
+      ).data ?? [],
+    )) ?? [];
+  const top = await Promise.all(
+    media.slice(0, 30).map(async (m) => {
+      const stats = await attempt(async () => {
+        const res = await graph<{ data?: { name: string; values?: { value: number }[] }[] }>(`${m.id}/insights`, { metric: "views,total_interactions", access_token: token });
+        const get = (name: string) => res.data?.find((d) => d.name === name)?.values?.[0]?.value;
+        return { views: get("views"), engagement: get("total_interactions") };
+      });
+      return {
+        id: m.id,
+        url: m.permalink ?? null,
+        caption: (m.caption ?? "").slice(0, 160),
+        image: m.media_type === "VIDEO" ? (m.thumbnail_url ?? null) : (m.media_url ?? m.thumbnail_url ?? null),
+        date: m.timestamp,
+        views: stats?.views ?? null,
+        engagement: stats?.engagement ?? null,
+      } satisfies TopPost;
+    }),
+  );
+  top.sort((a, b) => (b.views ?? -1) - (a.views ?? -1) || (b.engagement ?? 0) - (a.engagement ?? 0));
+  return {
+    metrics: {
+      views,
+      reach,
+      engagement,
+      engagement_rate: rate(engagement, reach),
+      follows,
+      unfollows,
+      net_followers: follows != null ? follows - (unfollows ?? 0) : undefined,
+      followers_total: info?.followers_count,
+      profile_taps: profileTaps,
+      posts: media.length,
+    },
+    top: top.slice(0, 5),
+  };
+}
+
+// ---------- YouTube ----------
+
+async function youtubeToken(conn: Connection) {
+  const expires = conn.token_expires_at ? new Date(conn.token_expires_at).getTime() : 0;
+  if (conn.user_token && expires - Date.now() > 5 * 60_000) return conn.user_token;
+  if (!conn.refresh_token) throw new Error("The YouTube sign-in has expired. Reconnect it in the Settings tab.");
+  const next = await refreshYoutubeToken(conn.refresh_token);
+  await supabaseAdmin.from("social_connections").update({ user_token: next.accessToken, token_expires_at: next.expiresAt, updated_at: new Date().toISOString() }).eq("id", conn.id);
+  return next.accessToken;
+}
+
+async function youtubeMonth(conn: Connection, month: string): Promise<{ metrics: MonthMetrics; top: TopPost[] }> {
+  const token = await youtubeToken(conn);
+  const { startDate, endDate } = monthRange(month);
+  const headers = { Authorization: `Bearer ${token}` };
+  const report = async (params: Record<string, string>) => {
+    const q = new URLSearchParams({ ids: "channel==MINE", startDate, endDate, ...params });
+    const res = await fetch(`https://youtubeanalytics.googleapis.com/v2/reports?${q}`, { headers });
+    const data = (await res.json().catch(() => ({}))) as { rows?: (string | number)[][]; error?: { message?: string; status?: string } };
+    if (!res.ok) {
+      if (res.status === 403) throw new Error("Reconnect YouTube in the Settings tab so Cream can read the channel's analytics.");
+      throw new Error(data.error?.message ?? `YouTube returned ${res.status}`);
+    }
+    return data.rows ?? [];
+  };
+  const [totals] = await report({ metrics: "views,estimatedMinutesWatched,likes,comments,shares,subscribersGained,subscribersLost" });
+  const [views, minutes, likes, comments, shares, gained, lost] = (totals ?? []).map(Number);
+  const topRows = (await attempt(() => report({ metrics: "views,likes,comments", dimensions: "video", sort: "-views", maxResults: "5" }))) ?? [];
+  const ids = topRows.map((r) => String(r[0]));
+  const details = ids.length
+    ? ((await attempt(async () => {
+        const res = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=snippet&id=${ids.join(",")}`, { headers });
+        return ((await res.json()) as { items?: { id: string; snippet?: { title?: string; publishedAt?: string; thumbnails?: { medium?: { url?: string } } } }[] }).items ?? [];
+      })) ?? [])
+    : [];
+  const stats = await attempt(async () => {
+    const res = await fetch("https://www.googleapis.com/youtube/v3/channels?part=statistics&mine=true", { headers });
+    return ((await res.json()) as { items?: { statistics?: { subscriberCount?: string } }[] }).items?.[0]?.statistics;
+  });
+  const engagement = (likes ?? 0) + (comments ?? 0) + (shares ?? 0);
+  return {
+    metrics: {
+      views,
+      engagement,
+      engagement_rate: rate(engagement, views),
+      follows: gained,
+      unfollows: lost,
+      net_followers: gained != null ? gained - (lost ?? 0) : undefined,
+      followers_total: stats?.subscriberCount ? Number(stats.subscriberCount) : undefined,
+      watch_minutes: minutes,
+    },
+    top: topRows.map((r) => {
+      const d = details.find((v) => v.id === String(r[0]));
+      return {
+        id: String(r[0]),
+        url: `https://www.youtube.com/watch?v=${r[0]}`,
+        caption: d?.snippet?.title ?? "",
+        image: d?.snippet?.thumbnails?.medium?.url ?? null,
+        date: d?.snippet?.publishedAt ?? "",
+        views: Number(r[1]),
+        engagement: Number(r[2]) + Number(r[3]),
+      };
+    }),
+  };
+}
+
+// ---------- Saving ----------
+
+/** The platforms a client's report covers: assigned to the calendar and connected. */
+export async function reportPlatforms(projectId: string) {
+  const [{ data: project }, { data: conns }] = await Promise.all([
+    supabaseAdmin.from("social_projects").select("platforms").eq("id", projectId).maybeSingle(),
+    supabaseAdmin
+      .from("social_connections")
+      .select("id, provider, facebook_page_id, page_token, instagram_id, account_id, user_token, token_expires_at, refresh_token")
+      .eq("project_id", projectId),
+  ]);
+  const assigned = new Set(((project?.platforms as string[] | null) ?? []).map((p) => p.toLowerCase()));
+  const byProvider = new Map(((conns ?? []) as Connection[]).map((c) => [c.provider, c]));
+  const out: { platform: ReportedPlatform; conn: Connection }[] = [];
+  const meta = byProvider.get("meta");
+  if (assigned.has("facebook") && meta?.facebook_page_id) out.push({ platform: "facebook", conn: meta });
+  if (assigned.has("instagram") && meta?.instagram_id) out.push({ platform: "instagram", conn: meta });
+  const yt = byProvider.get("youtube");
+  if (assigned.has("youtube") && yt?.account_id) out.push({ platform: "youtube", conn: yt });
+  const tt = byProvider.get("tiktok");
+  if (assigned.has("tiktok") && tt?.account_id) out.push({ platform: "tiktok", conn: tt });
+  return out;
+}
+
+const PULL: Partial<Record<ReportedPlatform, (conn: Connection, month: string) => Promise<{ metrics: MonthMetrics; top: TopPost[] }>>> = {
+  facebook: facebookMonth,
+  instagram: instagramMonth,
+  youtube: youtubeMonth,
+};
+
+/** Pulls and saves one month for every reported platform of a client. */
+export async function refreshMonth(projectId: string, month: string) {
+  const platforms = await reportPlatforms(projectId);
+  const results = await Promise.all(
+    platforms.map(async ({ platform, conn }) => {
+      const pull = PULL[platform];
+      let row: { metrics: MonthMetrics; top_posts: TopPost[]; error: string | null };
+      if (!pull) {
+        row = { metrics: {}, top_posts: [], error: "TikTok figures arrive once TikTok approves Cream's analytics permissions." };
+      } else {
+        try {
+          const r = await pull(conn, month);
+          row = { metrics: r.metrics, top_posts: r.top, error: null };
+        } catch (e) {
+          row = { metrics: {}, top_posts: [], error: e instanceof Error ? e.message : "Couldn't read the figures." };
+        }
+      }
+      await supabaseAdmin.from("social_monthly_metrics").upsert(
+        { project_id: projectId, month: `${month}-01`, platform, ...row, fetched_at: new Date().toISOString() },
+        { onConflict: "project_id,month,platform" },
+      );
+      return { platform, ...row };
+    }),
+  );
+  return results;
+}
+
+export async function savedMonth(projectId: string, month: string) {
+  const { data } = await supabaseAdmin
+    .from("social_monthly_metrics")
+    .select("platform, metrics, top_posts, error, fetched_at")
+    .eq("project_id", projectId)
+    .eq("month", `${month}-01`);
+  return (data ?? []) as { platform: ReportedPlatform; metrics: MonthMetrics; top_posts: TopPost[]; error: string | null; fetched_at: string }[];
+}
+
+/** Nightly: the current month for every active social client with a connected account, plus last month early on. */
+export async function refreshAll() {
+  const { data: projects } = await supabaseAdmin.from("social_projects").select("id").eq("service", "social").eq("status", "active");
+  const month = currentMonth();
+  const day = new Date(Date.now() + 4 * 3_600_000).getUTCDate();
+  const months = day <= 3 ? [month, previousMonth(month)] : [month];
+  const ids: string[] = [];
+  for (const p of projects ?? []) if ((await reportPlatforms(p.id as string)).length) ids.push(p.id as string);
+  // Four clients at a time keeps the run well inside the function's time limit.
+  for (let i = 0; i < ids.length; i += 4) {
+    await Promise.all(ids.slice(i, i + 4).map(async (id) => {
+      for (const m of months) await refreshMonth(id, m);
+    }));
+  }
+  return { clients: ids.length, months };
+}

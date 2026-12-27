@@ -12,6 +12,7 @@ import AnalyticsKPIs from "./AnalyticsKPIs";
 import ClientAccess from "./ClientAccess";
 import SocialSettings from "./SocialSettings";
 import QuarterlyReports from "./QuarterlyReports";
+import MonthlyPerformance from "./MonthlyPerformance";
 import StrategyLinkManager from "./StrategyLinkManager";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
 
@@ -544,7 +545,10 @@ export default function SocialProjectPage({ params }: { params: Promise<{ id: st
           </div>
         )}
         {activeTab === "quarterly" && (
-          <QuarterlyReports projectId={project.id} projectName={clientName} platforms={project.platforms} />
+          <div className="space-y-8">
+            <MonthlyPerformance projectId={project.id} />
+            <QuarterlyReports projectId={project.id} projectName={clientName} platforms={project.platforms} />
+          </div>
         )}
       </div>
 

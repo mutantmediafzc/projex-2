@@ -58,61 +58,106 @@ type LmsTaskHistoryRow = {
   created_at: string | null;
 };
 
-/** Long id lists make the request URL too long, so look them up in batches. */
+/** Long id lists make the request URL too long, so look them up in batches, all at once. */
 async function selectInChunks<T>(
   ids: string[],
   query: (chunk: string[]) => PromiseLike<{ data: unknown; error: unknown }>,
 ): Promise<{ data: T[]; error: unknown }> {
-  const rows: T[] = [];
-  for (let i = 0; i < ids.length; i += 150) {
-    const { data, error } = await query(ids.slice(i, i + 150));
-    if (error) return { data: rows, error };
-    rows.push(...((data as T[] | null) ?? []));
-  }
-  return { data: rows, error: null };
+  const chunks: string[][] = [];
+  for (let i = 0; i < ids.length; i += 100) chunks.push(ids.slice(i, i + 100));
+  const results = await Promise.all(chunks.map((chunk) => query(chunk)));
+  const failed = results.find((r) => r.error);
+  if (failed) return { data: [], error: failed.error };
+  return { data: results.flatMap((r) => (r.data as T[] | null) ?? []), error: null };
 }
 
-export async function GET(request: NextRequest) {
-  if (!(await authenticate(request))) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+/** Supabase returns at most 1,000 rows per request, so page through bigger tables. */
+async function selectAll<T>(
+  page: (from: number, to: number) => PromiseLike<{ data: unknown; error: unknown }>,
+): Promise<{ data: T[]; error: unknown }> {
+  const rows: T[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await page(from, from + 999);
+    if (error) return { data: rows, error };
+    const batch = (data as T[] | null) ?? [];
+    rows.push(...batch);
+    if (batch.length < 1000) return { data: rows, error: null };
   }
+}
+
+function groupBy<T, K extends keyof T>(rows: T[], key: K) {
+  const map = new Map<unknown, T[]>();
+  for (const row of rows) {
+    const list = map.get(row[key]);
+    if (list) list.push(row);
+    else map.set(row[key], [row]);
+  }
+  return map;
+}
+
+const LEAD_COLUMNS =
+  "id, form_slug, source_url, website, email, questionnaire, metadata, created_at, lead_status, lead_status_updated_at, assigned_user_id, assigned_at, lead_name, contact_id, company_id, pipeline, amount, close_date, lost_reason, brevo_deal_id";
+const TASK_COLUMNS =
+  "id, lead_submission_id, name, content, status, priority, type, activity_date, reminder_enabled, created_at, created_by_name, assigned_user_id, assigned_user_name";
+const HISTORY_COLUMNS =
+  "id, submission_id, from_status, to_status, event_type, assigned_user_id, assigned_user_name, changed_by_email, changed_at";
+
+/**
+ * Deals data. Every query runs at the same time (they used to run one after another, which made
+ * the page wait 8-10 seconds). `?id=` returns just that deal, for opening a single deal fast.
+ */
+export async function GET(request: NextRequest) {
+  const dealId = request.nextUrl.searchParams.get("id");
+  const one = typeof dealId === "string" && /^[0-9a-f-]{36}$/i.test(dealId);
 
   const [
+    user,
     leadsResult,
     usersResult,
     historyResult,
     contactsResult,
     companiesResult,
+    tasksResult,
+    notesResult,
   ] = await Promise.all([
-    supabaseAdmin
-      .from("campaign_form_submissions")
-      .select(
-        "id, form_slug, source_url, website, email, questionnaire, metadata, created_at, lead_status, lead_status_updated_at, assigned_user_id, assigned_at, lead_name, contact_id, company_id, pipeline, amount, close_date, lost_reason, brevo_deal_id",
-      )
-      .order("created_at", { ascending: false }),
-    supabaseAdmin
-      .from("users")
-      .select("id, full_name, email")
-      .order("full_name"),
-    supabaseAdmin
-      .from("campaign_lead_status_history")
-      .select(
-        "id, submission_id, from_status, to_status, event_type, assigned_user_id, assigned_user_name, changed_by_email, changed_at",
-      )
-      .order("changed_at", { ascending: false }),
-    supabaseAdmin
-      .from("contacts")
-      .select("id, company_id, first_name, last_name, email")
-      .order("first_name"),
-    supabaseAdmin.from("companies").select("id, name").order("name"),
+    authenticate(request),
+    one
+      ? supabaseAdmin.from("campaign_form_submissions").select(LEAD_COLUMNS).eq("id", dealId)
+      : selectAll<Record<string, unknown>>((from, to) =>
+          supabaseAdmin.from("campaign_form_submissions").select(LEAD_COLUMNS).order("created_at", { ascending: false }).range(from, to),
+        ),
+    supabaseAdmin.from("users").select("id, full_name, email").order("full_name"),
+    one
+      ? supabaseAdmin.from("campaign_lead_status_history").select(HISTORY_COLUMNS).eq("submission_id", dealId).order("changed_at", { ascending: false })
+      : selectAll<Record<string, unknown>>((from, to) =>
+          supabaseAdmin.from("campaign_lead_status_history").select(HISTORY_COLUMNS).order("changed_at", { ascending: false }).range(from, to),
+        ),
+    selectAll<Record<string, unknown>>((from, to) =>
+      supabaseAdmin.from("contacts").select("id, company_id, first_name, last_name, email").order("first_name").range(from, to),
+    ),
+    selectAll<Record<string, unknown>>((from, to) => supabaseAdmin.from("companies").select("id, name").order("name").range(from, to)),
+    one
+      ? supabaseAdmin.from("tasks").select(TASK_COLUMNS).eq("lead_submission_id", dealId)
+      : selectAll<LmsTaskRow>((from, to) =>
+          supabaseAdmin.from("tasks").select(TASK_COLUMNS).not("lead_submission_id", "is", null).order("id").range(from, to),
+        ),
+    one
+      ? supabaseAdmin.from("deal_notes").select("id, submission_id, body, author_name, created_at").eq("submission_id", dealId).order("created_at", { ascending: false })
+      : selectAll<Record<string, unknown>>((from, to) =>
+          supabaseAdmin.from("deal_notes").select("id, submission_id, body, author_name, created_at").order("created_at", { ascending: false }).range(from, to),
+        ),
   ]);
 
+  if (!user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
   if (
     leadsResult.error ||
     usersResult.error ||
     historyResult.error ||
     contactsResult.error ||
-    companiesResult.error
+    companiesResult.error ||
+    tasksResult.error
   ) {
     console.error("Unable to load LMS data", {
       leads: leadsResult.error,
@@ -120,68 +165,42 @@ export async function GET(request: NextRequest) {
       history: historyResult.error,
       contacts: contactsResult.error,
       companies: companiesResult.error,
+      tasks: tasksResult.error,
     });
-    return NextResponse.json(
-      { error: "Unable to load leads" },
-      { status: 500 },
-    );
+    return NextResponse.json({ error: "Unable to load leads" }, { status: 500 });
   }
-  const leadIds = leadsResult.data.map((lead) => lead.id);
-  const tasksResult = await selectInChunks<LmsTaskRow>(leadIds, (ids) =>
-    supabaseAdmin
-      .from("tasks")
-      .select(
-        "id, lead_submission_id, name, content, status, priority, type, activity_date, reminder_enabled, created_at, created_by_name, assigned_user_id, assigned_user_name",
-      )
-      .in("lead_submission_id", ids),
+  if (notesResult.error) console.error("Unable to load deal notes", notesResult.error);
+
+  const taskRows = ((tasksResult.data ?? []) as LmsTaskRow[]).sort((a, b) =>
+    String(a.activity_date ?? "").localeCompare(String(b.activity_date ?? "")),
   );
-  tasksResult.data.sort((a, b) => String(a.activity_date ?? "").localeCompare(String(b.activity_date ?? "")));
-
-  if (tasksResult.error) {
-    console.error("Unable to load LMS tasks", tasksResult.error);
-    return NextResponse.json(
-      { error: "Unable to load lead tasks" },
-      { status: 500 },
-    );
-  }
-
-  const taskIds = (tasksResult.data || []).map((task) => task.id);
-  const taskHistoryResult = await selectInChunks<LmsTaskHistoryRow>(taskIds, (ids) =>
-    supabaseAdmin
-      .from("task_history")
-      .select(
-        "id, task_id, action_type, field_name, old_value, new_value, changed_by_name, created_at",
-      )
-      .in("task_id", ids),
+  const taskHistoryResult = await selectInChunks<LmsTaskHistoryRow>(
+    taskRows.map((task) => task.id),
+    (ids) =>
+      supabaseAdmin
+        .from("task_history")
+        .select("id, task_id, action_type, field_name, old_value, new_value, changed_by_name, created_at")
+        .in("task_id", ids),
   );
-  taskHistoryResult.data.sort((a, b) => String(b.created_at ?? "").localeCompare(String(a.created_at ?? "")));
-
   if (taskHistoryResult.error) {
     console.error("Unable to load LMS task history", taskHistoryResult.error);
-    return NextResponse.json(
-      { error: "Unable to load lead task history" },
-      { status: 500 },
-    );
+    return NextResponse.json({ error: "Unable to load lead task history" }, { status: 500 });
   }
+  taskHistoryResult.data.sort((a, b) => String(b.created_at ?? "").localeCompare(String(a.created_at ?? "")));
 
-  const tasks = (tasksResult.data || []).map((task) => ({
-    ...task,
-    history: (taskHistoryResult.data || []).filter(
-      (entry) => entry.task_id === task.id,
-    ),
-  }));
-  const notesResult = await supabaseAdmin
-    .from("deal_notes")
-    .select("id, submission_id, body, author_name, created_at")
-    .order("created_at", { ascending: false });
-  if (notesResult.error) console.error("Unable to load deal notes", notesResult.error);
-  const leads = leadsResult.data.map((lead) => ({
+  const historyByTask = groupBy(taskHistoryResult.data, "task_id");
+  const tasksByLead = groupBy(
+    taskRows.map((task) => ({ ...task, history: historyByTask.get(task.id) ?? [] })),
+    "lead_submission_id",
+  );
+  const notesByLead = groupBy((notesResult.data ?? []) as Record<string, unknown>[], "submission_id");
+  const historyByLead = groupBy((historyResult.data ?? []) as Record<string, unknown>[], "submission_id");
+
+  const leads = ((leadsResult.data ?? []) as Record<string, unknown>[]).map((lead) => ({
     ...lead,
-    notes: (notesResult.data || []).filter((note) => note.submission_id === lead.id),
-    status_history: historyResult.data.filter(
-      (entry) => entry.submission_id === lead.id,
-    ),
-    tasks: tasks.filter((task) => task.lead_submission_id === lead.id),
+    notes: notesByLead.get(lead.id) ?? [],
+    status_history: historyByLead.get(lead.id) ?? [],
+    tasks: tasksByLead.get(lead.id) ?? [],
   }));
   return NextResponse.json({
     leads,

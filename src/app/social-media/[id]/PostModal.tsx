@@ -212,20 +212,38 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
     return () => window.clearInterval(timer);
   }, [post?.id, autoPublish, workflowStatus, scheduledDate, scheduledTime]);
 
-  // This client's Facebook Page and Instagram connection (Settings tab), for the Publish automatically note.
-  const [metaLink, setMetaLink] = useState<{ pageName: string | null; instagramUsername: string | null } | null | undefined>(undefined);
+  // The accounts connected for this client (Settings tab), for the Publish automatically note:
+  // platform -> what it posts to, e.g. { facebook: "Facebook (Libya Build)", instagram: "Instagram (@libyabuildexpo)" }.
+  const [connectedTo, setConnectedTo] = useState<Record<string, string> | undefined>(undefined);
   useEffect(() => {
     let cancelled = false;
     void (async () => {
       const { data } = await supabaseClient.auth.getSession();
       const res = await fetch(`/api/social-media/${projectId}/connections`, { headers: { Authorization: `Bearer ${data.session?.access_token ?? ""}` } }).catch(() => null);
-      const body = res?.ok ? ((await res.json().catch(() => null)) as { meta?: { pageId: string | null; pageName: string | null; instagramUsername: string | null } | null } | null) : null;
-      if (!cancelled) setMetaLink(body?.meta?.pageId ? { pageName: body.meta.pageName, instagramUsername: body.meta.instagramUsername } : null);
+      const body = res?.ok
+        ? ((await res.json().catch(() => null)) as {
+            meta?: { pageId: string | null; pageName: string | null; instagramUsername: string | null } | null;
+            linkedin?: { connection: { orgId: string | null; orgName: string | null } | null };
+            tiktok?: { connection: { username: string | null; displayName: string | null } | null };
+          } | null)
+        : null;
+      const out: Record<string, string> = {};
+      if (body?.meta?.pageId) {
+        out.facebook = `Facebook (${body.meta.pageName ?? "the client's Page"})`;
+        if (body.meta.instagramUsername) out.instagram = `Instagram (@${body.meta.instagramUsername})`;
+      }
+      if (body?.linkedin?.connection?.orgId) out.linkedin = `LinkedIn (${body.linkedin.connection.orgName ?? "the client's Page"})`;
+      const tt = body?.tiktok?.connection;
+      if (tt) out.tiktok = `TikTok (${tt.username ? `@${tt.username}` : tt.displayName ?? "the client's account"})`;
+      if (!cancelled) setConnectedTo(out);
     })();
     return () => {
       cancelled = true;
     };
   }, [projectId]);
+  const AUTO_PLATFORM_KEYS = ["facebook", "instagram", "linkedin", "tiktok"];
+  const autoTargets = connectedTo ? platforms.filter((p) => connectedTo[p]).map((p) => connectedTo[p]) : [];
+  const notConnected = connectedTo ? platforms.filter((p) => AUTO_PLATFORM_KEYS.includes(p) && !connectedTo[p]) : [];
   const [publishing, setPublishing] = useState(false);
   const [publishNote, setPublishNote] = useState<string | null>(null);
   const [platformBudgets, setPlatformBudgets] = useState<Record<string, number>>(post?.platform_budgets || {});
@@ -1024,25 +1042,22 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
                         <label className={label}>Time</label>
                         <input type="time" value={scheduledTime} onChange={(e) => setScheduledTime(e.target.value)} className={field} />
                       </div>
-                      {(platforms.includes("instagram") || platforms.includes("facebook")) && (
+                      {platforms.some((p) => AUTO_PLATFORM_KEYS.includes(p)) && (
                         <div className="sm:col-span-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
                           <label className="flex items-start gap-3 text-sm text-slate-800">
                             <input type="checkbox" checked={autoPublish} onChange={(e) => setAutoPublish(e.target.checked)} className="mt-0.5 h-4 w-4 accent-brand-olive" />
                             <span>
                               <span className="font-semibold">Publish automatically</span>
                               <span className="block text-xs text-slate-500">
-                                {metaLink === undefined
+                                {connectedTo === undefined
                                   ? "Checking this client's connected accounts…"
-                                  : metaLink
-                                    ? `Cream posts it to ${[
-                                        platforms.includes("facebook") ? `Facebook (${metaLink.pageName ?? "the client's Page"})` : null,
-                                        platforms.includes("instagram") ? (metaLink.instagramUsername ? `Instagram (@${metaLink.instagramUsername})` : null) : null,
-                                      ]
-                                        .filter(Boolean)
-                                        .join(" and ") || "nothing yet"} at this date and time (Dubai), once the client has approved it.${
-                                        platforms.includes("instagram") && !metaLink.instagramUsername ? " No Instagram account is linked to this client's Facebook Page, so Instagram won't post." : ""
+                                  : autoTargets.length
+                                    ? `Cream posts it to ${autoTargets.join(", ").replace(/, ([^,]*)$/, " and $1")} at this date and time (Dubai), once it's approved.${
+                                        notConnected.length
+                                          ? ` ${notConnected.map((p) => PLATFORM_LABELS[p] ?? p.charAt(0).toUpperCase() + p.slice(1)).join(" and ")} ${notConnected.length > 1 ? "aren't" : "isn't"} connected, so the team posts ${notConnected.length > 1 ? "those" : "that"} by hand.`
+                                          : ""
                                       }`
-                                    : "This client isn't connected to Facebook or Instagram yet, so nothing will post automatically. Connect the accounts in the Settings tab."}
+                                    : "This client isn't connected to any social account yet, so nothing will post automatically. Connect the accounts in the Settings tab."}
                               </span>
                             </span>
                           </label>
@@ -1069,7 +1084,7 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
                             <ul className="mt-3 space-y-1 text-xs">
                               {Object.entries(publishResults).map(([platform, r]) => (
                                 <li key={platform} className={r.status === "published" ? "text-green-700" : r.status === "removed" ? "text-slate-500" : "text-rose-600"}>
-                                  {platform === "instagram" ? "Instagram" : platform === "facebook" ? "Facebook" : platform}:{" "}
+                                  {platform === "instagram" ? "Instagram" : platform === "facebook" ? "Facebook" : PLATFORM_LABELS[platform] ?? platform}:{" "}
                                   {r.status === "published" ? (
                                     r.url ? (
                                       <a href={r.url} target="_blank" rel="noopener noreferrer" className="underline">
@@ -1155,7 +1170,7 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
                                 }}
                                 className="rounded-full border border-rose-200 bg-white px-4 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-50"
                               >
-                                {confirmRemove ? "Yes, delete it (can't be undone)" : "Delete from Facebook and Instagram"}
+                                {confirmRemove ? "Yes, delete it (can't be undone)" : "Delete the published post"}
                               </button>
                               {confirmRemove && (
                                 <button type="button" onClick={() => setConfirmRemove(false)} className="text-xs font-semibold text-slate-500 hover:text-slate-900">
@@ -1226,7 +1241,10 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
                       Platforms <span className="text-rose-500">*</span>
                     </p>
                     <div className="flex flex-wrap gap-2">
-                      {[...new Set([...availablePlatforms, "youtube", "whatsapp", "pinterest"])].map((p) => {
+                      {[...new Set([...availablePlatforms, "youtube", ...platforms])]
+                        // WhatsApp and Pinterest are no longer offered; an older post that has one can still untick it.
+                        .filter((p) => !["whatsapp", "pinterest"].includes(p.toLowerCase()) || platforms.includes(p))
+                        .map((p) => {
                         const on = platforms.includes(p);
                         return (
                           <button

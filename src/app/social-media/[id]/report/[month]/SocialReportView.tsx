@@ -110,7 +110,6 @@ function Kpi({ icon, tile, circle, label, now, before, prev, note, percent, sign
   );
 }
 
-const DIRECTION: Record<string, string> = { UP: "bg-green-50 text-green-700", DOWN: "bg-rose-50 text-rose-700", NEW: "bg-blue-50 text-blue-700", LEVEL: "bg-slate-100 text-slate-600", CHECK: "bg-amber-50 text-amber-700" };
 const fmt = (v: number, percent?: boolean, signed?: boolean) => (percent ? `${v.toFixed(2)}%` : `${signed && v > 0 ? "+" : ""}${Math.round(v).toLocaleString("en-GB")}`);
 const input = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-brand-olive focus:outline-none";
 
@@ -122,9 +121,9 @@ async function api<T>(url: string, init: RequestInit = {}) {
   return body as T;
 }
 
-function Page({ kicker, title, children, aside }: { kicker: string; title: string; children: React.ReactNode; aside?: React.ReactNode }) {
+function Page({ id, kicker, title, children, aside }: { id?: string; kicker: string; title: string; children: React.ReactNode; aside?: React.ReactNode }) {
   return (
-    <section className="mb-5 rounded-2xl border border-slate-200 bg-white p-6">
+    <section id={id} className="mb-5 scroll-mt-24 rounded-2xl border border-slate-200 bg-white p-6">
       <div className="mb-5 flex flex-wrap items-start gap-3">
         <div className="min-w-0 flex-1">
           <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{kicker}</p>
@@ -137,6 +136,16 @@ function Page({ kicker, title, children, aside }: { kicker: string; title: strin
   );
 }
 
+function jumpTo(anchor: string) {
+  history.replaceState(null, "", `#${anchor}`);
+  document.getElementById(anchor)?.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function Pill({ d }: { d: string }) {
+  const map: Record<string, string> = { UP: "bg-emerald-50 text-green-600", DOWN: "bg-rose-50 text-rose-700", NEW: "bg-sky-50 text-sky-700", BASELINE: "bg-sky-50 text-sky-700", CHECK: "bg-amber-50 text-amber-700" };
+  return <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold tracking-wide ${map[d] ?? "bg-slate-100 text-slate-600"}`}>{d}</span>;
+}
+
 /** One month's social media report: figures per platform, targets, deliverables, top posts and the write-up. */
 export default function SocialReportView({ id, month }: { id: string; month: string }) {
   const router = useRouter();
@@ -144,6 +153,8 @@ export default function SocialReportView({ id, month }: { id: string; month: str
   const [narrative, setNarrative] = useState<SocialNarrative | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [editingTitle, setEditingTitle] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const loaded = await api<Loaded>(`/api/social-media/${id}/report?month=${month}`);
@@ -194,7 +205,7 @@ export default function SocialReportView({ id, month }: { id: string; month: str
           {
             project_id: id,
             month: `${month}-01`,
-            title: data?.report?.title ?? socialReportTitle(data?.clientName ?? "", month),
+            title: data?.report?.title || socialReportTitle(data?.clientName ?? "", month),
             narrative,
             status: status ?? data?.report?.status ?? "draft",
             generated_at: data?.report?.generated_at ?? new Date().toISOString(),
@@ -219,49 +230,110 @@ export default function SocialReportView({ id, month }: { id: string; month: str
   if (!data) return <div className="mx-auto mt-8 h-64 max-w-5xl animate-pulse rounded-2xl bg-slate-100" />;
   const n = narrative;
   const setN = (patch: Partial<SocialNarrative>) => setNarrative((x) => ({ summary: "", bottomLine: "", findings: [], priorities: [], focus: "", notes: {}, ...(x ?? {}), ...patch }));
+  const reportTitle = data.report?.title || socialReportTitle(data.clientName, month);
+  async function saveTitle(title: string) {
+    const { error } = await supabaseClient
+      .from("social_monthly_reports")
+      .upsert({ project_id: id, month: `${month}-01`, title: title.trim() || null, status: data?.report?.status ?? "draft", updated_at: new Date().toISOString() }, { onConflict: "project_id,month" });
+    if (error) return setNote(error.message);
+    setEditingTitle(null);
+    await load();
+  }
   const lastPulled = data.current.map((r) => r.fetched_at).sort().pop();
   const button = "rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50 disabled:opacity-50";
 
   return (
     <div className="px-4 pb-10 pt-4 sm:px-6 lg:px-8">
-      <div className="mb-5 flex flex-wrap items-center gap-3">
-        <Link href={`/social-media/${id}?tab=quarterly`} className="text-sm font-semibold text-brand-olive hover:underline">
-          ← Reports
+      <div className="mb-3 flex items-center gap-2 text-sm">
+        <Link href="/social-media" className="text-slate-500 hover:text-brand-olive">
+          Social Media
         </Link>
-        <span className="flex-1" />
-        {note && <span className="text-sm text-slate-600">{note}</span>}
-        <button type="button" disabled={!!busy || !data.platforms.length} onClick={() => void pull()} className={button}>
-          {busy === "pull" ? "Pulling…" : "Refresh figures"}
-        </button>
-        <button type="button" disabled={!!busy || !data.current.length} onClick={() => void write()} className={button}>
-          {busy === "write" ? "Writing…" : n ? "Rewrite summary" : "Write summary"}
-        </button>
-        {n && (
-          <>
-            <button type="button" disabled={!!busy} onClick={() => void save()} className={button}>
+        <span className="text-slate-300">/</span>
+        <Link href={`/social-media/${id}`} className="text-slate-500 hover:text-brand-olive">
+          {data.clientName}
+        </Link>
+        <span className="text-slate-300">/</span>
+        <Link href={`/social-media/${id}?tab=quarterly`} className="text-slate-500 hover:text-brand-olive">
+          Reports
+        </Link>
+      </div>
+      <div className="mb-4 rounded-2xl border border-slate-200 bg-white p-5">
+        {editingTitle !== null ? (
+          <form
+            className="mt-1 flex max-w-2xl gap-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void saveTitle(editingTitle);
+            }}
+          >
+            <input autoFocus value={editingTitle} onChange={(e) => setEditingTitle(e.target.value)} className="h-10 w-full rounded-lg border border-slate-300 px-3 text-base font-semibold text-slate-900 focus:border-brand-olive focus:outline-none" />
+            <button type="submit" className="rounded-full bg-brand-brown px-4 text-sm font-semibold text-white">
               Save
             </button>
+            <button type="button" onClick={() => setEditingTitle(null)} className="px-2 text-sm font-semibold text-slate-500">
+              Cancel
+            </button>
+          </form>
+        ) : (
+          <div className="mt-1 flex items-center gap-2">
+            <h1 className="text-xl font-semibold text-slate-900">{reportTitle}</h1>
+            <button type="button" aria-label="Rename report" onClick={() => setEditingTitle(reportTitle)} className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700">
+              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="M12 20h9" />
+                <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+              </svg>
+            </button>
+            <span className={`ml-1 rounded-full px-2 py-0.5 text-xs font-semibold ${data.report?.status === "published" ? "bg-emerald-50 text-green-600" : "bg-amber-50 text-amber-700"}`}>
+              {data.report?.status === "published" ? "Published to client" : "Draft"}
+            </span>
+          </div>
+        )}
+        <p className="text-sm text-slate-500">
+          Compared with {monthLabel(shiftMonth(month, -1))}
+          {lastPulled ? ` · Figures pulled ${new Date(lastPulled).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}` : ""}
+        </p>
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <button type="button" disabled={!!busy || !data.platforms.length} onClick={() => void pull()} className={button}>
+            {busy === "pull" ? "Pulling…" : "Refresh figures"}
+          </button>
+          <button type="button" disabled={!!busy || !data.current.length} onClick={() => void write()} className={button}>
+            {busy === "write" ? "Writing…" : n ? "Rewrite summary" : "Write summary"}
+          </button>
+          {n && (
+            <button type="button" disabled={!!busy} onClick={() => (editing ? void save().then(() => setEditing(false)) : setEditing(true))} className={button}>
+              {editing ? "Save text" : "Edit text"}
+            </button>
+          )}
+          <div className="flex-1" />
+          {n && (
             <button
               type="button"
               disabled={!!busy}
               onClick={() => void save(data.report?.status === "published" ? "draft" : "published")}
-              className="rounded-full bg-brand-brown px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
+              className="rounded-full bg-brand-brown px-5 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
             >
-              {data.report?.status === "published" ? "Unpublish" : "Save and publish"}
+              {data.report?.status === "published" ? "Unpublish" : "Publish to client"}
             </button>
-          </>
-        )}
+          )}
+        </div>
+        {!data.platforms.length && <p className="mt-4 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600">None of this calendar&apos;s platforms are connected yet. Connect them in the Settings tab.</p>}
+        {note && <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{note}</p>}
       </div>
 
-      <Page kicker={reportPeriod(month)} title={data.report?.title || socialReportTitle(data.clientName, month)}>
-        <p className="text-xs text-slate-500">
-          <span className={`rounded-full px-2 py-0.5 font-semibold ${data.report?.status === "published" ? "bg-green-50 text-green-700" : "bg-amber-50 text-amber-700"}`}>
-            {data.report?.status === "published" ? "Published to client" : "Draft"}
-          </span>
-          {lastPulled && <span className="ml-2">Figures pulled {new Date(lastPulled).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span>}
-        </p>
-        {!data.platforms.length && <p className="mt-4 text-sm text-slate-600">None of this calendar&apos;s platforms are connected yet. Connect them in the Settings tab.</p>}
-      </Page>
+      <nav className="sticky top-0 z-10 -mx-1 mb-4 hidden gap-1.5 overflow-x-auto bg-[#F4EEE4]/95 px-1 py-2 backdrop-blur md:flex">
+        {[
+          ["overview", "Overview"],
+          ["platforms", "By platform"],
+          ["top", "Top posts"],
+          ["delivered", "Delivered"],
+          ["posts", "Posts"],
+          ["next", "Findings and priorities"],
+        ].map(([anchor, label]) => (
+          <a key={anchor} href={`#${anchor}`} onClick={(e) => { e.preventDefault(); jumpTo(anchor); }} className="whitespace-nowrap rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-brand-olive hover:text-brand-olive">
+            {label}
+          </a>
+        ))}
+      </nav>
 
       {data.platforms.length > 0 && (() => {
         const now = totalFigures(data.current);
@@ -276,7 +348,7 @@ export default function SocialReportView({ id, month }: { id: string; month: str
           .slice(0, 6);
         return (
           <>
-            <Page kicker={`${reportPeriod(month)} · compared with ${monthLabel(shiftMonth(month, -1))}`} title="Overview">
+            <Page id="overview" kicker={`${reportPeriod(month)} · compared with ${monthLabel(shiftMonth(month, -1))}`} title="Overview">
               {busy === "pull" && !data.current.length && <p className="mb-3 text-sm text-slate-500">Pulling the figures…</p>}
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 {OVERVIEW.map((k, i) => {
@@ -301,7 +373,9 @@ export default function SocialReportView({ id, month }: { id: string; month: str
               <div className="mt-5 grid gap-5 lg:grid-cols-[3fr_2fr]">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Where things stand</p>
-                  {n ? (
+                  {n && !editing ? (
+                    <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-slate-600">{n.summary}</p>
+                  ) : n ? (
                     <textarea className={`${input} mt-2 min-h-[130px] leading-relaxed`} value={n.summary} onChange={(e) => setN({ summary: e.target.value })} />
                   ) : (
                     <p className="mt-2 text-sm leading-relaxed text-slate-600">{busy === "write" ? "Writing…" : "Click Write summary to draft this section from the figures."}</p>
@@ -309,7 +383,9 @@ export default function SocialReportView({ id, month }: { id: string; month: str
                 </div>
                 <div className="rounded-xl border border-slate-200 bg-slate-50 p-5">
                   <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">The bottom line</p>
-                  {n ? (
+                  {n && !editing ? (
+                    <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-slate-900">{n.bottomLine}</p>
+                  ) : n ? (
                     <textarea className={`${input} mt-2 min-h-[100px] leading-relaxed`} value={n.bottomLine} onChange={(e) => setN({ bottomLine: e.target.value })} />
                   ) : (
                     <p className="mt-2 text-sm leading-relaxed text-slate-900">{busy === "write" ? "Writing…" : "Written from the figures when you click Write summary."}</p>
@@ -319,7 +395,7 @@ export default function SocialReportView({ id, month }: { id: string; month: str
             </Page>
 
             {shown.length > 0 && (
-              <Page kicker="By platform" title="The Month by Platform">
+              <Page id="platforms" kicker="By platform" title="The Month by Platform">
                 <div className="overflow-x-auto rounded-xl border border-slate-200">
                   <table className="w-full text-sm">
                     <thead>
@@ -367,7 +443,7 @@ export default function SocialReportView({ id, month }: { id: string; month: str
             )}
 
             {topPosts.length > 0 && (
-              <Page kicker="Best content" title="Top posts">
+              <Page id="top" kicker="Best content" title="Top posts">
                 <div className="space-y-2">
                   {topPosts.map((p) => (
                     <a key={`${p.platform}-${p.id}`} href={p.url ?? undefined} target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2 hover:bg-slate-50">
@@ -400,7 +476,7 @@ export default function SocialReportView({ id, month }: { id: string; month: str
         const livePosts = data.posts.filter((p) => p.workflow_status === "published");
         const perPlatform = Object.fromEntries(cols.map((c) => [c, countDeliverables(livePosts.filter((p) => p.platforms.some((x) => x.toLowerCase() === c)))]));
         return (
-          <Page kicker="Deliverables" title={`What We Delivered in ${monthLabel(month).split(" ")[0]}`}>
+          <Page id="delivered" kicker="Deliverables" title={`What We Delivered in ${monthLabel(month).split(" ")[0]}`}>
             <div className="overflow-x-auto rounded-xl border border-slate-200">
               <table className="w-full text-sm">
                 <thead>
@@ -439,7 +515,7 @@ export default function SocialReportView({ id, month }: { id: string; month: str
         );
       })()}
 
-      <Page kicker="Content" title={`Posts this month (${data.posts.length})`}>
+      <Page id="posts" kicker="Content" title={`Posts this month (${data.posts.length})`}>
         {data.posts.length === 0 ? (
           <p className="text-sm text-slate-500">No posts on the calendar for this month.</p>
         ) : (
@@ -490,39 +566,82 @@ export default function SocialReportView({ id, month }: { id: string; month: str
 
       {n && (
         <>
-          <Page kicker="What changed" title="Findings">
-            <div className="space-y-3">
-              {n.findings.map((f, i) => (
-                <div key={i} className="rounded-xl border border-slate-200 p-3">
-                  <div className="flex items-center gap-2">
-                    <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${DIRECTION[f.direction] ?? DIRECTION.LEVEL}`}>{f.direction}</span>
-                    <input className={input} value={f.movement} onChange={(e) => setN({ findings: n.findings.map((x, j) => (j === i ? { ...x, movement: e.target.value } : x)) })} />
+          <Page id="next" kicker="Findings" title={`What Moved in ${monthLabel(month).split(" ")[0]}`}>
+            {editing ? (
+              <div className="space-y-3">
+                {n.findings.map((f, i) => (
+                  <div key={i} className="rounded-xl border border-slate-200 p-3">
+                    <div className="flex items-center gap-2">
+                      <Pill d={f.direction} />
+                      <input className={input} value={f.movement} onChange={(e) => setN({ findings: n.findings.map((x, j) => (j === i ? { ...x, movement: e.target.value } : x)) })} />
+                    </div>
+                    <textarea className={`${input} mt-2 min-h-[50px]`} value={f.found} onChange={(e) => setN({ findings: n.findings.map((x, j) => (j === i ? { ...x, found: e.target.value } : x)) })} />
+                    <textarea className={`${input} mt-2 min-h-[50px]`} value={f.impact} onChange={(e) => setN({ findings: n.findings.map((x, j) => (j === i ? { ...x, impact: e.target.value } : x)) })} />
                   </div>
-                  <textarea className={`${input} mt-2 min-h-[50px]`} value={f.found} onChange={(e) => setN({ findings: n.findings.map((x, j) => (j === i ? { ...x, found: e.target.value } : x)) })} />
-                  <textarea className={`${input} mt-2 min-h-[50px]`} value={f.impact} onChange={(e) => setN({ findings: n.findings.map((x, j) => (j === i ? { ...x, impact: e.target.value } : x)) })} />
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            ) : (
+              <div className="overflow-x-auto rounded-xl border border-slate-200">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      <th className="px-4 py-2">Movement</th>
+                      <th className="px-4 py-2">What we found</th>
+                      <th className="px-4 py-2">Business impact</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {n.findings.map((f, i) => (
+                      <tr key={i} className="border-b border-slate-100 align-top last:border-b-0">
+                        <td className="px-4 py-3">
+                          <strong className="text-slate-900">{f.movement}</strong>
+                          <br />
+                          <Pill d={f.direction} />
+                        </td>
+                        <td className="px-4 py-3 text-slate-700">{f.found}</td>
+                        <td className="px-4 py-3 text-slate-700">{f.impact}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </Page>
           <Page
-            kicker="Next month"
-            title="Priorities"
+            kicker="Next Steps"
+            title={`Priorities for ${monthLabel(shiftMonth(month, 1)).split(" ")[0]}`}
             aside={
               <button type="button" disabled={!!busy} onClick={() => void draftStrategy()} className={button}>
                 {busy === "strategy" ? "Drafting…" : "Draft next month's strategy"}
               </button>
             }
           >
-            <label className="mb-1.5 block text-xs font-medium text-slate-600">Focus</label>
-            <textarea className={`${input} mb-4 min-h-[50px]`} value={n.focus} onChange={(e) => setN({ focus: e.target.value })} />
-            <div className="space-y-3">
+            <div className="space-y-2">
               {n.priorities.map((p, i) => (
-                <div key={i} className="rounded-xl border border-slate-200 p-3">
-                  <input className={input} value={p.title} onChange={(e) => setN({ priorities: n.priorities.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)) })} />
-                  <textarea className={`${input} mt-2 min-h-[50px]`} value={p.detail} onChange={(e) => setN({ priorities: n.priorities.map((x, j) => (j === i ? { ...x, detail: e.target.value } : x)) })} />
+                <div key={i} className="flex gap-4 border-b border-slate-100 pb-2">
+                  <span className="text-xl font-bold text-brand-olive">{i + 1}</span>
+                  {editing ? (
+                    <div className="flex-1">
+                      <input className={input} value={p.title} onChange={(e) => setN({ priorities: n.priorities.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)) })} />
+                      <textarea className={`${input} mt-2 min-h-[50px]`} value={p.detail} onChange={(e) => setN({ priorities: n.priorities.map((x, j) => (j === i ? { ...x, detail: e.target.value } : x)) })} />
+                    </div>
+                  ) : (
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900">{p.title}</p>
+                      <p className="text-sm text-slate-600">{p.detail}</p>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
+            {editing ? (
+              <textarea className={`${input} mt-3 min-h-[50px]`} value={n.focus} onChange={(e) => setN({ focus: e.target.value })} />
+            ) : (
+              <p className="mt-3 text-sm text-slate-700">
+                <strong className="text-slate-900">Our focus: </strong>
+                {n.focus}
+              </p>
+            )}
           </Page>
         </>
       )}

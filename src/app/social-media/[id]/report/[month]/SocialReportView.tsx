@@ -223,6 +223,8 @@ export default function SocialReportView({ id, month }: { id: string; month: str
           { onConflict: "project_id,month" },
         );
         if (error) throw new Error(error.message);
+        // Going live tells the account manager and social media team (Notification settings).
+        if (status === "published" && data?.report?.status !== "published") await api(`/api/social-media/${id}/report-published`, { method: "POST", body: JSON.stringify({ month }) }).catch(() => null);
       },
       status === "published" ? "Published to the client's link." : status === "draft" ? "Unpublished." : "Saved.",
     );

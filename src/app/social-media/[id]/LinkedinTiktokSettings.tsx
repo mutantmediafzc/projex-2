@@ -11,6 +11,7 @@ type Status = {
 };
 
 type Provider = "linkedin" | "tiktok" | "youtube";
+const SHOW_LINKEDIN = false;
 
 const card = "rounded-2xl border border-slate-200 bg-white p-5";
 
@@ -183,6 +184,8 @@ export default function LinkedinTiktokSettings({ projectId, clientName }: { proj
 
   return (
     <div className="space-y-4">
+      {/* LinkedIn is not offered for now: calendars use Facebook, Instagram, TikTok and YouTube only. */}
+      {SHOW_LINKEDIN && (
       <section className={`${card} space-y-4`}>
         <div className="flex flex-wrap items-center gap-4">
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white">
@@ -273,6 +276,7 @@ export default function LinkedinTiktokSettings({ projectId, clientName }: { proj
           </div>
         )}
       </section>
+      )}
 
       <section className={`${card} space-y-4`}>
         <div className="flex flex-wrap items-center gap-4">

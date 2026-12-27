@@ -316,6 +316,17 @@ export const NOTIFICATION_DEFINITIONS: NotificationDefinition[] = [
     note: "Roles come from each SEO & GEO client's team in Team Management.",
   },
   {
+    key: "social.report_published",
+    group: "Social media reports",
+    label: "Monthly social media report published",
+    description: "A client's monthly social media report was published to the client.",
+    roleOptions: SOCIAL_ROLES,
+    audienceOptions: [{ key: "generator", label: "Whoever published the report" }],
+    people: true,
+    defaults: { enabled: true, roles: ["account_manager_ids", "social_media_specialist_ids"], audiences: [] },
+    note: "Roles come from the client's team in Team Management.",
+  },
+  {
     key: "seo.report_generated",
     group: "SEO & GEO",
     label: "Monthly SEO & GEO report generated",

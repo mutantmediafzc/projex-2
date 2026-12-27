@@ -1,7 +1,7 @@
 "use client";
 
 import ShootHours from "@/components/ShootHours";
-import { useEffect, useState, use, useRef } from "react";
+import { useEffect, useState, use } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -190,25 +190,6 @@ export default function SocialProjectPage({ params }: { params: Promise<{ id: st
   const [deleting, setDeleting] = useState(false);
   const [isEditingPlatforms, setIsEditingPlatforms] = useState(false);
   const [editedPlatforms, setEditedPlatforms] = useState<string[]>([]);
-  const [showPlatforms, setShowPlatforms] = useState(false);
-  const settingsRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!showPlatforms) return;
-    function onPointer(event: MouseEvent) {
-      if (!settingsRef.current?.contains(event.target as Node)) setShowPlatforms(false);
-    }
-    function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") setShowPlatforms(false);
-    }
-    document.addEventListener("mousedown", onPointer);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onPointer);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [showPlatforms]);
-
   useEffect(() => {
     loadProject();
   }, [resolvedParams.id]);
@@ -379,127 +360,6 @@ export default function SocialProjectPage({ params }: { params: Promise<{ id: st
             </div>
           </div>
 
-          <div ref={settingsRef} className="relative">
-            <button
-              type="button"
-              onClick={() => {
-                if (!showPlatforms) {
-                  setEditedPlatforms(project.platforms || []);
-                  setIsEditingPlatforms(false);
-                }
-                setShowPlatforms(!showPlatforms);
-              }}
-              aria-expanded={showPlatforms}
-              className={`inline-flex h-9 items-center gap-2 rounded-full border px-4 text-sm font-semibold transition-colors ${
-                showPlatforms ? "border-brand-olive bg-brand-olive-tint text-brand-brown" : "border-slate-300 bg-white text-slate-900 hover:bg-slate-50"
-              }`}
-            >
-              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                <circle cx="12" cy="12" r="3" />
-                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-              </svg>
-              Settings
-            </button>
-
-            {showPlatforms && (
-              <div className="absolute right-0 top-11 z-50 w-80 rounded-2xl border border-slate-200 bg-white shadow-xl">
-                <div className="border-b border-slate-200 px-4 py-3">
-                  <p className="text-sm font-semibold text-slate-900">Calendar settings</p>
-                  <p className="text-xs text-slate-500">Status saves as soon as you pick it.</p>
-                </div>
-
-                <div className="space-y-5 px-4 py-4">
-                  <div>
-                    <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-900">Status</p>
-                    <div className="grid grid-cols-3 overflow-hidden rounded-lg border border-slate-300">
-                      {(["active", "paused", "completed"] as const).map((value) => (
-                        <button
-                          key={value}
-                          type="button"
-                          onClick={() => void updateProjectStatus(value)}
-                          aria-pressed={project.status === value}
-                          className={`h-9 text-sm font-medium capitalize ${
-                            project.status === value ? "bg-brand-olive text-white" : "bg-white text-slate-600 hover:bg-slate-50"
-                          }`}
-                        >
-                          {value}
-                        </button>
-                      ))}
-                    </div>
-                    <p className="mt-1.5 text-[11px] text-slate-500">Paused and completed calendars move off the Active list.</p>
-                  </div>
-
-                  <div>
-                    <div className="mb-2 flex items-center justify-between">
-                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-900">Platforms</p>
-                      <span className="text-[11px] text-slate-500">{editedPlatforms.length} selected</span>
-                    </div>
-                    <div className="grid grid-cols-2 gap-1.5">
-                      {Object.entries(PLATFORM_ICONS).filter(([platform]) => ["instagram", "facebook", "tiktok", "youtube"].includes(platform)).map(([platform, pData]) => {
-                        const on = editedPlatforms.includes(platform);
-                        return (
-                          <button
-                            key={platform}
-                            type="button"
-                            onClick={() => {
-                              toggleEditPlatform(platform);
-                              setIsEditingPlatforms(true);
-                            }}
-                            aria-pressed={on}
-                            className={`flex h-9 items-center gap-2 rounded-lg border px-2.5 text-sm font-medium transition-colors ${
-                              on ? "border-brand-olive bg-brand-olive-tint text-brand-brown" : "border-slate-200 bg-white text-slate-500 hover:border-slate-300"
-                            }`}
-                          >
-                            <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-white ${on ? pData.bg : "bg-slate-300"}`}>
-                              <span className="scale-75">{pData.icon}</span>
-                            </span>
-                            <span className="flex-1 truncate text-left">
-                              {{ x: "X", linkedin: "LinkedIn", tiktok: "TikTok", youtube: "YouTube", whatsapp: "WhatsApp" }[platform] ?? platform.charAt(0).toUpperCase() + platform.slice(1)}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                    {isEditingPlatforms && (
-                      <div className="mt-2 flex gap-2">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditedPlatforms(project.platforms || []);
-                            setIsEditingPlatforms(false);
-                          }}
-                          className="flex-1 rounded-full border border-slate-300 bg-white py-1.5 text-xs font-semibold text-slate-900 hover:bg-slate-50"
-                        >
-                          Undo
-                        </button>
-                        <button type="button" onClick={() => void saveProjectPlatforms()} className="flex-1 rounded-full bg-brand-brown py-1.5 text-xs font-semibold text-white hover:opacity-90">
-                          Save platforms
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {isAdmin && (
-                  <div className="border-t border-slate-200 px-4 py-3">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowPlatforms(false);
-                        setShowDeleteConfirm(true);
-                      }}
-                      className="inline-flex items-center gap-1.5 text-sm font-medium text-rose-600 hover:text-rose-700"
-                    >
-                      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-                        <path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2" />
-                      </svg>
-                      Delete this calendar
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
         </div>
 
         {/* Tabs */}
@@ -532,6 +392,99 @@ export default function SocialProjectPage({ params }: { params: Promise<{ id: st
         {activeTab === "analytics" && <SocialStrategies projectId={project.id} clientName={clientName} />}
         {activeTab === "settings" && (
           <div className="space-y-6">
+            <section className="rounded-2xl border border-slate-200 bg-white p-6">
+              <div className="mb-5">
+                <h3 className="text-base font-semibold text-slate-900">Calendar</h3>
+                <p className="text-sm text-slate-500">Status saves as soon as you pick it. Platforms save with Save platforms.</p>
+              </div>
+                  <div className="grid gap-6 md:grid-cols-2">
+                    <div>
+                      <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-900">Status</p>
+                      <div className="grid grid-cols-3 overflow-hidden rounded-lg border border-slate-300">
+                        {(["active", "paused", "completed"] as const).map((value) => (
+                          <button
+                            key={value}
+                            type="button"
+                            onClick={() => void updateProjectStatus(value)}
+                            aria-pressed={project.status === value}
+                            className={`h-9 text-sm font-medium capitalize ${
+                              project.status === value ? "bg-brand-olive text-white" : "bg-white text-slate-600 hover:bg-slate-50"
+                            }`}
+                          >
+                            {value}
+                          </button>
+                        ))}
+                      </div>
+                      <p className="mt-1.5 text-[11px] text-slate-500">Paused and completed calendars move off the Active list.</p>
+                    </div>
+
+                    <div>
+                      <div className="mb-2 flex items-center justify-between">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-slate-900">Platforms</p>
+                        <span className="text-[11px] text-slate-500">{editedPlatforms.length} selected</span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {Object.entries(PLATFORM_ICONS).filter(([platform]) => ["instagram", "facebook", "tiktok", "youtube"].includes(platform)).map(([platform, pData]) => {
+                          const on = editedPlatforms.includes(platform);
+                          return (
+                            <button
+                              key={platform}
+                              type="button"
+                              onClick={() => {
+                                toggleEditPlatform(platform);
+                                setIsEditingPlatforms(true);
+                              }}
+                              aria-pressed={on}
+                              className={`flex h-9 items-center gap-2 rounded-lg border px-2.5 text-sm font-medium transition-colors ${
+                                on ? "border-brand-olive bg-brand-olive-tint text-brand-brown" : "border-slate-200 bg-white text-slate-500 hover:border-slate-300"
+                              }`}
+                            >
+                              <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-white ${on ? pData.bg : "bg-slate-300"}`}>
+                                <span className="scale-75">{pData.icon}</span>
+                              </span>
+                              <span className="flex-1 truncate text-left">
+                                {{ x: "X", linkedin: "LinkedIn", tiktok: "TikTok", youtube: "YouTube", whatsapp: "WhatsApp" }[platform] ?? platform.charAt(0).toUpperCase() + platform.slice(1)}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {isEditingPlatforms && (
+                        <div className="mt-2 flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditedPlatforms(project.platforms || []);
+                              setIsEditingPlatforms(false);
+                            }}
+                            className="flex-1 rounded-full border border-slate-300 bg-white py-1.5 text-xs font-semibold text-slate-900 hover:bg-slate-50"
+                          >
+                            Undo
+                          </button>
+                          <button type="button" onClick={() => void saveProjectPlatforms()} className="flex-1 rounded-full bg-brand-brown py-1.5 text-xs font-semibold text-white hover:opacity-90">
+                            Save platforms
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  {isAdmin && (
+                    <div className="mt-6 border-t border-slate-200 pt-4">
+                      <button
+                        type="button"
+                        onClick={() => {
+                                                  setShowDeleteConfirm(true);
+                        }}
+                        className="inline-flex items-center gap-1.5 text-sm font-medium text-rose-600 hover:text-rose-700"
+                      >
+                        <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+                          <path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2" />
+                        </svg>
+                        Delete this calendar
+                      </button>
+                    </div>
+                  )}
+            </section>
             <SocialSettings projectId={project.id} clientName={clientName} />
             {/* The client's shared calendar link */}
             <ClientAccess projectId={project.id} projectName={clientName} />

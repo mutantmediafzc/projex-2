@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, use, useRef } from "react";
+import { useEffect, useState, use } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -108,25 +108,6 @@ export default function SeoClientPage({ params }: { params: Promise<{ id: string
   });
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [showPlatforms, setShowPlatforms] = useState(false);
-  const settingsRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!showPlatforms) return;
-    function onPointer(event: MouseEvent) {
-      if (!settingsRef.current?.contains(event.target as Node)) setShowPlatforms(false);
-    }
-    function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") setShowPlatforms(false);
-    }
-    document.addEventListener("mousedown", onPointer);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onPointer);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [showPlatforms]);
-
   async function loadProject() {
     setLoading(true);
     const { data, error } = await supabaseClient
@@ -278,74 +259,6 @@ export default function SeoClientPage({ params }: { params: Promise<{ id: string
             </div>
           </div>
 
-          <div ref={settingsRef} className="relative">
-            <button
-              type="button"
-              onClick={() => {
-                setShowPlatforms(!showPlatforms);
-              }}
-              aria-expanded={showPlatforms}
-              className={`inline-flex h-9 items-center gap-2 rounded-full border px-4 text-sm font-semibold transition-colors ${
-                showPlatforms ? "border-brand-olive bg-brand-olive-tint text-brand-brown" : "border-slate-300 bg-white text-slate-900 hover:bg-slate-50"
-              }`}
-            >
-              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                <circle cx="12" cy="12" r="3" />
-                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-              </svg>
-              Settings
-            </button>
-
-            {showPlatforms && (
-              <div className="absolute right-0 top-11 z-50 w-80 rounded-2xl border border-slate-200 bg-white shadow-xl">
-                <div className="border-b border-slate-200 px-4 py-3">
-                  <p className="text-sm font-semibold text-slate-900">Calendar settings</p>
-                  <p className="text-xs text-slate-500">Status saves as soon as you pick it.</p>
-                </div>
-
-                <div className="space-y-5 px-4 py-4">
-                  <div>
-                    <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-900">Status</p>
-                    <div className="grid grid-cols-3 overflow-hidden rounded-lg border border-slate-300">
-                      {(["active", "paused", "completed"] as const).map((value) => (
-                        <button
-                          key={value}
-                          type="button"
-                          onClick={() => void updateProjectStatus(value)}
-                          aria-pressed={project.status === value}
-                          className={`h-9 text-sm font-medium capitalize ${
-                            project.status === value ? "bg-brand-olive text-white" : "bg-white text-slate-600 hover:bg-slate-50"
-                          }`}
-                        >
-                          {value}
-                        </button>
-                      ))}
-                    </div>
-                    <p className="mt-1.5 text-[11px] text-slate-500">Paused and completed calendars move off the Active list.</p>
-                  </div>
-
-                </div>
-
-                {isAdmin && (
-                  <div className="border-t border-slate-200 px-4 py-3">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowPlatforms(false);
-                        setShowDeleteConfirm(true);
-                      }}
-                      className="inline-flex items-center gap-1.5 text-sm font-medium text-rose-600 hover:text-rose-700"
-                    >
-                      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-                        <path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2" />
-                      </svg>
-                      Delete this calendar
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
         </div>
 
         {/* Tabs */}
@@ -381,6 +294,37 @@ export default function SeoClientPage({ params }: { params: Promise<{ id: string
         {activeTab === "quarterly" && <SeoReports projectId={project.id} clientName={clientName} />}
         {activeTab === "settings" && (
           <div className="space-y-6">
+            <section className="rounded-2xl border border-slate-200 bg-white p-6">
+              <div className="mb-5">
+                <h3 className="text-base font-semibold text-slate-900">Calendar</h3>
+                <p className="text-sm text-slate-500">Status saves as soon as you pick it.</p>
+              </div>
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-900">Status</p>
+              <div className="grid max-w-md grid-cols-3 overflow-hidden rounded-lg border border-slate-300">
+                {(["active", "paused", "completed"] as const).map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => void updateProjectStatus(value)}
+                    aria-pressed={project.status === value}
+                    className={`h-9 text-sm font-medium capitalize ${project.status === value ? "bg-brand-olive text-white" : "bg-white text-slate-600 hover:bg-slate-50"}`}
+                  >
+                    {value}
+                  </button>
+                ))}
+              </div>
+              <p className="mt-1.5 text-[11px] text-slate-500">Paused and completed calendars move off the Active list.</p>
+              {isAdmin && (
+                <div className="mt-6 border-t border-slate-200 pt-4">
+                  <button type="button" onClick={() => setShowDeleteConfirm(true)} className="inline-flex items-center gap-1.5 text-sm font-medium text-rose-600 hover:text-rose-700">
+                    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+                      <path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2" />
+                    </svg>
+                    Delete this calendar
+                  </button>
+                </div>
+              )}
+            </section>
             <SeoSettings clientId={project.id} />
             {/* The client's shared link: Strategy, Calendar and Reports */}
             <ClientAccess projectId={project.id} projectName={clientName} viewPath="/seo/view" itemNoun="article" />

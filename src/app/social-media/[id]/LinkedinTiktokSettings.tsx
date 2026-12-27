@@ -7,7 +7,10 @@ type Org = { id: string; name: string };
 type Status = {
   linkedin?: { configured: boolean; connection: { orgId: string | null; orgName: string | null; orgs: Org[]; lastError: string | null } | null };
   tiktok?: { configured: boolean; connection: { username: string | null; displayName: string | null; lastError: string | null } | null };
+  youtube?: { configured: boolean; connection: { handle: string | null; channelName: string | null; channelId: string | null; lastError: string | null } | null };
 };
+
+type Provider = "linkedin" | "tiktok" | "youtube";
 
 const card = "rounded-2xl border border-slate-200 bg-white p-5";
 
@@ -24,6 +27,14 @@ const NOTES: Record<string, Record<string, string>> = {
     denied: "The TikTok sign-in was cancelled.",
     expired: "The sign-in took too long. Try again.",
     failed: "TikTok didn't complete the connection. Try again.",
+  },
+  youtube: {
+    connected: "Connected. Videos on this client's posts will upload to this channel.",
+    "no-channel": "That Google account has no YouTube channel. Connect again and pick the client's channel on Google's screen.",
+    "no-scope": "Google didn't give Cream permission to upload. Connect again and tick the YouTube boxes on Google's screen.",
+    denied: "The Google sign-in was cancelled.",
+    expired: "The sign-in took too long. Try again.",
+    failed: "YouTube didn't complete the connection. Try again.",
   },
 };
 
@@ -61,6 +72,15 @@ function LinkedinLogo() {
   );
 }
 
+function YoutubeLogo() {
+  return (
+    <svg className="h-6 w-6" viewBox="0 0 24 24" aria-hidden>
+      <path fill="#FF0000" d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31 31 0 0 0 0 12a31 31 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1A31 31 0 0 0 24 12a31 31 0 0 0-.5-5.8z" />
+      <path fill="#fff" d="M9.6 15.6 15.8 12 9.6 8.4z" />
+    </svg>
+  );
+}
+
 function TiktokLogo() {
   return (
     <svg className="h-6 w-6" viewBox="0 0 24 24" aria-hidden>
@@ -69,14 +89,18 @@ function TiktokLogo() {
   );
 }
 
-/** LinkedIn Page and TikTok account cards on a social client's Settings tab. */
+/** LinkedIn Page, TikTok account and YouTube channel cards on a social client's Settings tab. */
 export default function LinkedinTiktokSettings({ projectId, clientName }: { projectId: string; clientName: string }) {
   const [status, setStatus] = useState<Status | null>(null);
   const [busy, setBusy] = useState(false);
   const [messages, setMessages] = useState<Record<string, string | null>>(() => {
     if (typeof window === "undefined") return {} as Record<string, string | null>;
     const q = new URLSearchParams(window.location.search);
-    return { linkedin: NOTES.linkedin[q.get("linkedin") ?? ""] ?? null, tiktok: NOTES.tiktok[q.get("tiktok") ?? ""] ?? null };
+    return {
+      linkedin: NOTES.linkedin[q.get("linkedin") ?? ""] ?? null,
+      tiktok: NOTES.tiktok[q.get("tiktok") ?? ""] ?? null,
+      youtube: NOTES.youtube[q.get("youtube") ?? ""] ?? null,
+    };
   });
   const [choosing, setChoosing] = useState(false);
   const [query, setQuery] = useState("");
@@ -95,7 +119,7 @@ export default function LinkedinTiktokSettings({ projectId, clientName }: { proj
     void load();
   }, [load]);
 
-  async function connect(provider: "linkedin" | "tiktok") {
+  async function connect(provider: Provider) {
     setBusy(true);
     try {
       const { url } = (await call(`/api/social-media/${projectId}/connect`, { method: "POST", body: JSON.stringify({ provider }) })) as { url: string };
@@ -106,7 +130,7 @@ export default function LinkedinTiktokSettings({ projectId, clientName }: { proj
     }
   }
 
-  async function disconnect(provider: "linkedin" | "tiktok") {
+  async function disconnect(provider: Provider) {
     setBusy(true);
     try {
       await call(`/api/social-media/${projectId}/connections?provider=${provider}`, { method: "DELETE" });
@@ -145,6 +169,8 @@ export default function LinkedinTiktokSettings({ projectId, clientName }: { proj
   const suggested = suggestOrg(orgs, clientName, liConn?.orgId ?? null);
   const tt = status.tiktok;
   const ttConn = tt?.connection ?? null;
+  const yt = status.youtube;
+  const ytConn = yt?.connection ?? null;
 
   const connectedPill = (
     <span className="inline-flex items-center gap-1.5 rounded-full border border-green-200 bg-green-50 px-4 py-2 text-sm font-semibold text-green-700">
@@ -273,6 +299,37 @@ export default function LinkedinTiktokSettings({ projectId, clientName }: { proj
           )}
           {ttConn && (
             <button type="button" disabled={busy} onClick={() => void disconnect("tiktok")} className={link}>
+              Disconnect
+            </button>
+          )}
+        </div>
+      </section>
+
+      <section className={`${card} space-y-4`}>
+        <div className="flex flex-wrap items-center gap-4">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white">
+            <YoutubeLogo />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold text-slate-900">YouTube</p>
+            <p className="text-sm text-slate-500">
+              {!yt?.configured
+                ? "Cream's Google app isn't set up yet, so channels can't be connected."
+                : ytConn
+                  ? `Uploading to ${ytConn.channelName ?? ytConn.handle ?? "the client's channel"}${ytConn.handle && ytConn.channelName ? ` (${ytConn.handle})` : ""}. Videos only; vertical videos up to three minutes show as Shorts.`
+                  : "Not connected. Sign in with the Google account that owns or manages the client's channel, then pick the channel."}
+            </p>
+            {ytConn?.lastError && <p className="mt-1 text-xs text-rose-600">{ytConn.lastError}</p>}
+            {messages.youtube && <p className="mt-1 text-xs text-slate-600">{messages.youtube}</p>}
+          </div>
+          {ytConn && connectedPill}
+          {yt?.configured && (
+            <button type="button" disabled={busy} onClick={() => void connect("youtube")} className={button}>
+              {ytConn ? "Reconnect" : "Connect YouTube"}
+            </button>
+          )}
+          {ytConn && (
+            <button type="button" disabled={busy} onClick={() => void disconnect("youtube")} className={link}>
               Disconnect
             </button>
           )}

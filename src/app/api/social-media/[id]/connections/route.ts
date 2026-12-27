@@ -4,6 +4,7 @@ import { creamUser } from "@/lib/social/auth";
 import { metaConfigured, type PageOption } from "@/lib/social/meta";
 import { linkedinConfigured, type OrgOption } from "@/lib/social/linkedin";
 import { tiktokConfigured } from "@/lib/social/tiktok";
+import { youtubeConfigured } from "@/lib/social/youtube";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -22,9 +23,10 @@ export async function GET(request: NextRequest, { params }: Params) {
     .from("social_connections")
     .select("provider, account_id, account_label, account_name, options, connected_at, last_error")
     .eq("project_id", id)
-    .in("provider", ["linkedin", "tiktok"]);
+    .in("provider", ["linkedin", "tiktok", "youtube"]);
   const li = (others ?? []).find((c) => c.provider === "linkedin");
   const tt = (others ?? []).find((c) => c.provider === "tiktok");
+  const yt = (others ?? []).find((c) => c.provider === "youtube");
   return NextResponse.json({
     linkedin: {
       configured: linkedinConfigured(),
@@ -35,6 +37,10 @@ export async function GET(request: NextRequest, { params }: Params) {
     tiktok: {
       configured: tiktokConfigured(),
       connection: tt ? { username: tt.account_label, displayName: tt.account_name, connectedAt: tt.connected_at, lastError: tt.last_error } : null,
+    },
+    youtube: {
+      configured: youtubeConfigured(),
+      connection: yt ? { handle: yt.account_label, channelName: yt.account_name, channelId: yt.account_id, connectedAt: yt.connected_at, lastError: yt.last_error } : null,
     },
     configured: metaConfigured(),
     meta: data
@@ -89,12 +95,12 @@ export async function PATCH(request: NextRequest, { params }: Params) {
   return NextResponse.json({ ok: true });
 }
 
-/** DELETE ?provider=meta|linkedin|tiktok: disconnects that account for this client (Facebook and Instagram by default). */
+/** DELETE ?provider=meta|linkedin|tiktok|youtube: disconnects that account for this client (Facebook and Instagram by default). */
 export async function DELETE(request: NextRequest, { params }: Params) {
   if (!(await creamUser(request))) return NextResponse.json({ error: "Sign in to Cream first." }, { status: 401 });
   const { id } = await params;
   const provider = request.nextUrl.searchParams.get("provider") ?? "meta";
-  if (!["meta", "linkedin", "tiktok"].includes(provider)) return NextResponse.json({ error: "Unknown account." }, { status: 400 });
+  if (!["meta", "linkedin", "tiktok", "youtube"].includes(provider)) return NextResponse.json({ error: "Unknown account." }, { status: 400 });
   const { error } = await supabaseAdmin.from("social_connections").delete().eq("project_id", id).eq("provider", provider);
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   return NextResponse.json({ ok: true });

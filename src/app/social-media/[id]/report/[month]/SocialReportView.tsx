@@ -196,7 +196,14 @@ export default function SocialReportView({ id, month }: { id: string; month: str
     }
   }
 
-  const pull = () => run("pull", () => api(`/api/social-media/${id}/metrics`, { method: "POST", body: JSON.stringify({ month }) }), "Figures pulled.");
+  // Last month is pulled too, so every platform (one connected since, say) has a figure to compare with.
+  const pull = () =>
+    run(
+      "pull",
+      () =>
+        Promise.all([month, shiftMonth(month, -1)].map((m) => api(`/api/social-media/${id}/metrics`, { method: "POST", body: JSON.stringify({ month: m }) }))),
+      "Figures pulled for this month and last month.",
+    );
   const write = () => run("write", () => api(`/api/social-media/${id}/report-narrative`, { method: "POST", body: JSON.stringify({ month }) }), "Summary written. Check it, edit, then save.");
   const save = (status?: "draft" | "published") =>
     run(

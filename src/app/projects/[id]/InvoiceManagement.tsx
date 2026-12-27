@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { supabaseClient } from "@/lib/supabaseClient";
+import { documentNumber } from "@/lib/invoiceNumber";
 import { notifyInvoiceCreated } from "@/lib/invoiceNotifyClient";
 import InvoiceCreateModal from "./InvoiceCreateModal";
 import InvoiceSettingsModal from "./InvoiceSettingsModal";
@@ -233,7 +234,7 @@ export default function InvoiceManagement({ projectId, projectName, clientName }
 
       // Generate new invoice number
       const prefix = settings?.invoice_prefix || "INV";
-      const invoiceNumber = `${prefix}-${Date.now().toString().slice(-6)}`;
+      const invoiceNumber = documentNumber(prefix);
 
       // Create invoice from quote
       const { data: invoice, error } = await supabaseClient.from("invoices").insert({

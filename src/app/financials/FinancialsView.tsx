@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { supabaseClient } from "@/lib/supabaseClient";
+import { documentNumber } from "@/lib/invoiceNumber";
 import { notifyInvoiceCreated } from "@/lib/invoiceNotifyClient";
 import { canDeleteInvoice } from "@/lib/invoiceDeleteAccess";
 import RequireAdmin from "@/components/RequireAdmin";
@@ -900,7 +901,7 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
     const { data: authData } = await supabaseClient.auth.getUser();
     if (!authData?.user) return null;
     const { data: items } = await supabaseClient.from("invoice_items").select("*").eq("invoice_id", quote.id).order("sort_order");
-    const invoiceNumber = `${settings?.invoice_prefix || "INV"}-${Date.now().toString().slice(-6)}`;
+    const invoiceNumber = documentNumber(settings?.invoice_prefix || "INV");
     const { data: invoice, error } = await supabaseClient.from("invoices").insert({
       project_id: quote.project_id,
       invoice_number: invoiceNumber,
@@ -970,7 +971,7 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
       const copyable = Object.fromEntries(Object.entries(full as Record<string, unknown>).filter(([key]) => !fresh.includes(key)));
       const { data: copy, error: insertError } = await supabaseClient.from("invoices").insert({
         ...copyable,
-        invoice_number: `${prefix}-${Date.now().toString().slice(-6)}`,
+        invoice_number: documentNumber(prefix, today),
         status: full.invoice_type === "invoice" ? "active" : "draft",
         issue_date: today,
         due_date: shift(full.due_date as string | null),

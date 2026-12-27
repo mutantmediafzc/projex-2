@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import { calculateInvoiceTotals } from "@/lib/invoiceTax";
 import { supabaseClient } from "@/lib/supabaseClient";
+import { documentNumber } from "@/lib/invoiceNumber";
 import { INVOICE_SERVICES } from "@/lib/invoiceServices";
 import { notifyInvoiceCreated } from "@/lib/invoiceNotifyClient";
 import type { InvoiceType, InvoiceSettings } from "./InvoiceManagement";
@@ -210,7 +211,7 @@ export default function InvoiceCreateModal({ projectId, projectName, clientName,
       if (!authData?.user) return;
 
       const prefix = type === "quote" ? (settings?.quote_prefix || "QUO") : (settings?.invoice_prefix || "INV");
-      const invoiceNumber = `${prefix}-${Date.now().toString().slice(-6)}`;
+      const invoiceNumber = documentNumber(prefix, formIssueDate);
 
       const { data: invoice, error } = await supabaseClient.from("invoices").insert({
         project_id: projectId,

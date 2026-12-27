@@ -21,6 +21,7 @@ type Loaded = {
   previous: Row[];
   targets: SocialTarget[];
   deliverables: { planned: SocialDeliverables; done: SocialDeliverables };
+  stories: Record<string, { count: number; views: number; reach: number }>;
   posts: {
     id: string;
     subject: string | null;
@@ -196,7 +197,14 @@ export default function SocialReportView({ id, month }: { id: string; month: str
     }
   }
 
-  const pull = () => run("pull", () => api(`/api/social-media/${id}/metrics`, { method: "POST", body: JSON.stringify({ month }) }), "Figures pulled.");
+  // Last month is pulled too, so every platform (one connected since, say) has a figure to compare with.
+  const pull = () =>
+    run(
+      "pull",
+      () =>
+        Promise.all([month, shiftMonth(month, -1)].map((m) => api(`/api/social-media/${id}/metrics`, { method: "POST", body: JSON.stringify({ month: m }) }))),
+      "Figures pulled for this month and last month.",
+    );
   const write = () => run("write", () => api(`/api/social-media/${id}/report-narrative`, { method: "POST", body: JSON.stringify({ month }) }), "Summary written. Check it, edit, then save.");
   const save = (status?: "draft" | "published") =>
     run(
@@ -347,6 +355,8 @@ export default function SocialReportView({ id, month }: { id: string; month: str
         const missing = data.platforms.filter((p) => !data.current.some((r) => r.platform === p));
         const topPosts = data.current
           .flatMap((r) => r.top_posts.map((p) => ({ ...p, platform: r.platform })))
+          // Only posts published in the report's month.
+          .filter((p) => !p.date || p.date.slice(0, 7) === month)
           .sort((a, b) => (b.views ?? -1) - (a.views ?? -1) || (b.engagement ?? 0) - (a.engagement ?? 0))
           .slice(0, 6);
         return (
@@ -423,9 +433,14 @@ export default function SocialReportView({ id, month }: { id: string; month: str
                             return (
                               <td key={p} className="px-4 py-2.5 text-right align-top">
                                 <span className="font-semibold text-slate-900">{value == null ? "—" : fmt(value, t.percent, t.signed)}</span>
-                                {change != null && Math.round(change) !== 0 && (
-                                  <span className={`block text-xs font-semibold ${change > 0 ? "text-green-700" : "text-rose-600"}`}>
-                                    {change > 0 ? "▲" : "▼"} {Math.abs(change).toFixed(0)}% vs last month
+                                {prev != null && t.key !== "followers_total" && (
+                                  <span className="block text-xs text-slate-500">
+                                    {change != null && Math.round(change) !== 0 && (
+                                      <span className={`font-semibold ${change > 0 ? "text-green-700" : "text-rose-600"}`}>
+                                        {change > 0 ? "▲" : "▼"} {Math.abs(change).toFixed(0)}%{" "}
+                                      </span>
+                                    )}
+                                    {prevShort}: {fmt(prev, t.percent, t.signed)}
                                   </span>
                                 )}
                                 {target != null && value != null && (
@@ -477,7 +492,16 @@ export default function SocialReportView({ id, month }: { id: string; month: str
       {(() => {
         const cols = [...new Set([...data.platforms, ...data.posts.flatMap((p) => p.platforms.map((x) => x.toLowerCase()))])].filter((p) => PLATFORM_NAMES[p]);
         const livePosts = data.posts.filter((p) => p.workflow_status === "published");
-        const perPlatform = Object.fromEntries(cols.map((c) => [c, countDeliverables(livePosts.filter((p) => p.platforms.some((x) => x.toLowerCase() === c)))]));
+        const perPlatform = Object.fromEntries(
+          cols.map((c) => {
+            const counts = countDeliverables(livePosts.filter((p) => p.platforms.some((x) => x.toLowerCase() === c)));
+            // Stories posted straight on the app are recorded by the stories job; take whichever count is higher.
+            const logged = data.stories?.[c]?.count ?? 0;
+            return [c, { ...counts, stories: Math.max(counts.stories ?? 0, logged) }];
+          }),
+        );
+        const loggedStories = Math.max(0, ...Object.values(data.stories ?? {}).map((x) => x.count));
+        const published = { ...data.deliverables.done, stories: Math.max(data.deliverables.done.stories ?? 0, loggedStories) };
         return (
           <Page id="delivered" kicker="Deliverables" title={`What We Delivered in ${monthLabel(month).split(" ")[0]}`}>
             <div className="overflow-x-auto rounded-xl border border-slate-200">
@@ -507,13 +531,16 @@ export default function SocialReportView({ id, month }: { id: string; month: str
                           {perPlatform[c][d.key] ?? 0}
                         </td>
                       ))}
-                      <td className="px-4 py-2.5 text-right font-semibold text-slate-900">{data.deliverables.done[d.key] ?? 0}</td>
+                      <td className="px-4 py-2.5 text-right font-semibold text-slate-900">{published[d.key] ?? 0}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-            <p className="mt-2 text-xs text-slate-500">Published counts each post once; a post that went to several platforms appears under each of them.</p>
+            <p className="mt-2 text-xs text-slate-500">
+              Published counts each post once; a post that went to several platforms appears under each of them. Stories include the ones posted straight on Instagram and Facebook, recorded automatically from 28 December 2026.
+              {Object.entries(data.stories ?? {}).map(([p, v]) => (v.views ? ` ${PLATFORM_NAMES[p] ?? p} stories: ${v.views.toLocaleString("en-GB")} views.` : "")).join("")}
+            </p>
           </Page>
         );
       })()}

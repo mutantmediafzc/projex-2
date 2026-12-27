@@ -317,14 +317,30 @@ async function youtubeMonth(conn: Connection, month: string): Promise<{ metrics:
   };
   const [totals] = await report({ metrics: "views,estimatedMinutesWatched,likes,comments,shares,subscribersGained,subscribersLost" });
   const [views, minutes, likes, comments, shares, gained, lost] = (totals ?? []).map(Number);
-  const topRows = (await attempt(() => report({ metrics: "views,likes,comments", dimensions: "video", sort: "-views", maxResults: "5" }))) ?? [];
-  const ids = topRows.map((r) => String(r[0]));
-  const details = ids.length
-    ? ((await attempt(async () => {
-        const res = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=snippet&id=${ids.join(",")}`, { headers });
-        return ((await res.json()) as { items?: { id: string; snippet?: { title?: string; publishedAt?: string; thumbnails?: { medium?: { url?: string } } } }[] }).items ?? [];
-      })) ?? [])
-    : [];
+  // Top videos are the ones published this month (from the uploads playlist), ranked by their views in the month.
+  type Upload = { contentDetails?: { videoId?: string; videoPublishedAt?: string }; snippet?: { title?: string; thumbnails?: { medium?: { url?: string } } } };
+  const uploads =
+    (await attempt(async () => {
+      const ch = await fetch("https://www.googleapis.com/youtube/v3/channels?part=contentDetails&mine=true", { headers });
+      const playlist = ((await ch.json()) as { items?: { contentDetails?: { relatedPlaylists?: { uploads?: string } } }[] }).items?.[0]?.contentDetails?.relatedPlaylists?.uploads;
+      if (!playlist) return [];
+      const res = await fetch(`https://www.googleapis.com/youtube/v3/playlistItems?part=snippet,contentDetails&maxResults=50&playlistId=${playlist}`, { headers });
+      return ((await res.json()) as { items?: Upload[] }).items ?? [];
+    })) ?? [];
+  const inMonth = uploads.filter((u) => {
+    const day = u.contentDetails?.videoPublishedAt?.slice(0, 10) ?? "";
+    return day >= startDate && day <= endDate && u.contentDetails?.videoId;
+  });
+  const ids = inMonth.map((u) => u.contentDetails!.videoId!);
+  const perVideo = ids.length ? ((await attempt(() => report({ metrics: "views,likes,comments", dimensions: "video", filters: `video==${ids.join(",")}`, sort: "-views", maxResults: "50" }))) ?? []) : [];
+  const topRows = ids
+    .map((id) => {
+      const row = perVideo.find((r) => String(r[0]) === id);
+      return [id, Number(row?.[1] ?? 0), Number(row?.[2] ?? 0), Number(row?.[3] ?? 0)] as [string, number, number, number];
+    })
+    .sort((x, y) => y[1] - x[1])
+    .slice(0, 5);
+  const details = inMonth.map((u) => ({ id: u.contentDetails!.videoId!, snippet: { title: u.snippet?.title, publishedAt: u.contentDetails?.videoPublishedAt, thumbnails: u.snippet?.thumbnails } }));
   const stats = await attempt(async () => {
     const res = await fetch("https://www.googleapis.com/youtube/v3/channels?part=statistics&mine=true", { headers });
     return ((await res.json()) as { items?: { statistics?: { subscriberCount?: string } }[] }).items?.[0]?.statistics;
@@ -340,6 +356,7 @@ async function youtubeMonth(conn: Connection, month: string): Promise<{ metrics:
       net_followers: gained != null ? gained - (lost ?? 0) : undefined,
       followers_total: stats?.subscriberCount ? Number(stats.subscriberCount) : undefined,
       watch_minutes: minutes,
+      posts: uploads.length ? inMonth.length : undefined,
     },
     top: topRows.map((r) => {
       const d = details.find((v) => v.id === String(r[0]));

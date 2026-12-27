@@ -572,6 +572,8 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
       if (row) setSaved({ id: row.id as string, kpi });
     }
     // Tell Project and Account Management only once every section has loaded (Notification settings: Monthly SEO & GEO report generated).
+    // Next month's strategy is drafted once the summary (focus and priorities) exists; an existing strategy is never overwritten.
+    if (report.narrative?.priorities?.length) void call(`/api/seo/${id}/strategy-draft`, { method: "POST", body: JSON.stringify({ reportMonth: month }) }).catch(() => null);
     if (notify) void call(`/api/seo/${id}/report-generated`, { method: "POST", body: JSON.stringify({ month, title: title ?? defaultTitle(report.clientName, month), issues: report.narrative?.problems?.length ?? 0 }) }).catch(() => null);
   }
 

@@ -2,18 +2,14 @@ import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { findShareLink } from "@/lib/shareCalendar";
 
-/** Public: the client's published strategies and generated monthly reports, for the Strategy and Reports tabs of their shared link. */
+/** Public: the client's published monthly strategies and generated monthly reports, for the Dashboard, Strategy and Reports tabs of their shared link. */
 export async function GET(_request: Request, context: { params: Promise<{ token: string }> }) {
   const { token } = await context.params;
   const { link, error, status } = await findShareLink(token);
   if (!link) return NextResponse.json({ error }, { status });
   const [{ data: strategies }, { data: reports }] = await Promise.all([
-    supabaseAdmin
-      .from("social_strategy_links")
-      .select("id, title, quarter, objectives, core_goals, target_audience, content_pillars, platform_specific_strategy, kpi_description, created_at")
-      .eq("project_id", link.project_id)
-      .eq("is_published", true)
-      .order("quarter", { ascending: false }),
+    // Monthly SEO & GEO strategies the team has published; drafts stay internal.
+    supabaseAdmin.from("seo_strategies").select("month, title, data").eq("project_id", link.project_id).eq("status", "published").order("month", { ascending: false }),
     supabaseAdmin.from("social_reports").select("report_month, kpi_data").eq("project_id", link.project_id).order("report_month", { ascending: false }),
   ]);
   const shared = (reports ?? [])
@@ -29,5 +25,9 @@ export async function GET(_request: Request, context: { params: Promise<{ token:
       tracked: (r.kpi.tracked_searches as number) ?? null,
       leads: (r.kpi.leads as number) ?? null,
     }));
-  return NextResponse.json({ strategies: strategies ?? [], reports: shared });
+  const sharedStrategies = (strategies ?? []).map((s) => {
+    const d = (s.data ?? {}) as { focus?: string; priorities?: { title: string }[]; targets?: { key: string; label: string; baseline: number | null; target: number | null }[] };
+    return { month: (s.month as string).slice(0, 7), title: (s.title as string | null) ?? null, focus: d.focus ?? "", priorities: (d.priorities ?? []).map((p) => p.title).filter(Boolean), targets: d.targets ?? [] };
+  });
+  return NextResponse.json({ strategies: sharedStrategies, reports: shared });
 }

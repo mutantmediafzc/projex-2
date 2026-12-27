@@ -99,11 +99,16 @@ function CreativesList() {
   }, []);
 
   const stats = useMemo(() => {
-    const byClient: Record<string, { stages: Record<string, number>; next: string | null; overdue: number }> = {};
+    const byClient: Record<string, { stages: Record<string, number>; next: string | null; overdue: number; earlier: number }> = {};
+    const today = todayKey();
+    const monthStart = `${today.slice(0, 7)}-01`;
     items.forEach((item) => {
       if (!item.companyId || DONE_STATUSES.includes(item.status)) return;
-      const entry = (byClient[item.companyId] ??= { stages: {}, next: null, overdue: 0 });
-      entry.stages[item.status] = (entry.stages[item.status] || 0) + 1;
+      const entry = (byClient[item.companyId] ??= { stages: {}, next: null, overdue: 0, earlier: 0 });
+      // The pipeline counts work from this month onwards (next month's shoots are this month's work);
+      // requests with no date always count; earlier months' unfinished pieces are flagged separately.
+      if (!item.date || item.date >= monthStart) entry.stages[item.status] = (entry.stages[item.status] || 0) + 1;
+      else if (item.date < monthStart && !item.isRequest) entry.earlier += 1;
       if (isCreativeOverdue(item)) entry.overdue += 1;
       // Next deadline: the earliest piece the creative team still has (not yet moved on to Copywriting),
       // including ones whose date has already passed.
@@ -279,10 +284,13 @@ function CreativesList() {
                         </div>
                       </td>
                       <td className={td}>
-                        {pipeline.length === 0 && !clientStats?.overdue ? (
+                        {pipeline.length === 0 && !clientStats?.overdue && !clientStats?.earlier ? (
                           <span className="text-slate-400">Nothing in progress</span>
                         ) : (
                           <div className="flex flex-wrap gap-1.5">
+                            {clientStats?.earlier ? (
+                              <span className="whitespace-nowrap rounded-full bg-rose-50 px-2 py-0.5 text-xs font-medium text-rose-700 ring-1 ring-inset ring-rose-200">Earlier months {clientStats.earlier}</span>
+                            ) : null}
                             {clientStats?.overdue ? (
                               <span className="whitespace-nowrap rounded-full bg-rose-50 px-2 py-0.5 text-xs font-medium text-rose-700 ring-1 ring-inset ring-rose-200">Overdue {clientStats.overdue}</span>
                             ) : null}

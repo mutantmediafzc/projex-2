@@ -50,7 +50,7 @@ const STAGES: { key: string; label: string; statuses: string[]; chip: string }[]
 ).map((status) => ({ key: status.value, label: status.label, statuses: [status.value], chip: status.pill }));
 
 type PostRow = { project_id: string; scheduled_date: string | null; workflow_status: string | null };
-type ClientStats = { stages: Record<string, number>; monthTotal: number; monthLive: number; nextPost: string | null };
+type ClientStats = { stages: Record<string, number>; monthTotal: number; monthLive: number; nextPost: string | null; earlier: number };
 
 /** Month window and today as ISO strings (module helper keeps render pure). */
 function timeWindow() {
@@ -170,11 +170,15 @@ export default function SocialMediaPage() {
   const stats = useMemo(() => {
     const byProject: Record<string, ClientStats> = {};
     posts.forEach((post) => {
-      const entry = (byProject[post.project_id] ??= { stages: {}, monthTotal: 0, monthLive: 0, nextPost: null });
-      const stage = STAGES.find((item) => item.statuses.includes(post.workflow_status || ""));
-      if (stage) entry.stages[stage.key] = (entry.stages[stage.key] || 0) + 1;
+      const entry = (byProject[post.project_id] ??= { stages: {}, monthTotal: 0, monthLive: 0, nextPost: null, earlier: 0 });
       const date = post.scheduled_date;
-      if (date && date >= window_.monthStart && date < window_.nextMonth) {
+      const inMonth = Boolean(date && date >= window_.monthStart && date < window_.nextMonth);
+      // The pipeline counts this month's posts, the same ones the client's calendar shows for this month.
+      const stage = STAGES.find((item) => item.statuses.includes(post.workflow_status || ""));
+      if (stage && inMonth) entry.stages[stage.key] = (entry.stages[stage.key] || 0) + 1;
+      // Posts from earlier months that never went Live are flagged separately.
+      if (date && date < window_.monthStart && post.workflow_status !== "published") entry.earlier += 1;
+      if (inMonth) {
         entry.monthTotal += 1;
         if (post.workflow_status === "published") entry.monthLive += 1;
       }
@@ -258,7 +262,7 @@ export default function SocialMediaPage() {
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-slate-500">Open a client to go to their content calendar. Post counts for {window_.monthName} include every stage.</p>
+        <p className="text-sm text-slate-500">Open a client to go to their content calendar. Post counts and the pipeline are for {window_.monthName}, like each client&apos;s calendar; earlier posts that never went Live show as Earlier months.</p>
         <div className="relative">
           <svg className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
             <circle cx="11" cy="11" r="8" />
@@ -342,10 +346,15 @@ export default function SocialMediaPage() {
                         )}
                       </td>
                       <td className={td}>
-                        {pipeline.length === 0 ? (
+                        {pipeline.length === 0 && !clientStats?.earlier ? (
                           <span className="text-slate-400">Nothing in progress</span>
                         ) : (
                           <div className="flex flex-wrap gap-1.5">
+                            {clientStats?.earlier ? (
+                              <span className="whitespace-nowrap rounded-full bg-rose-50 px-2 py-0.5 text-xs font-medium text-rose-700 ring-1 ring-inset ring-rose-200">
+                                Earlier months {clientStats.earlier}
+                              </span>
+                            ) : null}
                             {pipeline.map((stage) => (
                               <span key={stage.key} className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${stage.chip}`}>
                                 {stage.label} {clientStats!.stages[stage.key]}

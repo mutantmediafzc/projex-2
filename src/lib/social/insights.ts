@@ -98,7 +98,38 @@ async function facebookDaySum(page: string, token: string, metric: string, since
   return (res.data?.[0]?.values ?? []).reduce((sum, v) => sum + (typeof v.value === "number" ? v.value : 0), 0);
 }
 
-async function facebookMonth(conn: Connection, month: string): Promise<{ metrics: MonthMetrics; top: TopPost[] }> {
+/** The month's Facebook posts as Cream's calendar has them (published to Facebook), read back by their post ids. */
+async function creamFacebookPosts(projectId: string, month: string, token: string, fields: string) {
+  const { startDate, endDate } = monthRange(month);
+  const { data } = await supabaseAdmin
+    .from("social_posts")
+    .select("caption, scheduled_date, scheduled_time, platforms, workflow_status, publish_results")
+    .eq("project_id", projectId)
+    .gte("scheduled_date", startDate)
+    .lte("scheduled_date", endDate);
+  const rows = (data ?? []).filter((p) => {
+    const fb = (p.publish_results as Record<string, { status?: string }> | null)?.facebook;
+    const onFacebook = ((p.platforms as string[] | null) ?? []).some((x) => x.toLowerCase() === "facebook");
+    return fb ? fb.status === "published" : onFacebook && p.workflow_status === "published";
+  });
+  type FbPost = { id: string; message?: string; permalink_url?: string; created_time: string; full_picture?: string; shares?: { count?: number }; reactions?: { summary?: { total_count?: number } }; comments?: { summary?: { total_count?: number } } };
+  return Promise.all(
+    rows.map(async (p, i) => {
+      const result = (p.publish_results as Record<string, { id?: string; url?: string | null }> | null)?.facebook;
+      const read = result?.id ? await attempt(() => graph<FbPost>(result.id!, { fields, access_token: token })) : undefined;
+      return (
+        read ?? {
+          id: result?.id ?? `cream-${i}`,
+          message: (p.caption as string | null) ?? "",
+          permalink_url: result?.url ?? undefined,
+          created_time: `${p.scheduled_date}T${(p.scheduled_time as string | null) ?? "12:00"}`,
+        }
+      );
+    }),
+  );
+}
+
+async function facebookMonth(conn: Connection, month: string, projectId: string): Promise<{ metrics: MonthMetrics; top: TopPost[] }> {
   if (!conn.facebook_page_id || !conn.page_token) throw new Error("No Facebook Page is chosen for this client.");
   const page = conn.facebook_page_id;
   const token = conn.page_token;
@@ -131,7 +162,8 @@ async function facebookMonth(conn: Connection, month: string): Promise<{ metrics
   const listPosts = (edge: string) =>
     attempt(async () => (await graph<{ data?: FbPost[] }>(`${page}/${edge}`, { fields, since, until, limit: 100, access_token: token })).data ?? []);
   // published_posts is the Page's own posts; fall back to /posts. If both fail the count is unknown, not zero.
-  const listed = (await listPosts("published_posts")) ?? (await listPosts("posts"));
+  // Listing a Page's posts needs pages_read_user_content. Without it, read the posts Cream published there one by one.
+  const listed = (await listPosts("published_posts")) ?? (await listPosts("posts")) ?? (await creamFacebookPosts(projectId, month, token, fields));
   const posts = listed ?? [];
   const top = await Promise.all(
     posts.slice(0, 30).map(async (p) => {
@@ -344,7 +376,7 @@ export async function reportPlatforms(projectId: string) {
   return out;
 }
 
-const PULL: Partial<Record<ReportedPlatform, (conn: Connection, month: string) => Promise<{ metrics: MonthMetrics; top: TopPost[] }>>> = {
+const PULL: Partial<Record<ReportedPlatform, (conn: Connection, month: string, projectId: string) => Promise<{ metrics: MonthMetrics; top: TopPost[] }>>> = {
   facebook: facebookMonth,
   instagram: instagramMonth,
   youtube: youtubeMonth,
@@ -361,7 +393,7 @@ export async function refreshMonth(projectId: string, month: string) {
         row = { metrics: {}, top_posts: [], error: "TikTok figures arrive once TikTok approves Cream's analytics permissions." };
       } else {
         try {
-          const r = await pull(conn, month);
+          const r = await pull(conn, month, projectId);
           row = { metrics: r.metrics, top_posts: r.top, error: null };
         } catch (e) {
           row = { metrics: {}, top_posts: [], error: e instanceof Error ? e.message : "Couldn't read the figures." };

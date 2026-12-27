@@ -86,11 +86,12 @@ export const NAV_GROUPS: NavGroup[] = [
   },
   {
     id: "settings",
-    label: "Settings",
+    label: "Company Settings",
     items: [
       { href: "/profile", label: "Profile", icon: "profile" },
       { href: "/users", label: "User Management", icon: "users", adminOnly: true },
-      { href: "/notification-settings", label: "Notification settings", icon: "bell", superAdminOnly: true },
+      { href: "/notification-settings", label: "Notification Settings", icon: "bell", superAdminOnly: true },
+      { href: "/integrations", label: "Integrations", icon: "integrations", superAdminOnly: true },
     ],
   },
 ];

@@ -7,7 +7,10 @@ import { createHmac, timingSafeEqual } from "crypto";
 
 export const GRAPH_VERSION = process.env.META_GRAPH_VERSION || "v24.0";
 const GRAPH = `https://graph.facebook.com/${GRAPH_VERSION}`;
-const appId = () => process.env.META_APP_ID ?? "";
+// Cream's Meta app ("Cream", Mutant Media business). The ID and login configuration are public values;
+// only META_APP_SECRET has to be set in Vercel.
+const appId = () => process.env.META_APP_ID || "1880960623238128";
+const loginConfigId = () => process.env.META_LOGIN_CONFIG_ID || "1196826373001340";
 const appSecret = () => process.env.META_APP_SECRET ?? "";
 export const metaConfigured = () => Boolean(appId() && appSecret());
 
@@ -30,7 +33,8 @@ export function metaAuthUrl(projectId: string, userId: string, origin: string) {
     client_id: appId(),
     redirect_uri: metaRedirectUri(origin),
     response_type: "code",
-    scope: SCOPES.join(","),
+    // Facebook Login for Business apps take their permissions from a login configuration, not `scope`.
+    ...(loginConfigId() ? { config_id: loginConfigId(), override_default_response_type: "true" } : { scope: SCOPES.join(",") }),
     state: `${payload}.${sign(payload)}`,
   });
   return `https://www.facebook.com/${GRAPH_VERSION}/dialog/oauth?${params}`;

@@ -28,7 +28,7 @@ export default function HeaderNotificationsButton() {
   } = useTasksNotifications();
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<NotificationItem[]>([]);
-  const [total, setTotal] = useState(0);
+  const [, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
 
@@ -305,7 +305,7 @@ export default function HeaderNotificationsButton() {
               </ul>
             )}
 
-            {total > PREVIEW_COUNT && (
+            {items.length > 0 && (
               <Link
                 href="/notifications"
                 onClick={() => setOpen(false)}

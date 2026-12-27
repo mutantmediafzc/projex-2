@@ -4,10 +4,28 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { articleKind, monthLabel, shiftMonth } from "@/lib/seoArticles";
-import { DELIVERABLES, TARGET_METRICS, strategyTitle, type StrategyData, type StrategyRow } from "@/lib/seoStrategy";
+import { DELIVERABLES, TARGET_METRICS, strategyTitle, type StrategyData, type StrategyDeliverables, type StrategyRow } from "@/lib/seoStrategy";
 
 type Article = { id: string; title: string | null; scheduled_date: string | null; content_type: "on_page" | "press_release"; platforms: ("website" | "linkedin" | "press_distribution" | "google_business_profile")[] | null; status: string };
-type Loaded = { strategy: StrategyRow; clientName: string; articles: Article[] };
+type Loaded = { strategy: StrategyRow; clientName: string; articles: Article[]; monthTargets: Partial<StrategyDeliverables> | null };
+
+/** How many of each deliverable the month's calendar already lists. */
+function listedCounts(articles: Article[]): Record<keyof StrategyDeliverables, number> {
+  const has = (a: Article, p: string) => (a.platforms ?? []).includes(p as never);
+  return {
+    on_page: articles.filter((a) => a.content_type === "on_page").length,
+    linkedin: articles.filter((a) => has(a, "linkedin")).length,
+    gmb: articles.filter((a) => has(a, "google_business_profile")).length,
+    pr: articles.filter((a) => a.content_type === "press_release").length,
+  };
+}
+
+const PENDING_LABEL: Record<keyof StrategyDeliverables, [string, string, string]> = {
+  on_page: ["website article", "website articles", "On-page · Website"],
+  linkedin: ["LinkedIn article", "LinkedIn articles", "LinkedIn"],
+  gmb: ["Google Business Profile post", "Google Business Profile posts", "Google Business Profile"],
+  pr: ["press release", "press releases", "Press release"],
+};
 
 const fmt = (n: number | null | undefined) => (n === null || n === undefined ? "–" : n.toLocaleString("en-GB"));
 const short = (month: string) => {
@@ -61,12 +79,13 @@ export default function StrategyView({ id = "", month, shareToken }: { id?: stri
       } else {
         const [s, p, a] = await Promise.all([
           supabaseClient.from("seo_strategies").select("*").eq("project_id", id).eq("month", `${month}-01`).maybeSingle(),
-          supabaseClient.from("social_projects").select("name, company:companies(name)").eq("id", id).maybeSingle(),
+          supabaseClient.from("social_projects").select("name, article_targets, company:companies(name)").eq("id", id).maybeSingle(),
           supabaseClient.from("website_blogs").select("id, title, scheduled_date, content_type, platforms, status").eq("project_id", id).gte("scheduled_date", `${month}-01`).lt("scheduled_date", `${shiftMonth(month, 1)}-01`).order("scheduled_date"),
         ]);
         if (!s.data) throw new Error(`There's no strategy for ${monthLabel(month)} yet. Add one from the Strategy tab.`);
         const company = (Array.isArray(p.data?.company) ? p.data?.company[0] : p.data?.company) as { name?: string } | null;
-        result = { strategy: s.data as StrategyRow, clientName: company?.name || (p.data?.name as string) || "Client", articles: (a.data ?? []) as Article[] };
+        const targets = (p.data?.article_targets ?? {}) as Record<string, Partial<StrategyDeliverables>>;
+        result = { strategy: s.data as StrategyRow, clientName: company?.name || (p.data?.name as string) || "Client", articles: (a.data ?? []) as Article[], monthTargets: targets[month] ?? null };
       }
       setLoaded(result);
       setDraft(result.strategy.data);
@@ -93,7 +112,14 @@ export default function StrategyView({ id = "", month, shareToken }: { id?: stri
       </div>
     );
 
-  const { strategy, clientName, articles } = loaded;
+  const { strategy, clientName, articles, monthTargets } = loaded;
+  // The counts follow the month's targets on the Articles tab; the strategy's own numbers are only a fallback.
+  const countFor = (key: keyof StrategyDeliverables) => {
+    const target = monthTargets?.[key];
+    return typeof target === "number" ? target : draft.deliverables?.[key] ?? null;
+  };
+  const listed = listedCounts(articles);
+  const pending = DELIVERABLES.map((x) => ({ key: x.key, missing: Math.max(0, (countFor(x.key) ?? 0) - listed[x.key]) })).filter((x) => x.missing > 0);
   const dirty = JSON.stringify(draft) !== JSON.stringify(strategy.data) || title !== (strategy.title || strategyTitle(clientName, month));
   const name = monthLabel(month);
   const basedOn = draft.basedOn;
@@ -297,7 +323,9 @@ export default function StrategyView({ id = "", month, shareToken }: { id?: stri
       <Page id="deliverables" kicker="Deliverables" title={`What we will publish in ${name}`}>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {DELIVERABLES.map((x) =>
-            readOnly ? (
+            readOnly || typeof monthTargets?.[x.key] === "number" ? (
+              <Stat key={x.key} value={fmt(countFor(x.key))} label={x.label} />
+            ) : readOnly ? (
               <Stat key={x.key} value={fmt(draft.deliverables?.[x.key])} label={x.label} />
             ) : (
               <label key={x.key} className="rp-stat rounded-xl border border-slate-200 bg-slate-50 px-4 py-3.5">
@@ -313,7 +341,10 @@ export default function StrategyView({ id = "", month, shareToken }: { id?: stri
             ),
           )}
         </div>
-        {articles.length > 0 && (
+        {!readOnly && monthTargets && (
+          <p className="no-print mt-2 text-xs text-slate-500">These numbers follow the {name} targets on the Articles tab.</p>
+        )}
+        {(articles.length > 0 || pending.length > 0) && (
           <div className="rp-table-wrap mt-5 overflow-x-auto rounded-xl border border-slate-200">
             <table className="rp-table w-full text-sm">
               <thead>
@@ -331,6 +362,15 @@ export default function StrategyView({ id = "", month, shareToken }: { id?: stri
                     </td>
                     <td className="px-4 py-2.5 text-slate-800">{a.title || "Untitled article"}</td>
                     <td className="px-4 py-2.5 text-slate-600">{articleKind({ content_type: a.content_type, platforms: a.platforms ?? [] }, false)}</td>
+                  </tr>
+                ))}
+                {pending.map((x) => (
+                  <tr key={`pending-${x.key}`} className="border-t border-slate-100">
+                    <td className="whitespace-nowrap px-4 py-2.5 text-slate-500">TBC</td>
+                    <td className="px-4 py-2.5 italic text-slate-600">
+                      {x.missing} {PENDING_LABEL[x.key][x.missing === 1 ? 0 : 1]} to be confirmed
+                    </td>
+                    <td className="px-4 py-2.5 text-slate-600">{PENDING_LABEL[x.key][2]}</td>
                   </tr>
                 ))}
               </tbody>

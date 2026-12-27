@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import MonthPicker from "@/components/MonthPicker";
 import { parseLinksCsv, readBingFile, type AiDaily, type AiPage, type AiQuery } from "@/lib/linksCsv";
-import { defaultTitle } from "@/lib/seoReportTitle";
+import { defaultTitle, liveTitle, periodLabel } from "@/lib/seoReportTitle";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { change, fmt, monthName, shiftMonth, type ReportModel } from "@/lib/seoReportModel";
 import type { Narrative } from "@/lib/seoReportServer";
@@ -716,7 +716,7 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
   const st = (groups: string[], has: boolean): Status => (groups.some((x) => pending.includes(x)) ? "loading" : hideData ? "empty" : has || generatedAny ? "ready" : "empty");
   // Optional sources that simply aren't set up (no AI questions) are not problems.
   const shownFailures = Object.entries(failures).filter(([k, v]) => !(k === "links" && m.links) && !(k === "ai_answers" && /No AI questions/.test(v)));
-  const reportTitle = title ?? defaultTitle(client, month);
+  const reportTitle = liveTitle(title, defaultTitle(client, month), month, m.range?.endDate);
 
   return (
     <WritingContext.Provider value={writing}>
@@ -843,7 +843,7 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
           </div>
         )}
         <p className="text-sm text-slate-500">
-          Compared with {monthName(m.prev)}
+          Period {periodLabel(month, m.range?.endDate)} · compared with {monthName(m.prev)}
           {m.range ? ` · Google data ${m.range.startDate} to ${m.range.endDate}` : ""}
         </p>
 

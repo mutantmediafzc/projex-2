@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabaseClient } from "@/lib/supabaseClient";
-import { defaultTitle } from "@/lib/seoReportTitle";
+import { defaultTitle, liveTitle } from "@/lib/seoReportTitle";
 import { monthKey, monthLabel } from "@/lib/seoArticles";
 
 type Metrics = Partial<Record<MetricKey, number | null>> & { report_url?: string | null; title?: string | null; generated?: boolean; draft?: boolean };
@@ -172,7 +172,7 @@ export default function SeoReports({ projectId, clientName }: { projectId: strin
                       </form>
                     ) : (
                       <div className="flex items-center gap-2">
-                        <p className="text-base font-semibold text-slate-900">{data.title || `${monthLabel(month)} report`}</p>
+                        <p className="text-base font-semibold text-slate-900">{liveTitle(data.title, `${monthLabel(month)} report`, month)}</p>
                         <button type="button" aria-label="Rename report" onClick={() => setRenaming({ id: report.id, title: data.title || defaultTitle(clientName, month) })} className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700">
                           <PencilIcon />
                         </button>

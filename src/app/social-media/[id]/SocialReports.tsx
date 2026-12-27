@@ -3,10 +3,12 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabaseClient } from "@/lib/supabaseClient";
+import { liveTitle } from "@/lib/seoReportTitle";
+import { throughDay } from "@/lib/socialStrategy";
 import { PLATFORM_NAMES, TOTAL_FIGURES, monthLabel, shiftMonth, socialReportTitle, totalFigures } from "@/lib/socialStrategy";
 
 type ReportRow = { month: string; title: string | null; status: "draft" | "published"; generated_at: string | null };
-type FigureRow = { month: string; platform: string; metrics: Record<string, number | null> };
+type FigureRow = { month: string; platform: string; metrics: Record<string, number | null>; fetched_at: string };
 
 const thisMonth = () => {
   const d = new Date(Date.now() + 4 * 3_600_000);
@@ -76,6 +78,9 @@ export default function SocialReports({ projectId, clientName }: { projectId: st
     setReports((rows) => rows.filter((r) => r.month !== month));
   }
 
+  const maxPulled: Record<string, string> = {};
+  for (const f of figures) if (!maxPulled[f.month] || f.fetched_at > maxPulled[f.month]) maxPulled[f.month] = f.fetched_at;
+
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -108,7 +113,8 @@ export default function SocialReports({ projectId, clientName }: { projectId: st
             const now = totalFigures(rows);
             const before = totalFigures(figures.filter((f) => f.month === shiftMonth(month, -1)));
             const platforms = [...new Set(rows.map((r) => PLATFORM_NAMES[r.platform] ?? r.platform))];
-            const title = report.title || socialReportTitle(clientName, month);
+            const pulled = maxPulled[month];
+            const title = liveTitle(report.title, socialReportTitle(clientName, month), month, pulled ? throughDay(pulled, month) : null);
             return (
               <div key={report.month} className="rounded-2xl border border-slate-200 bg-white p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">

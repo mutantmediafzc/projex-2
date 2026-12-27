@@ -133,3 +133,11 @@ export function totalFigures(rows: { metrics: Partial<Record<string, number | nu
   if (out.engagement != null && out.reach) out.engagement_rate = Math.round((out.engagement / out.reach) * 10_000) / 100;
   return out;
 }
+
+/** The last day (YYYY-MM-DD) a month's figures reach: the day before they were pulled (Dubai time), or the month's last day once it has ended. */
+export function throughDay(fetchedAt: string, month: string) {
+  const pulled = new Date(new Date(fetchedAt).getTime() + 4 * 3_600_000 - 86_400_000).toISOString().slice(0, 10);
+  const [y, m] = month.split("-").map(Number);
+  const last = `${month}-${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, "0")}`;
+  return pulled < `${month}-01` ? `${month}-01` : pulled > last ? last : pulled;
+}

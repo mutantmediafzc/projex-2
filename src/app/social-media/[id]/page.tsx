@@ -8,12 +8,10 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { supabaseClient } from "@/lib/supabaseClient";
 import EditableCalendarName from "@/components/EditableCalendarName";
 import ContentCalendar from "./ContentCalendar";
-import AnalyticsKPIs from "./AnalyticsKPIs";
 import ClientAccess from "./ClientAccess";
 import SocialSettings from "./SocialSettings";
-import QuarterlyReports from "./QuarterlyReports";
-import MonthlyPerformance from "./MonthlyPerformance";
-import StrategyLinkManager from "./StrategyLinkManager";
+import SocialReports from "./SocialReports";
+import SocialStrategies from "./SocialStrategies";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
 
 type SocialProject = {
@@ -40,7 +38,7 @@ type SocialProject = {
 const TABS = [
   { id: "calendar", label: "Content Calendar", icon: CalendarIcon },
   { id: "shoot-hours", label: "Shoot Hours", icon: ClockIcon },
-  { id: "analytics", label: "Strategies & KPIs", icon: ChartIcon },
+  { id: "analytics", label: "Strategy", icon: ChartIcon },
   { id: "quarterly", label: "Reports", icon: ReportIcon },
   { id: "settings", label: "Settings", icon: GearIcon },
 ];
@@ -531,12 +529,7 @@ export default function SocialProjectPage({ params }: { params: Promise<{ id: st
           <ContentCalendar projectId={project.id} projectName={clientName} platforms={project.platforms} brandColor={project.brand_color} company={project.company} />
         )}
         {activeTab === "shoot-hours" && <ShootHours socialProjectId={project.id} />}
-        {activeTab === "analytics" && (
-          <div className="space-y-6">
-            <AnalyticsKPIs projectId={project.id} platforms={project.platforms} />
-            <StrategyLinkManager projectId={project.id} projectName={clientName} />
-          </div>
-        )}
+        {activeTab === "analytics" && <SocialStrategies projectId={project.id} clientName={clientName} />}
         {activeTab === "settings" && (
           <div className="space-y-6">
             <SocialSettings projectId={project.id} clientName={clientName} />
@@ -545,10 +538,7 @@ export default function SocialProjectPage({ params }: { params: Promise<{ id: st
           </div>
         )}
         {activeTab === "quarterly" && (
-          <div className="space-y-8">
-            <MonthlyPerformance projectId={project.id} />
-            <QuarterlyReports projectId={project.id} projectName={clientName} platforms={project.platforms} />
-          </div>
+          <SocialReports projectId={project.id} clientName={clientName} />
         )}
       </div>
 

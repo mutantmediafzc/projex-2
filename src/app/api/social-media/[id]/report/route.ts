@@ -1,0 +1,18 @@
+import { NextRequest, NextResponse } from "next/server";
+import { creamUser } from "@/lib/social/auth";
+import { loadSocialReport } from "@/lib/socialReportServer";
+import { supabaseAdmin } from "@/lib/supabaseAdmin";
+
+/** GET ?month=YYYY-MM: the month's social report (figures, targets, deliverables and write-up). */
+export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  if (!(await creamUser(request))) return NextResponse.json({ error: "Sign in to Cream first." }, { status: 401 });
+  const { id } = await params;
+  // ?months=1: the months that already have figures pulled (for the Reports list).
+  if (request.nextUrl.searchParams.get("months")) {
+    const { data } = await supabaseAdmin.from("social_monthly_metrics").select("month").eq("project_id", id);
+    return NextResponse.json({ months: [...new Set((data ?? []).map((r) => (r.month as string).slice(0, 7)))] });
+  }
+  const month = request.nextUrl.searchParams.get("month") ?? "";
+  if (!/^\d{4}-\d{2}$/.test(month)) return NextResponse.json({ error: "Pick a month." }, { status: 400 });
+  return NextResponse.json(await loadSocialReport(id, month));
+}

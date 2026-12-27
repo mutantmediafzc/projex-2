@@ -107,15 +107,6 @@ const CONTENT_TYPES = [
   "WhatsApp (1:1)",
 ];
 
-function currentPeriod() {
-  const start = new Date();
-  start.setHours(0, 0, 0, 0);
-  const day = start.getDay();
-  const end = new Date(start);
-  end.setDate(start.getDate() + (day === 0 ? 14 : 14 - day));
-  end.setHours(23, 59, 59, 999);
-  return { start, end };
-}
 
 function isSameDay(date: Date) {
   const today = new Date();
@@ -326,14 +317,13 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
   for (let i = 1; i <= daysInMonth; i++) calendarDays.push(i);
   while (calendarDays.length % 7 !== 0) calendarDays.push(null);
 
-  // Same two-week period as the All clients calendar: today up to the Sunday two weeks out.
-  const period = currentPeriod();
+  // The month on screen: the stage counts match the Social Media list for that month.
   const periodPosts = posts.filter((post) => {
     if (!post.scheduled_date) return false;
-    const date = new Date(post.scheduled_date);
-    return date >= period.start && date <= period.end;
+    const date = new Date(post.scheduled_date.slice(0, 10) + "T00:00:00");
+    return date.getFullYear() === year && date.getMonth() === month;
   });
-  const formatPeriodDate = (date: Date) => date.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  const monthLabel = currentDate.toLocaleDateString("en-GB", { month: "long", year: "numeric" });
 
   const filteredPosts = posts.filter((post) => {
     if (statusFilter !== "all" && post.workflow_status !== statusFilter) return false;
@@ -383,7 +373,7 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
         <div>
           <h2 className="text-xl font-semibold text-slate-900">Content calendar</h2>
           <p className="text-sm text-slate-500">
-            Period {formatPeriodDate(period.start)} to {formatPeriodDate(period.end)}:{" "}
+            {monthLabel}:{" "}
             <strong className="text-slate-800">
               {periodPosts.length} {periodPosts.length === 1 ? "post" : "posts"}
             </strong>

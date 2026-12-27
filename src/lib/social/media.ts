@@ -1,4 +1,5 @@
 import { signMedia } from "@/lib/social/state";
+import { dropboxSharedFile } from "@/lib/dropboxServer";
 
 /**
  * Server-only: where Cream fetches a post's creative from, and the public address it hands to TikTok.
@@ -63,6 +64,14 @@ const BROWSER_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/
  * actually sent is logged so the cause shows in the runtime logs.
  */
 export async function fetchMedia(link: string, init: { range?: string | null } = {}) {
+  // Team-only Dropbox links only open for a team member: read them through Cream's Dropbox connection.
+  if (/(^|\.)dropbox\.com$/.test((() => { try { return new URL(link).hostname; } catch { return ""; } })())) {
+    const viaApi = await dropboxSharedFile(link).catch((e) => {
+      console.error("Dropbox API download failed", e);
+      return null;
+    });
+    if (viaApi) return viaApi;
+  }
   const tries = [fileUrl(link)];
   try {
     const url = new URL(link);
@@ -95,9 +104,11 @@ export async function fetchMedia(link: string, init: { range?: string | null } =
   return last;
 }
 
-/** Downloads a creative (images, and videos for LinkedIn's upload). */
-export async function fetchFile(link: string, range?: { start: number; end: number }) {
-  const res = await fetch(fileUrl(link), { headers: range ? { Range: `bytes=${range.start}-${range.end}` } : undefined, redirect: "follow" });
-  if (!res.ok && res.status !== 206) throw new Error(`Couldn't download the creative (${res.status}).`);
+/** Downloads a creative (images and videos for LinkedIn and YouTube uploads). */
+export async function fetchFile(link: string) {
+  const res = await fetchMedia(link);
+  if (!res || (!res.ok && res.status !== 206) || /text\/html/i.test(res.headers.get("content-type") ?? "")) {
+    throw new Error("Couldn't download the creative. If it's in Dropbox, connect Dropbox in the client's Settings tab.");
+  }
   return res;
 }

@@ -72,6 +72,21 @@ function LinkedinLogo() {
   );
 }
 
+function DropboxLogo() {
+  return (
+    <svg className="h-6 w-6" viewBox="0 0 24 24" aria-hidden>
+      <path fill="#0061FF" d="M6 1.8 0 5.6l6 3.9 6-3.9zm12 0-6 3.8 6 3.9 6-3.9zM0 13.3l6 3.9 6-3.9-6-3.8zm18-3.8-6 3.8 6 3.9 6-3.9zM6 18.4l6 3.8 6-3.8-6-3.9z" />
+    </svg>
+  );
+}
+
+const DROPBOX_NOTES: Record<string, string> = {
+  connected: "Connected. Cream can now read creatives from Dropbox for every client.",
+  denied: "The Dropbox sign-in was cancelled.",
+  expired: "The sign-in took too long. Try again.",
+  failed: "Dropbox didn't complete the connection. Try again.",
+};
+
 function YoutubeLogo() {
   return (
     <svg className="h-6 w-6" viewBox="0 0 24 24" aria-hidden>
@@ -102,6 +117,10 @@ export default function LinkedinTiktokSettings({ projectId, clientName }: { proj
       youtube: NOTES.youtube[q.get("youtube") ?? ""] ?? null,
     };
   });
+  const [dropbox, setDropbox] = useState<{ connected: boolean; account: string | null } | null>(null);
+  const [dropboxNote] = useState<string | null>(() =>
+    typeof window === "undefined" ? null : DROPBOX_NOTES[new URLSearchParams(window.location.search).get("dropbox") ?? ""] ?? null,
+  );
   const [choosing, setChoosing] = useState(false);
   const [query, setQuery] = useState("");
   const note = (provider: string, text: string | null) => setMessages((m) => ({ ...m, [provider]: text }));
@@ -117,7 +136,21 @@ export default function LinkedinTiktokSettings({ projectId, clientName }: { proj
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
+    void call("/api/dropbox/status")
+      .then((d) => setDropbox(d as { connected: boolean; account: string | null }))
+      .catch(() => setDropbox({ connected: false, account: null }));
   }, [load]);
+
+  async function connectDropbox() {
+    setBusy(true);
+    try {
+      const back = `${window.location.pathname}?tab=settings`;
+      const { url } = (await call("/api/dropbox/connect", { method: "POST", body: JSON.stringify({ back }) })) as { url: string };
+      window.location.href = url;
+    } catch {
+      setBusy(false);
+    }
+  }
 
   async function connect(provider: Provider) {
     setBusy(true);
@@ -183,6 +216,29 @@ export default function LinkedinTiktokSettings({ projectId, clientName }: { proj
 
   return (
     <div className="space-y-4">
+      <section className={`${card} space-y-4`}>
+        <div className="flex flex-wrap items-center gap-4">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white">
+            <DropboxLogo />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold text-slate-900">Dropbox (all clients)</p>
+            <p className="text-sm text-slate-500">
+              {dropbox?.connected
+                ? `Cream reads creatives from Dropbox as ${dropbox.account ?? "the connected team member"}, so team-only links publish too.`
+                : "Not connected. Mutant's Dropbox links are team-only, so Cream needs a team member's Dropbox to send creatives to Facebook, Instagram, TikTok, LinkedIn and YouTube."}
+            </p>
+            {dropboxNote && <p className="mt-1 text-xs text-slate-600">{dropboxNote}</p>}
+          </div>
+          {dropbox?.connected && connectedPill}
+          {dropbox && (
+            <button type="button" disabled={busy} onClick={() => void connectDropbox()} className={button}>
+              {dropbox.connected ? "Reconnect" : "Connect Dropbox"}
+            </button>
+          )}
+        </div>
+      </section>
+
       <section className={`${card} space-y-4`}>
         <div className="flex flex-wrap items-center gap-4">
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white">

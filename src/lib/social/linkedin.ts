@@ -100,10 +100,10 @@ async function uploadImage(token: string, owner: string, url: string) {
 }
 
 async function uploadVideo(token: string, owner: string, url: string) {
-  const head = await fetchFile(url, { start: 0, end: 0 });
-  const total = Number(head.headers.get("content-range")?.split("/").pop() || head.headers.get("content-length") || 0);
-  await head.body?.cancel();
-  if (!total) throw new Error("Couldn't read the video's size.");
+  // Downloaded once (team-only Dropbox links come through Cream's Dropbox connection), then sent in parts.
+  const file = Buffer.from(await (await fetchFile(url)).arrayBuffer());
+  const total = file.length;
+  if (!total) throw new Error("Couldn't read the video.");
   const { data } = await li<{ value: { uploadInstructions: { uploadUrl: string; firstByte: number; lastByte: number }[]; video: string; uploadToken?: string } }>(
     token,
     "videos?action=initializeUpload",
@@ -111,10 +111,7 @@ async function uploadVideo(token: string, owner: string, url: string) {
   );
   const parts: string[] = [];
   for (const step of data.value.uploadInstructions) {
-    const chunk = await fetchFile(url, { start: step.firstByte, end: step.lastByte });
-    let bytes = await chunk.arrayBuffer();
-    // A server that ignores Range sends the whole file: cut the part out of it.
-    if (chunk.status === 200 && bytes.byteLength > step.lastByte - step.firstByte + 1) bytes = bytes.slice(step.firstByte, step.lastByte + 1);
+    const bytes = new Uint8Array(file.subarray(step.firstByte, step.lastByte + 1));
     const put = await fetch(step.uploadUrl, { method: "PUT", headers: { "Content-Type": "application/octet-stream" }, body: bytes });
     if (!put.ok) throw new Error(`LinkedIn didn't accept the video (${put.status}).`);
     parts.push(put.headers.get("etag") ?? "");

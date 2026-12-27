@@ -26,6 +26,8 @@ export const BRAND_COLOURS = {
   textOnDark: "#D9CDBB",
   terracotta: "#B9805F",
   signalBlue: "#2259EC",
+  won: "#2E7D4F",
+  lost: "#C0392B",
   white: "#FFFFFF",
 } as const;
 
@@ -44,7 +46,9 @@ export const SUPPORT_COLOURS: BrandColour[] = [
   { name: "Hairline", hex: BRAND_COLOURS.hairline, usage: "Dividers and field borders" },
   { name: "Deep brown", hex: BRAND_COLOURS.deepBrown, usage: "Deepest shade" },
   { name: "Text on dark", hex: BRAND_COLOURS.textOnDark, usage: "Copy on brown panels" },
-  { name: "Terracotta", hex: BRAND_COLOURS.terracotta, usage: "Rare. Lost stage" },
+  { name: "Terracotta", hex: BRAND_COLOURS.terracotta, usage: "Rare. High priority" },
+  { name: "Won green", hex: BRAND_COLOURS.won, usage: "Won stage only" },
+  { name: "Lost red", hex: BRAND_COLOURS.lost, usage: "Lost stage only" },
   { name: "Signal blue", hex: BRAND_COLOURS.signalBlue, usage: "Rare. System signals" },
   { name: "White", hex: BRAND_COLOURS.white, usage: "Content blocks" },
 ];
@@ -86,8 +90,8 @@ export const PIPELINE_STAGES: Record<PipelineStageKey, PipelineStageStyle> = {
   for_audit: { key: "for_audit", label: "For Audit", background: BRAND_COLOURS.oliveTint, text: BRAND_COLOURS.brown, icon: "stage-for-audit" },
   reconnect: { key: "reconnect", label: "Reconnect", background: BRAND_COLOURS.gold, text: BRAND_COLOURS.brown, icon: "stage-reconnect" },
   qualified: { key: "qualified", label: "Qualified", background: BRAND_COLOURS.olive, text: BRAND_COLOURS.cream, icon: "stage-qualified" },
-  won: { key: "won", label: "Won", background: BRAND_COLOURS.brown, text: BRAND_COLOURS.gold, icon: "stage-won" },
-  lost: { key: "lost", label: "Lost", background: BRAND_COLOURS.terracotta, text: BRAND_COLOURS.brown, icon: "stage-lost" },
+  won: { key: "won", label: "Won", background: BRAND_COLOURS.won, text: BRAND_COLOURS.white, icon: "stage-won" },
+  lost: { key: "lost", label: "Lost", background: BRAND_COLOURS.lost, text: BRAND_COLOURS.white, icon: "stage-lost" },
 };
 
 export type LeadSourceTag = {

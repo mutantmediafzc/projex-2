@@ -67,6 +67,10 @@ export default function StrategyView({ id = "", month, shareToken }: { id?: stri
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  // Reordering priorities: drag by the grip, or use the arrows.
+  const [dragArmed, setDragArmed] = useState<number | null>(null);
+  const [dragFrom, setDragFrom] = useState<number | null>(null);
+  const [dragOver, setDragOver] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -131,6 +135,14 @@ export default function StrategyView({ id = "", month, shareToken }: { id?: stri
   const basedOn = draft.basedOn;
   const targets = TARGET_METRICS.map((m) => draft.targets?.find((t) => t.key === m.key) ?? { ...m, baseline: null, target: null });
   const set = (patch: Partial<StrategyData>) => setDraft((d) => (d ? { ...d, ...patch } : d));
+  const movePriority = (from: number, to: number) =>
+    setDraft((d) => {
+      if (!d || to < 0 || to >= d.priorities.length) return d;
+      const list = [...d.priorities];
+      const [item] = list.splice(from, 1);
+      list.splice(to, 0, item);
+      return { ...d, priorities: list };
+    });
 
   async function save(status?: "draft" | "published") {
     setSaving(true);
@@ -297,7 +309,47 @@ export default function StrategyView({ id = "", month, shareToken }: { id?: stri
       <Page id="priorities" kicker="Priorities" title="What we will do">
         <div className="space-y-3">
           {draft.priorities.map((p, i) => (
-            <div key={i} className="rp-box flex gap-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
+            <div
+              key={i}
+              draggable={!readOnly && dragArmed === i}
+              onDragStart={(e) => {
+                setDragFrom(i);
+                e.dataTransfer.effectAllowed = "move";
+              }}
+              onDragOver={(e) => {
+                if (dragFrom === null) return;
+                e.preventDefault();
+                if (dragOver !== i) setDragOver(i);
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                if (dragFrom !== null && dragFrom !== i) movePriority(dragFrom, i);
+                setDragFrom(null);
+                setDragOver(null);
+                setDragArmed(null);
+              }}
+              onDragEnd={() => {
+                setDragFrom(null);
+                setDragOver(null);
+                setDragArmed(null);
+              }}
+              className={`rp-box flex gap-4 rounded-xl border bg-slate-50 p-4 ${dragOver === i && dragFrom !== i ? "border-brand-olive" : "border-slate-200"} ${dragFrom === i ? "opacity-50" : ""}`}
+            >
+              {!readOnly && (
+                <span
+                  onMouseDown={() => setDragArmed(i)}
+                  onMouseUp={() => setDragArmed(null)}
+                  title="Drag to reorder"
+                  aria-hidden
+                  className="no-print -ml-1 flex w-4 shrink-0 cursor-grab items-start justify-center pt-1.5 text-slate-400 hover:text-slate-700 active:cursor-grabbing"
+                >
+                  <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
+                    <circle cx="9" cy="6" r="1.6" /><circle cx="15" cy="6" r="1.6" />
+                    <circle cx="9" cy="12" r="1.6" /><circle cx="15" cy="12" r="1.6" />
+                    <circle cx="9" cy="18" r="1.6" /><circle cx="15" cy="18" r="1.6" />
+                  </svg>
+                </span>
+              )}
               <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-brown text-sm font-bold text-white">{i + 1}</span>
               <div className="min-w-0 flex-1 space-y-2">
                 {readOnly ? (
@@ -309,9 +361,17 @@ export default function StrategyView({ id = "", month, shareToken }: { id?: stri
                   <>
                     <input value={p.title} placeholder="Priority" onChange={(e) => set({ priorities: draft.priorities.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)) })} className={`${input} font-semibold`} />
                     <textarea value={p.detail} rows={2} placeholder="What we will do and why" onChange={(e) => set({ priorities: draft.priorities.map((x, j) => (j === i ? { ...x, detail: e.target.value } : x)) })} className={input} />
-                    <button type="button" onClick={() => set({ priorities: draft.priorities.filter((_, j) => j !== i) })} className="no-print text-xs font-semibold text-slate-500 hover:text-rose-600">
-                      Remove
-                    </button>
+                    <div className="no-print flex items-center gap-4 text-xs font-semibold text-slate-500">
+                      <button type="button" disabled={i === 0} onClick={() => movePriority(i, i - 1)} className="hover:text-slate-900 disabled:opacity-30">
+                        ↑ Move up
+                      </button>
+                      <button type="button" disabled={i === draft.priorities.length - 1} onClick={() => movePriority(i, i + 1)} className="hover:text-slate-900 disabled:opacity-30">
+                        ↓ Move down
+                      </button>
+                      <button type="button" onClick={() => set({ priorities: draft.priorities.filter((_, j) => j !== i) })} className="hover:text-rose-600">
+                        Remove
+                      </button>
+                    </div>
                   </>
                 )}
               </div>

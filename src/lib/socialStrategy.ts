@@ -60,7 +60,17 @@ export const monthLabel = (month: string) => {
 };
 
 export const socialStrategyTitle = (client: string, month: string) => `${client} ${monthLabel(month)} Social Media Strategy`;
-export const socialReportTitle = (client: string, month: string) => `${client} ${monthLabel(month)} Social Media Report`;
+/** "01-30 November 2026" (a month in progress runs to yesterday), the same period wording as the SEO & GEO reports. */
+export function reportPeriod(month: string) {
+  const [y, m] = month.split("-").map(Number);
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const today = new Date();
+  const isCurrent = today.getFullYear() === y && today.getMonth() + 1 === m;
+  const end = isCurrent ? Math.max(1, today.getDate() - 1) : last;
+  return `01-${String(end).padStart(2, "0")} ${monthLabel(month)}`;
+}
+/** "Libya Build 01-30 November 2026 Social Media Report" */
+export const socialReportTitle = (client: string, month: string) => `${client} ${reportPeriod(month)} Social Media Report`;
 
 /** The strategy for the month after a report. */
 export const strategyMonthFor = (reportMonth: string) => shiftMonth(reportMonth, 1);
@@ -101,4 +111,25 @@ export function projectSocialTargets(platforms: string[], history: MonthFigures[
       return { platform, key, label, baseline, target };
     }),
   );
+}
+
+export type FigureKey = "views" | "reach" | "engagement" | "net_followers" | "followers_total" | "posts";
+export const TOTAL_FIGURES: { key: FigureKey; label: string; signed?: boolean }[] = [
+  { key: "views", label: "Views" },
+  { key: "reach", label: "Reach" },
+  { key: "engagement", label: "Engagement" },
+  { key: "net_followers", label: "Net new followers", signed: true },
+  { key: "followers_total", label: "Followers" },
+  { key: "posts", label: "Posts published" },
+];
+
+/** Adds the platforms' figures into one set for the month. A figure no platform reported stays undefined. */
+export function totalFigures(rows: { metrics: Partial<Record<string, number | null>> }[]) {
+  const out: Partial<Record<FigureKey | "engagement_rate", number>> = {};
+  for (const { key } of TOTAL_FIGURES) {
+    const values = rows.map((r) => r.metrics?.[key]).filter((v): v is number => typeof v === "number");
+    if (values.length) out[key] = values.reduce((a, b) => a + b, 0);
+  }
+  if (out.engagement != null && out.reach) out.engagement_rate = Math.round((out.engagement / out.reach) * 10_000) / 100;
+  return out;
 }

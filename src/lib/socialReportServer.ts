@@ -12,6 +12,20 @@ import {
   type SocialStrategyData,
 } from "@/lib/socialStrategy";
 
+type ReportPost = {
+  id: string;
+  subject: string | null;
+  caption: string | null;
+  content_type: string | null;
+  workflow_status: string | null;
+  platforms: string[] | null;
+  scheduled_date: string | null;
+  scheduled_time: string | null;
+  image_asset_url: string | null;
+  media_urls: { url: string; type: string }[] | null;
+  publish_results: Record<string, { status?: string; url?: string | null }> | null;
+};
+
 /** Server-only: everything a social client's monthly report needs (figures, targets, deliverables, write-up). */
 export async function loadSocialReport(projectId: string, month: string) {
   const next = `${shiftMonth(month, 1)}-01`;
@@ -21,12 +35,19 @@ export async function loadSocialReport(projectId: string, month: string) {
     savedMonth(projectId, month),
     savedMonth(projectId, shiftMonth(month, -1)),
     supabaseAdmin.from("social_strategies").select("data, status").eq("project_id", projectId).eq("month", `${month}-01`).maybeSingle(),
-    supabaseAdmin.from("social_posts").select("content_type, workflow_status").eq("project_id", projectId).gte("scheduled_date", `${month}-01`).lt("scheduled_date", next),
+    supabaseAdmin
+      .from("social_posts")
+      .select("id, subject, caption, content_type, workflow_status, platforms, scheduled_date, scheduled_time, image_asset_url, media_urls, publish_results")
+      .eq("project_id", projectId)
+      .gte("scheduled_date", `${month}-01`)
+      .lt("scheduled_date", next)
+      .order("scheduled_date")
+      .order("scheduled_time"),
     supabaseAdmin.from("social_monthly_reports").select("title, status, narrative, generated_at").eq("project_id", projectId).eq("month", `${month}-01`).maybeSingle(),
   ]);
   const company = (Array.isArray(client.data?.company) ? client.data?.company[0] : client.data?.company) as { name?: string; logo_url?: string } | null;
   const clientName = (client.data?.calendar_name as string | null)?.trim() || company?.name || (client.data?.name as string) || "Client";
-  const all = (posts.data ?? []) as { content_type: string | null; workflow_status: string | null }[];
+  const all = (posts.data ?? []) as ReportPost[];
   const plan = strategy.data?.data as SocialStrategyData | undefined;
   return {
     clientName,
@@ -39,6 +60,20 @@ export async function loadSocialReport(projectId: string, month: string) {
       planned: plan?.deliverables ?? countDeliverables(all),
       done: countDeliverables(all.filter((p) => p.workflow_status === "published")),
     },
+    posts: all.map((p) => ({
+      id: p.id,
+      subject: p.subject,
+      caption: p.caption,
+      content_type: p.content_type,
+      workflow_status: p.workflow_status,
+      platforms: p.platforms ?? [],
+      scheduled_date: p.scheduled_date,
+      scheduled_time: p.scheduled_time,
+      image: p.image_asset_url || (Array.isArray(p.media_urls) ? p.media_urls.find((m) => m?.type === "image")?.url : null) || null,
+      links: Object.entries(p.publish_results ?? {})
+        .filter(([, r]) => r?.status === "published" && r.url)
+        .map(([platform, r]) => ({ platform, url: r.url as string })),
+    })),
     report: (report.data as { title: string | null; status: "draft" | "published"; narrative: SocialNarrative | null; generated_at: string | null } | null) ?? null,
   };
 }

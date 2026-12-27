@@ -101,7 +101,7 @@ export default function SocialStrategyView({ id, month }: { id: string; month: s
 
   if (missing) {
     return (
-      <div className="mx-auto max-w-4xl px-4 py-8">
+      <div className="px-4 pb-10 pt-4 sm:px-6 lg:px-8">
         <Link href={`/social-media/${id}?tab=analytics`} className="text-sm font-semibold text-brand-olive hover:underline">
           ← Strategy
         </Link>
@@ -114,7 +114,7 @@ export default function SocialStrategyView({ id, month }: { id: string; month: s
   const platforms = [...new Set(data.targets.map((t) => t.platform))];
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-6">
+    <div className="px-4 pb-10 pt-4 sm:px-6 lg:px-8">
       <div className="mb-5 flex flex-wrap items-center gap-3">
         <Link href={`/social-media/${id}?tab=analytics`} className="text-sm font-semibold text-brand-olive hover:underline">
           ← Strategy

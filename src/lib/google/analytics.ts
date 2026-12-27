@@ -32,6 +32,13 @@ export const DEFAULT_EVENT_GROUPS: Record<string, RegExp> = {
 
 const num = (v?: string) => Number(v ?? 0) || 0;
 
+/** Enquiry pages win over the list below, e.g. /account/wholesaler-requests. */
+const LEAD_FORM_PAGES = /(wholesal|enquir|inquir|contact|quote|sample|booking)/i;
+/** Pages whose forms are not enquiries: admin, sign-in, accounts, password and two-factor screens,
+    careers and job applications, shop listings, product pages, cart, checkout and search. */
+const NON_LEAD_FORM_PAGES =
+  /^\/(?:[a-z]{2}\/)?(admin|login|log-in|signin|sign-in|register|signup|sign-up|password|forgot|reset|two-factor|2fa|account|my-account|profile|careers?|jobs?|vacanc|apply|products?|product-details|products-details|shop|store|collections?|catalog|category|cart|basket|checkout|search)(?:[\/?#-]|$)/i;
+
 type ClickGroup = "whatsapp" | "email" | "call" | "address" | "social";
 
 /** A contact_method value ("whatsapp", "phone", "email", "address", "social") to its group. */
@@ -85,6 +92,28 @@ export async function analyticsMonth(propertyId: string, startDate: string, endD
     const names = overrides[group]?.length ? overrides[group] : eventCounts.filter((e) => pattern.test(e.name)).map((e) => e.name);
     matched[group] = names;
     groups[group] = eventCounts.filter((e) => names.includes(e.name)).reduce((s, e) => s + e.count, 0);
+  }
+
+  // GA4's automatic form_submit fires on every form: sign-in, password reset, two-factor, job applications,
+  // shop filters and add to cart. Only enquiry forms are leads, so form_submit on those pages comes off the total.
+  if (!overrides.leads?.length && matched.leads.includes("form_submit")) {
+    const rows = await optionalReport(propertyId, {
+      dateRanges,
+      dimensions: [{ name: "pagePath" }],
+      metrics: [{ name: "eventCount" }],
+      dimensionFilter: { filter: { fieldName: "eventName", stringFilter: { value: "form_submit" } } },
+      limit: 1000,
+    });
+    const excluded = rows
+      .filter((r) => {
+        const path = r.dimensionValues?.[0]?.value ?? "";
+        return NON_LEAD_FORM_PAGES.test(path) && !LEAD_FORM_PAGES.test(path);
+      })
+      .reduce((s, r) => s + num(r.metricValues?.[0]?.value), 0);
+    if (excluded) {
+      groups.leads = Math.max(0, groups.leads - excluded);
+      matched.leads = matched.leads.map((n) => (n === "form_submit" ? "form_submit (enquiry pages only)" : n));
+    }
   }
 
   // Sites that send one contact_click event for every contact link (Mutant's build): split it by its

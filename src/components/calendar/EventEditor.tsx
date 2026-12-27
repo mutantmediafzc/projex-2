@@ -16,6 +16,7 @@ import {
   type GuestRow,
   type StaffMember,
 } from "@/lib/calendarEvent";
+import TimeField from "@/components/TimeField";
 
 const LABEL = "mb-1.5 block text-sm font-semibold text-slate-900";
 const FIELD =
@@ -246,26 +247,24 @@ export default function EventEditor({ event, initialDate, initialTime, staff, cu
             </div>
             <div>
               <label className={LABEL} htmlFor="event-start">Start</label>
-              <input
+              <TimeField
                 id="event-start"
-                type="time"
-                required
-                step={300}
+                step={15}
                 value={startTime}
-                onChange={(changeEvent) => {
+                onChange={(next) => {
                   // Keep the meeting's length when the start moves, like Google.
                   const [sh, sm] = startTime.split(":").map(Number);
                   const [eh, em] = endTime.split(":").map(Number);
                   const length = Math.max(eh * 60 + em - (sh * 60 + sm), 15);
-                  setStartTime(changeEvent.target.value);
-                  if (changeEvent.target.value) setEndTime(addMinutes(changeEvent.target.value, length));
+                  setStartTime(next);
+                  if (next) setEndTime(addMinutes(next, length));
                 }}
                 className={FIELD}
               />
             </div>
             <div>
               <label className={LABEL} htmlFor="event-end">End</label>
-              <input id="event-end" type="time" required step={300} value={endTime} onChange={(changeEvent) => setEndTime(changeEvent.target.value)} className={FIELD} />
+              <TimeField id="event-end" step={15} value={endTime} onChange={setEndTime} className={FIELD} />
             </div>
           </div>
 

@@ -134,7 +134,7 @@ export function dayKey(value: string) {
 export function listTime(value: string) {
   const date = new Date(value);
   const now = new Date();
-  if (dayKey(value) === dayKey(now.toISOString())) return date.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  if (dayKey(value) === dayKey(now.toISOString())) return date.toLocaleTimeString("en-GB", { hour: "2-digit", hour12: true, minute: "2-digit" }).replace(/\b(am|pm)\b/i, (x) => x.toUpperCase());
   const yesterday = new Date(now);
   yesterday.setDate(now.getDate() - 1);
   if (dayKey(value) === dayKey(yesterday.toISOString())) return "Yesterday";
@@ -155,7 +155,7 @@ export function presenceLabel(lastSeen: string | undefined, now: number) {
   if (!lastSeen) return "";
   const seen = new Date(lastSeen);
   if (now - seen.getTime() < ONLINE_MS) return "online";
-  const time = seen.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  const time = seen.toLocaleTimeString("en-GB", { hour: "2-digit", hour12: true, minute: "2-digit" }).replace(/\b(am|pm)\b/i, (x) => x.toUpperCase());
   const today = new Date(now);
   const yesterday = new Date(now);
   yesterday.setDate(today.getDate() - 1);

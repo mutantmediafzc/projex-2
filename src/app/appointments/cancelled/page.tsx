@@ -134,9 +134,9 @@ export default function CancelledAppointmentsPage() {
                         year: "numeric",
                         month: "short",
                         day: "numeric",
-                        hour: "2-digit",
+                        hour: "2-digit", hour12: true,
                         minute: "2-digit",
-                      });
+                      }).replace(/\b(am|pm)\b/i, (x) => x.toUpperCase());
 
                   return (
                     <tr key={row.id} className="hover:bg-slate-50/70">

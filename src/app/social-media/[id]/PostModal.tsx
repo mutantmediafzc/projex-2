@@ -14,6 +14,7 @@ import MediaCarousel, { postMedia, type MediaItem } from "@/components/MediaCaro
 import { IMAGE_EXTENSIONS, VIDEO_EXTENSIONS, chooseFromDropbox, isDropboxConfigured, isDropboxLink, isVideoFile, toDropboxRawLink } from "@/lib/dropbox";
 import { formatMoney as sharedFormatMoney } from "@/lib/money";
 import { STAGE_LABELS, stageProblems, type StageKey } from "@/lib/postStageRules";
+import TimeField from "@/components/TimeField";
 
 
 // Validate image URL exists (returns true if valid, false if 404)
@@ -1091,7 +1092,7 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
                       </div>
                       <div>
                         <label className={label}>Time</label>
-                        <input type="time" value={scheduledTime} onChange={(e) => setScheduledTime(e.target.value)} className={field} />
+                        <TimeField value={scheduledTime} onChange={setScheduledTime} className={field} />
                       </div>
                       {platforms.some((p) => AUTO_PLATFORM_KEYS.includes(p)) && (
                         <div className="sm:col-span-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
@@ -1541,7 +1542,7 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
                           </p>
                           {item.note && <p className="mt-1 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700">{item.note}</p>}
                           <p className="mt-0.5 text-xs text-slate-400">
-                            {new Date(item.at).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}
+                            {new Date(item.at).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", hour12: true, minute: "2-digit" }).replace(/\b(am|pm)\b/i, (x) => x.toUpperCase())}
                           </p>
                         </li>
                       ))}

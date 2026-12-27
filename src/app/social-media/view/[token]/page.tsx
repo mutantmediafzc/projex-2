@@ -1,6 +1,7 @@
 "use client";
 
 import { use, useEffect, useMemo, useState } from "react";
+import { formatTime12 } from "@/lib/social/time";
 import Image from "next/image";
 import { assetPreviewSrc, fallBackToFullImage } from "@/lib/dropbox";
 import MediaCarousel, { postMedia, type MediaItem } from "@/components/MediaCarousel";
@@ -524,7 +525,7 @@ function PostPanel({
             <h2 className="truncate text-lg font-semibold text-slate-900">{post.subject || "Untitled post"}</h2>
             <p className="text-xs text-slate-500">
               {post.scheduled_date && new Date(post.scheduled_date).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}
-              {post.scheduled_time ? `, ${post.scheduled_time.slice(0, 5)}` : ""}
+              {post.scheduled_time ? `, ${formatTime12(post.scheduled_time)}` : ""}
               {post.content_type ? ` · ${post.content_type}` : ""}
             </p>
           </div>

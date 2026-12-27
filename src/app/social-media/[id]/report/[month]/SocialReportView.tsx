@@ -301,7 +301,7 @@ export default function SocialReportView({ id, month }: { id: string; month: str
         )}
         <p className="text-sm text-slate-500">
           Period {periodLabel(month, through)} · compared with {monthLabel(shiftMonth(month, -1))}
-          {lastPulled ? ` · Figures pulled ${new Date(lastPulled).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}` : ""}
+          {lastPulled ? ` · Figures pulled ${new Date(lastPulled).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", hour12: true, minute: "2-digit" }).replace(/\b(am|pm)\b/i, (x) => x.toUpperCase())}` : ""}
         </p>
         <div className="mt-4 flex flex-wrap items-center gap-2">
           <button type="button" disabled={!!busy || !data.platforms.length} onClick={() => void pull()} className={button}>

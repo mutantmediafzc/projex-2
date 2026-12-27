@@ -31,5 +31,5 @@ export function formatTaskDateTime(value: string | null | undefined, empty = "")
   if (!date) return empty;
   const day = date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
   if (isDateOnly(value)) return day;
-  return `${day}, ${date.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`;
+  return `${day}, ${date.toLocaleTimeString("en-GB", { hour: "2-digit", hour12: true, minute: "2-digit" }).replace(/\b(am|pm)\b/i, (x) => x.toUpperCase())}`;
 }

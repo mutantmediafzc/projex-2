@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { supabaseClient } from "@/lib/supabaseClient";
+import TimeField from "@/components/TimeField";
 
 type TaskStatus = "not_started" | "in_progress" | "completed";
 type TaskPriority = "low" | "medium" | "high";
@@ -208,7 +209,7 @@ export default function LMSTaskEditModal({
           </label>
           <div className="grid grid-cols-2 gap-2">
             <input aria-label="Due date" type="date" value={dueDate} onChange={(event) => setDueDate(event.target.value)} className={fieldClassName} />
-            <input aria-label="Due time" type="time" value={dueTime} onChange={(event) => setDueTime(event.target.value)} className={fieldClassName} />
+            <TimeField ariaLabel="Due time" value={dueTime} onChange={setDueTime} className={fieldClassName} />
           </div>
           <textarea value={notes} onChange={(event) => setNotes(event.target.value)} rows={3} placeholder="Notes" aria-label="Notes" className={fieldClassName} />
           {error && <p role="alert" className="text-xs text-rose-600">{error}</p>}

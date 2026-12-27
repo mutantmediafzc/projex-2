@@ -35,7 +35,7 @@ const STATE_STYLE: Record<LiveState, { label: string; dot: string; pill: string 
 
 function timeOf(iso: string | null | undefined) {
   if (!iso) return "-";
-  return new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  return new Date(iso).toLocaleTimeString([], { hour: "2-digit", hour12: true, minute: "2-digit" }).replace(/\b(am|pm)\b/i, (x) => x.toUpperCase());
 }
 
 function pct(part: number, total: number) {

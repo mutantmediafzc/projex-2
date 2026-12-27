@@ -144,22 +144,22 @@ function formatTimeRangeLabel(start: Date, end: Date | null): string {
   if (Number.isNaN(start.getTime())) return "";
 
   const startLabel = start.toLocaleTimeString(undefined, {
-    hour: "2-digit",
+    hour: "2-digit", hour12: true,
     minute: "2-digit",
-  });
+  }).replace(/\b(am|pm)\b/i, (x) => x.toUpperCase());
 
   let endLabel: string;
   if (end && !Number.isNaN(end.getTime())) {
     endLabel = end.toLocaleTimeString(undefined, {
-      hour: "2-digit",
+      hour: "2-digit", hour12: true,
       minute: "2-digit",
-    });
+    }).replace(/\b(am|pm)\b/i, (x) => x.toUpperCase());
   } else {
     const fallbackEnd = new Date(start.getTime() + DAY_VIEW_SLOT_MINUTES * 60 * 1000);
     endLabel = fallbackEnd.toLocaleTimeString(undefined, {
-      hour: "2-digit",
+      hour: "2-digit", hour12: true,
       minute: "2-digit",
-    });
+    }).replace(/\b(am|pm)\b/i, (x) => x.toUpperCase());
   }
 
   return `${startLabel} - ${endLabel}`;

@@ -265,7 +265,7 @@ export default function SupportAdminPage() {
                     >
                       <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
                       <div className={`mt-1 text-xs ${msg.is_from_support ? "text-white/70" : "text-slate-400"}`}>
-                        {msg.sender_name || msg.sender_email} • {new Date(msg.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                        {msg.sender_name || msg.sender_email} • {new Date(msg.created_at).toLocaleTimeString([], { hour: "2-digit", hour12: true, minute: "2-digit" }).replace(/\b(am|pm)\b/i, (x) => x.toUpperCase())}
                       </div>
                     </div>
                   </div>

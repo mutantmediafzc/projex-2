@@ -144,7 +144,7 @@ export default function GoogleCalendarConnect({ onSynced, onStatusChange }: Prop
             Google Calendar: <strong className="text-slate-900">{status.googleEmail}</strong>
             {status.lastSyncedAt && (
               <span className="text-slate-400">
-                {" "}· synced {new Date(status.lastSyncedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}
+                {" "}· synced {new Date(status.lastSyncedAt).toLocaleTimeString("en-GB", { hour: "2-digit", hour12: true, minute: "2-digit" }).replace(/\b(am|pm)\b/i, (x) => x.toUpperCase())}
               </span>
             )}
           </span>

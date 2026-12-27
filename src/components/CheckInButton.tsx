@@ -148,7 +148,7 @@ export default function CheckInButton() {
         <div className="absolute right-0 top-full z-50 mt-1 w-72 rounded-xl border border-slate-200 bg-white p-3 shadow-lg">
           <div className="text-[11px] font-medium uppercase tracking-wide text-slate-400">Checked in</div>
           <div className="mt-0.5 text-sm font-semibold text-slate-800">
-            {new Date(session.checked_in_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+            {new Date(session.checked_in_at).toLocaleTimeString([], { hour: "2-digit", hour12: true, minute: "2-digit" }).replace(/\b(am|pm)\b/i, (x) => x.toUpperCase())}
             <span className="ml-1.5 font-normal text-slate-500">({formatDuration(elapsed)} ago)</span>
           </div>
 

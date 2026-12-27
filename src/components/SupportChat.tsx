@@ -231,9 +231,9 @@ export default function SupportChat() {
                         }`}
                       >
                         {new Date(msg.created_at).toLocaleTimeString([], {
-                          hour: "2-digit",
+                          hour: "2-digit", hour12: true,
                           minute: "2-digit",
-                        })}
+                        }).replace(/\b(am|pm)\b/i, (x) => x.toUpperCase())}
                       </div>
                     </div>
                   </div>

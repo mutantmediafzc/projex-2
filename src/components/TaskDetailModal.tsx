@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { supabaseClient } from "@/lib/supabaseClient";
+import TimeField from "@/components/TimeField";
 
 type TaskStatus = "not_started" | "in_progress" | "completed";
 type TaskPriority = "low" | "medium" | "high";
@@ -809,12 +810,7 @@ export default function TaskDetailModal({
                     <label className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider text-slate-400">
                       Due Time
                     </label>
-                    <input
-                      type="time"
-                      value={editDueTime}
-                      onChange={(e) => setEditDueTime(e.target.value)}
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-[12px] text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-                    />
+                    <TimeField value={editDueTime} onChange={setEditDueTime} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-[12px] text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20" />
                   </div>
                 </div>
                 <div className="space-y-3">
@@ -1457,10 +1453,10 @@ export default function TaskDetailModal({
                                   day: "numeric",
                                   month: "short",
                                   year: "numeric",
-                                  hour: "2-digit",
+                                  hour: "2-digit", hour12: true,
                                   minute: "2-digit",
                                 },
-                              )}
+                              ).replace(/\b(am|pm)\b/i, (x) => x.toUpperCase())}
                             </p>
                           </div>
                         </div>

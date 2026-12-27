@@ -131,6 +131,20 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
   const [autoPublish, setAutoPublish] = useState(Boolean(post?.auto_publish));
   const [publishResults, setPublishResults] = useState(post?.publish_results ?? {});
   const [confirmRemove, setConfirmRemove] = useState(false);
+  // This client's Facebook Page and Instagram connection (Settings tab), for the Publish automatically note.
+  const [metaLink, setMetaLink] = useState<{ pageName: string | null; instagramUsername: string | null } | null | undefined>(undefined);
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const { data } = await supabaseClient.auth.getSession();
+      const res = await fetch(`/api/social-media/${projectId}/connections`, { headers: { Authorization: `Bearer ${data.session?.access_token ?? ""}` } }).catch(() => null);
+      const body = res?.ok ? ((await res.json().catch(() => null)) as { meta?: { pageId: string | null; pageName: string | null; instagramUsername: string | null } | null } | null) : null;
+      if (!cancelled) setMetaLink(body?.meta?.pageId ? { pageName: body.meta.pageName, instagramUsername: body.meta.instagramUsername } : null);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [projectId]);
   const [publishing, setPublishing] = useState(false);
   const [publishNote, setPublishNote] = useState<string | null>(null);
   const [platformBudgets, setPlatformBudgets] = useState<Record<string, number>>(post?.platform_budgets || {});
@@ -936,7 +950,18 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
                             <span>
                               <span className="font-semibold">Publish automatically</span>
                               <span className="block text-xs text-slate-500">
-                                Cream posts it to {platforms.filter((p) => p === "instagram" || p === "facebook").map((p) => (p === "instagram" ? "Instagram" : "Facebook")).join(" and ")} at this date and time (Dubai), once the client has approved it. Connect the accounts in Settings.
+                                {metaLink === undefined
+                                  ? "Checking this client's connected accounts…"
+                                  : metaLink
+                                    ? `Cream posts it to ${[
+                                        platforms.includes("facebook") ? `Facebook (${metaLink.pageName ?? "the client's Page"})` : null,
+                                        platforms.includes("instagram") ? (metaLink.instagramUsername ? `Instagram (@${metaLink.instagramUsername})` : null) : null,
+                                      ]
+                                        .filter(Boolean)
+                                        .join(" and ") || "nothing yet"} at this date and time (Dubai), once the client has approved it.${
+                                        platforms.includes("instagram") && !metaLink.instagramUsername ? " No Instagram account is linked to this client's Facebook Page, so Instagram won't post." : ""
+                                      }`
+                                    : "This client isn't connected to Facebook or Instagram yet, so nothing will post automatically. Connect the accounts in the Settings tab."}
                               </span>
                             </span>
                           </label>

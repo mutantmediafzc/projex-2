@@ -102,7 +102,7 @@ export const NOTIFICATION_DEFINITIONS: NotificationDefinition[] = [
   {
     key: "social.for_publishing",
     group: "Social media posts",
-    label: "Post moved to For Publishing",
+    label: "Post moved to Scheduled",
     description: "The post is approved and waiting to go out.",
     roleOptions: SOCIAL_ROLES,
     people: true,

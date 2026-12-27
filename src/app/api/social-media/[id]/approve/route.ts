@@ -4,7 +4,7 @@ import { creamUser } from "@/lib/social/auth";
 import { clientApprover, rescheduleIfPast } from "@/lib/social/approval";
 import { stageProblems, type StageKey } from "@/lib/postStageRules";
 
-/** POST { postId }: approves the post on the client's behalf (Client Approval role or a Super Admin), moving it to For Publishing. */
+/** POST { postId }: approves the post on the client's behalf (Client Approval role or a Super Admin), moving it to Scheduled. */
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await creamUser(request);
   if (!user) return NextResponse.json({ error: "Sign in to Cream first." }, { status: 401 });
@@ -34,7 +34,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       boost_budget: 0,
     },
     "for_publishing" as StageKey,
-    // Counted as already in For Publishing so the client-only rule doesn't apply to a Super Admin.
+    // Counted as already in Scheduled so the client-only rule doesn't apply to a Super Admin.
     "for_publishing" as StageKey,
   );
   if (problems.length) return NextResponse.json({ error: problems[0] }, { status: 400 });

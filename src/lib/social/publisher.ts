@@ -10,7 +10,7 @@ import { publishTiktok, refreshTiktokToken } from "@/lib/social/tiktok";
  * Server-only: publishes approved Content Calendar posts to Facebook, Instagram, LinkedIn Pages and TikTok
  * at their scheduled time, for each platform whose account is connected in the client's Settings tab.
  *
- * A post is published automatically when it has "Publish automatically" ticked, it sits in For Publishing
+ * A post is published automatically when it has "Publish automatically" ticked, it sits in Scheduled
  * (which only the client's approval can reach), and its date and time (Dubai) have arrived. Each platform is
  * tried once; its result is saved on the post (publish_results), so nothing is ever posted twice. A failed
  * platform waits for someone to press Publish now again.
@@ -363,7 +363,7 @@ async function notifyFailure(post: Post, lines: string[]) {
   });
 }
 
-/** Every post due now: ticked for auto-publishing, client-approved (For Publishing), and its time has arrived. */
+/** Every post due now: ticked for auto-publishing, client-approved (Scheduled), and its time has arrived. */
 export async function publishDuePosts(now = new Date()) {
   const { data, error } = await supabaseAdmin
     .from("social_posts")

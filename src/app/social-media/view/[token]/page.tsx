@@ -147,6 +147,30 @@ export default function SharedCalendarPage({ params }: { params: Promise<{ token
     );
   }
 
+  // Until the link loads we don't know whether it is a social calendar or an SEO & GEO dashboard, so show neither.
+  if (!data) {
+    return (
+      <div className="min-h-screen bg-brand-cream">
+        <header className="border-b border-slate-200 bg-white">
+          <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-4 sm:px-6">
+            <span className="h-11 w-11 animate-pulse rounded-xl bg-slate-100" />
+            <div className="space-y-2">
+              <span className="block h-4 w-40 animate-pulse rounded bg-slate-100" />
+              <span className="block h-3 w-28 animate-pulse rounded bg-slate-100" />
+            </div>
+          </div>
+        </header>
+        <main className="mx-auto max-w-6xl space-y-4 px-4 py-6 sm:px-6">
+          <div className="h-40 animate-pulse rounded-2xl bg-white" />
+          <div className="grid gap-4 lg:grid-cols-2">
+            <div className="h-56 animate-pulse rounded-2xl bg-white" />
+            <div className="h-56 animate-pulse rounded-2xl bg-white" />
+          </div>
+        </main>
+      </div>
+    );
+  }
+
   const first = new Date(year, monthIndex - 1, 1);
   const daysInMonth = new Date(year, monthIndex, 0).getDate();
   const cells: (number | null)[] = [...Array(first.getDay()).fill(null), ...Array.from({ length: daysInMonth }, (_, i) => i + 1)];

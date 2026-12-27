@@ -7,12 +7,11 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { supabaseClient } from "@/lib/supabaseClient";
 import EditableCalendarName from "@/components/EditableCalendarName";
 import ArticleCalendar from "./ArticleCalendar";
-import SeoKpis from "./SeoKpis";
+import SeoStrategies from "./SeoStrategies";
 import SeoReports from "./SeoReports";
 import TechnicalChecks from "./TechnicalChecks";
 import SeoSettings from "./SeoSettings";
 import ClientAccess from "@/app/social-media/[id]/ClientAccess";
-import StrategyLinkManager from "@/app/social-media/[id]/StrategyLinkManager";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
 
 type SocialProject = {
@@ -35,7 +34,7 @@ type SocialProject = {
 const TABS = [
   { id: "articles", label: "Articles & PR", icon: CalendarIcon },
   { id: "technical", label: "Technical Checks", icon: ChecklistIcon },
-  { id: "analytics", label: "Strategies & KPIs", icon: ChartIcon },
+  { id: "analytics", label: "Strategy", icon: ChartIcon },
   { id: "quarterly", label: "Reports", icon: ReportIcon },
   { id: "settings", label: "Settings", icon: GearIcon },
 ];
@@ -377,10 +376,7 @@ export default function SeoClientPage({ params }: { params: Promise<{ id: string
         )}
         {activeTab === "technical" && <TechnicalChecks clientId={project.id} />}
         {activeTab === "analytics" && (
-          <div className="space-y-6">
-            <SeoKpis projectId={project.id} />
-            <StrategyLinkManager projectId={project.id} projectName={clientName} />
-          </div>
+          <SeoStrategies projectId={project.id} clientName={clientName} />
         )}
         {activeTab === "quarterly" && <SeoReports projectId={project.id} clientName={clientName} />}
         {activeTab === "settings" && (

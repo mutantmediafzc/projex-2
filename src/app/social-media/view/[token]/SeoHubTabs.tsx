@@ -3,29 +3,16 @@
 import { useEffect, useState } from "react";
 
 type Strategy = {
-  id: string;
-  title: string;
-  quarter: string;
-  objectives: string | null;
-  core_goals: string | null;
-  target_audience: string | null;
-  content_pillars: string | null;
-  platform_specific_strategy: string | null;
-  kpi_description: string | null;
+  month: string;
+  title: string | null;
+  focus: string;
+  priorities: string[];
+  targets: { key: string; label: string; baseline: number | null; target: number | null }[];
 };
 
 type SharedReport = { month: string; title: string | null; clicks: number | null; impressions: number | null; keywords: number | null; top10: number | null; tracked: number | null; leads: number | null };
 
 type Hub = { strategies: Strategy[]; reports: SharedReport[] };
-
-const SECTIONS: { key: keyof Strategy; label: string }[] = [
-  { key: "objectives", label: "Objectives" },
-  { key: "core_goals", label: "Core goals" },
-  { key: "target_audience", label: "Target audience" },
-  { key: "content_pillars", label: "Content pillars" },
-  { key: "platform_specific_strategy", label: "Channel strategy" },
-  { key: "kpi_description", label: "KPIs" },
-];
 
 const fmt = (n: number | null) => (n === null || n === undefined ? "–" : n.toLocaleString("en-GB"));
 const monthLabel = (month: string) => {
@@ -56,45 +43,34 @@ function Empty({ text }: { text: string }) {
   return <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">{text}</div>;
 }
 
-/** The client's published SEO & GEO strategy (the newest first; earlier quarters one click away). */
+/** Every monthly strategy the team has published, newest first, each opening the full strategy with Download PDF. */
 export function StrategyTab({ token }: { token: string }) {
   const { hub, error } = useHub(token);
-  const [openId, setOpenId] = useState<string | null>(null);
   if (error) return <Empty text={error} />;
   if (!hub) return <div className="h-40 animate-pulse rounded-2xl bg-white" />;
-  if (!hub.strategies.length) return <Empty text="Your strategy will appear here once it is published." />;
-  const current = hub.strategies.find((s) => s.id === openId) ?? hub.strategies[0];
+  if (!hub.strategies.length) return <Empty text="Your monthly strategy will appear here once it is published." />;
   return (
-    <div className="space-y-4">
-      {hub.strategies.length > 1 && (
-        <div className="flex flex-wrap gap-2">
-          {hub.strategies.map((s) => (
-            <button
-              key={s.id}
-              type="button"
-              onClick={() => setOpenId(s.id)}
-              className={`rounded-full border px-3 py-1.5 text-sm font-semibold ${s.id === current.id ? "border-brand-olive bg-brand-olive text-white" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"}`}
-            >
-              {s.quarter.replace("-", " ")}
-            </button>
-          ))}
-        </div>
-      )}
-      <div className="rounded-2xl border border-slate-200 bg-white p-6">
-        <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{current.quarter.replace("-", " ")}</p>
-        <h2 className="mt-1 text-xl font-semibold text-slate-900">{current.title}</h2>
-        <div className="mt-5 grid gap-5 lg:grid-cols-2">
-          {SECTIONS.filter((section) => (current[section.key] as string | null)?.replace(/<[^>]+>/g, "").trim()).map((section) => (
-            <section key={section.key} className="rounded-xl border border-slate-200 bg-slate-50 p-5">
-              <h3 className="mb-2 text-sm font-semibold text-slate-900">{section.label}</h3>
-              <div
-                className="space-y-2 text-sm leading-relaxed text-slate-700 [&_li]:ml-5 [&_ol]:list-decimal [&_ul]:list-disc [&_strong]:text-slate-900"
-                dangerouslySetInnerHTML={{ __html: current[section.key] as string }}
-              />
-            </section>
-          ))}
-        </div>
-      </div>
+    <div className="space-y-3">
+      {hub.strategies.map((s) => (
+        <a key={s.month} href={`/seo/view/${token}/strategy/${s.month}`} className="block rounded-2xl border border-slate-200 bg-white p-5 transition-colors hover:border-brand-olive">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-base font-semibold text-slate-900">{s.title || `${monthLabel(s.month)} SEO & GEO Strategy`}</p>
+              <p className="text-xs text-slate-500">{monthLabel(s.month)}</p>
+            </div>
+            <span className="rounded-full bg-brand-brown px-4 py-1.5 text-sm font-semibold text-white">Open strategy</span>
+          </div>
+          {s.focus && <p className="mt-3 text-sm leading-relaxed text-slate-700">{s.focus}</p>}
+          <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+            {s.targets.map((t) => (
+              <div key={t.key} className="min-w-0 rounded-xl border border-slate-200 p-3">
+                <p className="text-lg font-bold text-slate-900">{fmt(t.target)}</p>
+                <p className="text-[11px] leading-tight text-slate-600">{t.label} target</p>
+              </div>
+            ))}
+          </div>
+        </a>
+      ))}
     </div>
   );
 }
@@ -152,7 +128,6 @@ function articleStatus(status: string) {
   return { label: "In progress", tone: "bg-slate-100 text-slate-700" };
 }
 
-const plain = (html: string | null) => (html ?? "").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
 
 /** The first view of an SEO & GEO link: latest results, this month's articles and the current strategy, each opening its tab. */
 export function DashboardTab({
@@ -293,27 +268,28 @@ export function DashboardTab({
         <section className="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Strategy{strategy ? ` · ${strategy.quarter.replace("-", " ")}` : ""}</p>
-              <h2 className="mt-1 text-lg font-semibold text-slate-900">{strategy ? strategy.title : "Your strategy is being prepared"}</h2>
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Strategy{strategy ? ` · ${monthLabel(strategy.month)}` : ""}</p>
+              <h2 className="mt-1 text-lg font-semibold text-slate-900">{strategy ? strategy.title || `${monthLabel(strategy.month)} SEO & GEO Strategy` : "Your strategy is being prepared"}</h2>
             </div>
             {strategy && (
-              <button type="button" onClick={() => onOpen("strategy")} className="rounded-full bg-brand-brown px-4 py-1.5 text-sm font-semibold text-white">
+              <a href={`/seo/view/${token}/strategy/${strategy.month}`} className="rounded-full bg-brand-brown px-4 py-1.5 text-sm font-semibold text-white">
                 Read strategy
-              </button>
+              </a>
             )}
           </div>
           {strategy ? (
             <div className="mt-4 space-y-3">
-              {(["objectives", "core_goals", "kpi_description"] as const)
-                .map((key) => [SECTIONS.find((s) => s.key === key)!.label, plain(strategy[key])] as const)
-                .filter(([, text]) => text)
-                .slice(0, 2)
-                .map(([label, text]) => (
-                  <div key={label} className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                    <p className="text-sm font-semibold text-slate-900">{label}</p>
-                    <p className="mt-1 line-clamp-3 text-sm leading-relaxed text-slate-700">{text}</p>
-                  </div>
-                ))}
+              {strategy.focus && <p className="line-clamp-3 text-sm leading-relaxed text-slate-700">{strategy.focus}</p>}
+              {strategy.priorities.length > 0 && (
+                <ol className="space-y-1.5">
+                  {strategy.priorities.slice(0, 3).map((p, i) => (
+                    <li key={i} className="flex gap-2 text-sm text-slate-800">
+                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-brown text-[11px] font-bold text-white">{i + 1}</span>
+                      <span className="min-w-0 truncate">{p}</span>
+                    </li>
+                  ))}
+                </ol>
+              )}
             </div>
           ) : (
             <p className="mt-4 text-sm text-slate-600">It will appear here once it is published.</p>

@@ -1422,7 +1422,15 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
               });
               const result = await response.json();
               if (!response.ok) return result.error || "Unable to create task.";
-              await loadLeads();
+              // Show the new task straight away; the full reload takes several seconds.
+              const created = result.task as LeadTask | undefined;
+              if (created) {
+                const addTask = (lead: Lead) =>
+                  lead.id === created.lead_submission_id ? { ...lead, tasks: [...lead.tasks, created] } : lead;
+                setLeads((items) => items.map(addTask));
+                setSelected((current) => (current ? addTask(current) : current));
+              }
+              void loadLeads().catch(() => null);
               return null;
             } catch (reason) {
               return reason instanceof Error ? reason.message : "Unable to create task.";
@@ -1748,7 +1756,15 @@ function DealDetailView({
                 </span>
               </div>
               <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-slate-100">
-                <div className="h-full rounded-full bg-brand-olive" style={{ width: `${((stageIndex + 1) / COLUMNS.length) * 100}%` }} />
+                <div
+                  className="h-full rounded-full bg-brand-olive"
+                  style={{
+                    width: `${((stageIndex + 1) / COLUMNS.length) * 100}%`,
+                    ...(deal.lead_status === "won" || deal.lead_status === "lost"
+                      ? { backgroundColor: PIPELINE_STAGES[deal.lead_status].background }
+                      : {}),
+                  }}
+                />
               </div>
               <p className="mt-2 text-xs text-slate-500">
                 In the current stage for <strong className="text-slate-700">{dayLabel(daysInStage)}</strong> and open for <strong className="text-slate-700">{dayLabel(daysOpen)}</strong>.

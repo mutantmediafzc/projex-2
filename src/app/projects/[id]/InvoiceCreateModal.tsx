@@ -211,7 +211,7 @@ export default function InvoiceCreateModal({ projectId, projectName, clientName,
       if (!authData?.user) return;
 
       const prefix = type === "quote" ? (settings?.quote_prefix || "QUO") : (settings?.invoice_prefix || "INV");
-      const invoiceNumber = documentNumber(prefix, formIssueDate);
+      const invoiceNumber = await documentNumber(prefix, formIssueDate);
 
       const { data: invoice, error } = await supabaseClient.from("invoices").insert({
         project_id: projectId,

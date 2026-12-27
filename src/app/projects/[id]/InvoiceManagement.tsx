@@ -234,7 +234,7 @@ export default function InvoiceManagement({ projectId, projectName, clientName }
 
       // Generate new invoice number
       const prefix = settings?.invoice_prefix || "INV";
-      const invoiceNumber = documentNumber(prefix);
+      const invoiceNumber = await documentNumber(prefix);
 
       // Create invoice from quote
       const { data: invoice, error } = await supabaseClient.from("invoices").insert({

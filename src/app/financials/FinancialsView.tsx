@@ -901,7 +901,7 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
     const { data: authData } = await supabaseClient.auth.getUser();
     if (!authData?.user) return null;
     const { data: items } = await supabaseClient.from("invoice_items").select("*").eq("invoice_id", quote.id).order("sort_order");
-    const invoiceNumber = documentNumber(settings?.invoice_prefix || "INV");
+    const invoiceNumber = await documentNumber(settings?.invoice_prefix || "INV");
     const { data: invoice, error } = await supabaseClient.from("invoices").insert({
       project_id: quote.project_id,
       invoice_number: invoiceNumber,
@@ -971,7 +971,7 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
       const copyable = Object.fromEntries(Object.entries(full as Record<string, unknown>).filter(([key]) => !fresh.includes(key)));
       const { data: copy, error: insertError } = await supabaseClient.from("invoices").insert({
         ...copyable,
-        invoice_number: documentNumber(prefix, today),
+        invoice_number: await documentNumber(prefix, today),
         status: full.invoice_type === "invoice" ? "active" : "draft",
         issue_date: today,
         due_date: shift(full.due_date as string | null),
@@ -1043,7 +1043,7 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
     return invoices.filter((inv) => {
       if (searchTerms.length) {
         const company = companyOfInvoice(inv);
-        const haystack = [inv.client_name, inv.invoice_number, inv.contact_name, inv.project?.name, company?.name, company?.legal_name, ...(servicesMap[inv.id] ?? []).map(serviceLabel), String(inv.total), inv.total?.toFixed(2)]
+        const haystack = [inv.client_name, inv.invoice_number, (inv as { legacy_invoice_number?: string | null }).legacy_invoice_number, inv.contact_name, inv.project?.name, company?.name, company?.legal_name, ...(servicesMap[inv.id] ?? []).map(serviceLabel), String(inv.total), inv.total?.toFixed(2)]
           .filter(Boolean).join(" ").toLowerCase();
         if (!searchTerms.every((t) => haystack.includes(t))) return false;
       }

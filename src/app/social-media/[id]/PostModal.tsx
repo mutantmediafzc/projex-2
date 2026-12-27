@@ -113,11 +113,15 @@ const CONTENT_TYPES = [
 /** Caption length each platform accepts. */
 const CAPTION_LIMITS: Record<string, number> = { instagram: 2200, facebook: 63206, linkedin: 3000, tiktok: 2200, x: 280, youtube: 5000 };
 
+// The platforms a post can go to: the ones Cream publishes to automatically. Each can only be ticked once its
+// account is connected in the client's Settings tab, so a post never waits on a platform posted by hand.
+const OFFERED_PLATFORMS = ["instagram", "facebook", "tiktok"];
+
 const PLATFORM_LABELS: Record<string, string> = { tiktok: "TikTok", youtube: "YouTube", whatsapp: "WhatsApp", linkedin: "LinkedIn", x: "X" };
 
-export default function PostModal({ post, projectId, projectInfo, availablePlatforms, onClose, onSaved }: Props) {
+export default function PostModal({ post, projectId, projectInfo, onClose, onSaved }: Props) {
   // Basic fields - auto-select IG and FB for new posts
-  const [platforms, setPlatforms] = useState<string[]>(post?.platforms || ["instagram", "facebook"]);
+  const [platforms, setPlatforms] = useState<string[]>((post?.platforms || ["instagram", "facebook"]).filter((p) => OFFERED_PLATFORMS.includes(p.toLowerCase())));
   const [subject, setSubject] = useState(post?.subject || "");
   const [caption, setCaption] = useState(post?.caption || "");
   // Captions written for one platform; a platform with none uses the main caption.
@@ -225,6 +229,7 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
   // The accounts connected for this client (Settings tab), for the Publish automatically note:
   // platform -> what it posts to, e.g. { facebook: "Facebook (Libya Build)", instagram: "Instagram (@libyabuildexpo)" }.
   const [connectedTo, setConnectedTo] = useState<Record<string, string> | undefined>(undefined);
+  const isNewPost = !post;
   useEffect(() => {
     let cancelled = false;
     void (async () => {
@@ -248,12 +253,16 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
       if (tt) out.tiktok = `TikTok (${tt.username ? `@${tt.username}` : tt.displayName ?? "the client's account"})`;
       const yt = body?.youtube?.connection;
       if (yt) out.youtube = `YouTube (${yt.channelName ?? yt.handle ?? "the client's channel"})`;
-      if (!cancelled) setConnectedTo(out);
+      if (!cancelled) {
+        setConnectedTo(out);
+        // A new post starts with only the platforms that are connected for this client.
+        if (isNewPost) setPlatforms((prev) => prev.filter((p) => out[p.toLowerCase()]));
+      }
     })();
     return () => {
       cancelled = true;
     };
-  }, [projectId]);
+  }, [projectId, isNewPost]);
   const AUTO_PLATFORM_KEYS = ["facebook", "instagram", "linkedin", "tiktok", "youtube"];
   const autoTargets = connectedTo ? platforms.filter((p) => connectedTo[p]).map((p) => connectedTo[p]) : [];
   const notConnected = connectedTo ? platforms.filter((p) => AUTO_PLATFORM_KEYS.includes(p) && !connectedTo[p]) : [];
@@ -333,7 +342,7 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
   // Sync state when post prop changes (rehydration)
   useEffect(() => {
     if (post) {
-      setPlatforms(post.platforms || ["instagram", "facebook"]);
+      setPlatforms((post.platforms || ["instagram", "facebook"]).filter((p) => OFFERED_PLATFORMS.includes(p.toLowerCase())));
       setSubject(post.subject || "");
       setCaption(post.caption || "");
       setPlatformCaptions(post.platform_captions ?? {});
@@ -1264,32 +1273,27 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
                       Platforms <span className="text-rose-500">*</span>
                     </p>
                     <div className="flex flex-wrap gap-2">
-                      {[...new Set([...availablePlatforms, "youtube", ...platforms])]
-                        // WhatsApp and Pinterest are no longer offered; an older post that has one can still untick it.
-                        .filter((p) => !["whatsapp", "pinterest"].includes(p.toLowerCase()) || platforms.includes(p))
-                        .map((p) => {
+                      {OFFERED_PLATFORMS.map((p) => {
                         const on = platforms.includes(p);
-                        const key = p.toLowerCase();
+                        const key = p;
                         const name = PLATFORM_LABELS[key] || p.charAt(0).toUpperCase() + p.slice(1);
-                        // Greyed out when Cream can't post there for this client: still pickable, the team posts it by hand.
+                        // Only connected accounts can be picked. One already ticked can still be unticked.
                         const notConnected = connectedTo !== undefined && !connectedTo[key];
-                        const tip = !notConnected
-                          ? null
-                          : AUTO_PLATFORM_KEYS.includes(key)
-                            ? `${name} isn't connected for this client, so Cream won't post it automatically. Connect it in the Settings tab first.`
-                            : `Cream can't post to ${name} automatically yet, so the team posts it by hand.`;
+                        const locked = notConnected && !on;
+                        const tip = notConnected ? `${name} isn't connected for this client. Connect it in the Settings tab first.` : null;
                         return (
                           <span key={p} className="group relative">
                             <button
                               type="button"
-                              onClick={() => togglePlatform(p)}
+                              onClick={() => !locked && togglePlatform(p)}
+                              disabled={locked}
                               aria-pressed={on}
                               aria-describedby={tip ? `platform-tip-${key}` : undefined}
                               className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
                                 notConnected
                                   ? on
-                                    ? "border-dashed border-slate-400 bg-slate-100 text-slate-500"
-                                    : "border-dashed border-slate-300 bg-white text-slate-400 hover:border-slate-400"
+                                    ? "border-dashed border-rose-300 bg-rose-50 text-rose-600"
+                                    : "cursor-not-allowed border-dashed border-slate-300 bg-white text-slate-400"
                                   : on
                                     ? "border-brand-olive bg-brand-olive-tint text-brand-brown"
                                     : "border-slate-300 bg-white text-slate-500 hover:border-slate-400"
@@ -1304,7 +1308,7 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
                                 role="tooltip"
                                 className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-2 hidden w-60 -translate-x-1/2 rounded-lg bg-slate-900 px-3 py-2 text-xs leading-snug text-white shadow-lg group-hover:block group-focus-within:block"
                               >
-                                {tip}
+                                {on ? `${tip} Untick it so the post can go Live.` : tip}
                               </span>
                             )}
                           </span>

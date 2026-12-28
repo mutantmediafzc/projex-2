@@ -6,7 +6,7 @@ import { formatDay } from "@/components/DateRangePicker";
 import PeriodPicker, { lastDays } from "@/components/PeriodPicker";
 import GscChart, { formatMetric, GSC_METRICS, type GscDay, type GscMetric } from "@/components/seo/GscChart";
 import { countryName } from "@/lib/countryNames";
-import { Panel, VitalsReport } from "./SearchConsoleReports";
+import { HttpsReport, Panel, VitalsReport } from "./SearchConsoleReports";
 
 type SearchBrief = {
   totals: { clicks: number; impressions: number; ctr: number; position: number };
@@ -379,11 +379,12 @@ const SectionHeading = ({ title, note }: { title: string; note: string }) => (
 
 // ── Sections (Search Console's own menu) ───────────────────────────────────
 
-type Section = "performance" | "insights" | "vitals";
+type Section = "performance" | "insights" | "vitals" | "https";
 const SECTIONS: { key: Section; label: string; title: string; note: string }[] = [
   { key: "performance", label: "Performance", title: "Performance", note: "Google AI Overviews, Search results and the website, live" },
   { key: "insights", label: "Insights", title: "Insights", note: "Searches and pages that moved between the two periods" },
   { key: "vitals", label: "Core Web Vitals", title: "Core Web Vitals", note: "Loading, responsiveness and stability for real Chrome users" },
+  { key: "https", label: "HTTPS", title: "HTTPS", note: "Whether every page is served securely" },
 ];
 
 function SectionNav({ value, onChange }: { value: Section; onChange: (s: Section) => void }) {
@@ -566,6 +567,7 @@ export default function SeoAnalytics({ projectId }: { projectId: string }) {
         </div>
 
         {section === "vitals" && <VitalsReport projectId={projectId} />}
+        {section === "https" && <HttpsReport projectId={projectId} />}
 
         {dated && (
           <>

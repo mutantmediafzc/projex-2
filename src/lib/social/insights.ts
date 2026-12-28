@@ -656,7 +656,7 @@ async function instagramSplit(conn: Connection, list: SeriesBucket[]) {
  * have no content-type breakdown, so each item's own post_media_view is added up, as Meta Business
  * Suite's Content overview does.
  */
-async function facebookTypes(conn: Connection, from: string, to: string): Promise<TypeTotals | undefined> {
+async function facebookTypes(conn: Connection, from: string, to: string): Promise<{ types?: TypeTotals; problems: string[] }> {
   const page = conn.facebook_page_id!;
   const token = conn.page_token!;
   const { since, until } = dayRange(from, to);
@@ -679,18 +679,29 @@ async function facebookTypes(conn: Connection, from: string, to: string): Promis
     return out;
   }
 
+  const problems: string[] = [];
+  /** Like attempt(), but keeps Meta's reason so the tab can say why a format is missing. */
+  const note = async <T,>(label: string, fn: () => Promise<T>) => {
+    try {
+      return await fn();
+    } catch (e) {
+      problems.push(`${label}: ${e instanceof Error ? e.message : String(e)}`);
+      return undefined;
+    }
+  };
   const [stories, reels, lives, posts] = await Promise.all([
-    attempt(() => list<{ post_id?: string; creation_time?: string; status?: string }>("stories", { since, until })),
-    attempt(() => list<{ id: string; post_id?: string; created_time?: string }>("video_reels", { fields: "id,post_id,created_time", since, until })),
-    attempt(() => list<{ id: string; creation_time?: string; video?: { id: string } }>("live_videos", { fields: "id,creation_time,video{id}", since, until })),
-    attempt(() =>
+    note("Stories", () => list<{ post_id?: string; creation_time?: string; status?: string }>("stories", { since, until })),
+    note("Reels", () => list<{ id: string; post_id?: string; created_time?: string }>("video_reels", { fields: "id,post_id,created_time", since, until })),
+    note("Live", () => list<{ id: string; creation_time?: string; video?: { id: string } }>("live_videos", { fields: "id,creation_time,video{id}", since, until })),
+    note("Posts", () =>
       list<{ id: string; created_time?: string; permalink_url?: string; shares?: { count?: number }; reactions?: { summary?: { total_count?: number } }; comments?: { summary?: { total_count?: number } } }>(
         "published_posts",
         { fields: "id,created_time,permalink_url,shares,reactions.summary(total_count).limit(0),comments.summary(total_count).limit(0)", since, until },
       ),
     ),
   ]);
-  if (!stories && !reels && !lives && !posts) return undefined;
+  // Without the Page's own post list the Posts figure would be a guess, so show no formats at all.
+  if (!posts) return { problems };
 
   // Story times come back as Unix seconds (as a string) or as an ISO date.
   const storyTime = (t?: string) => (t && /^\d+$/.test(t) ? new Date(Number(t) * 1000).toISOString() : t);
@@ -709,19 +720,27 @@ async function facebookTypes(conn: Connection, from: string, to: string): Promis
   }
 
   const totals: TypeTotals = {};
+  let read = 0;
+  let viewError: string | undefined;
   await inBatches([...items.values()], 25, async (item) => {
-    const views = await attempt(async () => {
+    let views: number | undefined;
+    try {
       const res = await graph<DayValues>(`${item.postId}/insights`, { metric: "post_media_view", access_token: token });
       const v = res.data?.[0]?.values?.[0]?.value;
-      return typeof v === "number" ? v : undefined;
-    });
+      views = typeof v === "number" ? v : undefined;
+    } catch (e) {
+      viewError ??= e instanceof Error ? e.message : String(e);
+    }
+    if (views != null) read++;
     const t = (totals[item.kind] ??= {});
     if (views != null) t.views = (t.views ?? 0) + views;
     if (item.interactions != null) t.interactions = (t.interactions ?? 0) + item.interactions;
   });
+  // Items listed but no views readable: the figures would all be 0, which is wrong, so show none.
+  if (items.size && !read) return { problems: [...problems, `Views per post: ${viewError ?? "Meta returned no views for any post"}`] };
   // Every format is listed (zero when nothing was posted), so the tabs show 0 rather than "–".
   for (const k of ["post", "story", "reel", "live"] as const) totals[k] ??= { views: 0, interactions: 0 };
-  return totals;
+  return { types: totals, problems };
 }
 
 /**
@@ -731,7 +750,7 @@ async function facebookTypes(conn: Connection, from: string, to: string): Promis
 export async function rangeDetail(projectId: string, from: string, to: string) {
   const list = buckets(from, to);
   const platforms = await reportPlatforms(projectId);
-  const out: Partial<Record<ReportedPlatform, { breakdowns: Breakdown[]; types?: TypeTotals }>> = {};
+  const out: Partial<Record<ReportedPlatform, { breakdowns: Breakdown[]; types?: TypeTotals; problems?: string[] }>> = {};
   await Promise.all(
     platforms.map(async ({ platform, conn }) => {
       if (platform === "facebook" && conn.facebook_page_id && conn.page_token) {
@@ -740,7 +759,7 @@ export async function rangeDetail(projectId: string, from: string, to: string) {
           attempt(() => facebookViewsSplit(conn, list, "is_from_followers")),
           attempt(() => facebookTypes(conn, from, to)),
         ]);
-        out.facebook = { breakdowns: [ads, followers].filter((x): x is Breakdown => Boolean(x)), types };
+        out.facebook = { breakdowns: [ads, followers].filter((x): x is Breakdown => Boolean(x)), types: types?.types, problems: types?.problems };
       }
       if (platform === "instagram" && conn.instagram_id && conn.page_token) {
         const r = await instagramSplit(conn, list);

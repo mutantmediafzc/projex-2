@@ -28,7 +28,7 @@ type Result = {
   current: Row[];
   previous: Row[];
   series?: { buckets: { from: string; to: string }[]; series: Partial<Record<string, number[]>> };
-  detail?: Partial<Record<string, { breakdowns: Breakdown[]; types?: TypeTotals }>>;
+  detail?: Partial<Record<string, { breakdowns: Breakdown[]; types?: TypeTotals; problems?: string[] }>>;
 };
 
 const DAY = 86_400_000;
@@ -245,7 +245,7 @@ function PlatformOverview({
   before?: Row;
   buckets: { from: string; to: string }[];
   views?: number[];
-  detail?: { breakdowns: Breakdown[]; types?: TypeTotals };
+  detail?: { breakdowns: Breakdown[]; types?: TypeTotals; problems?: string[] };
   rangeLabel: string;
 }) {
   const [type, setType] = useState<(typeof TYPE_TABS)[number]["key"]>("all");
@@ -322,6 +322,11 @@ function PlatformOverview({
           )}
         </div>
 
+        {!showTypeTabs && row.platform === "facebook" && (detail?.problems?.length ?? 0) > 0 && (
+          <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800" title={detail!.problems!.join("\n")}>
+            Posts, Stories, Reels and Live figures aren&apos;t available: Meta didn&apos;t return them for this Page ({detail!.problems![0]}).
+          </p>
+        )}
         {showTypeTabs && (
           <div className="mt-4 flex gap-1">
             {TYPE_TABS.filter((t) => t.key !== "live" || row.platform === "facebook").map((t) => (

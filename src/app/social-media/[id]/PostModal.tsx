@@ -555,6 +555,18 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
     }
   }
 
+  const [dragFrom, setDragFrom] = useState<number | null>(null);
+  /** Moves a carousel slide to a new position; the first image stays the post's cover. */
+  function moveSlide(from: number, to: number) {
+    if (from === to || to < 0 || to >= mediaUrls.length) return;
+    const next = [...mediaUrls];
+    const [item] = next.splice(from, 1);
+    next.splice(to, 0, item);
+    setMediaUrls(next);
+    const cover = next.find((slide) => slide.type === "image");
+    if (cover && mediaUrls.some((slide) => slide.url === imageAssetUrl)) setImageAssetUrl(cover.url);
+  }
+
   /** Picks the 9:16 Story version of a "Static Post + Story" from Dropbox. */
   async function pickStory() {
     setPickError(null);
@@ -1017,6 +1029,50 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
             {slides.length ? (
               <div className="space-y-2">
                 <MediaCarousel items={feedSlides} poster={videoIsFile && (!mediaUrls.length || hasStory) ? imageAssetUrl : null} />
+                {isCarousel && !hasStory && mediaUrls.length > 1 && (
+                  <div>
+                    <p className="mb-1 text-[11px] text-slate-500">Drag the slides, or use the arrows, to change their order.</p>
+                    <ol className="grid grid-cols-4 gap-1.5">
+                      {mediaUrls.map((slide, index) => (
+                        <li
+                          key={`${slide.url}-${index}`}
+                          draggable
+                          onDragStart={(event) => {
+                            setDragFrom(index);
+                            event.dataTransfer.effectAllowed = "move";
+                          }}
+                          onDragOver={(event) => {
+                            event.preventDefault();
+                            event.dataTransfer.dropEffect = "move";
+                          }}
+                          onDrop={(event) => {
+                            event.preventDefault();
+                            if (dragFrom !== null) moveSlide(dragFrom, index);
+                            setDragFrom(null);
+                          }}
+                          onDragEnd={() => setDragFrom(null)}
+                          className={`group relative aspect-[4/5] cursor-grab overflow-hidden rounded-lg border bg-white active:cursor-grabbing ${dragFrom === index ? "border-brand-olive opacity-50" : "border-slate-200"}`}
+                        >
+                          {slide.type === "video" ? (
+                            <video src={slide.url} muted preload="metadata" className="pointer-events-none h-full w-full object-cover" />
+                          ) : (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={slide.url} alt={`Slide ${index + 1}`} draggable={false} className="pointer-events-none h-full w-full object-cover" />
+                          )}
+                          <span className="absolute left-1 top-1 rounded-full bg-black/60 px-1.5 text-[10px] font-semibold text-white">{index + 1}</span>
+                          <span className="absolute inset-x-0 bottom-0 flex justify-between bg-gradient-to-t from-black/60 to-transparent p-0.5 opacity-100 sm:opacity-0 sm:group-hover:opacity-100">
+                            <button type="button" aria-label={`Move slide ${index + 1} earlier`} disabled={index === 0} onClick={() => moveSlide(index, index - 1)} className="rounded px-1 text-xs font-bold text-white disabled:opacity-30">
+                              ‹
+                            </button>
+                            <button type="button" aria-label={`Move slide ${index + 1} later`} disabled={index === mediaUrls.length - 1} onClick={() => moveSlide(index, index + 1)} className="rounded px-1 text-xs font-bold text-white disabled:opacity-30">
+                              ›
+                            </button>
+                          </span>
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+                )}
                 <div className="flex flex-wrap gap-2 text-xs font-semibold">
                   <button type="button" onClick={() => void pickCreative("replace")} className="rounded-full border border-slate-300 bg-white px-3 py-1.5 text-slate-900 hover:bg-slate-50">
                     Replace

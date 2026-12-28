@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { formatDay } from "@/components/DateRangePicker";
-import PeriodPicker, { lastDays } from "@/components/PeriodPicker";
+import { lastDays } from "@/components/PeriodPicker";
+import GscPeriodPicker from "@/components/GscPeriodPicker";
 import GscChart, { formatMetric, GSC_METRICS, type GscDay, type GscMetric } from "@/components/seo/GscChart";
 import { countryName } from "@/lib/countryNames";
 import { HttpsReport, Panel, VitalsReport } from "./SearchConsoleReports";
@@ -555,15 +556,15 @@ export default function SeoAnalytics({ projectId }: { projectId: string }) {
     <div className="space-y-5">
       <SectionNav value={section} onChange={setSection} />
       <div className="min-w-0 space-y-5">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0">
             <h2 className="text-xl font-semibold text-slate-900">{info.title}</h2>
             <p className="text-sm text-slate-500">
               {info.note}
               {dated && data ? ` · ${data.from === data.to ? formatDay(data.from) : `${formatDay(data.from)} to ${formatDay(data.to)}`}` : ""}
             </p>
           </div>
-          {dated && <PeriodPicker value={range} onChange={setRange} initial="28" />}
+          {dated && <GscPeriodPicker value={range} onChange={setRange} initial="28" />}
         </div>
 
         {section === "vitals" && <VitalsReport projectId={projectId} />}
@@ -630,7 +631,7 @@ export default function SeoAnalytics({ projectId }: { projectId: string }) {
                           </div>
                         )}
 
-                        <SectionHeading title="Search results" note="Google Search, web results" />
+                        <SectionHeading title="Search results and analytics" note="Google Search results, and what visitors did on the website (Google Analytics)" />
                         <MetricTiles tiles={tiles} active={active} onToggle={toggle} days={cur.daily ?? []} prev={prev} />
                         <GscTable cur={cur} active={active} />
                         <MetricRow title="Search visibility" items={extra.slice(0, 2)} prev={prev} />
@@ -640,7 +641,6 @@ export default function SeoAnalytics({ projectId }: { projectId: string }) {
 
                     {cur.traffic && (
                       <>
-                        <SectionHeading title="Website (Google Analytics)" note={`What visitors did on the site, compared with the ${prev}`} />
                         <MetricRow title="Website" items={extra.slice(4)} prev={prev} />
                         <div className="grid gap-5 lg:grid-cols-2">
                           {cur.traffic.channels && cur.traffic.channels.length > 0 && (

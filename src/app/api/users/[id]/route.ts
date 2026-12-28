@@ -3,6 +3,14 @@ import { revalidatePath } from "next/cache";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { callerWithRole, roleChangeError } from "@/lib/userRoleAccess";
 
+/** Signed-in Admin or Super Admin, or a ready-made error response. */
+async function requireAdmin(request: NextRequest) {
+  const caller = await callerWithRole(request);
+  if (!caller) return { error: NextResponse.json({ error: "Please sign in again." }, { status: 401 }) };
+  if (caller.role === "staff") return { error: NextResponse.json({ error: "Only Admins can change team members." }, { status: 403 }) };
+  return { caller };
+}
+
 interface RouteContext {
   params: Promise<{ id: string }>;
 }
@@ -14,7 +22,8 @@ export async function GET(
 ) {
   try {
     const { id } = await context.params;
-    
+    if (!(await callerWithRole(request))) return NextResponse.json({ error: "Please sign in again." }, { status: 401 });
+
     const { data: { user }, error } = await supabaseAdmin.auth.admin.getUserById(id);
     
     if (error || !user) {
@@ -53,6 +62,8 @@ export async function PATCH(
 ) {
   try {
     const { id } = await context.params;
+    const gate = await requireAdmin(request);
+    if (gate.error) return gate.error;
     const body = await request.json();
     const { firstName, lastName, role, designation, jobTitle, is_active, avatar_url, lineManagerId, office } = body;
 
@@ -181,6 +192,8 @@ export async function DELETE(
 ) {
   try {
     const { id } = await context.params;
+    const gate = await requireAdmin(request);
+    if (gate.error) return gate.error;
 
     // Soft delete - just deactivate the user
     const { error } = await supabaseAdmin

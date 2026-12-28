@@ -23,6 +23,12 @@ interface Props {
   onClose: () => void;
 }
 
+/** The signed-in user's token, for the team member API (Admins only). */
+async function authHeaders(json = false): Promise<Record<string, string>> {
+  const { data } = await supabaseClient.auth.getSession();
+  return { ...(json ? { "Content-Type": "application/json" } : {}), Authorization: `Bearer ${data.session?.access_token ?? ""}` };
+}
+
 export default function EditUserModal({ user, onClose }: Props) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
@@ -67,7 +73,7 @@ export default function EditUserModal({ user, onClose }: Props) {
     async function loadData() {
       try {
         // Load avatar
-        const response = await fetch(`/api/users/${user.id}`);
+        const response = await fetch(`/api/users/${user.id}`, { headers: await authHeaders() });
         if (response.ok) {
           const data = await response.json();
           setAvatarUrl(data.avatar_url || null);
@@ -206,7 +212,7 @@ export default function EditUserModal({ user, onClose }: Props) {
           // Update user's avatar via API
           const response = await fetch(`/api/users/${user.id}`, {
             method: "PATCH",
-            headers: { "Content-Type": "application/json" },
+            headers: await authHeaders(true),
             body: JSON.stringify({ avatar_url: publicUrl }),
           });
           
@@ -236,7 +242,7 @@ export default function EditUserModal({ user, onClose }: Props) {
     try {
       const response = await fetch(`/api/users/${user.id}`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
+        headers: await authHeaders(true),
         body: JSON.stringify({ avatar_url: null }),
       });
       if (!response.ok) {
@@ -308,7 +314,7 @@ export default function EditUserModal({ user, onClose }: Props) {
     try {
       const response = await fetch(`/api/users/${user.id}`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
+        headers: await authHeaders(true),
         body: JSON.stringify({ is_active: !isActive }),
       });
 

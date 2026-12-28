@@ -34,6 +34,9 @@ type Result = {
     terms: Term[];
     pages: PageRow[];
     aiPages: PageRow[];
+    aiQueries?: Term[];
+    aiCountries?: { country: string; c: number; i: number }[];
+    aiDaily?: GscDay[];
     countries?: { country: string; c: number; i: number; p: number }[];
     devices?: { device: string; c: number; i: number; p: number }[];
     daily?: GscDay[];
@@ -141,7 +144,7 @@ const TABS: { key: Tab; label: string; column: string }[] = [
 const ctrOf = (c: number, i: number) => (i ? (c / i) * 100 : 0);
 const DEVICE: Record<string, string> = { DESKTOP: "Desktop", MOBILE: "Mobile", TABLET: "Tablet" };
 
-function GscTable({ cur, active }: { cur: Result["current"]; active: GscMetric[] }) {
+function GscTable({ cur, active, source = "search" }: { cur: Result["current"]; active: GscMetric[]; source?: "search" | "ai" }) {
   const [tab, setTab] = useState<Tab>("queries");
   const [filter, setFilter] = useState("");
   const [sort, setSort] = useState<{ key: GscMetric | "label"; desc: boolean }>({ key: "c", desc: true });
@@ -149,12 +152,18 @@ function GscTable({ cur, active }: { cur: Result["current"]; active: GscMetric[]
   const [page, setPage] = useState(0);
 
   const rows = useMemo<TableRow[]>(() => {
+    if (source === "ai") {
+      if (tab === "queries") return (cur.aiQueries ?? []).map((t) => ({ key: t.q, label: t.q, c: t.c, i: t.i, ctr: ctrOf(t.c, t.i), p: t.p }));
+      if (tab === "pages") return cur.aiPages.map((p) => ({ key: p.url, label: path(p.url), href: p.url, c: p.c, i: p.i, ctr: ctrOf(p.c, p.i), p: p.p ?? 0 }));
+      if (tab === "countries") return (cur.aiCountries ?? []).map((r) => ({ key: r.country, label: countryName(r.country), c: r.c, i: r.i, ctr: ctrOf(r.c, r.i), p: 0 }));
+      return (cur.aiDaily ?? []).map((r) => ({ key: r.d, label: formatDay(r.d), sort: r.d, c: r.c, i: r.i, ctr: r.ctr, p: r.p }));
+    }
     if (tab === "queries") return cur.terms.map((t) => ({ key: t.q, label: t.q, c: t.c, i: t.i, ctr: ctrOf(t.c, t.i), p: t.p }));
     if (tab === "pages") return cur.pages.map((p) => ({ key: p.url, label: path(p.url), href: p.url, c: p.c, i: p.i, ctr: ctrOf(p.c, p.i), p: p.p ?? 0 }));
     if (tab === "countries") return (cur.countries ?? []).map((r) => ({ key: r.country, label: countryName(r.country), c: r.c, i: r.i, ctr: ctrOf(r.c, r.i), p: r.p }));
     if (tab === "devices") return (cur.devices ?? []).map((r) => ({ key: r.device, label: DEVICE[r.device] ?? r.device, c: r.c, i: r.i, ctr: ctrOf(r.c, r.i), p: r.p }));
     return (cur.daily ?? []).map((r) => ({ key: r.d, label: formatDay(r.d), sort: r.d, c: r.c, i: r.i, ctr: r.ctr, p: r.p }));
-  }, [cur, tab]);
+  }, [cur, tab, source]);
 
   const shown = useMemo(() => {
     const q = filter.trim().toLowerCase();
@@ -188,7 +197,7 @@ function GscTable({ cur, active }: { cur: Result["current"]; active: GscMetric[]
     <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-2">
         <div className="flex overflow-x-auto">
-          {TABS.map((t) => (
+          {TABS.filter((t) => source === "search" || t.key !== "devices").map((t) => (
             <button
               key={t.key}
               type="button"
@@ -245,7 +254,7 @@ function GscTable({ cur, active }: { cur: Result["current"]; active: GscMetric[]
                 </td>
                 {columns.map((m) => (
                   <td key={m.key} className="px-5 py-2.5 text-right tabular-nums text-slate-700">
-                    {m.key === "ctr" ? `${r.ctr.toFixed(1)}%` : m.key === "p" ? r.p.toFixed(1) : n(r[m.key])}
+                    {m.key === "ctr" ? `${r.ctr.toFixed(1)}%` : m.key === "p" ? (r.p ? r.p.toFixed(1) : "–") : n(r[m.key])}
                   </td>
                 ))}
               </tr>
@@ -294,13 +303,87 @@ function GscTable({ cur, active }: { cur: Result["current"]; active: GscMetric[]
   );
 }
 
+// ── Search Console style block: metric tiles that toggle the chart lines ─────
+
+type Tile = { key: GscMetric; label?: string; now?: number; was?: number };
+
+function MetricTiles({ tiles, active, onToggle, days, prev, extra }: { tiles: Tile[]; active: GscMetric[]; onToggle: (k: GscMetric) => void; days: GscDay[]; prev: string; extra?: React.ReactNode }) {
+  return (
+    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+      <div className={`grid grid-cols-2 ${extra ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}>
+        {tiles.map((t) => {
+          const m = GSC_METRICS.find((x) => x.key === t.key)!;
+          const on = active.includes(t.key);
+          const diff = t.now != null && t.was != null ? t.now - t.was : null;
+          const good = diff !== null && (t.key === "p" ? diff < 0 : diff > 0);
+          return (
+            <button
+              key={t.key}
+              type="button"
+              onClick={() => onToggle(t.key)}
+              aria-pressed={on}
+              className={`px-5 py-4 text-left transition-colors ${on ? "text-white" : "text-slate-700 hover:bg-slate-50"}`}
+              style={on ? { background: m.color } : undefined}
+            >
+              <span className="flex items-center gap-2 text-sm font-medium">
+                <span
+                  className={`flex h-4 w-4 items-center justify-center rounded-[3px] border-2 text-[10px] leading-none ${on ? "border-white bg-white" : "border-slate-400"}`}
+                  style={on ? { color: m.color } : undefined}
+                >
+                  {on ? "✓" : ""}
+                </span>
+                {t.label ?? m.total}
+              </span>
+              <span className="mt-2 block text-3xl font-semibold tabular-nums">
+                {t.now == null ? "–" : t.key === "ctr" ? `${t.now.toFixed(1)}%` : t.key === "p" ? t.now.toFixed(1) : formatMetric(t.key, t.now)}
+              </span>
+              <span className={`mt-1 block text-xs ${on ? "text-white/85" : "text-slate-500"}`}>
+                {diff === null
+                  ? " "
+                  : Math.abs(diff) < 0.05
+                    ? `Same as ${prev}`
+                    : `${good ? "▲" : "▼"} ${t.key === "ctr" ? `${Math.abs(diff).toFixed(1)} pt` : t.key === "p" ? Math.abs(diff).toFixed(1) : n(Math.abs(diff))} vs ${prev}`}
+              </span>
+            </button>
+          );
+        })}
+        {extra}
+      </div>
+      <div className="border-t border-slate-200 px-2 py-3 sm:px-4">
+        <GscChart days={days} active={active} />
+      </div>
+    </div>
+  );
+}
+
+/** A tile that isn't a chart line (from GA4), styled like the others. */
+function StaticTile({ label, now, was, prev, note }: { label: string; now?: number; was?: number; prev: string; note?: string }) {
+  const diff = now != null && was != null ? now - was : null;
+  return (
+    <div className="border-l border-slate-100 px-5 py-4 text-slate-700" title={note}>
+      <span className="text-sm font-medium">{label}</span>
+      <span className="mt-2 block text-3xl font-semibold tabular-nums">{n(now)}</span>
+      <span className="mt-1 block text-xs text-slate-500">
+        {diff === null ? note ?? " " : Math.abs(diff) < 0.5 ? `Same as ${prev}` : `${diff > 0 ? "▲" : "▼"} ${n(Math.abs(diff))} vs ${prev}`}
+      </span>
+    </div>
+  );
+}
+
+const SectionHeading = ({ title, note }: { title: string; note: string }) => (
+  <div className="pt-2">
+    <h3 className="text-lg font-semibold text-slate-900">{title}</h3>
+    <p className="text-sm text-slate-500">{note}</p>
+  </div>
+);
+
 // ── Sections (Search Console's own menu) ───────────────────────────────────
 
 type Section = "overview" | "insights" | "performance" | "inspection" | "pages" | "sitemaps" | "vitals" | "https";
 const SECTIONS: { key: Section; label: string; group?: string; title: string; note: string; icon: string }[] = [
   { key: "overview", label: "Overview", title: "Overview", note: "Search performance, indexing and experience at a glance", icon: "M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z" },
-  { key: "insights", label: "Insights", title: "Insights", note: "What moved, plus AI visibility and what visitors did", icon: "M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.9V16h5v-.2c0-.8.4-1.5 1-1.9A6 6 0 0 0 12 3z" },
-  { key: "performance", label: "Performance", title: "Performance on Search results", note: "Live from Search Console · Search type: Web", icon: "M3 17l6-6 4 4 8-8M14 7h7v7" },
+  { key: "insights", label: "Insights", title: "Insights", note: "Searches and pages that moved between the two periods", icon: "M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.9V16h5v-.2c0-.8.4-1.5 1-1.9A6 6 0 0 0 12 3z" },
+  { key: "performance", label: "Performance", title: "Performance", note: "Google AI Overviews, Search results and the website, live", icon: "M3 17l6-6 4 4 8-8M14 7h7v7" },
   { key: "inspection", label: "URL inspection", title: "URL inspection", note: "What Google's index knows about one page", icon: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-5-5" },
   { key: "pages", label: "Pages", group: "Indexing", title: "Page indexing", note: "Which pages Google has indexed, and why the others aren't", icon: "M7 3h7l5 5v13H7zM14 3v5h5" },
   { key: "sitemaps", label: "Sitemaps", group: "Indexing", title: "Sitemaps", note: "Sitemaps submitted in Search Console", icon: "M4 4h6v6H4zM14 14h6v6h-6zM7 10v4h10" },
@@ -512,6 +595,7 @@ export default function SeoAnalytics({ projectId }: { projectId: string }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [active, setActive] = useState<GscMetric[]>(["c", "i"]);
+  const [aiActive, setAiActive] = useState<GscMetric[]>(["c", "i"]);
 
   useEffect(() => {
     const cacheKey = `${range.from}_${range.to}`;
@@ -625,97 +709,70 @@ export default function SeoAnalytics({ projectId }: { projectId: string }) {
 
                 {section === "performance" && (
                   <>
-                {data.connected.gsc && (
-                  <>
-                    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-                      <div className="grid grid-cols-2 lg:grid-cols-4">
-                        {tiles.map((t) => {
-                          const m = GSC_METRICS.find((x) => x.key === t.key)!;
-                          const on = active.includes(t.key);
-                          const diff = t.now != null && t.was != null ? t.now - t.was : null;
-                          const good = diff !== null && (t.key === "p" ? diff < 0 : diff > 0);
-                          return (
-                            <button
-                              key={t.key}
-                              type="button"
-                              onClick={() => toggle(t.key)}
-                              aria-pressed={on}
-                              className={`px-5 py-4 text-left transition-colors ${on ? "text-white" : "text-slate-700 hover:bg-slate-50"}`}
-                              style={on ? { background: m.color } : undefined}
-                            >
-                              <span className="flex items-center gap-2 text-sm font-medium">
-                                <span
-                                  className={`flex h-4 w-4 items-center justify-center rounded-[3px] border-2 text-[10px] leading-none ${on ? "border-white bg-white" : "border-slate-400"}`}
-                                  style={on ? { color: m.color } : undefined}
-                                >
-                                  {on ? "✓" : ""}
-                                </span>
-                                {m.total}
-                              </span>
-                              <span className="mt-2 block text-3xl font-semibold tabular-nums">
-                                {t.now == null ? "–" : t.key === "ctr" ? `${t.now.toFixed(1)}%` : t.key === "p" ? t.now.toFixed(1) : formatMetric(t.key, t.now)}
-                              </span>
-                              <span className={`mt-1 block text-xs ${on ? "text-white/85" : "text-slate-500"}`}>
-                                {diff === null
-                                  ? " "
-                                  : Math.abs(diff) < 0.05
-                                    ? `Same as ${prev}`
-                                    : `${good ? "▲" : "▼"} ${t.key === "ctr" ? `${Math.abs(diff).toFixed(1)} pt` : t.key === "p" ? Math.abs(diff).toFixed(1) : n(Math.abs(diff))} vs ${prev}`}
-                              </span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                      <div className="border-t border-slate-200 px-2 py-3 sm:px-4">
-                        <GscChart days={cur.daily ?? []} active={active} />
-                      </div>
-                    </div>
+                    {data.connected.gsc && (
+                      <>
+                        <SectionHeading title="Google AI Overviews and AI Mode" note="How often Google's AI answers showed and linked to the site" />
+                        <MetricTiles
+                          tiles={[
+                            { key: "c", label: "AI clicks", now: cur.ai?.clicks, was: old?.ai?.clicks },
+                            { key: "i", label: "AI impressions", now: cur.ai?.impressions, was: old?.ai?.impressions },
+                            {
+                              key: "ctr",
+                              label: "AI CTR",
+                              now: cur.ai && cur.ai.impressions ? (cur.ai.clicks / cur.ai.impressions) * 100 : undefined,
+                              was: old?.ai && old.ai.impressions ? (old.ai.clicks / old.ai.impressions) * 100 : undefined,
+                            },
+                          ]}
+                          active={aiActive}
+                          onToggle={(key) => setAiActive((list) => (list.includes(key) ? (list.length > 1 ? list.filter((k) => k !== key) : list) : [...list, key]))}
+                          days={cur.aiDaily ?? []}
+                          prev={prev}
+                          extra={
+                            <StaticTile
+                              label="AI assistant visits"
+                              now={cur.aiReferrals?.total}
+                              was={old?.aiReferrals?.total}
+                              prev={prev}
+                              note="ChatGPT, Perplexity, Gemini, Copilot, Claude (Google Analytics)"
+                            />
+                          }
+                        />
+                        <GscTable cur={cur} active={aiActive} source="ai" />
+                        {(cur.aiReferrals?.sources.length ?? 0) > 0 && (
+                          <div className="grid gap-5 lg:grid-cols-2">
+                            <BarList title="Visits from AI assistants" head={["Assistant", "Sessions"]} rows={cur.aiReferrals!.sources.map((s) => ({ label: s.source, value: s.sessions }))} />
+                          </div>
+                        )}
 
-                    <GscTable cur={cur} active={active} />
-                  </>
-                )}
+                        <SectionHeading title="Search results" note="Google Search, web results" />
+                        <MetricTiles tiles={tiles} active={active} onToggle={toggle} days={cur.daily ?? []} prev={prev} />
+                        <GscTable cur={cur} active={active} />
+                      </>
+                    )}
 
+                    {cur.traffic && (
+                      <>
+                        <SectionHeading title="Website (Google Analytics)" note={`What visitors did on the site, compared with the ${prev}`} />
+                        <MetricRow title="Website" items={extra.slice(4)} prev={prev} />
+                        <div className="grid gap-5 lg:grid-cols-2">
+                          {cur.traffic.channels && cur.traffic.channels.length > 0 && (
+                            <BarList title="Sessions by channel" head={["Channel", "Sessions"]} rows={cur.traffic.channels.map((c) => ({ label: c.channel, value: c.sessions }))} />
+                          )}
+                          <BarList
+                            title="Leads and website clicks"
+                            head={["Action", "Count"]}
+                            rows={[{ label: "Leads", value: cur.traffic.leads }, ...CLICK_GROUPS.map((g) => ({ label: g.label, value: cur.traffic?.websiteClicks[g.key] ?? 0 }))]}
+                          />
+                        </div>
+                      </>
+                    )}
                   </>
                 )}
 
                 {section === "insights" && (
                   <>
+                    <MetricRow title="Search and AI visibility" items={extra.slice(0, 4)} prev={prev} />
                     <Movers cur={cur} old={old} prev={prev} />
-                {extra.length > 0 && (
-                  <>
-                    <div className="pt-2">
-                      <h3 className="text-base font-semibold text-slate-900">Beyond Search Console</h3>
-                      <p className="text-sm text-slate-500">Compared with the {prev}.</p>
-                    </div>
-                    <div className="grid gap-5 lg:grid-cols-2">
-                      <MetricRow title="Search and AI visibility" items={extra.slice(0, 4)} prev={prev} />
-                      <MetricRow title="Website (Google Analytics)" items={extra.slice(4)} prev={prev} />
-                    </div>
-                  </>
-                )}
-
-                <div className="grid gap-5 lg:grid-cols-3">
-                  {cur.traffic?.channels && cur.traffic.channels.length > 0 && (
-                    <BarList title="Sessions by channel" head={["Channel", "Sessions"]} rows={cur.traffic.channels.map((c) => ({ label: c.channel, value: c.sessions }))} />
-                  )}
-                  {cur.traffic && (
-                    <BarList
-                      title="Leads and website clicks"
-                      head={["Action", "Count"]}
-                      rows={[{ label: "Leads", value: cur.traffic.leads }, ...CLICK_GROUPS.map((g) => ({ label: g.label, value: cur.traffic?.websiteClicks[g.key] ?? 0 }))]}
-                    />
-                  )}
-                  {(cur.aiReferrals?.sources.length ?? 0) > 0 && (
-                    <BarList title="Visits from AI assistants" head={["Assistant", "Sessions"]} rows={cur.aiReferrals!.sources.map((s) => ({ label: s.source, value: s.sessions }))} />
-                  )}
-                  {cur.aiPages.length > 0 && (
-                    <BarList
-                      title="Pages in Google AI Overviews"
-                      head={["Page", "Impressions"]}
-                      rows={cur.aiPages.map((p) => ({ label: path(p.url), href: p.url, value: p.i }))}
-                    />
-                  )}
-                </div>
                   </>
                 )}
                 <p className="text-xs text-slate-500">Search Console figures run about two days behind, so Today and the last couple of days fill in later.</p>

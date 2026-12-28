@@ -78,12 +78,14 @@ export async function searchConsoleDevices(property: string, startDate: string, 
 /** Google AI features (AI Overviews, AI Mode): the generativeAi scope added to the API on 9 Dec 2026. */
 export async function searchConsoleAiMonth(property: string, startDate: string, endDate: string) {
   const base = { startDate, endDate, scope: "generativeAi", dataState: "all" };
-  const [totals, pages, countries, queries] = await Promise.all([
+  const [totals, pages, countries, queries, daily] = await Promise.all([
     query(property, { ...base }),
     query(property, { ...base, dimensions: ["page"], rowLimit: 1000 }),
     query(property, { ...base, dimensions: ["country"], rowLimit: 250 }),
     // The searches that showed the site in AI Overviews and AI Mode, where Google provides them.
     query(property, { ...base, dimensions: ["query"], rowLimit: 1000 }).catch(() => [] as Row[]),
+    // Day by day, for the Analytics tab's AI chart.
+    query(property, { ...base, dimensions: ["date"], rowLimit: 500 }).catch(() => [] as Row[]),
   ]);
   const total = totals[0] ?? { clicks: 0, impressions: 0, ctr: 0, position: 0 };
   const pageRows = pages.map((r) => ({ url: r.keys?.[0] ?? "", c: r.clicks, i: r.impressions }));
@@ -91,6 +93,7 @@ export async function searchConsoleAiMonth(property: string, startDate: string, 
   return {
     range: { startDate, endDate },
     totals: { clicks: total.clicks, impressions: total.impressions },
+    daily: daily.map((r) => ({ d: r.keys?.[0] ?? "", c: r.clicks, i: r.impressions, ctr: round(r.ctr * 100, 2), p: round(r.position) })),
     pageCount: pageRows.length,
     arabicPageCount: arabicPages.length,
     arabicImpressions: arabicPages.reduce((s, p) => s + p.i, 0),

@@ -8,6 +8,14 @@ import { formatMoney } from "@/lib/money";
 import type { AccountCompanyForPDF } from "@/app/accounts/[id]/SOAPDF";
 
 const SOADownload = dynamic(() => import("@/app/accounts/[id]/SOAPDF").then((m) => m.AccountSOAPDFDownload), { ssr: false });
+const SOAViewer = dynamic(() => import("@/app/accounts/[id]/SOAPDF").then((m) => m.SOAPDFViewer), {
+  ssr: false,
+  loading: () => (
+    <div className="flex h-full items-center justify-center">
+      <div className="h-10 w-10 animate-spin rounded-full border-4 border-brand-olive-tint border-t-brand-olive" />
+    </div>
+  ),
+});
 
 type Invoice = { id: string; project_id: string; project_name: string; invoice_number: string; status: string | null; issue_date: string; due_date: string | null; total: number; currency: string };
 type Payment = { invoice_id: string; amount: number };
@@ -30,6 +38,7 @@ export default function StatementOfAccountModal({ companyId: initialCompany, com
   const [error, setError] = useState<string | null>(null);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+  const [viewing, setViewing] = useState(false);
 
   useEffect(() => {
     if (!companyId) return;
@@ -122,6 +131,26 @@ export default function StatementOfAccountModal({ companyId: initialCompany, com
           </button>
         </div>
 
+        {viewing && company ? (
+          <div className="flex h-[80vh] flex-col">
+            <div className="flex items-center gap-3 border-b border-slate-200 px-6 py-2">
+              <button type="button" onClick={() => setViewing(false)} className="text-sm font-semibold text-brand-olive hover:underline">
+                ← Back to the list
+              </button>
+              <span className="text-xs text-slate-500">{period}</span>
+            </div>
+            <div className="flex-1 overflow-hidden">
+              <SOAViewer
+                clientName={company.name}
+                company={company}
+                invoices={shown.map((i) => ({ id: i.id, issue_date: i.issue_date, due_date: i.due_date, invoice_number: i.invoice_number, project_name: i.project_name, total: i.total, currency: i.currency }))}
+                payments={shownPayments}
+                accountBalance={balance}
+                period={period}
+              />
+            </div>
+          </div>
+        ) : (
         <div className="space-y-5 px-6 py-5">
           {!initialCompany && (
             <div>
@@ -168,6 +197,9 @@ export default function StatementOfAccountModal({ companyId: initialCompany, com
                   </button>
                 )}
                 <span className="flex-1" />
+                <button type="button" disabled={loading || !!error || badRange || !shown.length} onClick={() => setViewing(true)} className="h-10 rounded-full bg-brand-brown px-5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50">
+                  View statement
+                </button>
                 <button type="button" disabled={loading || !!error || badRange || !shown.length} onClick={exportCsv} className="h-10 rounded-full border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50">
                   Export Excel
                 </button>
@@ -246,6 +278,7 @@ export default function StatementOfAccountModal({ companyId: initialCompany, com
             </>
           )}
         </div>
+        )}
       </div>
     </div>,
     document.body,

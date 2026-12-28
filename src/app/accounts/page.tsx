@@ -262,9 +262,6 @@ export default function AccountsPage() {
                 <button type="button" onClick={() => setStatementFor(row.companyId)} className="rounded-full border border-slate-300 bg-white px-3 py-1 text-xs font-semibold text-slate-800 hover:bg-slate-50">
                   Statement
                 </button>
-                <Link href={`/companies/${row.companyId}`} className="rounded-full border border-slate-300 bg-white px-3 py-1 text-xs font-semibold text-slate-800 hover:bg-slate-50">
-                  {row.moaSent ? "Open company" : "Create MOA"}
-                </Link>
               </li>
             ))}
           </ul>

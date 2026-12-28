@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Document, Image, Page, pdf, StyleSheet, Text, View } from "@react-pdf/renderer";
+import { Document, Image, Page, pdf, PDFViewer, StyleSheet, Text, View } from "@react-pdf/renderer";
 import { pdfMoney } from "@/lib/pdfMoney";
 
 export type AccountCompanyForPDF = {
@@ -248,6 +248,16 @@ export function SOADocument({
         </View>
       </Page>
     </Document>
+  );
+}
+
+/** The statement shown in the browser's PDF viewer, like an invoice preview. */
+export function SOAPDFViewer(props: { clientName: string; company: AccountCompanyForPDF | null; invoices: AccountSOAPDFInvoice[]; payments: AccountSOAPDFPayment[]; accountBalance: number; period?: string }) {
+  const [generatedAt] = useState(() => new Date());
+  return (
+    <PDFViewer width="100%" height="100%" style={{ border: "none" }}>
+      <SOADocument {...props} generatedAt={generatedAt} />
+    </PDFViewer>
   );
 }
 

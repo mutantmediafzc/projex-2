@@ -119,7 +119,7 @@ function captionOf(post: Post, platform?: string) {
 export function dueAt(post: { scheduled_date: string | null; scheduled_time: string | null }) {
   if (!post.scheduled_date) return null;
   const date = post.scheduled_date.slice(0, 10);
-  const time = (post.scheduled_time || "12:00").slice(0, 5);
+  const time = (post.scheduled_time || "09:00").slice(0, 5);
   return new Date(`${date}T${time}:00+04:00`);
 }
 

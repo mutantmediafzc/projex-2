@@ -142,7 +142,7 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
     const waiting = () =>
       posts.some((p) => {
         if (!p.auto_publish || p.workflow_status !== "for_publishing" || !p.scheduled_date) return false;
-        const due = new Date(`${p.scheduled_date.slice(0, 10)}T${(p.scheduled_time || "12:00").slice(0, 5)}:00+04:00`).getTime();
+        const due = new Date(`${p.scheduled_date.slice(0, 10)}T${(p.scheduled_time || "09:00").slice(0, 5)}:00+04:00`).getTime();
         return Date.now() >= due - 10 * 60_000 && Date.now() <= due + 60 * 60_000;
       });
     if (!waiting()) return;

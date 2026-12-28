@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { NAV_GROUPS, type NavLink } from "@/lib/navConfig";
 import { accessMap, defaultAllowed, isLockedPage, type AccessMap, type AccessRow } from "@/lib/accessMatrix";
-import { ROLE_LABEL, type AppRole } from "@/lib/userRoleAccess";
+import { ROLE_LABEL, type AppRole } from "@/lib/roles";
 import { refreshAccess } from "@/components/access/useAccess";
 
 const COLUMNS: AppRole[] = ["staff", "admin", "super_admin", "owner"];

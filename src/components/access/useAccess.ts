@@ -5,7 +5,7 @@ import { supabaseClient } from "@/lib/supabaseClient";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
 import { accessMap, linkAllowed, linkForPath, type AccessMap, type AccessRow } from "@/lib/accessMatrix";
 import type { NavLink } from "@/lib/navConfig";
-import type { AppRole } from "@/lib/userRoleAccess";
+import type { AppRole } from "@/lib/roles";
 
 // One load per session, shared by the sidebar and page guards; the Access tab refreshes it after a change.
 let cache: Promise<AccessRow[]> | null = null;

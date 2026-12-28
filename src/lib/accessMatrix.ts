@@ -1,5 +1,5 @@
 import { NAV_GROUPS, isNavLinkActive, type NavLink } from "@/lib/navConfig";
-import type { AppRole } from "@/lib/userRoleAccess";
+import type { AppRole } from "@/lib/roles";
 
 /**
  * User Management > Access: which roles can open each page in the sidebar.

@@ -82,9 +82,10 @@ const sumOf = (rows: { metrics: Metrics }[], key: keyof Metrics) => {
 };
 
 /** An overview card in the SEO & GEO report's style: coloured icon tile, soft circle, figure and the move since last month. */
-export function Kpi({ icon, tile, circle, label, now, before, prev, note, percent, signed }: { icon: string; tile: string; circle: string; label: string; now?: number; before?: number; prev: string; note?: string; percent?: boolean; signed?: boolean }) {
+export function Kpi({ icon, tile, circle, label, now, before, prev, note, percent, signed, decimals, lowerIsBetter }: { icon: string; tile: string; circle: string; label: string; now?: number; before?: number; prev: string; note?: string; percent?: boolean; signed?: boolean; decimals?: number; lowerIsBetter?: boolean }) {
   const diff = now != null && before != null ? now - before : null;
-  const shown = now == null ? "–" : percent ? `${now.toFixed(2)}%` : `${signed && now > 0 ? "+" : ""}${Math.round(now).toLocaleString("en-GB")}`;
+  const good = diff !== null && (lowerIsBetter ? diff < 0 : diff > 0);
+  const shown = now == null ? "–" : percent ? `${now.toFixed(2)}%` : decimals ? now.toFixed(decimals) : `${signed && now > 0 ? "+" : ""}${Math.round(now).toLocaleString("en-GB")}`;
   return (
     <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-5">
       <span aria-hidden className={`pointer-events-none absolute -right-6 -top-6 h-20 w-20 rounded-full ${circle}`} />
@@ -101,9 +102,9 @@ export function Kpi({ icon, tile, circle, label, now, before, prev, note, percen
       <p className="relative mt-3 text-3xl font-semibold tabular-nums text-slate-900">{shown}</p>
       <p className="relative mt-1 text-xs">
         {diff !== null && Math.abs(diff) > 0.004 ? (
-          <span className={`font-semibold ${diff > 0 ? "text-green-600" : "text-rose-600"}`}>
-            {diff > 0 ? "▲" : "▼"} {percent ? `${Math.abs(diff).toFixed(2)} pt` : Math.abs(Math.round(diff)).toLocaleString("en-GB")} vs {prev}
-            {before && !percent && !signed ? ` (${diff > 0 ? "+" : "−"}${Math.abs((diff / Math.abs(before)) * 100).toFixed(0)}%)` : ""}
+          <span className={`font-semibold ${good ? "text-green-600" : "text-rose-600"}`}>
+            {diff > 0 ? "▲" : "▼"} {percent ? `${Math.abs(diff).toFixed(2)} pt` : decimals ? Math.abs(diff).toFixed(decimals) : Math.abs(Math.round(diff)).toLocaleString("en-GB")} vs {prev}
+            {before && !percent && !signed && !decimals ? ` (${diff > 0 ? "+" : "−"}${Math.abs((diff / Math.abs(before)) * 100).toFixed(0)}%)` : ""}
           </span>
         ) : diff !== null ? (
           <span className="text-slate-500">Same as {prev}</span>

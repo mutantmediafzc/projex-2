@@ -8,6 +8,7 @@ import { supabaseClient } from "@/lib/supabaseClient";
 import EditableCalendarName from "@/components/EditableCalendarName";
 import ArticleCalendar from "./ArticleCalendar";
 import SeoStrategies from "./SeoStrategies";
+import SeoAnalytics from "./SeoAnalytics";
 import SeoReports from "./SeoReports";
 import TechnicalChecks from "./TechnicalChecks";
 import SeoSettings from "./SeoSettings";
@@ -35,6 +36,7 @@ type SocialProject = {
 const TABS = [
   { id: "articles", label: "Articles & PR", icon: CalendarIcon },
   { id: "technical", label: "Technical Checks", icon: ChecklistIcon },
+  { id: "live-analytics", label: "Analytics", icon: ChartIcon },
   { id: "analytics", label: "Strategy", icon: ChartIcon },
   { id: "quarterly", label: "Reports", icon: ReportIcon },
   { id: "settings", label: "Settings", icon: GearIcon },
@@ -289,6 +291,7 @@ export default function SeoClientPage({ params }: { params: Promise<{ id: string
           <ArticleCalendar client={{ id: project.id, name: clientName, brand_color: project.brand_color, logo_url: project.company?.logo_url || project.logo_url }} />
         )}
         {activeTab === "technical" && <TechnicalChecks clientId={project.id} />}
+        {activeTab === "live-analytics" && <SeoAnalytics projectId={project.id} />}
         {activeTab === "analytics" && (
           <SeoStrategies projectId={project.id} clientName={clientName} />
         )}

@@ -133,7 +133,7 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
   const [platformCaptions, setPlatformCaptions] = useState<Record<string, string>>(post?.platform_captions ?? {});
   const [captionTab, setCaptionTab] = useState<string>("all");
   const [scheduledDate, setScheduledDate] = useState(post?.scheduled_date ? post.scheduled_date.slice(0, 10) : "");
-  const [scheduledTime, setScheduledTime] = useState(post?.scheduled_time || "12:00");
+  const [scheduledTime, setScheduledTime] = useState(post?.scheduled_time || "09:00");
   const [status, setStatus] = useState<Post["status"]>(post?.status || "draft");
   const [workflowStatus, setWorkflowStatus] = useState<WorkflowStatus>(post?.workflow_status || "production");
   const [hashtags, setHashtags] = useState(post?.hashtags?.join(" ") || "");
@@ -225,7 +225,7 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
   // (and the stage moves to Live) the moment Cream posts it.
   useEffect(() => {
     if (!post?.id || !autoPublish || workflowStatus !== "for_publishing" || !scheduledDate) return;
-    const due = new Date(`${scheduledDate}T${(scheduledTime || "12:00").slice(0, 5)}:00+04:00`).getTime();
+    const due = new Date(`${scheduledDate}T${(scheduledTime || "09:00").slice(0, 5)}:00+04:00`).getTime();
     if (Date.now() < due - 10 * 60_000 || Date.now() > due + 60 * 60_000) return;
     const timer = window.setInterval(async () => {
       const { data } = await supabaseClient.from("social_posts").select("publish_results, workflow_status").eq("id", post.id).maybeSingle();
@@ -358,7 +358,7 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
       setPlatformCaptions(post.platform_captions ?? {});
       setCaptionTab("all");
       setScheduledDate(post.scheduled_date ? post.scheduled_date.slice(0, 10) : "");
-      setScheduledTime(post.scheduled_time || "12:00");
+      setScheduledTime(post.scheduled_time || "09:00");
       setStatus(post.status || "draft");
       setWorkflowStatus(post.workflow_status || "captions");
       setHashtags(post.hashtags?.join(" ") || "");

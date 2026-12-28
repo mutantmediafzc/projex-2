@@ -87,6 +87,9 @@ export async function GET(request: NextRequest, { params }: Params) {
       ai: aiPrev.data?.totals ?? null,
       traffic: trafficPrev.data && { totals: trafficPrev.data.totals, leads: trafficPrev.data.leads, websiteClicks: trafficPrev.data.websiteClicks },
       aiReferrals: referralsPrev.data ? { total: sum(referralsPrev.data) } : null,
+      // For Insights: what moved between the two periods.
+      terms: (searchPrev.data?.terms ?? []).sort((a, b) => b.i - a.i).slice(0, 1500),
+      pages: (searchPrev.data?.pages ?? []).sort((a, b) => b.i - a.i).slice(0, 1000),
     },
     series: {
       buckets: list,

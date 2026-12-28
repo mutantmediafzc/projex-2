@@ -3,9 +3,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { formatDay } from "@/components/DateRangePicker";
-import PeriodPicker, { lastDays } from "@/components/PeriodPicker";
+import { lastDays } from "@/components/PeriodPicker";
+import GscPeriodPicker from "@/components/GscPeriodPicker";
 import { PLATFORM_NAMES } from "@/lib/socialStrategy";
 import { PLATFORM_ICONS } from "./socialMediaUtils";
+import LoadingBlock from "@/components/LoadingBlock";
 
 /**
  * Live analytics per platform, laid out like Meta Business Suite's "Content overview":
@@ -446,15 +448,15 @@ export default function SocialAnalytics({ projectId }: { projectId: string }) {
             Live from the connected accounts{data ? ` · ${rangeLabel}, changes compared with the previous ${days === 1 ? "day" : `${days} days`}` : ""}
           </p>
         </div>
-        <PeriodPicker value={range} onChange={setRange} initial="28" />
+        <GscPeriodPicker value={range} onChange={setRange} initial="28" longest={12} />
       </div>
 
       {error && <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>}
 
       {loading && !data ? (
         <div className="space-y-4">
-          <div className="h-[420px] animate-pulse rounded-2xl bg-slate-100" />
-          <div className="h-64 animate-pulse rounded-2xl bg-slate-100" />
+          <LoadingBlock className="h-[420px]" label="Loading analytics from the connected accounts" />
+          <LoadingBlock className="h-64" showLabel={false} />
         </div>
       ) : data && !data.platforms.length ? (
         <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">

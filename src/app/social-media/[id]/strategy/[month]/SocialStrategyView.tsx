@@ -14,6 +14,7 @@ import {
   type SocialStrategyData,
   type SocialStrategyRow,
 } from "@/lib/socialStrategy";
+import LoadingBlock from "@/components/LoadingBlock";
 
 const fmt = (n: number | null | undefined) => (n === null || n === undefined ? "–" : n.toLocaleString("en-GB"));
 const input = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-brand-olive focus:outline-none";
@@ -109,7 +110,7 @@ export default function SocialStrategyView({ id, month }: { id: string; month: s
       </div>
     );
   }
-  if (!row || !data) return <div className="mx-auto mt-8 h-64 max-w-4xl animate-pulse rounded-2xl bg-slate-100" />;
+  if (!row || !data) return <LoadingBlock className="mx-auto mt-8 h-64 max-w-4xl" label="Loading strategy" />;
 
   const platforms = [...new Set(data.targets.map((t) => t.platform))];
 

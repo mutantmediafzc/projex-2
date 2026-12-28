@@ -8,6 +8,7 @@ import GscPeriodPicker from "@/components/GscPeriodPicker";
 import GscChart, { formatMetric, GSC_METRICS, type GscDay, type GscMetric } from "@/components/seo/GscChart";
 import { countryName } from "@/lib/countryNames";
 import { HttpsReport, Panel, VitalsReport } from "./SearchConsoleReports";
+import LoadingBlock from "@/components/LoadingBlock";
 
 type SearchBrief = {
   totals: { clicks: number; impressions: number; ctr: number; position: number };
@@ -586,8 +587,8 @@ export default function SeoAnalytics({ projectId }: { projectId: string }) {
             {error && <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>}
             {loading && !data ? (
               <div className="space-y-4">
-                <div className="h-[380px] animate-pulse rounded-2xl bg-slate-100" />
-                <div className="h-64 animate-pulse rounded-2xl bg-slate-100" />
+                <LoadingBlock className="h-[380px]" label="Loading Search Console and Analytics" />
+                <LoadingBlock className="h-64" showLabel={false} />
               </div>
             ) : data && !data.connected.gsc && !data.connected.ga4 ? (
               <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">

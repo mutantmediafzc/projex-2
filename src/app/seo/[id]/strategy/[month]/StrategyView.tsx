@@ -5,6 +5,7 @@ import Link from "next/link";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { articleKind, monthLabel, shiftMonth } from "@/lib/seoArticles";
 import { DELIVERABLES, TARGET_METRICS, strategyTitle, type StrategyAi, type StrategyData, type StrategyDeliverables, type StrategyRow } from "@/lib/seoStrategy";
+import LoadingBlock from "@/components/LoadingBlock";
 
 type Article = { id: string; title: string | null; scheduled_date: string | null; content_type: "on_page" | "press_release"; platforms: ("website" | "linkedin" | "press_distribution" | "google_business_profile")[] | null; status: string };
 type Loaded = { strategy: StrategyRow; clientName: string; articles: Article[]; monthTargets: Partial<StrategyDeliverables> | null };
@@ -125,9 +126,9 @@ export default function StrategyView({ id = "", month, shareToken }: { id?: stri
   if (!loaded || !draft)
     return (
       <div className="space-y-4 px-4 pt-4 sm:px-6 lg:px-8">
-        <div className="h-16 animate-pulse rounded-2xl bg-slate-100" />
+        <LoadingBlock className="h-16" label="Loading strategy" />
         {[0, 1, 2].map((i) => (
-          <div key={i} className="h-48 animate-pulse rounded-2xl border border-slate-200 bg-white" />
+          <LoadingBlock key={i} className="h-48" showLabel={false} />
         ))}
       </div>
     );

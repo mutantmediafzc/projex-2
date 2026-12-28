@@ -5,6 +5,7 @@ import MonthPicker from "@/components/MonthPicker";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { PLATFORM_ICONS } from "./socialMediaUtils";
 import type { CompetitorMetrics, CompetitorPost } from "@/lib/social/competitors";
+import LoadingBlock from "@/components/LoadingBlock";
 
 export type CompetitorAccount = {
   id: string;
@@ -246,7 +247,7 @@ export default function SocialCompetitors({ projectId }: { projectId: string }) 
       </section>
 
       {accounts === null ? (
-        <div className="h-32 animate-pulse rounded-2xl bg-slate-100" />
+        <LoadingBlock className="h-32" label="Loading competitors" />
       ) : !hasCompetitors ? (
         <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">No competitors yet. Add an Instagram account or YouTube channel above.</div>
       ) : (

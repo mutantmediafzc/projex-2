@@ -9,6 +9,7 @@ import { defaultTitle, liveTitle, periodLabel } from "@/lib/seoReportTitle";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { change, fmt, monthName, shiftMonth, type ReportModel } from "@/lib/seoReportModel";
 import type { Narrative } from "@/lib/seoReportServer";
+import LoadingBlock, { ShimmerBox } from "@/components/LoadingBlock";
 
 type Payload = { model: ReportModel; clientName: string; website: string; domain: string; narrative: Narrative | null; title?: string | null };
 type Status = "loading" | "empty" | "ready";
@@ -22,16 +23,20 @@ const WritingContext = createContext(false);
 
 function Skeleton({ animate }: { animate: boolean }) {
   return (
-    <div className={`no-print space-y-3 ${animate ? "animate-pulse" : ""}`}>
+    <div className="no-print space-y-3">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 print:grid-cols-4">
-        {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="h-16 rounded-xl bg-slate-100" />
-        ))}
+        {[0, 1, 2, 3].map((i) => (animate ? <ShimmerBox key={i} className="h-16 rounded-xl" /> : <div key={i} className="h-16 rounded-xl bg-slate-100" />))}
       </div>
       <div className="space-y-2.5 rounded-xl border border-slate-100 p-4">
-        {[0, 1, 2, 3, 4, 5].map((i) => (
-          <div key={i} className="h-3 rounded bg-slate-100" style={{ width: `${92 - (i % 3) * 14}%` }} />
-        ))}
+        {[0, 1, 2, 3, 4, 5].map((i) =>
+          animate ? (
+            <span key={i} className="block" style={{ width: `${92 - (i % 3) * 14}%` }}>
+              <ShimmerBox className="h-3" />
+            </span>
+          ) : (
+            <div key={i} className="h-3 rounded bg-slate-100" style={{ width: `${92 - (i % 3) * 14}%` }} />
+          ),
+        )}
       </div>
       {!animate && <p className="text-xs text-slate-400">Filled in when you generate the report.</p>}
     </div>
@@ -40,9 +45,11 @@ function Skeleton({ animate }: { animate: boolean }) {
 
 function TextLines({ lines = 2 }: { lines?: number }) {
   return (
-    <span className="mt-2 block animate-pulse space-y-2">
+    <span className="mt-2 block space-y-2">
       {Array.from({ length: lines }, (_, i) => (
-        <span key={i} className="block h-3 rounded bg-slate-100" style={{ width: i === lines - 1 ? "70%" : "100%" }} />
+        <span key={i} className="block" style={{ width: i === lines - 1 ? "70%" : "100%" }}>
+          <ShimmerBox className="h-3" />
+        </span>
       ))}
     </span>
   );
@@ -661,7 +668,7 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
       <p className="p-6 text-sm text-rose-700">{error}</p>
     ) : (
       <div className="space-y-4 px-4 pt-4 sm:px-6 lg:px-8">
-        <div className="h-16 animate-pulse rounded-2xl bg-slate-100" />
+        <LoadingBlock className="h-16" label="Loading report" />
         {[0, 1, 2].map((i) => (
           <div key={i} className="rounded-2xl border border-slate-200 bg-white p-5">
             <Skeleton animate />

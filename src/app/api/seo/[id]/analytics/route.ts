@@ -80,7 +80,11 @@ export async function GET(request: NextRequest, { params }: Params) {
       countries: (search.data?.countries ?? []).sort((a, b) => b.c - a.c || b.i - a.i),
       devices: (devices.data ?? []).sort((a, b) => b.c - a.c || b.i - a.i),
       daily: gscDaily,
-      aiPages: (ai.data?.pages ?? []).sort((a, b) => b.i - a.i).slice(0, 8),
+      aiPages: (ai.data?.pages ?? []).sort((a, b) => b.i - a.i).slice(0, 1000),
+      // Google AI Overviews and AI Mode, in the same shape as the search tables.
+      aiQueries: (ai.data?.queries ?? []).sort((a, b) => b.c - a.c || b.i - a.i).slice(0, 1000),
+      aiCountries: (ai.data?.countries ?? []).sort((a, b) => b.c - a.c || b.i - a.i),
+      aiDaily: ai.data?.daily ?? [],
     },
     previous: {
       search: brief(searchPrev.data),

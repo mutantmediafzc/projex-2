@@ -1,3 +1,4 @@
+import { isSuperRole } from "@/lib/userRoleAccess";
 import { NextRequest, NextResponse } from "next/server";
 import { canDeleteInvoice } from "@/lib/invoiceDeleteAccess";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
@@ -11,7 +12,7 @@ export async function DELETE(request: NextRequest, context: { params: Promise<{ 
   const { data, error: authError } = await supabaseAdmin.auth.getUser(token);
   if (authError || !data.user) return NextResponse.json({ error: "Invalid session" }, { status: 401 });
   const caller = await callerWithRole(request);
-  if (!canDeleteInvoice(data.user) && caller?.role !== "super_admin") {
+  if (!canDeleteInvoice(data.user) && !isSuperRole(caller?.role)) {
     return NextResponse.json({ error: "Only Super Admins can delete invoices and quotes." }, { status: 403 });
   }
 

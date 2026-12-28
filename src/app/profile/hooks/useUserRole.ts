@@ -9,8 +9,10 @@ interface UseUserRoleResult {
   role: UserRole;
   hasExpenseAccess: boolean;
   hasHrAccess: boolean;
-  /** Super Admins get everything an Admin gets; role reads "admin" for them. */
+  /** Super Admins (and Owners) get everything an Admin gets; role reads "admin" for them. */
   isSuperAdmin: boolean;
+  /** Owners: everything, salaries included (Revenue Tracker). */
+  isOwner: boolean;
   userId: string | null;
   loading: boolean;
 }
@@ -20,6 +22,7 @@ export function useUserRole(): UseUserRoleResult {
   const [hasExpenseAccess, setHasExpenseAccess] = useState(false);
   const [hasHrAccess, setHasHrAccess] = useState(false);
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+  const [isOwner, setIsOwner] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -44,8 +47,9 @@ export function useUserRole(): UseUserRoleResult {
         // Check user metadata for role
         const meta = (user.user_metadata || {}) as Record<string, unknown>;
         const rawMetaRole = (meta["role"] as string)?.toLowerCase();
-        if (rawMetaRole === "super_admin") setIsSuperAdmin(true);
-        const metaRole = rawMetaRole === "super_admin" ? "admin" : rawMetaRole;
+        if (rawMetaRole === "super_admin" || rawMetaRole === "owner") setIsSuperAdmin(true);
+        if (rawMetaRole === "owner") setIsOwner(true);
+        const metaRole = rawMetaRole === "super_admin" || rawMetaRole === "owner" ? "admin" : rawMetaRole;
         const expenseAccess = meta["expense_access"] === true || metaRole === "expense";
         setHasExpenseAccess(expenseAccess);
         // Holiday Tracker management (what HR access used to give) belongs to Admins and Super Admins.
@@ -64,8 +68,9 @@ export function useUserRole(): UseUserRoleResult {
             .single();
 
           const rawDbRole = (dbUser?.role as string)?.toLowerCase();
-          if (rawDbRole === "super_admin") setIsSuperAdmin(true);
-          const dbRole = rawDbRole === "super_admin" ? "admin" : rawDbRole;
+          if (rawDbRole === "super_admin" || rawDbRole === "owner") setIsSuperAdmin(true);
+          if (rawDbRole === "owner") setIsOwner(true);
+          const dbRole = rawDbRole === "super_admin" || rawDbRole === "owner" ? "admin" : rawDbRole;
           if (dbRole === "admin") setHasHrAccess(true);
           if (dbRole === "admin" || dbRole === "expense") {
             setRole(dbRole === "expense" ? "admin" : dbRole as UserRole);
@@ -92,5 +97,5 @@ export function useUserRole(): UseUserRoleResult {
     };
   }, []);
 
-  return { role, hasExpenseAccess, hasHrAccess, isSuperAdmin, userId, loading };
+  return { role, hasExpenseAccess, hasHrAccess, isSuperAdmin, isOwner, userId, loading };
 }

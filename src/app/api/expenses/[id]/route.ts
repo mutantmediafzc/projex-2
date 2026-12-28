@@ -1,3 +1,4 @@
+import { isSuperRole } from "@/lib/userRoleAccess";
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { EXPENSE_SELECT, expenseCaller, notifyExpenseDecision } from "@/lib/expensesServer";
@@ -47,7 +48,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
 export async function DELETE(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   const caller = await callerWithRole(request);
   if (!caller) return NextResponse.json({ error: "Please sign in again." }, { status: 401 });
-  if (caller.role !== "super_admin") return NextResponse.json({ error: "Only Super Admins can delete expenses." }, { status: 403 });
+  if (!isSuperRole(caller.role)) return NextResponse.json({ error: "Only Super Admins can delete expenses." }, { status: 403 });
   const { id } = await context.params;
   const { data: current } = await supabaseAdmin.from("financial_expenses").select("id, receipt_path").eq("id", id).maybeSingle();
   if (!current) return NextResponse.json({ error: "Expense not found." }, { status: 404 });

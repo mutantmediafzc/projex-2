@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
-import { callerWithRole } from "@/lib/userRoleAccess";
+import { callerWithRole, canManagePerson, roleOf } from "@/lib/userRoleAccess";
 
-/** An Admin sets a team member's password (Team > Edit team member). Only a Super Admin can set a Super Admin's. */
+/** An Admin sets a team member's password (Team > Edit team member). Never for someone with a higher role; Owners only by Owners. */
 export async function POST(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   const { id } = await context.params;
   const caller = await callerWithRole(request);
@@ -14,13 +14,9 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
   const password = typeof body.password === "string" ? body.password : "";
   if (password.length < 8) return NextResponse.json({ error: "Use at least 8 characters." }, { status: 400 });
 
-  const [{ data: target }, { data: targetAuth }] = await Promise.all([
-    supabaseAdmin.from("users").select("role").eq("id", id).maybeSingle(),
-    supabaseAdmin.auth.admin.getUserById(id),
-  ]);
+  const { data: targetAuth } = await supabaseAdmin.auth.admin.getUserById(id);
   if (!targetAuth.user) return NextResponse.json({ error: "User not found" }, { status: 404 });
-  const targetIsSuper = target?.role === "super_admin" || targetAuth.user.user_metadata?.role === "super_admin";
-  if (targetIsSuper && caller.role !== "super_admin") return NextResponse.json({ error: "Only a Super Admin can set a Super Admin's password." }, { status: 403 });
+  if (!canManagePerson(caller.role, await roleOf(id))) return NextResponse.json({ error: "You can't set the password of someone with a higher role." }, { status: 403 });
 
   const { error } = await supabaseAdmin.auth.admin.updateUserById(id, { password });
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });

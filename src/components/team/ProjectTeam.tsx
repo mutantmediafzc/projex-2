@@ -138,7 +138,7 @@ export default function ProjectTeam({ projectId, projectTypes, links }: Props) {
     setUsers(
       ((usersRes.data ?? []) as { id: string; email: string | null; full_name: string | null; designation: string | null; avatar_url: string | null; role: string | null }[]).map((row) => {
         const parts = (row.full_name || "").split(" ");
-        return { id: row.id, email: row.email, firstName: parts[0] || null, lastName: parts.slice(1).join(" ") || null, designation: row.designation, avatar_url: row.avatar_url, superAdmin: row.role === "super_admin" };
+        return { id: row.id, email: row.email, firstName: parts[0] || null, lastName: parts.slice(1).join(" ") || null, designation: row.designation, avatar_url: row.avatar_url, superAdmin: row.role === "super_admin" || row.role === "owner" };
       }),
     );
     setTeam(((projectRes.data?.team as Team | null) ?? {}) as Team);

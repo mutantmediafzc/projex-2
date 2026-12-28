@@ -17,7 +17,7 @@ async function currentUser(request: NextRequest) {
 async function isAdmin(userId: string) {
   const { data } = await supabaseAdmin.from("users").select("role").eq("id", userId).maybeSingle();
   const role = String(data?.role || "").toLowerCase();
-  return role === "admin" || role === "super_admin";
+  return role === "admin" || role === "super_admin" || role === "owner";
 }
 
 export async function GET(request: NextRequest) {

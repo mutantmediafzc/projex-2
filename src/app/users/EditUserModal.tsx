@@ -41,9 +41,10 @@ export default function EditUserModal({ user, onClose }: Props) {
   const [designation, setDesignation] = useState(user.designation || "");
   const [mounted, setMounted] = useState(false);
   const [role, setRole] = useState(user.role || "staff");
-  const { isSuperAdmin } = useUserRole();
+  const { isSuperAdmin, isOwner } = useUserRole();
   // Admins can set Staff or Admin; only Super Admins can make or change a Super Admin.
-  const roleLocked = !isSuperAdmin && user.role === "super_admin";
+  // Admins set Staff or Admin; Super Admins also Super Admin; only Owners make or change an Owner.
+  const roleLocked = (user.role === "owner" && !isOwner) || (user.role === "super_admin" && !isSuperAdmin);
   const [isActive, setIsActive] = useState(user.is_active !== false);
   const [lineManagerId, setLineManagerId] = useState("");
   const [office, setOffice] = useState<"dubai" | "remote">("dubai");
@@ -339,7 +340,7 @@ export default function EditUserModal({ user, onClose }: Props) {
   const label = "mb-1.5 block text-sm font-semibold text-slate-900";
   const field = "h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-brand-olive focus:outline-none";
   const initials = `${(firstName || user.firstName || "U").charAt(0)}${(lastName || user.lastName || "").charAt(0)}`.toUpperCase();
-  const canResetPassword = currentUserRole === "admin" || currentUserRole === "super_admin";
+  const canResetPassword = currentUserRole === "admin" || currentUserRole === "super_admin" || currentUserRole === "owner";
 
   if (!mounted) return null;
 
@@ -417,8 +418,9 @@ export default function EditUserModal({ user, onClose }: Props) {
                 <option value="staff">Staff</option>
                 <option value="admin">Admin</option>
                 {(isSuperAdmin || role === "super_admin") && <option value="super_admin">Super Admin</option>}
+                {(isOwner || role === "owner") && <option value="owner">Owner</option>}
               </select>
-              {roleLocked && <span className="mt-1 block text-xs text-slate-500">Only a Super Admin can change a Super Admin&apos;s role.</span>}
+              {roleLocked && <span className="mt-1 block text-xs text-slate-500">Only an Owner can change an Owner, and only a Super Admin or Owner can change a Super Admin.</span>}
             </label>
             <label className="block">
               <span className={label}>Office</span>

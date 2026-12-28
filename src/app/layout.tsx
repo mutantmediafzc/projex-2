@@ -3,6 +3,7 @@ import { Inter, Instrument_Serif, DM_Mono } from "next/font/google";
 import Image from "next/image";
 import "./globals.css";
 import RequireAuth from "@/components/RequireAuth";
+import AccessGate from "@/components/access/AccessGate";
 import { ShellSidebar, ShellHeader, ShellFrame } from "@/components/ShellVisibility";
 import HeaderUser from "@/components/HeaderUser";
 import HeaderNotificationsButton from "@/components/HeaderNotificationsButton";
@@ -143,7 +144,7 @@ export default function RootLayout({
                     </header>
                   </ShellHeader>
                   <div className="relative z-0 flex-1 px-3 py-3 sm:px-4 sm:py-4 md:px-6 lg:px-8">
-                    {children}
+                    <AccessGate>{children}</AccessGate>
                   </div>
                 </div>
               </RequireAuth>

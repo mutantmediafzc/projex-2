@@ -12,7 +12,7 @@ import InvoiceEditModal from "@/app/projects/[id]/InvoiceEditModal";
 import type { Invoice as ManagedInvoice, InvoiceSettings } from "@/app/projects/[id]/InvoiceManagement";
 
 /**
- * Finance > Revenue Tracker (replaces the Revenue Breakdown sheet). Super Admins only, as it holds salaries.
+ * Finance > Revenue Tracker (replaces the Revenue Breakdown sheet). Owners only, as it holds salaries.
  * Revenue comes from Cream invoices, broken down by each line item's service; amounts include VAT (VAT is a cost) and an
  * invoice counts in the month of its invoice date. Costs (one list for the whole company) and the month's
  * target are entered here.
@@ -321,7 +321,8 @@ function summarise(costs: CostLine[], revenue: RevenueItem[], target: number) {
 const field = "h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none";
 
 export default function RevenueTracker() {
-  const { isSuperAdmin, loading: roleLoading, userId } = useUserRole();
+  // Salaries: Owners only (the database refuses these rows to anyone else).
+  const { isOwner: isSuperAdmin, loading: roleLoading, userId } = useUserRole();
   const [months, setMonths] = useState<MonthRow[]>([]);
   const [allLines, setAllLines] = useState<StoredLine[]>([]);
   const [revenue, setRevenue] = useState<RevenueItem[]>([]);
@@ -514,7 +515,7 @@ export default function RevenueTracker() {
     return (
       <div className="rounded-2xl border border-slate-200 bg-white px-6 py-12 text-center">
         <p className="font-semibold text-slate-900">Super Admins only</p>
-        <p className="mt-1 text-sm text-slate-500">The Revenue Tracker includes salaries, so only Super Admins can open it.</p>
+        <p className="mt-1 text-sm text-slate-500">The Revenue Tracker includes salaries, so only Owners can open it.</p>
       </div>
     );
   }

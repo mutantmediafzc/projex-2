@@ -1,3 +1,4 @@
+import { isSuperRole } from "@/lib/userRoleAccess";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { dueAt } from "@/lib/social/publisher";
 
@@ -49,5 +50,5 @@ export async function clientApprover(userId: string, projectId: string) {
   ]);
   const name = (me?.full_name as string | null) || (me?.email as string | null) || "A team member";
   const inRole = ((client?.client_approver_ids as string[] | null) ?? []).includes(userId);
-  return { allowed: inRole && me?.role === "super_admin", name, viaRole: inRole };
+  return { allowed: inRole && isSuperRole(me?.role), name, viaRole: inRole };
 }

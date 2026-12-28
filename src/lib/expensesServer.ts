@@ -1,3 +1,4 @@
+import { isSuperRole } from "@/lib/userRoleAccess";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { notifyUsers } from "@/lib/notify";
 import { getNotificationSetting, onlyActive } from "@/lib/notificationSettingsServer";
@@ -16,7 +17,7 @@ export async function expenseCaller(request: Request) {
   return {
     id: caller.id,
     name: (row?.full_name as string | null) ?? auth.user?.email ?? "A team member",
-    isManager: caller.role === "super_admin" || expenseAccess,
+    isManager: isSuperRole(caller.role) || expenseAccess,
   };
 }
 

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
-import { callerWithRole, roleChangeError } from "@/lib/userRoleAccess";
+import { callerWithRole, canManagePerson, roleChangeError, roleOf } from "@/lib/userRoleAccess";
 
 /** Signed-in Admin or Super Admin, or a ready-made error response. */
 async function requireAdmin(request: NextRequest) {
@@ -64,10 +64,12 @@ export async function PATCH(
     const { id } = await context.params;
     const gate = await requireAdmin(request);
     if (gate.error) return gate.error;
+    // Nobody edits or deactivates someone with a higher role (Owners only by Owners).
+    if (!canManagePerson(gate.caller.role, await roleOf(id))) return NextResponse.json({ error: "You can't change someone with a higher role." }, { status: 403 });
     const body = await request.json();
     const { firstName, lastName, role, designation, jobTitle, is_active, avatar_url, lineManagerId, office } = body;
 
-    // Sign-in email: Admins only; only a Super Admin can change a Super Admin's email.
+    // Sign-in email: Admins only, and never for someone with a higher role (Owners only by Owners).
     let newEmail: string | null = null;
     if (body.email !== undefined) {
       const email = String(body.email || "").trim().toLowerCase();
@@ -78,18 +80,14 @@ export async function PATCH(
         const caller = await callerWithRole(request);
         if (!caller) return NextResponse.json({ error: "Please sign in again." }, { status: 401 });
         if (caller.role === "staff") return NextResponse.json({ error: "Only Admins can change a sign-in email." }, { status: 403 });
-        const { data: target } = await supabaseAdmin.from("users").select("role").eq("id", id).maybeSingle();
-        const targetIsSuper = target?.role === "super_admin" || targetAuth.user.user_metadata?.role === "super_admin";
-        if (targetIsSuper && caller.role !== "super_admin") return NextResponse.json({ error: "Only a Super Admin can change a Super Admin's email." }, { status: 403 });
+        if (!canManagePerson(caller.role, await roleOf(id))) return NextResponse.json({ error: "You can't change the email of someone with a higher role." }, { status: 403 });
         newEmail = email;
       }
     }
 
-    // Role changes: Admins can set Staff or Admin; only Super Admins can set or change a Super Admin.
+    // Role changes: see roleChangeError (only Owners make or change Owners).
     if (role !== undefined) {
-      const { data: target } = await supabaseAdmin.from("users").select("role").eq("id", id).maybeSingle();
-      const { data: targetAuth } = await supabaseAdmin.auth.admin.getUserById(id);
-      const currentRole = (target?.role as string | null) === "super_admin" || targetAuth.user?.user_metadata?.role === "super_admin" ? "super_admin" : (target?.role as string | null);
+      const currentRole = await roleOf(id);
       if (role !== currentRole) {
         const caller = await callerWithRole(request);
         if (!caller) return NextResponse.json({ error: "Please sign in again." }, { status: 401 });
@@ -194,6 +192,8 @@ export async function DELETE(
     const { id } = await context.params;
     const gate = await requireAdmin(request);
     if (gate.error) return gate.error;
+    // Nobody edits or deactivates someone with a higher role (Owners only by Owners).
+    if (!canManagePerson(gate.caller.role, await roleOf(id))) return NextResponse.json({ error: "You can't change someone with a higher role." }, { status: 403 });
 
     // Soft delete - just deactivate the user
     const { error } = await supabaseAdmin

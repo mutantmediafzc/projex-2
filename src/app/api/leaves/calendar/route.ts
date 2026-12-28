@@ -36,7 +36,7 @@ export async function GET(request: NextRequest) {
   const metadataRole = String(authData.user.user_metadata?.role || "").toLowerCase();
   const profileRole = String(profile?.role || metadataRole).toLowerCase();
   const isExcaliburCalendarViewer = hasExcaliburCalendarViewerAccess(authData.user.id);
-  const canViewTeamCalendar = !isExcaliburCalendarViewer && (profileRole === "admin" || profileRole === "super_admin"
+  const canViewTeamCalendar = !isExcaliburCalendarViewer && (profileRole === "admin" || profileRole === "super_admin" || profileRole === "owner"
     || hasLeaveCalendarAccess(authData.user.id));
 
   let scopedUserIds: string[] | null = null;

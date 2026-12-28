@@ -58,7 +58,7 @@ async function leaveApproversFor(userId: string) {
       .maybeSingle();
     if (manager) return { data: [manager], error: null };
   }
-  return supabaseAdmin.from("users").select("id, full_name").in("role", ["admin", "super_admin"]).eq("is_active", true);
+  return supabaseAdmin.from("users").select("id, full_name").in("role", ["admin", "super_admin", "owner"]).eq("is_active", true);
 }
 
 async function createLeaveNotifications(

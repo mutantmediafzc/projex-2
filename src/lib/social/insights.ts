@@ -60,6 +60,16 @@ export function monthRange(month: string) {
   };
 }
 
+/** A period to read figures for: unix seconds for Meta, dates for YouTube and Cream's calendar. */
+export type Range = { since: number; until: number; startDate: string; endDate: string };
+
+/** Whole days from..to (YYYY-MM-DD, inclusive) in Dubai time, capped at now. */
+export function dayRange(from: string, to: string): Range {
+  const at = (day: string) => Date.parse(`${day}T00:00:00+04:00`);
+  const end = at(to) + 86_400_000;
+  return { since: Math.floor(at(from) / 1000), until: Math.floor(Math.min(end, Date.now()) / 1000), startDate: from, endDate: to };
+}
+
 export const previousMonth = (month: string) => {
   const [y, m] = month.split("-").map(Number);
   const d = new Date(Date.UTC(y, m - 2, 1));
@@ -99,8 +109,8 @@ async function facebookDaySum(page: string, token: string, metric: string, since
 }
 
 /** The month's Facebook posts as Cream's calendar has them (published to Facebook), read back by their post ids. */
-async function creamFacebookPosts(projectId: string, month: string, token: string, fields: string) {
-  const { startDate, endDate } = monthRange(month);
+async function creamFacebookPosts(projectId: string, range: Range, token: string, fields: string) {
+  const { startDate, endDate } = range;
   const { data } = await supabaseAdmin
     .from("social_posts")
     .select("caption, scheduled_date, scheduled_time, platforms, workflow_status, publish_results, image_asset_url, media_urls")
@@ -133,18 +143,21 @@ async function creamFacebookPosts(projectId: string, month: string, token: strin
   );
 }
 
-async function facebookMonth(conn: Connection, month: string, projectId: string): Promise<{ metrics: MonthMetrics; top: TopPost[] }> {
+async function facebookRange(conn: Connection, range: Range, projectId: string): Promise<{ metrics: MonthMetrics; top: TopPost[] }> {
   if (!conn.facebook_page_id || !conn.page_token) throw new Error("No Facebook Page is chosen for this client.");
   const page = conn.facebook_page_id;
   const token = conn.page_token;
-  const { since, until } = monthRange(month);
+  const { since, until } = range;
+  // Unique viewers can't be added up day by day: use Meta's own window that best fits the period.
+  const days = Math.max(1, Math.round((until - since) / 86_400));
+  const reachPeriod = days <= 1 ? "day" : days <= 7 ? "week" : "days_28";
   const [views, engagement, follows, unfollows, reach28, info] = await Promise.all([
     attempt(() => facebookDaySum(page, token, "page_media_view", since, until)),
     attempt(() => facebookDaySum(page, token, "page_post_engagements", since, until)),
     attempt(() => facebookDaySum(page, token, "page_daily_follows_unique", since, until)),
     attempt(() => facebookDaySum(page, token, "page_daily_unfollows_unique", since, until)),
     attempt(async () => {
-      const res = await graph<DayValues>(`${page}/insights`, { metric: "page_total_media_view_unique", period: "days_28", since: until - 86_400, until, access_token: token });
+      const res = await graph<DayValues>(`${page}/insights`, { metric: "page_total_media_view_unique", period: reachPeriod, since: until - 86_400, until, access_token: token });
       const values = res.data?.[0]?.values ?? [];
       const last = values[values.length - 1]?.value;
       return typeof last === "number" ? last : undefined;
@@ -167,7 +180,7 @@ async function facebookMonth(conn: Connection, month: string, projectId: string)
     attempt(async () => (await graph<{ data?: FbPost[] }>(`${page}/${edge}`, { fields, since, until, limit: 100, access_token: token })).data ?? []);
   // published_posts is the Page's own posts; fall back to /posts. If both fail the count is unknown, not zero.
   // Listing a Page's posts needs pages_read_user_content. Without it, read the posts Cream published there one by one.
-  const listed = (await listPosts("published_posts")) ?? (await listPosts("posts")) ?? (await creamFacebookPosts(projectId, month, token, fields));
+  const listed = (await listPosts("published_posts")) ?? (await listPosts("posts")) ?? (await creamFacebookPosts(projectId, range, token, fields));
   const posts = listed ?? [];
   const top = await Promise.all(
     posts.slice(0, 30).map(async (p) => {
@@ -225,11 +238,11 @@ async function instagramTotals(ig: string, token: string, metric: string, since:
   return { total, parts };
 }
 
-async function instagramMonth(conn: Connection, month: string): Promise<{ metrics: MonthMetrics; top: TopPost[] }> {
+async function instagramRange(conn: Connection, range: Range): Promise<{ metrics: MonthMetrics; top: TopPost[] }> {
   if (!conn.instagram_id || !conn.page_token) throw new Error("No Instagram account is linked to this client's Facebook Page.");
   const ig = conn.instagram_id;
   const token = conn.page_token;
-  const { since, until } = monthRange(month);
+  const { since, until } = range;
   const [reach, views, engagement, profileTaps, followFlow, info] = await Promise.all([
     attempt(async () => (await instagramTotals(ig, token, "reach", since, until)).total),
     attempt(async () => (await instagramTotals(ig, token, "views", since, until)).total),
@@ -249,7 +262,7 @@ async function instagramMonth(conn: Connection, month: string): Promise<{ metric
           fields: "id,caption,permalink,timestamp,media_url,thumbnail_url,media_type",
           since,
           until,
-          limit: 50,
+          limit: 100,
           access_token: token,
         })
       ).data ?? [],
@@ -301,9 +314,9 @@ export async function youtubeToken(conn: Connection) {
   return next.accessToken;
 }
 
-async function youtubeMonth(conn: Connection, month: string): Promise<{ metrics: MonthMetrics; top: TopPost[] }> {
+async function youtubeRange(conn: Connection, range: Range): Promise<{ metrics: MonthMetrics; top: TopPost[] }> {
   const token = await youtubeToken(conn);
-  const { startDate, endDate } = monthRange(month);
+  const { startDate, endDate } = range;
   const headers = { Authorization: `Bearer ${token}` };
   const report = async (params: Record<string, string>) => {
     const q = new URLSearchParams({ ids: "channel==MINE", startDate, endDate, ...params });
@@ -397,11 +410,29 @@ export async function reportPlatforms(projectId: string) {
   return out;
 }
 
-const PULL: Partial<Record<ReportedPlatform, (conn: Connection, month: string, projectId: string) => Promise<{ metrics: MonthMetrics; top: TopPost[] }>>> = {
-  facebook: facebookMonth,
-  instagram: instagramMonth,
-  youtube: youtubeMonth,
+const PULL: Partial<Record<ReportedPlatform, (conn: Connection, range: Range, projectId: string) => Promise<{ metrics: MonthMetrics; top: TopPost[] }>>> = {
+  facebook: facebookRange,
+  instagram: instagramRange,
+  youtube: (conn, range) => youtubeRange(conn, range),
 };
+
+/** Live figures for any period (the Analytics tab). Nothing is saved. */
+export async function rangeFigures(projectId: string, from: string, to: string) {
+  const platforms = await reportPlatforms(projectId);
+  const range = dayRange(from, to);
+  return Promise.all(
+    platforms.map(async ({ platform, conn }) => {
+      const pull = PULL[platform];
+      if (!pull) return { platform, metrics: {} as MonthMetrics, top_posts: [] as TopPost[], error: "TikTok figures arrive once TikTok approves Cream's analytics permissions." };
+      try {
+        const r = await pull(conn, range, projectId);
+        return { platform, metrics: r.metrics, top_posts: r.top, error: null as string | null };
+      } catch (e) {
+        return { platform, metrics: {} as MonthMetrics, top_posts: [] as TopPost[], error: e instanceof Error ? e.message : "Couldn't read the figures." };
+      }
+    }),
+  );
+}
 
 /** Pulls and saves one month for every reported platform of a client. */
 export async function refreshMonth(projectId: string, month: string) {
@@ -414,7 +445,7 @@ export async function refreshMonth(projectId: string, month: string) {
         row = { metrics: {}, top_posts: [], error: "TikTok figures arrive once TikTok approves Cream's analytics permissions." };
       } else {
         try {
-          const r = await pull(conn, month, projectId);
+          const r = await pull(conn, monthRange(month), projectId);
           row = { metrics: r.metrics, top_posts: r.top, error: null };
         } catch (e) {
           row = { metrics: {}, top_posts: [], error: e instanceof Error ? e.message : "Couldn't read the figures." };
@@ -454,4 +485,90 @@ export async function refreshAll() {
     }));
   }
   return { clients: ids, months };
+}
+
+// ---------- Views over time (Analytics tab) ----------
+
+export type SeriesBucket = { from: string; to: string };
+
+/** Day, week or fortnight buckets covering from..to, so a chart has at most about 31 points. */
+function buckets(from: string, to: string): SeriesBucket[] {
+  const start = Date.parse(`${from}T00:00:00Z`);
+  const end = Date.parse(`${to}T00:00:00Z`);
+  const days = Math.round((end - start) / 86_400_000) + 1;
+  const size = days <= 31 ? 1 : days <= 93 ? 7 : 14;
+  const out: SeriesBucket[] = [];
+  for (let t = start; t <= end; t += size * 86_400_000) {
+    const last = Math.min(t + (size - 1) * 86_400_000, end);
+    out.push({ from: new Date(t).toISOString().slice(0, 10), to: new Date(last).toISOString().slice(0, 10) });
+  }
+  return out;
+}
+
+const bucketOf = (list: SeriesBucket[], day: string) => list.findIndex((b) => day >= b.from && day <= b.to);
+
+async function inBatches<T, R>(items: T[], size: number, fn: (item: T) => Promise<R>) {
+  const out: R[] = [];
+  for (let i = 0; i < items.length; i += size) out.push(...(await Promise.all(items.slice(i, i + size).map(fn))));
+  return out;
+}
+
+async function facebookViewsSeries(conn: Connection, list: SeriesBucket[]) {
+  const values = list.map(() => 0);
+  const all = dayRange(list[0].from, list[list.length - 1].to);
+  // Meta returns at most 93 days of daily values per request.
+  for (let s = all.since; s < all.until; s += 90 * 86_400) {
+    const res = await graph<DayValues>(`${conn.facebook_page_id}/insights`, { metric: "page_media_view", period: "day", since: s, until: Math.min(s + 90 * 86_400, all.until), access_token: conn.page_token ?? "" });
+    for (const v of res.data?.[0]?.values ?? []) {
+      if (typeof v.value !== "number" || !v.end_time) continue;
+      const day = new Date(Date.parse(v.end_time) - 86_400_000).toISOString().slice(0, 10);
+      const i = bucketOf(list, day);
+      if (i >= 0) values[i] += v.value;
+    }
+  }
+  return values;
+}
+
+async function instagramViewsSeries(conn: Connection, list: SeriesBucket[]) {
+  return inBatches(list, 8, async (b) => {
+    const r = dayRange(b.from, b.to);
+    if (r.until <= r.since) return 0;
+    return (await attempt(async () => (await instagramTotals(conn.instagram_id!, conn.page_token!, "views", r.since, r.until)).total)) ?? 0;
+  });
+}
+
+async function youtubeViewsSeries(conn: Connection, list: SeriesBucket[]) {
+  const token = await youtubeToken(conn);
+  const q = new URLSearchParams({ ids: "channel==MINE", startDate: list[0].from, endDate: list[list.length - 1].to, metrics: "views", dimensions: "day", sort: "day" });
+  const res = await fetch(`https://youtubeanalytics.googleapis.com/v2/reports?${q}`, { headers: { Authorization: `Bearer ${token}` } });
+  const data = (await res.json().catch(() => ({}))) as { rows?: (string | number)[][] };
+  const values = list.map(() => 0);
+  for (const [day, views] of data.rows ?? []) {
+    const i = bucketOf(list, String(day));
+    if (i >= 0) values[i] += Number(views) || 0;
+  }
+  return values;
+}
+
+/** Views per day (or per week or fortnight for long periods) for each connected platform. */
+export async function rangeSeries(projectId: string, from: string, to: string) {
+  const list = buckets(from, to);
+  const platforms = await reportPlatforms(projectId);
+  const series: Partial<Record<ReportedPlatform, number[]>> = {};
+  await Promise.all(
+    platforms.map(async ({ platform, conn }) => {
+      const pull =
+        platform === "facebook" && conn.facebook_page_id && conn.page_token
+          ? facebookViewsSeries
+          : platform === "instagram" && conn.instagram_id && conn.page_token
+            ? instagramViewsSeries
+            : platform === "youtube"
+              ? youtubeViewsSeries
+              : null;
+      if (!pull) return;
+      const values = await attempt(() => pull(conn, list));
+      if (values) series[platform] = values;
+    }),
+  );
+  return { buckets: list, series };
 }

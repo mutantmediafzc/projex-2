@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import NotificationIcon from "@/components/NotificationIcon";
 import { useRouter } from "next/navigation";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { useTasksNotifications } from "@/components/TasksNotificationsContext";
@@ -264,10 +265,7 @@ export default function HeaderNotificationsButton() {
                         onClick={() => void openItem(item)}
                         className={`flex w-full gap-3 px-4 py-3 text-left transition-colors hover:bg-brand-cream/60 ${unread ? "bg-brand-olive-tint/40" : ""}`}
                       >
-                        <span
-                          className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${unread ? "bg-rose-500" : "bg-transparent"}`}
-                          aria-hidden
-                        />
+                        <NotificationIcon item={item} unread={unread} size="sm" />
                         <span className="min-w-0 flex-1">
                           <span
                             className={`block truncate text-sm ${unread ? "font-semibold text-slate-900" : "font-medium text-slate-700"}`}
@@ -289,7 +287,7 @@ export default function HeaderNotificationsButton() {
                         </span>
                       </button>
                       {action && (
-                        <div className="-mt-1 pb-3 pl-9 pr-4">
+                        <div className="-mt-1 pb-3 pl-[3.75rem] pr-4">
                           <button
                             type="button"
                             onClick={() => void openItem(item, action.href)}

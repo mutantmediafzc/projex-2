@@ -230,7 +230,7 @@ export default function ArticleModal({
     if (order >= 3 && !date) return "Set the publish date first";
     if (order >= 3 && platforms.length === 0)
       return "Pick at least one platform first";
-    if (order >= 3 && site && platforms.includes("website") && [siteFields.seo_title, siteFields.seo_title_ar, siteFields.seo_description, siteFields.seo_description_ar].some((value) => !value?.trim()))
+    if (order >= 3 && platforms.includes("website") && [siteFields.seo_title, siteFields.seo_title_ar, siteFields.seo_description, siteFields.seo_description_ar].some((value) => !value?.trim()))
       return "Fill in the English and Arabic Meta Title and Meta Description (Website tab) first";
     return "";
   }
@@ -905,7 +905,7 @@ export default function ArticleModal({
                           />
                         </div>
 
-                      {siteTab && (
+                      {platforms.includes("website") && (
                         <div className="grid gap-4 sm:grid-cols-2">
                           <div className="sm:col-span-2">
                             <label className={label}>{ar ? "الملخص" : "Summary"}</label>

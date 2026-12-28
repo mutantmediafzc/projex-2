@@ -28,7 +28,7 @@ const field = "h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm tex
  * Statement of Account for any company: every invoice across the company's projects (drafts and cancelled
  * left out), what has been paid against each, and the balance. Downloads as the Mutant SOA PDF or a CSV.
  */
-export default function StatementOfAccountModal({ companyId: initialCompany, companies, onClose }: { companyId?: string | null; companies?: CompanyOption[]; onClose: () => void }) {
+export default function StatementOfAccountModal({ companyId: initialCompany, companies, startViewing = false, onClose }: { companyId?: string | null; companies?: CompanyOption[]; startViewing?: boolean; onClose: () => void }) {
   const [companyId, setCompanyId] = useState(initialCompany ?? "");
   const [query, setQuery] = useState("");
   const [company, setCompany] = useState<(AccountCompanyForPDF & { id: string }) | null>(null);
@@ -38,7 +38,7 @@ export default function StatementOfAccountModal({ companyId: initialCompany, com
   const [error, setError] = useState<string | null>(null);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
-  const [viewing, setViewing] = useState(false);
+  const [viewing, setViewing] = useState(startViewing);
 
   useEffect(() => {
     if (!companyId) return;
@@ -145,7 +145,11 @@ export default function StatementOfAccountModal({ companyId: initialCompany, com
           </button>
         </div>
 
-        {viewing && company ? (
+        {viewing && !company ? (
+          <div className="flex h-[80vh] items-center justify-center">
+            {error ? <p className="text-sm text-rose-600">{error}</p> : <div className="h-10 w-10 animate-spin rounded-full border-4 border-brand-olive-tint border-t-brand-olive" />}
+          </div>
+        ) : viewing && company ? (
           <div className="flex h-[80vh] flex-col">
             <div className="flex items-center gap-3 border-b border-slate-200 px-6 py-2">
               <button type="button" onClick={() => setViewing(false)} className="text-sm font-semibold text-brand-olive hover:underline">

@@ -28,6 +28,7 @@ export type AccountSOAPDFInvoice = {
 export type AccountSOAPDFPayment = {
   invoice_id: string;
   amount: number;
+  payment_date?: string | null;
 };
 
 // Same identity, palette and layout as Mutant's invoices (src/app/projects/[id]/InvoicePDF.tsx).
@@ -75,13 +76,14 @@ const styles = StyleSheet.create({
   tableHeaderCell: { fontFamily: "Helvetica-Bold", color: C.body, fontSize: 9 },
   tableRow: { flexDirection: "row", paddingVertical: 8, paddingHorizontal: 8, borderBottomWidth: 1, borderBottomColor: C.rule },
   tableCell: { color: C.body, fontSize: 9, lineHeight: 1.35 },
-  dateCol: { width: "11%" },
-  invoiceCol: { width: "15%" },
-  descCol: { width: "26%" },
-  dueCol: { width: "12%" },
+  dateCol: { width: "10%" },
+  invoiceCol: { width: "14%" },
+  descCol: { width: "19%" },
+  dueCol: { width: "11%" },
+  paidOnCol: { width: "11%" },
   amountCol: { width: "12%", textAlign: "right" },
   paidCol: { width: "12%", textAlign: "right" },
-  balanceCol: { width: "12%", textAlign: "right" },
+  balanceCol: { width: "11%", textAlign: "right" },
   totals: { marginTop: 12, alignItems: "flex-end" },
   totalRow: { flexDirection: "row", width: 220, justifyContent: "space-between", paddingVertical: 4 },
   totalLabel: { color: C.muted, fontSize: 10 },
@@ -135,6 +137,12 @@ export function SOADocument({
     totals[payment.invoice_id] = (totals[payment.invoice_id] || 0) + payment.amount;
     return totals;
   }, {});
+  // Date of the latest payment against each invoice.
+  const paidOnByInvoice = payments.reduce<Record<string, string>>((dates, payment) => {
+    const day = payment.payment_date?.slice(0, 10);
+    if (day && (!dates[payment.invoice_id] || day > dates[payment.invoice_id])) dates[payment.invoice_id] = day;
+    return dates;
+  }, {});
   const companyName = company?.legal_name || company?.name || clientName;
   const address = company
     ? [company.street_address, company.postal_code, company.town, company.country].filter((part): part is string => Boolean(part && !/trn\s*:/i.test(part) && !/^0+$/.test(part.trim())))
@@ -152,6 +160,9 @@ export function SOADocument({
   });
   const totalAmount = rows.reduce((sum, row) => sum + row.invoice.total, 0);
   const totalPaid = rows.reduce((sum, row) => sum + row.paid, 0);
+  // Balance Due is only what is past its due date; the rest is shown as Not Yet Due.
+  const notYetDue = rows.reduce((sum, row) => sum + (row.invoice.due_date && row.invoice.due_date.slice(0, 10) >= today ? row.balance : 0), 0);
+  const pastDue = Math.max(0, accountBalance - notYetDue);
 
   return (
     <Document>
@@ -197,6 +208,7 @@ export function SOADocument({
             <Text style={[styles.tableHeaderCell, styles.invoiceCol]}>Invoice #</Text>
             <Text style={[styles.tableHeaderCell, styles.descCol]}>Description</Text>
             <Text style={[styles.tableHeaderCell, styles.dueCol]}>Due Date</Text>
+            <Text style={[styles.tableHeaderCell, styles.paidOnCol]}>Paid On</Text>
             <Text style={[styles.tableHeaderCell, styles.amountCol]}>Amount</Text>
             <Text style={[styles.tableHeaderCell, styles.paidCol]}>Paid</Text>
             <Text style={[styles.tableHeaderCell, styles.balanceCol]}>Balance</Text>
@@ -209,6 +221,7 @@ export function SOADocument({
                 <Text style={[styles.tableCell, styles.invoiceCol]}>{invoice.invoice_number}</Text>
                 <Text style={[styles.tableCell, styles.descCol]}>{invoice.project_name}</Text>
                 <Text style={[styles.tableCell, styles.dueCol, overdue ? { color: C.overdue, fontFamily: "Helvetica-Bold" } : {}]}>{formatDate(invoice.due_date)}</Text>
+                <Text style={[styles.tableCell, styles.paidOnCol]}>{paidOnByInvoice[invoice.id] ? formatDate(paidOnByInvoice[invoice.id]) : "-"}</Text>
                 <Text style={[styles.tableCell, styles.amountCol]}>{formatMoney(invoice.total, invoice.currency)}</Text>
                 <Text style={[styles.tableCell, styles.paidCol]}>{formatMoney(paid, invoice.currency)}</Text>
                 <Text style={[styles.tableCell, styles.balanceCol, { fontFamily: "Helvetica-Bold", color: balance > 0 ? C.ink : C.accent }]}>{balance > 0 ? formatMoney(balance, invoice.currency) : "Paid"}</Text>
@@ -226,9 +239,15 @@ export function SOADocument({
             <Text style={styles.totalLabel}>Total Paid</Text>
             <Text style={styles.totalValue}>-{formatMoney(totalPaid, currency)}</Text>
           </View>
+          {notYetDue > 0 && (
+            <View style={styles.totalRow}>
+              <Text style={styles.totalLabel}>Not Yet Due</Text>
+              <Text style={styles.totalValue}>{formatMoney(notYetDue, currency)}</Text>
+            </View>
+          )}
           <View style={styles.grandTotal}>
             <Text style={styles.grandTotalLabel}>Balance Due</Text>
-            <Text style={styles.grandTotalValue}>{formatMoney(accountBalance, currency)}</Text>
+            <Text style={styles.grandTotalValue}>{formatMoney(pastDue, currency)}</Text>
           </View>
         </View>
 

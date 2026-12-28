@@ -9,8 +9,11 @@ export const maxDuration = 300;
 /**
  * A client's monthly Performance Marketing report: every campaign that ran in the month, from its linked
  * Meta and Google Ads campaigns.
- *   GET ?month=YYYY-MM   the saved report, or the live figures when it hasn't been saved
- *   PUT { month, summary, next_steps, refresh? }   save it, freezing the month's figures
+ *   GET                  every generated report, with its headline totals (the Reports list)
+ *   GET ?month=YYYY-MM   the saved report, or the live figures when it hasn't been generated
+ *   PUT { month, summary, next_steps, title?, refresh? }   generate or save it, freezing the month's figures
+ *   PATCH { month, title }   rename
+ *   DELETE ?month=YYYY-MM    delete
  */
 
 const monthRange = (month: string) => {
@@ -24,6 +27,8 @@ const previousMonth = (month: string) => {
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
 };
 const dubaiToday = () => new Date(Date.now() + 4 * 3_600_000).toISOString().slice(0, 10);
+
+const REPORT_FIELDS = "month, title, figures, summary, next_steps, saved_at";
 
 type CampaignRow = { id: string; name: string; objective: string | null; start_date: string | null; end_date: string | null; currency: string; platform_budgets: { platform: string; amount: number }[]; ad_links: AdLink[] | null };
 
@@ -84,12 +89,19 @@ export async function GET(request: NextRequest, context: { params: Promise<{ pro
   if (!caller) return NextResponse.json({ error: "Please sign in again." }, { status: 401 });
   const { projectId } = await context.params;
   const month = request.nextUrl.searchParams.get("month") ?? "";
-  const { data: saved } = await supabaseAdmin.from("client_ad_reports").select("month, figures, summary, next_steps, saved_at").eq("project_id", projectId).order("month", { ascending: false });
-  if (!/^\d{4}-\d{2}$/.test(month)) return NextResponse.json({ saved: saved ?? [] });
-  const row = (saved ?? []).find((r) => r.month === month);
-  if (row) return NextResponse.json({ saved: saved ?? [], report: row, live: false });
+  if (!/^\d{4}-\d{2}$/.test(month)) {
+    const { data, error } = await supabaseAdmin
+      .from("client_ad_reports")
+      .select("month, title, saved_at, totals:figures->current->totals, previous:figures->previous->totals, campaigns:figures->campaigns")
+      .eq("project_id", projectId)
+      .order("month", { ascending: false });
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ reports: data ?? [] });
+  }
+  const { data: row } = await supabaseAdmin.from("client_ad_reports").select(REPORT_FIELDS).eq("project_id", projectId).eq("month", month).maybeSingle();
+  if (row) return NextResponse.json({ report: row, live: false });
   try {
-    return NextResponse.json({ saved: saved ?? [], report: { month, figures: await figuresFor(projectId, month), summary: "", next_steps: "", saved_at: null }, live: true });
+    return NextResponse.json({ report: { month, title: null, figures: await figuresFor(projectId, month), summary: "", next_steps: "", saved_at: null }, live: true });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Couldn't build the report." }, { status: 502 });
   }
@@ -99,10 +111,11 @@ export async function PUT(request: NextRequest, context: { params: Promise<{ pro
   const caller = await callerWithRole(request);
   if (!caller) return NextResponse.json({ error: "Please sign in again." }, { status: 401 });
   const { projectId } = await context.params;
-  const body = (await request.json().catch(() => ({}))) as { month?: string; summary?: string; next_steps?: string; refresh?: boolean };
+  const body = (await request.json().catch(() => ({}))) as { month?: string; summary?: string; next_steps?: string; title?: string | null; refresh?: boolean };
   const month = body.month ?? "";
   if (!/^\d{4}-\d{2}$/.test(month)) return NextResponse.json({ error: "Pick a month." }, { status: 400 });
-  const { data: existing } = await supabaseAdmin.from("client_ad_reports").select("figures").eq("project_id", projectId).eq("month", month).maybeSingle();
+  if (month >= dubaiToday().slice(0, 7)) return NextResponse.json({ error: "Reports are generated once the month has finished." }, { status: 400 });
+  const { data: existing } = await supabaseAdmin.from("client_ad_reports").select("figures, title").eq("project_id", projectId).eq("month", month).maybeSingle();
   let figures = existing?.figures ?? null;
   try {
     if (!figures || body.refresh) figures = await figuresFor(projectId, month);
@@ -112,11 +125,33 @@ export async function PUT(request: NextRequest, context: { params: Promise<{ pro
   const { data, error } = await supabaseAdmin
     .from("client_ad_reports")
     .upsert(
-      { project_id: projectId, month, figures: figures ?? {}, summary: (body.summary ?? "").trim(), next_steps: (body.next_steps ?? "").trim(), saved_by: caller.id, saved_at: new Date().toISOString() },
+      { project_id: projectId, month, title: body.title !== undefined ? body.title?.trim() || null : (existing?.title ?? null), figures: figures ?? {}, summary: (body.summary ?? "").trim(), next_steps: (body.next_steps ?? "").trim(), saved_by: caller.id, saved_at: new Date().toISOString() },
       { onConflict: "project_id,month" },
     )
-    .select("month, figures, summary, next_steps, saved_at")
+    .select(REPORT_FIELDS)
     .single();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   return NextResponse.json({ report: data });
+}
+
+export async function PATCH(request: NextRequest, context: { params: Promise<{ projectId: string }> }) {
+  const caller = await callerWithRole(request);
+  if (!caller) return NextResponse.json({ error: "Please sign in again." }, { status: 401 });
+  const { projectId } = await context.params;
+  const body = (await request.json().catch(() => ({}))) as { month?: string; title?: string };
+  if (!/^\d{4}-\d{2}$/.test(body.month ?? "")) return NextResponse.json({ error: "Pick a month." }, { status: 400 });
+  const { error } = await supabaseAdmin.from("client_ad_reports").update({ title: body.title?.trim() || null }).eq("project_id", projectId).eq("month", body.month!);
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  return NextResponse.json({ ok: true });
+}
+
+export async function DELETE(request: NextRequest, context: { params: Promise<{ projectId: string }> }) {
+  const caller = await callerWithRole(request);
+  if (!caller) return NextResponse.json({ error: "Please sign in again." }, { status: 401 });
+  const { projectId } = await context.params;
+  const month = request.nextUrl.searchParams.get("month") ?? "";
+  if (!/^\d{4}-\d{2}$/.test(month)) return NextResponse.json({ error: "Pick a month." }, { status: 400 });
+  const { error } = await supabaseAdmin.from("client_ad_reports").delete().eq("project_id", projectId).eq("month", month);
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  return NextResponse.json({ ok: true });
 }

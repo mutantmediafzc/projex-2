@@ -1,8 +1,8 @@
 "use client";
 
-import { use, useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, use, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import { supabaseClient } from "@/lib/supabaseClient";
 import EditableCalendarName from "@/components/EditableCalendarName";
@@ -13,7 +13,7 @@ import { CAMPAIGN_SELECT, STATUS_PILL, campaignStatus, money, objectiveMeta, tot
 import { REQUEST_SELECT, requestToItem, type CreativeItem } from "@/lib/creatives";
 import { loadUserNames } from "@/lib/creativesData";
 import LoadingBlock from "@/components/LoadingBlock";
-import ClientReport from "@/components/performance/ClientReport";
+import PerformanceReports from "@/components/performance/PerformanceReports";
 import { CampaignPreview, CreativeList, dateRange, normaliseCampaign, one } from "@/components/performance/campaignShared";
 
 type Project = { id: string; name: string; calendar_name: string | null; company: { id: string; name: string; logo_url: string | null } | null };
@@ -22,10 +22,19 @@ type Project = { id: string; name: string; calendar_name: string | null; company
 /** Performance Marketing for one client project: its campaigns, each with its details and its creative assets (ad creative requests). */
 export default function PerformanceMarketingProjectPage({ params }: { params: Promise<{ projectId: string }> }) {
   const { projectId } = use(params);
+  return (
+    <Suspense fallback={<LoadingBlock className="h-64" label="Loading" />}>
+      <ProjectView projectId={projectId} />
+    </Suspense>
+  );
+}
+
+function ProjectView({ projectId }: { projectId: string }) {
   const router = useRouter();
+  const search = useSearchParams();
   const [project, setProject] = useState<Project | null>(null);
   const [campaigns, setCampaigns] = useState<AdCampaign[]>([]);
-  const [tab, setTab] = useState<"campaigns" | "reports" | "shoot-hours">("campaigns");
+  const [tab, setTab] = useState<"campaigns" | "reports" | "shoot-hours">(search.get("tab") === "reports" ? "reports" : search.get("tab") === "shoot-hours" ? "shoot-hours" : "campaigns");
   const [creatives, setCreatives] = useState<CreativeItem[]>([]);
   const [owners, setOwners] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
@@ -136,7 +145,7 @@ export default function PerformanceMarketingProjectPage({ params }: { params: Pr
 
       {tab === "shoot-hours" && <ShootHours projectId={projectId} />}
 
-      {tab === "reports" && (loading ? <LoadingBlock className="h-40" label="Loading reports" /> : <ClientReport projectId={projectId} clientName={clientName} campaigns={campaigns} />)}
+      {tab === "reports" && (loading ? <LoadingBlock className="h-40" label="Loading reports" /> : <PerformanceReports projectId={projectId} clientName={clientName} campaigns={campaigns} />)}
 
       {tab === "campaigns" && (
       <>

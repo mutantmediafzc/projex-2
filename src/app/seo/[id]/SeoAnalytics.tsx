@@ -38,6 +38,7 @@ type Result = {
     aiDevices?: { device: string; c: number; i: number }[];
     aiCountries?: { country: string; c: number; i: number }[];
     aiDaily?: GscDay[];
+    aiStyle?: Term[];
     countries?: { country: string; c: number; i: number; p: number }[];
     devices?: { device: string; c: number; i: number; p: number }[];
     daily?: GscDay[];
@@ -134,8 +135,9 @@ function BarList({ title, head, rows }: { title: string; head: [string, string];
 // ── Search Console table ────────────────────────────────────────────────────
 
 type TableRow = { key: string; label: string; href?: string; sort?: string; c: number; i: number; ctr: number; p: number };
-type Tab = "queries" | "pages" | "countries" | "devices" | "dates";
+type Tab = "prompts" | "queries" | "pages" | "countries" | "devices" | "dates";
 const TABS: { key: Tab; label: string; column: string }[] = [
+  { key: "prompts", label: "AI-style searches", column: "Search" },
   { key: "queries", label: "Queries", column: "Top queries" },
   { key: "pages", label: "Pages", column: "Top pages" },
   { key: "countries", label: "Countries", column: "Country" },
@@ -146,15 +148,16 @@ const ctrOf = (c: number, i: number) => (i ? (c / i) * 100 : 0);
 const DEVICE: Record<string, string> = { DESKTOP: "Desktop", MOBILE: "Mobile", TABLET: "Tablet" };
 
 function GscTable({ cur, active, source = "search" }: { cur: Result["current"]; active: GscMetric[]; source?: "search" | "ai" }) {
-  // Google gives no searches for AI features, so the AI table starts on Pages.
-  const [tab, setTab] = useState<Tab>(source === "ai" ? "pages" : "queries");
+  // Google gives no searches for AI features, so the AI table starts on the AI-style searches.
+  const [tab, setTab] = useState<Tab>(source === "ai" ? "prompts" : "queries");
   const [filter, setFilter] = useState("");
-  const [sort, setSort] = useState<{ key: GscMetric | "label"; desc: boolean }>({ key: "c", desc: true });
+  const [sort, setSort] = useState<{ key: GscMetric | "label"; desc: boolean }>({ key: source === "ai" ? "i" : "c", desc: true });
   const [perPage, setPerPage] = useState(10);
   const [page, setPage] = useState(0);
 
   const rows = useMemo<TableRow[]>(() => {
     if (source === "ai") {
+      if (tab === "prompts") return (cur.aiStyle ?? []).map((t) => ({ key: t.q, label: t.q, c: t.c, i: t.i, ctr: ctrOf(t.c, t.i), p: t.p }));
       if (tab === "devices") return (cur.aiDevices ?? []).map((r) => ({ key: r.device, label: DEVICE[r.device] ?? r.device, c: r.c, i: r.i, ctr: ctrOf(r.c, r.i), p: 0 }));
       if (tab === "pages") return cur.aiPages.map((p) => ({ key: p.url, label: path(p.url), href: p.url, c: p.c, i: p.i, ctr: ctrOf(p.c, p.i), p: p.p ?? 0 }));
       if (tab === "countries") return (cur.aiCountries ?? []).map((r) => ({ key: r.country, label: countryName(r.country), c: r.c, i: r.i, ctr: ctrOf(r.c, r.i), p: 0 }));
@@ -180,14 +183,16 @@ function GscTable({ cur, active, source = "search" }: { cur: Result["current"]; 
   const pages = Math.max(1, Math.ceil(shown.length / perPage));
   const at = Math.min(page, pages - 1);
   const slice = shown.slice(at * perPage, at * perPage + perPage);
-  const columns = GSC_METRICS.filter((m) => active.includes(m.key) && !(source === "ai" && m.key === "p"));
+  // AI features have no position; the AI-style searches come from Search results, which do.
+  const columns = GSC_METRICS.filter((m) => (active.includes(m.key) || (tab === "prompts" && m.key === "i")) && !(source === "ai" && tab !== "prompts" && m.key === "p"));
+  const promptTotals = tab === "prompts" ? { count: rows.length, i: rows.reduce((s, r) => s + r.i, 0), c: rows.reduce((s, r) => s + r.c, 0) } : null;
   const tabInfo = TABS.find((t) => t.key === tab)!;
 
   function pick(next: Tab) {
     setTab(next);
     setFilter("");
     setPage(0);
-    setSort(next === "dates" ? { key: "label", desc: true } : { key: "c", desc: true });
+    setSort(next === "dates" ? { key: "label", desc: true } : { key: next === "prompts" ? "i" : "c", desc: true });
   }
   function sortBy(key: GscMetric | "label") {
     setSort((s) => (s.key === key ? { key, desc: !s.desc } : { key, desc: key !== "p" && key !== "label" }));
@@ -199,7 +204,7 @@ function GscTable({ cur, active, source = "search" }: { cur: Result["current"]; 
     <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-2">
         <div className="flex overflow-x-auto">
-          {TABS.filter((t) => source === "search" || t.key !== "queries").map((t) => (
+          {TABS.filter((t) => (source === "search" ? t.key !== "prompts" : t.key !== "queries")).map((t) => (
             <button
               key={t.key}
               type="button"
@@ -210,18 +215,24 @@ function GscTable({ cur, active, source = "search" }: { cur: Result["current"]; 
             </button>
           ))}
         </div>
-        {(tab === "queries" || tab === "pages") && (
+        {(tab === "queries" || tab === "pages" || tab === "prompts") && (
           <input
             value={filter}
             onChange={(e) => {
               setFilter(e.target.value);
               setPage(0);
             }}
-            placeholder={tab === "queries" ? "Filter queries" : "Filter pages"}
+            placeholder={tab === "pages" ? "Filter pages" : "Filter searches"}
             className="mr-2 w-48 rounded-full border border-slate-200 px-3 py-1.5 text-xs text-slate-800 outline-none focus:border-[#4285F4]"
           />
         )}
       </div>
+      {promptTotals && (
+        <p className="border-b border-slate-200 bg-slate-50 px-5 py-2.5 text-xs text-slate-600">
+          <span className="font-semibold text-slate-900">{promptTotals.count.toLocaleString("en-GB")} searches</span> · {n(promptTotals.i)} impressions · {n(promptTotals.c)} clicks. Long or
+          question-style searches from Google Search, where AI Mode prompts are counted. Figures are Google&apos;s own; Google doesn&apos;t mark which ones were typed into AI Mode.
+        </p>
+      )}
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>

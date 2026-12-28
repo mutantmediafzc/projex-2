@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { creamUser } from "@/lib/social/auth";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { isAiStyleSearch } from "@/lib/seo/aiStyle";
 import { searchConsoleAiMonth, searchConsoleDevices, searchConsoleMonth } from "@/lib/google/searchConsole";
 import { analyticsAiReferrals, analyticsDaily, analyticsMonth } from "@/lib/google/analytics";
 import { intoBuckets, trendBuckets } from "@/lib/trendBuckets";
@@ -85,6 +86,8 @@ export async function GET(request: NextRequest, { params }: Params) {
       aiDevices: (ai.data?.devices ?? []).sort((a, b) => b.c - a.c || b.i - a.i),
       aiCountries: (ai.data?.countries ?? []).sort((a, b) => b.c - a.c || b.i - a.i),
       aiDaily: ai.data?.daily ?? [],
+      // Long or question-style searches: where AI Mode prompts show up in Google's query data.
+      aiStyle: (search.data?.terms ?? []).filter((t) => isAiStyleSearch(t.q)).sort((a, b) => b.i - a.i || b.c - a.c).slice(0, 2000),
     },
     previous: {
       search: brief(searchPrev.data),

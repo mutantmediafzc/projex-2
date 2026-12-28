@@ -831,7 +831,8 @@ export default function PatientActivityCard({
 
     async function loadUsers() {
       try {
-        const response = await fetch("/api/users/list");
+        const { data: sessionData } = await supabaseClient.auth.getSession();
+        const response = await fetch("/api/users/list", { headers: { Authorization: `Bearer ${sessionData.session?.access_token ?? ""}` } });
         if (!response.ok) return;
         const json = (await response.json()) as PlatformUser[];
         if (!isMounted) return;

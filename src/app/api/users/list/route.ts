@@ -1,8 +1,11 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { callerWithRole } from "@/lib/userRoleAccess";
 
-export async function GET() {
+/** Staff names and emails, for signed-in Cream users only. */
+export async function GET(request: Request) {
   try {
+    if (!(await callerWithRole(request))) return NextResponse.json({ error: "Please sign in again." }, { status: 401 });
     const { data, error } = await supabaseAdmin
       .from("users")
       .select("id, full_name, email")

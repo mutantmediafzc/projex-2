@@ -18,6 +18,7 @@ export type AccountCompanyForPDF = {
 export type AccountSOAPDFInvoice = {
   id: string;
   issue_date: string;
+  due_date?: string | null;
   invoice_number: string;
   project_name: string;
   total: number;
@@ -29,209 +30,80 @@ export type AccountSOAPDFPayment = {
   amount: number;
 };
 
-const SUPPLIER = {
-  name: "Mutant Media FZC",
-  address: ["Office 303, O2 Tower", "Business District, JVC, UAE"],
-  website: "https://www.mutant.ae/",
+// Same identity, palette and layout as Mutant's invoices (src/app/projects/[id]/InvoicePDF.tsx).
+const MUTANT = {
+  name: "Mutant Media Fzc.",
   trn: "104081933400003",
+  officeAddress1: "Office 303, O2 Tower",
+  officeAddress2: "Business District 14,",
+  officeAddress3: "JVC, Dubai, UAE",
+  phone: "+971 4 433 2156",
+  website: "www.mutant.ae",
   email: "finance@mutant.ae",
+  bank: "Mashreq Bank",
+  bankAddress: "Al Ghurair City, 339-C, AGC, Al Riqqa Street, Dubai, UAE",
+  account: "019100924426",
+  iban: "AE320330000019100924426",
+  swift: "BOMLAEAD",
+};
+
+const C = {
+  page: "#F5EDE1",
+  panel: "#E9DFCC",
+  rule: "#D9CEBB",
+  accent: "#6B6F3A",
+  ink: "#2B2118",
+  body: "#3D342A",
+  muted: "#8A8274",
+  noteBg: "#EFE3C8",
+  noteBorder: "#A88B4A",
+  noteText: "#5C4A22",
+  overdue: "#9F1239",
 };
 
 const styles = StyleSheet.create({
-  page: {
-    padding: 7,
-    fontFamily: "Helvetica",
-    fontSize: 8,
-    color: "#000000",
-  },
-  header: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "flex-start",
-    minHeight: 86,
-  },
-  logo: {
-    width: 145,
-    height: 50,
-    objectFit: "contain",
-  },
-  documentMeta: {
-    width: 220,
-    paddingTop: 18,
-  },
-  metaRow: {
-    flexDirection: "row",
-    justifyContent: "flex-end",
-    alignItems: "center",
-    marginBottom: 8,
-  },
-  metaLabel: {
-    marginRight: 6,
-    fontSize: 8,
-  },
-  metaValue: {
-    fontSize: 8,
-  },
-  soaNumber: {
-    width: 180,
-    borderWidth: 1,
-    borderColor: "#16823b",
-    padding: 5,
-    fontSize: 8,
-  },
-  title: {
-    marginBottom: 16,
-    fontSize: 16,
-    fontWeight: "bold",
-    color: "#000000",
-  },
-  parties: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    marginBottom: 15,
-  },
-  party: {
-    width: "39.5%",
-  },
-  partyTitle: {
-    padding: 5,
-    backgroundColor: "#000000",
-    color: "#ffffff",
-    fontSize: 8,
-    fontWeight: "bold",
-  },
-  partyBody: {
-    paddingTop: 5,
-    paddingHorizontal: 7,
-    minHeight: 64,
-  },
-  partyName: {
-    marginBottom: 5,
-    fontSize: 9,
-    fontWeight: "bold",
-  },
-  partyLine: {
-    marginBottom: 5,
-    fontSize: 7.5,
-  },
-  website: {
-    color: "#1769aa",
-    textDecoration: "underline",
-  },
-  table: {
-    width: "100%",
-  },
-  tableHeader: {
-    flexDirection: "row",
-    backgroundColor: "#000000",
-    color: "#ffffff",
-    paddingVertical: 5,
-  },
-  tableHeaderCell: {
-    color: "#ffffff",
-    fontSize: 7.5,
-    fontWeight: "bold",
-  },
-  tableRow: {
-    flexDirection: "row",
-    minHeight: 20,
-    paddingVertical: 4,
-    borderBottomWidth: 0.5,
-    borderBottomColor: "#b7b7b7",
-  },
-  tableRowAlt: {
-    backgroundColor: "#e5e5e5",
-  },
-  tableCell: {
-    fontSize: 7,
-    paddingHorizontal: 4,
-  },
-  dateCol: { width: "10%" },
+  page: { padding: 40, fontSize: 10, fontFamily: "Helvetica", backgroundColor: C.page, color: C.body },
+  header: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 24, paddingBottom: 16, borderBottomWidth: 2, borderBottomColor: C.accent },
+  headerLogo: { width: 115, height: 24, objectFit: "contain", marginBottom: 4 },
+  headerCompanyName: { fontSize: 10, color: C.muted, marginBottom: 6 },
+  headerLine: { fontSize: 9, color: C.body, marginBottom: 2 },
+  row: { flexDirection: "row", justifyContent: "space-between", marginBottom: 20 },
+  col: { width: "48%" },
+  label: { fontSize: 8, color: C.muted, marginBottom: 2, textTransform: "uppercase" },
+  value: { fontSize: 10, color: C.ink },
+  tableHeader: { flexDirection: "row", backgroundColor: C.panel, paddingVertical: 9, paddingHorizontal: 8, borderRadius: 4 },
+  tableHeaderCell: { fontFamily: "Helvetica-Bold", color: C.body, fontSize: 9 },
+  tableRow: { flexDirection: "row", paddingVertical: 8, paddingHorizontal: 8, borderBottomWidth: 1, borderBottomColor: C.rule },
+  tableCell: { color: C.body, fontSize: 9, lineHeight: 1.35 },
+  dateCol: { width: "11%" },
   invoiceCol: { width: "15%" },
-  descriptionCol: { width: "32%" },
-  amountCol: { width: "13%", textAlign: "right" },
-  paymentCol: { width: "14%", textAlign: "right" },
-  dueCol: { width: "16%", textAlign: "right" },
-  spacer: {
-    height: 32,
-    borderBottomWidth: 0.5,
-    borderBottomColor: "#b7b7b7",
-  },
-  balanceBar: {
-    flexDirection: "column",
-    alignItems: "flex-end",
-    minHeight: 48,
-    paddingVertical: 6,
-    paddingHorizontal: 6,
-    backgroundColor: "#000000",
-  },
-  balanceMetric: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    width: 220,
-    marginBottom: 3,
-  },
-  balanceMetricLabel: {
-    marginRight: 5,
-    color: "#ffffff",
-    fontSize: 8,
-    fontWeight: "bold",
-  },
-  balanceMetricValue: {
-    color: "#ffffff",
-    fontSize: 8,
-    fontWeight: "bold",
-  },
-  note: {
-    marginTop: 48,
-    textAlign: "center",
-    fontSize: 8,
-    fontWeight: "bold",
-  },
-  thanks: {
-    marginTop: 17,
-    textAlign: "center",
-    fontSize: 12,
-    fontWeight: "bold",
-    color: "#006b3c",
-  },
-  contact: {
-    marginTop: 16,
-    textAlign: "center",
-    fontSize: 7.5,
-  },
-  footer: {
-    marginTop: 5,
-    paddingTop: 5,
-    borderTopWidth: 0.5,
-    borderTopColor: "#356e9b",
-    textAlign: "center",
-    fontSize: 7.5,
-    lineHeight: 1.5,
-  },
+  descCol: { width: "26%" },
+  dueCol: { width: "12%" },
+  amountCol: { width: "12%", textAlign: "right" },
+  paidCol: { width: "12%", textAlign: "right" },
+  balanceCol: { width: "12%", textAlign: "right" },
+  totals: { marginTop: 12, alignItems: "flex-end" },
+  totalRow: { flexDirection: "row", width: 220, justifyContent: "space-between", paddingVertical: 4 },
+  totalLabel: { color: C.muted, fontSize: 10 },
+  totalValue: { fontFamily: "Helvetica-Bold", color: C.ink, fontSize: 10 },
+  grandTotal: { flexDirection: "row", width: 220, justifyContent: "space-between", paddingVertical: 8, borderTopWidth: 2, borderTopColor: C.accent, marginTop: 6 },
+  grandTotalLabel: { fontSize: 12, fontFamily: "Helvetica-Bold", color: C.ink },
+  grandTotalValue: { fontSize: 12, fontFamily: "Helvetica-Bold", color: C.accent },
+  footer: { marginTop: 30, paddingTop: 16, borderTopWidth: 1, borderTopColor: C.rule },
+  bankTitle: { fontSize: 10, fontFamily: "Helvetica-Bold", marginBottom: 7, color: C.ink },
+  bankRow: { fontSize: 9, color: C.body, marginBottom: 3 },
+  bankLabel: { fontFamily: "Helvetica-Bold", color: C.ink },
+  paymentNote: { marginTop: 10, padding: 10, backgroundColor: C.noteBg, borderRadius: 4, borderLeftWidth: 3, borderLeftColor: C.noteBorder },
+  paymentNoteText: { fontSize: 9, color: C.noteText, lineHeight: 1.5 },
 });
 
 function formatMoney(amount: number, currency = "AED") {
   return pdfMoney(amount, currency, 2);
 }
 
-function formatLedgerDate(value: string) {
-  const formatted = new Date(value).toLocaleDateString("en-GB", {
-    day: "2-digit",
-    month: "short",
-    year: "2-digit",
-  });
-  return formatted.replace(/^0/, "").replace(/ /g, "-");
-}
-
-function formatHeaderDate(value: Date) {
-  return value.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
-}
-
-function normalizeWebsite(value: string | null) {
-  if (!value) return null;
-  return /^https?:\/\//i.test(value) ? value : `https://${value}`;
+function formatDate(value: string | Date | null | undefined) {
+  if (!value) return "—";
+  return new Date(value).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
 }
 
 function extractTrn(company: AccountCompanyForPDF | null) {
@@ -264,109 +136,116 @@ export function SOADocument({
     return totals;
   }, {});
   const companyName = company?.legal_name || company?.name || clientName;
-  const companyAddressParts = company
-    ? [company.street_address, company.postal_code, company.town, company.country]
-      .filter((part): part is string => Boolean(part && !/trn\s*:/i.test(part)))
+  const address = company
+    ? [company.street_address, company.postal_code, company.town, company.country].filter((part): part is string => Boolean(part && !/trn\s*:/i.test(part) && !/^0+$/.test(part.trim())))
     : [];
   const companyTrn = extractTrn(company);
-  const companyWebsite = normalizeWebsite(company?.website || null);
   const series = invoices.find((invoice) => invoice.invoice_number.match(/^INV-([^-\s]+)-/))?.invoice_number.match(/^INV-([^-\s]+)-/)?.[1];
   const statementSeries = series?.endsWith("MM") ? series : `${series || generatedAt.getFullYear().toString().slice(-2)}MM`;
   const statementNumber = `SOA-${statementSeries}-${String(invoices.length).padStart(3, "0")}`;
-  const logoUrl = typeof window === "undefined" ? "/logos/mutant-logo.png" : `${window.location.origin}/logos/mutant-logo.png`;
-  const ledgerRows = invoices.reduce<Array<{ invoice: AccountSOAPDFInvoice; paid: number; amountDue: number }>>((rows, invoice) => {
+  const logoSrc = typeof window === "undefined" ? "https://www.creamcrm.io/logos/mutant-logo.png" : `${window.location.origin}/logos/mutant-logo.png`;
+  const currency = invoices[0]?.currency ?? "AED";
+  const today = generatedAt.toISOString().slice(0, 10);
+  const rows = invoices.map((invoice) => {
     const paid = Math.min(invoice.total, paidByInvoice[invoice.id] || 0);
-    const previousBalance = rows.length > 0 ? rows[rows.length - 1].amountDue : 0;
-    return [...rows, { invoice, paid, amountDue: previousBalance + invoice.total - paid }];
-  }, []);
-  const totalAmount = ledgerRows.reduce((sum, row) => sum + row.invoice.total, 0);
-  const totalPayments = ledgerRows.reduce((sum, row) => sum + row.paid, 0);
+    return { invoice, paid, balance: Math.max(0, invoice.total - paid) };
+  });
+  const totalAmount = rows.reduce((sum, row) => sum + row.invoice.total, 0);
+  const totalPaid = rows.reduce((sum, row) => sum + row.paid, 0);
 
   return (
     <Document>
       <Page size="A4" style={styles.page}>
         <View style={styles.header}>
-          {/* eslint-disable-next-line jsx-a11y/alt-text */}
-          <Image src={logoUrl} style={styles.logo} />
-          <View style={styles.documentMeta}>
-            <View style={styles.metaRow}>
-              <Text style={styles.metaLabel}>DATE:</Text>
-              <Text style={styles.metaValue}>{formatHeaderDate(generatedAt)}</Text>
-            </View>
-            <View style={styles.metaRow}>
-              <Text style={styles.metaLabel}>SOA No:</Text>
-              <Text style={styles.soaNumber}>{statementNumber}</Text>
-            </View>
+          <View>
+            {/* eslint-disable-next-line jsx-a11y/alt-text */}
+            <Image src={logoSrc} style={styles.headerLogo} />
+            <Text style={styles.headerCompanyName}>{MUTANT.name}  |  TRN: {MUTANT.trn}</Text>
+            <Text style={styles.headerLine}>{MUTANT.officeAddress1}</Text>
+            <Text style={styles.headerLine}>{MUTANT.officeAddress2}</Text>
+            <Text style={styles.headerLine}>{MUTANT.officeAddress3}</Text>
+            <Text style={styles.headerLine}>{MUTANT.phone}</Text>
+            <Text style={styles.headerLine}>{MUTANT.website}</Text>
+            <Text style={styles.headerLine}>{MUTANT.email}</Text>
+          </View>
+          <View style={{ alignItems: "flex-end" }}>
+            <Text style={{ fontSize: 22, fontFamily: "Helvetica-Bold", color: C.accent }}>STATEMENT OF ACCOUNT</Text>
+            <Text style={{ fontSize: 16, fontFamily: "Helvetica-Bold", marginTop: 6, color: C.ink }}>{statementNumber}</Text>
           </View>
         </View>
 
-        <Text style={styles.title}>STATEMENT</Text>
-        {period && <Text style={styles.partyLine}>Period: {period}</Text>}
-
-        <View style={styles.parties}>
-          <View style={styles.party}>
-            <Text style={styles.partyTitle}>Client</Text>
-            <View style={styles.partyBody}>
-              <Text style={styles.partyName}>{companyName}</Text>
-              {companyAddressParts.map((part) => <Text key={part} style={styles.partyLine}>{part}</Text>)}
-              {companyWebsite && <Text style={[styles.partyLine, styles.website]}>{companyWebsite}</Text>}
-              {companyTrn && <Text style={styles.partyLine}>TRN: {companyTrn}</Text>}
-            </View>
+        <View style={styles.row}>
+          <View style={styles.col}>
+            <Text style={styles.label}>Statement Number</Text>
+            <Text style={styles.value}>{statementNumber}</Text>
+            <Text style={[styles.label, { marginTop: 8 }]}>Statement Date</Text>
+            <Text style={styles.value}>{formatDate(generatedAt)}</Text>
+            <Text style={[styles.label, { marginTop: 8 }]}>Period</Text>
+            <Text style={styles.value}>{period || "All dates"}</Text>
           </View>
-
-          <View style={styles.party}>
-            <Text style={styles.partyTitle}>Supplier</Text>
-            <View style={styles.partyBody}>
-              <Text style={styles.partyName}>{SUPPLIER.name}</Text>
-              {SUPPLIER.address.map((line) => <Text key={line} style={styles.partyLine}>{line}</Text>)}
-              <Text style={[styles.partyLine, styles.website]}>{SUPPLIER.website}</Text>
-              <Text style={styles.partyLine}>TRN: {SUPPLIER.trn}</Text>
-            </View>
+          <View style={styles.col}>
+            <Text style={styles.label}>Bill To</Text>
+            <Text style={[styles.value, { fontFamily: "Helvetica-Bold" }]}>{companyName}</Text>
+            {companyTrn && <Text style={styles.value}>TRN: {companyTrn}</Text>}
+            {address.length > 0 && <Text style={styles.value}>{address.join(", ")}</Text>}
           </View>
         </View>
 
-        <View style={styles.table}>
-          <View style={styles.tableHeader}>
-            <Text style={[styles.tableHeaderCell, styles.dateCol, styles.tableCell]}>Date</Text>
-            <Text style={[styles.tableHeaderCell, styles.invoiceCol, styles.tableCell]}>Invoice #</Text>
-            <Text style={[styles.tableHeaderCell, styles.descriptionCol, styles.tableCell]}>Description</Text>
-            <Text style={[styles.tableHeaderCell, styles.amountCol, styles.tableCell]}>Amount</Text>
-            <Text style={[styles.tableHeaderCell, styles.paymentCol, styles.tableCell]}>Payment</Text>
-            <Text style={[styles.tableHeaderCell, styles.dueCol, styles.tableCell]}>Amount Due</Text>
+        <View>
+          <View style={styles.tableHeader} fixed>
+            <Text style={[styles.tableHeaderCell, styles.dateCol]}>Date</Text>
+            <Text style={[styles.tableHeaderCell, styles.invoiceCol]}>Invoice #</Text>
+            <Text style={[styles.tableHeaderCell, styles.descCol]}>Description</Text>
+            <Text style={[styles.tableHeaderCell, styles.dueCol]}>Due Date</Text>
+            <Text style={[styles.tableHeaderCell, styles.amountCol]}>Amount</Text>
+            <Text style={[styles.tableHeaderCell, styles.paidCol]}>Paid</Text>
+            <Text style={[styles.tableHeaderCell, styles.balanceCol]}>Balance</Text>
           </View>
-          {ledgerRows.map(({ invoice, paid, amountDue }, index) => {
+          {rows.map(({ invoice, paid, balance }) => {
+            const overdue = balance > 0 && invoice.due_date && invoice.due_date.slice(0, 10) < today;
             return (
-              <View key={invoice.id} style={[styles.tableRow, index % 2 === 1 ? styles.tableRowAlt : {}]}>
-                <Text style={[styles.tableCell, styles.dateCol]}>{formatLedgerDate(invoice.issue_date)}</Text>
+              <View key={invoice.id} style={styles.tableRow} wrap={false}>
+                <Text style={[styles.tableCell, styles.dateCol]}>{formatDate(invoice.issue_date)}</Text>
                 <Text style={[styles.tableCell, styles.invoiceCol]}>{invoice.invoice_number}</Text>
-                <Text style={[styles.tableCell, styles.descriptionCol]}>{invoice.project_name}</Text>
+                <Text style={[styles.tableCell, styles.descCol]}>{invoice.project_name}</Text>
+                <Text style={[styles.tableCell, styles.dueCol, overdue ? { color: C.overdue, fontFamily: "Helvetica-Bold" } : {}]}>{formatDate(invoice.due_date)}</Text>
                 <Text style={[styles.tableCell, styles.amountCol]}>{formatMoney(invoice.total, invoice.currency)}</Text>
-                <Text style={[styles.tableCell, styles.paymentCol]}>{formatMoney(paid, invoice.currency)}</Text>
-                <Text style={[styles.tableCell, styles.dueCol, { fontWeight: "bold" }]}>{formatMoney(amountDue, invoice.currency)}</Text>
+                <Text style={[styles.tableCell, styles.paidCol]}>{formatMoney(paid, invoice.currency)}</Text>
+                <Text style={[styles.tableCell, styles.balanceCol, { fontFamily: "Helvetica-Bold", color: balance > 0 ? C.ink : C.accent }]}>{balance > 0 ? formatMoney(balance, invoice.currency) : "Paid"}</Text>
               </View>
             );
           })}
-          <View style={styles.spacer} />
-          <View style={styles.balanceBar}>
-            <View style={styles.balanceMetric}>
-              <Text style={styles.balanceMetricLabel}>Total Amount</Text>
-              <Text style={styles.balanceMetricValue}>{formatMoney(totalAmount)}</Text>
-            </View>
-            <View style={styles.balanceMetric}>
-              <Text style={styles.balanceMetricLabel}>Total Payment Made</Text>
-              <Text style={styles.balanceMetricValue}>{formatMoney(totalPayments)}</Text>
-            </View>
-            <View style={styles.balanceMetric}>
-              <Text style={styles.balanceMetricLabel}>Total Amount Due</Text>
-              <Text style={styles.balanceMetricValue}>{formatMoney(accountBalance)}</Text>
-            </View>
+        </View>
+
+        <View style={styles.totals} wrap={false}>
+          <View style={styles.totalRow}>
+            <Text style={styles.totalLabel}>Total Invoiced</Text>
+            <Text style={styles.totalValue}>{formatMoney(totalAmount, currency)}</Text>
+          </View>
+          <View style={styles.totalRow}>
+            <Text style={styles.totalLabel}>Total Paid</Text>
+            <Text style={styles.totalValue}>-{formatMoney(totalPaid, currency)}</Text>
+          </View>
+          <View style={styles.grandTotal}>
+            <Text style={styles.grandTotalLabel}>Balance Due</Text>
+            <Text style={styles.grandTotalValue}>{formatMoney(accountBalance, currency)}</Text>
           </View>
         </View>
 
-        <Text style={styles.note}>Your account balance is {formatMoney(accountBalance)}. Please make your payment to cover the balance by the due date.</Text>
-        <Text style={styles.thanks}>Thank you for your business!</Text>
-        <Text style={styles.contact}>Should you have any enquiries concerning this statement, please contact {SUPPLIER.email}</Text>
-        <Text style={styles.footer}>XHQ, O2 Tower, Business District 14, Jumeirah Village Circle, PO Box 413520, Dubai, UAE{"\n"}971 4 433 2156 | www.mutant.ae</Text>
+        <View style={styles.footer} wrap={false}>
+          <Text style={styles.bankTitle}>Payment Details</Text>
+          <Text style={styles.bankRow}><Text style={styles.bankLabel}>Company: </Text>{MUTANT.name}</Text>
+          <Text style={styles.bankRow}><Text style={styles.bankLabel}>Bank: </Text>{MUTANT.bank}</Text>
+          <Text style={styles.bankRow}><Text style={styles.bankLabel}>Address: </Text>{MUTANT.bankAddress}</Text>
+          <Text style={styles.bankRow}><Text style={styles.bankLabel}>Account #: </Text>{MUTANT.account}</Text>
+          <Text style={styles.bankRow}><Text style={styles.bankLabel}>IBAN: </Text>{MUTANT.iban}</Text>
+          <Text style={styles.bankRow}><Text style={styles.bankLabel}>Swift Code: </Text>{MUTANT.swift}</Text>
+          <View style={styles.paymentNote}>
+            <Text style={styles.paymentNoteText}>
+              Please include the INVOICE NUMBER as a reference when making your payment so we can track and confirm. Note that bank transfer charges should be borne by the client. For any questions about this statement, contact {MUTANT.email}.
+            </Text>
+          </View>
+        </View>
       </Page>
     </Document>
   );

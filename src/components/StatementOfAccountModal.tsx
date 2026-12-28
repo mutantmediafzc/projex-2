@@ -175,7 +175,7 @@ export default function StatementOfAccountModal({ companyId: initialCompany, com
                   <SOADownload
                     clientName={company.name}
                     company={company}
-                    invoices={shown.map((i) => ({ id: i.id, issue_date: i.issue_date, invoice_number: i.invoice_number, project_name: i.project_name, total: i.total, currency: i.currency }))}
+                    invoices={shown.map((i) => ({ id: i.id, issue_date: i.issue_date, due_date: i.due_date, invoice_number: i.invoice_number, project_name: i.project_name, total: i.total, currency: i.currency }))}
                     payments={shownPayments}
                     accountBalance={balance}
                     period={period}

@@ -6,7 +6,7 @@ import { dubaiToday } from "@/components/PeriodPicker";
 import LoadingBlock from "@/components/LoadingBlock";
 import { money, platformMeta, type AdCampaign } from "@/lib/campaigns";
 import { AD_PLATFORM_LABEL, addTotals, emptyTotals, mergeDays, type AdAccount, type AdCampaignOption, type AdLink, type AdPlatform, type LinkFigures, type Totals, type AdRow, type AdsetRow, type DayRow } from "@/lib/ads/types";
-import { AdsTable, AdsetsTable, KpiGrid, SpendChart, adsApi, compact, kpis, platformLogo, resultKey, resultLabel } from "@/components/performance/adsShared";
+import { AdsPerformance, AdsTable, AdsetsTable, adsApi, compact, platformLogo, resultKey, resultLabel } from "@/components/performance/adsShared";
 
 type Status = { meta: { name: string | null; expires: string | null } | null; google: { email: string; ready: boolean } | null; canConnect: boolean };
 type Figures = { links: LinkFigures[]; totals: Totals; days: DayRow[]; ads: AdRow[]; adsets?: AdsetRow[] };
@@ -144,12 +144,7 @@ export default function CampaignAnalytics({ campaign, onLinksSaved }: { campaign
             <LoadingBlock className="h-[420px]" label="Loading figures from Meta and Google Ads" />
           ) : cur ? (
             <div className={`space-y-4 transition-opacity ${loading ? "opacity-60" : ""}`}>
-              <KpiGrid items={kpis(cur.totals, prevTotals, currency, campaign.objective)} prevLabel={prevLabel} />
-
-              <div className="rounded-2xl border border-slate-200 bg-white p-5">
-                <h3 className="mb-3 font-semibold text-slate-900">Spend and {resultLabel(campaign.objective).toLowerCase()} by day</h3>
-                <SpendChart days={cur.days} objective={campaign.objective} currency={currency} />
-              </div>
+              <AdsPerformance totals={cur.totals} prev={prevTotals} days={cur.days} currency={currency} objective={campaign.objective} prevLabel={prevLabel} />
 
               <div className="rounded-2xl border border-slate-200 bg-white">
                 <h3 className="border-b border-slate-200 px-5 py-3 font-semibold text-slate-900">By platform</h3>

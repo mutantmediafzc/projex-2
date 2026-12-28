@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { money } from "@/lib/campaigns";
 import { formatMoney } from "@/lib/money";
+import TrendChart, { type TrendMetric } from "@/components/charts/TrendChart";
 import type { AdRow, AdsetRow, DayRow, Totals } from "@/lib/ads/types";
 
 /** Shared pieces for a campaign's Analytics and Report tabs. */
@@ -120,86 +121,6 @@ export function KpiGrid({ items, prevLabel }: { items: Kpi[]; prevLabel: string 
   );
 }
 
-/** Daily spend (bars) and results (line) on their own scales. */
-export function SpendChart({ days, objective, currency }: { days: DayRow[]; objective: string | null | undefined; currency: string }) {
-  const box = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(800);
-  const [hover, setHover] = useState<number | null>(null);
-  useEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const ro = new ResizeObserver(([entry]) => setWidth(Math.max(320, entry.contentRect.width)));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  const r = resultKey(objective);
-  if (!days.length) return <p className="rounded-xl bg-slate-50 px-4 py-10 text-center text-sm text-slate-500">No spend in this period.</p>;
-  const H = 240;
-  const pad = { t: 14, r: 44, b: 28, l: 56 };
-  const w = width - pad.l - pad.r;
-  const h = H - pad.t - pad.b;
-  const maxSpend = Math.max(...days.map((d) => d.spend), 1);
-  const maxRes = Math.max(...days.map((d) => d[r]), 1);
-  const step = w / days.length;
-  const barW = Math.min(36, Math.max(2, step * 0.64));
-  const x = (i: number) => pad.l + i * step + step / 2;
-  const ys = (v: number) => pad.t + h - (v / maxSpend) * h;
-  const yr = (v: number) => pad.t + h - (v / maxRes) * h;
-  const line = days.map((d, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${yr(d[r]).toFixed(1)}`).join(" ");
-  const labelEvery = Math.max(1, Math.ceil(days.length / 8));
-  const short = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
-  const hovered = hover != null ? days[hover] : null;
-  return (
-    <div ref={box} className="relative">
-      <div className="mb-2 flex flex-wrap gap-4 text-xs text-slate-600">
-        <span className="flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-sm bg-[#c9c2a3]" /> Amount spent
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="h-0.5 w-4 rounded bg-[#0a7c86]" /> {resultLabel(objective)}
-        </span>
-      </div>
-      <svg width={width} height={H} onMouseLeave={() => setHover(null)} className="block">
-        {[0, 0.5, 1].map((f) => (
-          <g key={f}>
-            <line x1={pad.l} x2={pad.l + w} y1={pad.t + h * (1 - f)} y2={pad.t + h * (1 - f)} stroke="#eee8da" />
-            <text x={pad.l - 6} y={pad.t + h * (1 - f) + 4} textAnchor="end" fontSize="10" fill="#94a3b8">
-              {compact(maxSpend * f)}
-            </text>
-            <text x={pad.l + w + 6} y={pad.t + h * (1 - f) + 4} fontSize="10" fill="#0a7c86">
-              {compact(maxRes * f)}
-            </text>
-          </g>
-        ))}
-        {days.map((d, i) => (
-          <rect key={d.d} x={x(i) - barW / 2} y={ys(d.spend)} width={barW} height={pad.t + h - ys(d.spend)} rx="2" fill={hover === i ? "#a89f78" : "#c9c2a3"} />
-        ))}
-        <path d={line} fill="none" stroke="#0a7c86" strokeWidth="2" />
-        {days.map((d, i) =>
-          i % labelEvery === 0 ? (
-            <text key={d.d} x={x(i)} y={H - 8} textAnchor="middle" fontSize="10" fill="#94a3b8">
-              {short(d.d)}
-            </text>
-          ) : null,
-        )}
-        {days.map((d, i) => (
-          <rect key={`h${d.d}`} x={pad.l + i * step} y={pad.t} width={step} height={h} fill="transparent" onMouseEnter={() => setHover(i)} />
-        ))}
-      </svg>
-      {hovered && (
-        <div className="pointer-events-none absolute top-8 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs shadow-md" style={{ left: Math.min(width - 170, Math.max(0, x(hover!) - 80)) }}>
-          <p className="font-semibold text-slate-900">{short(hovered.d)}</p>
-          <p className="text-slate-600">Spent {money(hovered.spend, currency)}</p>
-          <p className="text-slate-600">
-            {resultLabel(objective)} {compact(hovered[r])}
-          </p>
-          <p className="text-slate-600">Clicks {compact(hovered.clicks)}</p>
-        </div>
-      )}
-    </div>
-  );
-}
-
 /** The ads ranked by spend, with their results. */
 export function AdsTable({ ads, currency, objective, limit }: { ads: AdRow[]; currency: string; objective: string | null | undefined; limit?: number }) {
   const r = resultKey(objective);
@@ -302,6 +223,63 @@ export function AdsetsTable({ rows, currency, objective }: { rows: AdsetRow[]; c
           ))}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+type MainKey = "spend" | "results" | "clicks" | "impressions";
+
+/**
+ * Search Console style: four metric tiles that switch their line on the chart (Amount spent, Leads,
+ * Link clicks, Impressions), the chart, then reach, CTR, cost per click and cost per result.
+ */
+export function AdsPerformance({ totals, prev, days, currency, objective, prevLabel }: { totals: Totals; prev: Totals | null; days: DayRow[]; currency: string; objective: string | null | undefined; prevLabel: string }) {
+  const [active, setActive] = useState<MainKey[]>(["spend", "results"]);
+  const r = resultKey(objective);
+  const metrics: (TrendMetric<MainKey> & { now: number; was: number | null; lowerIsBetter?: boolean })[] = [
+    { key: "spend", label: "Amount spent", color: "#4285F4", format: (v, axis) => (axis ? compact(v) : money(v, currency)), now: totals.spend, was: prev?.spend ?? null },
+    { key: "results", label: resultLabel(objective), color: "#5E35B1", format: (v) => compact(v), now: totals[r], was: prev ? prev[r] : null },
+    { key: "clicks", label: "Link clicks", color: "#00897B", format: (v) => compact(v), now: totals.clicks, was: prev?.clicks ?? null },
+    { key: "impressions", label: "Impressions", color: "#E8710A", format: (v) => compact(v), now: totals.impressions, was: prev?.impressions ?? null },
+  ];
+  const rows = days.map((d) => ({ d: d.d, spend: d.spend, results: d[r], clicks: d.clicks, impressions: d.impressions }));
+  const toggle = (key: MainKey) => setActive((list) => (list.includes(key) ? (list.length > 1 ? list.filter((k) => k !== key) : list) : [...list, key]));
+  const secondary = kpis(totals, prev, currency, objective).filter((k) => ["reach", "ctr", "cpc", "cpr"].includes(k.key));
+
+  return (
+    <div className="space-y-4">
+      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+        <div className="grid grid-cols-2 lg:grid-cols-4">
+          {metrics.map((m) => {
+            const on = active.includes(m.key);
+            return (
+              <button
+                key={m.key}
+                type="button"
+                onClick={() => toggle(m.key)}
+                aria-pressed={on}
+                className={`px-5 py-4 text-left transition-colors ${on ? "text-white" : "text-slate-700 hover:bg-slate-50"}`}
+                style={on ? { background: m.color } : undefined}
+              >
+                <span className="flex items-center gap-2 text-sm font-medium">
+                  <span className={`flex h-4 w-4 items-center justify-center rounded-[3px] border-2 text-[10px] leading-none ${on ? "border-white bg-white" : "border-slate-400"}`} style={on ? { color: m.color } : undefined}>
+                    {on ? "✓" : ""}
+                  </span>
+                  {m.label}
+                </span>
+                <span className="mt-2 block text-3xl font-semibold tabular-nums">{m.format(m.now, false)}</span>
+                <span className={`mt-1 block text-xs ${on ? "text-white/85" : "text-slate-500"}`}>
+                  {m.was == null ? " " : m.was === m.now ? `Same as ${prevLabel}` : `${m.now > m.was ? "▲" : "▼"} ${m.format(Math.abs(m.now - m.was), false)} vs ${prevLabel}`}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        <div className="border-t border-slate-200 px-2 py-3 sm:px-4">
+          <TrendChart rows={rows} metrics={metrics} active={active} empty="No spend in this period." />
+        </div>
+      </div>
+      <KpiGrid items={secondary} prevLabel={prevLabel} />
     </div>
   );
 }

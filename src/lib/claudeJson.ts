@@ -46,3 +46,29 @@ function escapeControlCharsInStrings(json: string) {
   }
   return out;
 }
+
+/**
+ * Server-only: asks Claude for plain text with each part wrapped in <tag>...</tag>, for long writing (posts,
+ * releases) where JSON breaks easily. Returns the parts it found, or throws with what went wrong.
+ */
+export async function askClaudeTagged<K extends string>(params: Anthropic.MessageCreateParamsNonStreaming, tags: readonly K[]): Promise<Record<K, string>> {
+  const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
+  let res: Anthropic.Message;
+  try {
+    res = await client.messages.create(params);
+  } catch (e) {
+    if (e instanceof Error && /credit balance is too low/i.test(e.message)) throw new Error("Cream's Claude API credit has run out. Top it up in the Claude Console (Plans & Billing), then try again.");
+    throw e;
+  }
+  const text = res.content.map((b) => (b.type === "text" ? b.text : "")).join("");
+  const out = {} as Record<K, string>;
+  for (const tag of tags) {
+    const match = text.match(new RegExp(`<${tag}>([\\s\\S]*?)(?:</${tag}>|$)`));
+    out[tag] = (match?.[1] ?? "").replace(/\u2014/g, ", ").trim();
+  }
+  if (!tags.some((tag) => out[tag])) {
+    console.error("askClaudeTagged: nothing usable", { stop: res.stop_reason, head: text.slice(0, 300) });
+    throw new Error(res.stop_reason === "refusal" ? "Claude declined to write this one." : "Claude didn't return anything usable. Try again.");
+  }
+  return out;
+}

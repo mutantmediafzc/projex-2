@@ -172,6 +172,12 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
         setEditingPost(target);
         setShowPostModal(true);
       }
+      // Opened once: take ?open off the address so saving (which reloads the posts) doesn't open it again.
+      if (openId) {
+        const url = new URL(window.location.href);
+        url.searchParams.delete("open");
+        window.history.replaceState(window.history.state, "", url.toString());
+      }
     }
     setLoading(false);
   }

@@ -208,7 +208,8 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
   }
 
   // What would stop Cream from publishing this post automatically, shown in the Publish automatically box.
-  const slideCount = mediaUrls.length;
+  // A single image or video lives in image_asset_url / video_url, not media_urls, so count what will actually post.
+  const slideCount = postMedia({ media_urls: mediaUrls, video_url: isVideoFile(videoUrl) ? videoUrl : null, image_asset_url: imageAssetUrl }).length;
   const lowerType = contentType.toLowerCase();
   const publishProblem =
     slideCount === 0
@@ -520,6 +521,10 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
 
   const isCarousel = contentType.toLowerCase().includes("carousel");
   const slides = postMedia({ media_urls: mediaUrls, video_url: videoIsFile ? videoUrl : null, image_asset_url: imageAssetUrl });
+  // "Static Post (4:5) + Story (9:16)": the first creative is the post, the second the Story version.
+  const hasStory = contentType.toLowerCase().includes("+ story");
+  const feedSlides = hasStory ? slides.slice(0, 1) : slides;
+  const storyItem = hasStory ? (mediaUrls[1] ?? null) : null;
 
   /** Picks the creative from Dropbox. Carousel posts take several files, kept in file-name order. */
   async function pickCreative(mode: "replace" | "add" = "replace") {
@@ -539,10 +544,27 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
       }
       const [file] = files;
       const link = toDropboxRawLink(file.link);
-      setMediaUrls([]);
+      // A Story version already added stays with the new post creative.
+      setMediaUrls(hasStory && mediaUrls[1] ? [{ url: link, type: isVideoFile(file.name) ? "video" : "image" }, mediaUrls[1]] : []);
       // A video becomes the creative; an image already on the post stays as its cover.
       if (isVideoFile(file.name)) setVideoUrl(link);
       else setImageAssetUrl(link);
+    } catch (error) {
+      setPickError(error instanceof Error ? error.message : "Could not open Dropbox.");
+    }
+  }
+
+  /** Picks the 9:16 Story version of a "Static Post + Story" from Dropbox. */
+  async function pickStory() {
+    setPickError(null);
+    const feed = mediaUrls[0] ?? (videoIsFile ? { url: videoUrl, type: "video" as const } : imageAssetUrl ? { url: imageAssetUrl, type: "image" as const } : null);
+    if (!feed) {
+      setPickError("Add the post creative first, then its Story version.");
+      return;
+    }
+    try {
+      const [file] = await chooseFromDropbox({ extensions: [...IMAGE_EXTENSIONS, ...VIDEO_EXTENSIONS], multiselect: false });
+      if (file) setMediaUrls([feed, { url: toDropboxRawLink(file.link), type: isVideoFile(file.name) ? "video" : "image" }]);
     } catch (error) {
       setPickError(error instanceof Error ? error.message : "Could not open Dropbox.");
     }
@@ -993,7 +1015,7 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
             <p className={`${sectionTitle} mb-2`}>Creative</p>
             {slides.length ? (
               <div className="space-y-2">
-                <MediaCarousel items={slides} poster={videoIsFile && !mediaUrls.length ? imageAssetUrl : null} />
+                <MediaCarousel items={feedSlides} poster={videoIsFile && (!mediaUrls.length || hasStory) ? imageAssetUrl : null} />
                 <div className="flex flex-wrap gap-2 text-xs font-semibold">
                   <button type="button" onClick={() => void pickCreative("replace")} className="rounded-full border border-slate-300 bg-white px-3 py-1.5 text-slate-900 hover:bg-slate-50">
                     Replace
@@ -1027,6 +1049,34 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
                   <span className="text-xs">Dropbox isn&apos;t connected to Cream yet</span>
                 )}
               </button>
+            )}
+            {hasStory && slides.length > 0 && (
+              <div className="mt-3 flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2.5">
+                {storyItem ? (
+                  storyItem.type === "video" ? (
+                    <video src={storyItem.url} muted playsInline className="h-16 w-9 shrink-0 rounded-md border border-slate-200 object-cover" />
+                  ) : (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={storyItem.url} alt="" className="h-16 w-9 shrink-0 rounded-md border border-slate-200 object-cover" />
+                  )
+                ) : (
+                  <span className="flex h-16 w-9 shrink-0 items-center justify-center rounded-md border border-dashed border-slate-300 text-[10px] font-semibold text-slate-400">9:16</span>
+                )}
+                <div className="min-w-0 flex-1 text-xs">
+                  <p className="font-semibold text-slate-900">Story version (9:16)</p>
+                  <p className="text-slate-500">{storyItem ? "Goes to Stories, the post above goes to the feed." : "Without it, the post creative is used for the Story too."}</p>
+                </div>
+                <div className="flex shrink-0 flex-col items-end gap-1 text-xs">
+                  <button type="button" onClick={() => void pickStory()} disabled={!isDropboxConfigured()} className="rounded-full border border-slate-300 bg-white px-3 py-1 font-semibold text-slate-900 hover:bg-slate-50 disabled:opacity-50">
+                    {storyItem ? "Change" : "Add story size"}
+                  </button>
+                  {storyItem && (
+                    <button type="button" onClick={() => setMediaUrls(mediaUrls.slice(0, 1))} className="font-semibold text-rose-600 hover:underline">
+                      Remove
+                    </button>
+                  )}
+                </div>
+              </div>
             )}
             {pickError && <p className="mt-2 text-xs text-rose-600">{pickError}</p>}
             {videoIsFile && !mediaUrls.length && (

@@ -31,6 +31,7 @@ export default function EditUserModal({ user, onClose }: Props) {
 
   const [firstName, setFirstName] = useState(user.firstName || "");
   const [lastName, setLastName] = useState(user.lastName || "");
+  const [email, setEmail] = useState(user.email || "");
   const [designation, setDesignation] = useState(user.designation || "");
   const [mounted, setMounted] = useState(false);
   const [role, setRole] = useState(user.role || "staff");
@@ -45,6 +46,8 @@ export default function EditUserModal({ user, onClose }: Props) {
   // Password reset state
   const [resettingPassword, setResettingPassword] = useState(false);
   const [showResetConfirm, setShowResetConfirm] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [currentUserRole, setCurrentUserRole] = useState<string | null>(null);
 
   // Profile photo state
@@ -103,24 +106,31 @@ export default function EditUserModal({ user, onClose }: Props) {
   }, [onClose]);
 
   const handleResetPassword = async () => {
+    if (newPassword.length < 8) {
+      setError("The password needs at least 8 characters.");
+      return;
+    }
     setResettingPassword(true);
     setError(null);
     try {
-      const response = await fetch(`/api/users/${user.id}/reset-password`, {
+      const { data: sessionData } = await supabaseClient.auth.getSession();
+      const response = await fetch(`/api/users/${user.id}/set-password`, {
         method: "POST",
-        credentials: "include",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${sessionData.session?.access_token ?? ""}` },
+        body: JSON.stringify({ password: newPassword }),
       });
-      const data = await response.json();
-      
+      const data = await response.json().catch(() => ({}));
       if (!response.ok) {
-        setError(data.error || "Failed to reset password");
+        setError(data.error || "Couldn't set the password.");
       } else {
-        setSuccess("Password reset to 000000");
+        setSuccess("Password set. Share it with them privately.");
         setShowResetConfirm(false);
+        setNewPassword("");
+        setShowPassword(false);
         setTimeout(() => setSuccess(null), 3000);
       }
-    } catch (err) {
-      setError("Network error while resetting password");
+    } catch {
+      setError("Network error while setting the password.");
     } finally {
       setResettingPassword(false);
     }
@@ -263,6 +273,7 @@ export default function EditUserModal({ user, onClose }: Props) {
         body: JSON.stringify({
           firstName: firstName.trim(),
           lastName: lastName.trim(),
+          ...(canResetPassword && email.trim().toLowerCase() !== (user.email || "").toLowerCase() ? { email: email.trim() } : {}),
           designation: designation.trim(),
           jobTitle: designation.trim(),
           role,
@@ -383,6 +394,13 @@ export default function EditUserModal({ user, onClose }: Props) {
                 <input value={lastName} onChange={(e) => setLastName(e.target.value)} required className={field} />
               </label>
             </div>
+            {canResetPassword && (
+              <label className="block">
+                <span className={label}>Email</span>
+                <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="off" className={field} />
+                <span className="mt-1.5 block text-xs text-slate-500">They sign in to Cream with this email.</span>
+              </label>
+            )}
             <label className="block">
               <span className={label}>Job title</span>
               <input value={designation} onChange={(e) => setDesignation(e.target.value)} required placeholder="e.g. Social Media Specialist" className={field} />
@@ -434,37 +452,55 @@ export default function EditUserModal({ user, onClose }: Props) {
                 </button>
               </div>
               {canResetPassword && (
-                <div className="flex items-center justify-between gap-3 p-4">
-                  <div>
-                    <p className="text-sm font-semibold text-slate-900">Password</p>
-                    <p className="text-xs text-slate-500">{showResetConfirm ? "Reset to the default (000000)?" : "Reset to the default password."}</p>
+                <div className="space-y-3 p-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900">Password</p>
+                      <p className="text-xs text-slate-500">{showResetConfirm ? "At least 8 characters. Share it with them privately." : "Set a new password for them."}</p>
+                    </div>
+                    {!showResetConfirm && (
+                      <button
+                        type="button"
+                        onClick={() => setShowResetConfirm(true)}
+                        className="shrink-0 rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+                      >
+                        Set password
+                      </button>
+                    )}
                   </div>
-                  {!showResetConfirm ? (
-                    <button
-                      type="button"
-                      onClick={() => setShowResetConfirm(true)}
-                      className="shrink-0 rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50"
-                    >
-                      Reset
-                    </button>
-                  ) : (
-                    <div className="flex shrink-0 items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setShowResetConfirm(false)}
-                        disabled={resettingPassword}
-                        className="rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 disabled:opacity-50"
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleResetPassword}
-                        disabled={resettingPassword}
-                        className="rounded-full bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
-                      >
-                        {resettingPassword ? "Resetting..." : "Reset"}
-                      </button>
+                  {showResetConfirm && (
+                    <div className="space-y-2">
+                      <div className="relative">
+                        <input
+                          type={showPassword ? "text" : "password"}
+                          value={newPassword}
+                          onChange={(e) => setNewPassword(e.target.value)}
+                          autoComplete="new-password"
+                          placeholder="New password"
+                          className={`${field} pr-16`}
+                        />
+                        <button type="button" onClick={() => setShowPassword((value) => !value)} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full px-2 py-1 text-xs font-semibold text-brand-olive hover:bg-brand-olive-tint">
+                          {showPassword ? "Hide" : "Show"}
+                        </button>
+                      </div>
+                      <div className="flex justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => { setShowResetConfirm(false); setNewPassword(""); setShowPassword(false); }}
+                          disabled={resettingPassword}
+                          className="rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 disabled:opacity-50"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleResetPassword}
+                          disabled={resettingPassword || newPassword.length < 8}
+                          className="rounded-full bg-brand-brown px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-50"
+                        >
+                          {resettingPassword ? "Saving..." : "Save password"}
+                        </button>
+                      </div>
                     </div>
                   )}
                 </div>

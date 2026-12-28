@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Document, Image, Page, pdf, PDFViewer, StyleSheet, Text, View } from "@react-pdf/renderer";
+import { Document, Font, Image, Page, pdf, PDFViewer, StyleSheet, Text, View } from "@react-pdf/renderer";
 import { pdfMoney } from "@/lib/pdfMoney";
 
 export type AccountCompanyForPDF = {
@@ -62,8 +62,11 @@ const C = {
   overdue: "#9F1239",
 };
 
+// Wrap whole words only: no "Social Me-dia" breaks in narrow columns.
+Font.registerHyphenationCallback((word) => [word]);
+
 const styles = StyleSheet.create({
-  page: { padding: 40, fontSize: 10, fontFamily: "Helvetica", backgroundColor: C.page, color: C.body },
+  page: { padding: 36, fontSize: 10, fontFamily: "Helvetica", backgroundColor: C.page, color: C.body },
   header: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 24, paddingBottom: 16, borderBottomWidth: 2, borderBottomColor: C.accent },
   headerLogo: { width: 115, height: 24, objectFit: "contain", marginBottom: 4 },
   headerCompanyName: { fontSize: 10, color: C.muted, marginBottom: 6 },
@@ -72,18 +75,18 @@ const styles = StyleSheet.create({
   col: { width: "48%" },
   label: { fontSize: 8, color: C.muted, marginBottom: 2, textTransform: "uppercase" },
   value: { fontSize: 10, color: C.ink },
-  tableHeader: { flexDirection: "row", backgroundColor: C.panel, paddingVertical: 9, paddingHorizontal: 8, borderRadius: 4 },
-  tableHeaderCell: { fontFamily: "Helvetica-Bold", color: C.body, fontSize: 9 },
-  tableRow: { flexDirection: "row", paddingVertical: 8, paddingHorizontal: 8, borderBottomWidth: 1, borderBottomColor: C.rule },
-  tableCell: { color: C.body, fontSize: 9, lineHeight: 1.35 },
-  dateCol: { width: "10%" },
-  invoiceCol: { width: "14%" },
-  descCol: { width: "19%" },
-  dueCol: { width: "11%" },
-  paidOnCol: { width: "11%" },
-  amountCol: { width: "12%", textAlign: "right" },
-  paidCol: { width: "12%", textAlign: "right" },
-  balanceCol: { width: "11%", textAlign: "right" },
+  tableHeader: { flexDirection: "row", alignItems: "flex-end", backgroundColor: C.panel, paddingVertical: 9, paddingHorizontal: 8, borderRadius: 4 },
+  tableHeaderCell: { fontFamily: "Helvetica-Bold", color: C.body, fontSize: 8, paddingRight: 6 },
+  tableRow: { flexDirection: "row", paddingVertical: 10, paddingHorizontal: 8, borderBottomWidth: 1, borderBottomColor: C.rule },
+  tableCell: { color: C.body, fontSize: 8, lineHeight: 1.45, paddingRight: 6 },
+  dateCol: { width: "10.5%" },
+  invoiceCol: { width: "14.5%" },
+  descCol: { width: "17%" },
+  dueCol: { width: "10.5%" },
+  paidOnCol: { width: "10.5%" },
+  amountCol: { width: "12.5%", textAlign: "right" },
+  paidCol: { width: "12.5%", textAlign: "right" },
+  balanceCol: { width: "12%", textAlign: "right", paddingRight: 0 },
   totals: { marginTop: 12, alignItems: "flex-end" },
   totalRow: { flexDirection: "row", width: 220, justifyContent: "space-between", paddingVertical: 4 },
   totalLabel: { color: C.muted, fontSize: 10 },

@@ -40,10 +40,53 @@ async function all<T>(path: string, params: Record<string, string | number>, max
 
 const STATUS: Record<number, string> = { 1: "Active", 2: "Disabled", 3: "Unsettled", 7: "Pending review", 9: "In grace period", 100: "Pending closure", 101: "Closed" };
 
+type AccountRow = { id: string; name: string; currency?: string; account_status?: number; business?: { name?: string } };
+const ACCOUNT_FIELDS = "id,name,currency,account_status,business{name}";
+
+/** The permissions the connected Meta login actually has, to explain a refusal. */
+async function grantedPermissions() {
+  try {
+    const res = await graph<{ data?: { permission: string; status: string }[] }>("me/permissions", { access_token: await token() });
+    return (res.data ?? []).filter((p) => p.status === "granted").map((p) => p.permission);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Ad accounts the login can read. A Facebook Login for Business token may not support /me/adaccounts, so the
+ * accounts are also read through the businesses it can see (their own ad accounts and their clients' ones).
+ */
 export async function metaAccounts(): Promise<AdAccount[]> {
-  const rows = await all<{ id: string; name: string; currency?: string; account_status?: number; business?: { name?: string } }>("me/adaccounts", {
-    fields: "id,name,currency,account_status,business{name}",
-  });
+  let rows: AccountRow[] = [];
+  let firstError: unknown = null;
+  try {
+    rows = await all<AccountRow>("me/adaccounts", { fields: ACCOUNT_FIELDS });
+  } catch (error) {
+    firstError = error;
+  }
+  if (!rows.length) {
+    try {
+      const businesses = await all<{ id: string; name: string }>("me/businesses", { fields: "id,name" });
+      const lists = await Promise.all(
+        businesses.flatMap((b) => [
+          all<AccountRow>(`${b.id}/owned_ad_accounts`, { fields: ACCOUNT_FIELDS }).catch(() => [] as AccountRow[]),
+          all<AccountRow>(`${b.id}/client_ad_accounts`, { fields: ACCOUNT_FIELDS }).catch(() => [] as AccountRow[]),
+        ]),
+      );
+      const seen = new Map<string, AccountRow>();
+      for (const row of lists.flat()) seen.set(row.id, row);
+      rows = [...seen.values()];
+    } catch (error) {
+      firstError ??= error;
+    }
+  }
+  if (!rows.length && firstError) {
+    const granted = await grantedPermissions();
+    if (granted && !granted.includes("ads_read") && !granted.includes("ads_management"))
+      throw new Error("The Meta login hasn't given Cream the ads_read permission. Add ads_read to Cream's Facebook Login for Business configuration, then click Connect Meta Ads again.");
+    throw firstError instanceof Error ? firstError : new Error("Couldn't read the Meta ad accounts.");
+  }
   return rows
     .map((r) => ({ id: r.id, name: r.name, currency: r.currency ?? null, owner: r.business?.name ?? null, status: r.account_status ? (STATUS[r.account_status] ?? null) : null }))
     .sort((a, b) => a.name.localeCompare(b.name));

@@ -6,7 +6,7 @@ import LoadingBlock from "@/components/LoadingBlock";
 import { dubaiToday } from "@/components/PeriodPicker";
 import { money, platformMeta, type AdCampaign } from "@/lib/campaigns";
 import type { AdRow, AdsetRow, DayRow, LinkFigures, Totals } from "@/lib/ads/types";
-import { AdsTable, AdsetsTable, KpiGrid, SpendChart, adsApi, compact, kpis, platformLogo, resultKey, resultLabel } from "@/components/performance/adsShared";
+import { AdsPerformance, AdsTable, AdsetsTable, adsApi, compact, platformLogo, resultKey, resultLabel } from "@/components/performance/adsShared";
 
 type CampaignTotals = { id: string; name: string; objective: string | null; start_date: string | null; end_date: string | null; currency: string; budget: number; totals: Totals };
 type ReportFigures = {
@@ -164,11 +164,7 @@ export default function ClientReport({ projectId, clientName, campaigns }: { pro
 
           {f ? (
             <>
-              <KpiGrid items={kpis(f.current.totals, f.previous.totals, currency, objective)} prevLabel={prevMonth} />
-              <div className="rounded-2xl border border-slate-200 bg-white p-5">
-                <h4 className="mb-3 font-semibold text-slate-900">Spend and {resultLabel(objective).toLowerCase()} by day</h4>
-                <SpendChart days={f.current.days} objective={objective} currency={currency} />
-              </div>
+              <AdsPerformance totals={f.current.totals} prev={f.previous.totals} days={f.current.days} currency={currency} objective={objective} prevLabel={prevMonth} />
               {(f.campaigns?.length ?? 0) > 0 && (
                 <div className="rounded-2xl border border-slate-200 bg-white">
                   <h4 className="border-b border-slate-200 px-5 py-3 font-semibold text-slate-900">Campaigns this month</h4>

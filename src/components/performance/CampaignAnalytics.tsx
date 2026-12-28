@@ -5,12 +5,12 @@ import GscPeriodPicker from "@/components/GscPeriodPicker";
 import { dubaiToday } from "@/components/PeriodPicker";
 import LoadingBlock from "@/components/LoadingBlock";
 import { money, platformMeta, type AdCampaign } from "@/lib/campaigns";
-import { AD_PLATFORM_LABEL, type AdAccount, type AdCampaignOption, type AdLink, type AdPlatform, type LinkFigures, type Totals, type AdRow, type AdsetRow, type DayRow } from "@/lib/ads/types";
+import { AD_PLATFORM_LABEL, addTotals, emptyTotals, mergeDays, type AdAccount, type AdCampaignOption, type AdLink, type AdPlatform, type LinkFigures, type Totals, type AdRow, type AdsetRow, type DayRow } from "@/lib/ads/types";
 import { AdsTable, AdsetsTable, KpiGrid, SpendChart, adsApi, compact, kpis, platformLogo, resultKey, resultLabel } from "@/components/performance/adsShared";
 
 type Status = { meta: { name: string | null; expires: string | null } | null; google: { email: string; ready: boolean } | null; canConnect: boolean };
 type Figures = { links: LinkFigures[]; totals: Totals; days: DayRow[]; ads: AdRow[]; adsets?: AdsetRow[] };
-type Result = { links: AdLink[]; current: Figures | null; previous: { totals: Totals } | null };
+type Result = { links: AdLink[]; current: Figures | null; previous: { totals: Totals; byPlatform?: Partial<Record<AdPlatform, Totals>> } | null };
 
 const formatDay = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
@@ -30,6 +30,8 @@ export default function CampaignAnalytics({ campaign, onLinksSaved }: { campaign
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [linking, setLinking] = useState(false);
+  // All platforms together, or just Meta (Facebook and Instagram) or Google Ads.
+  const [view, setView] = useState<"all" | AdPlatform>("all");
   const links = useMemo(() => (campaign.ad_links ?? []).filter((l) => l.campaigns.length), [campaign.ad_links]);
 
   useEffect(() => {
@@ -54,7 +56,22 @@ export default function CampaignAnalytics({ campaign, onLinksSaved }: { campaign
   const currency = links.find((l) => l.currency)?.currency ?? campaign.currency;
   const days = Math.round((Date.parse(`${range.to}T00:00:00Z`) - Date.parse(`${range.from}T00:00:00Z`)) / 86_400_000) + 1;
   const prevLabel = `previous ${days === 1 ? "day" : `${days} days`}`;
-  const cur = data?.current;
+  const all = data?.current;
+  const shown = view;
+  // The figures for the chosen view: everything, or one platform's links only.
+  const cur = useMemo(() => {
+    if (!all || shown === "all") return all;
+    const own = all.links.filter((l) => l.link.platform === shown && l.figures);
+    if (!own.length) return null;
+    return {
+      links: own,
+      totals: own.reduce((sum, l) => addTotals(sum, l.figures!.totals), emptyTotals()),
+      days: mergeDays(own.map((l) => l.figures!.days)),
+      ads: all.ads.filter((a) => a.platform === shown),
+      adsets: (all.adsets ?? []).filter((a) => a.platform === shown),
+    };
+  }, [all, shown]);
+  const prevTotals = shown === "all" ? (data?.previous?.totals ?? null) : (data?.previous?.byPlatform?.[shown] ?? null);
   const r = resultKey(campaign.objective);
 
   return (
@@ -102,11 +119,32 @@ export default function CampaignAnalytics({ campaign, onLinksSaved }: { campaign
               </p>
             ))}
 
+          {all && (
+            <div className="flex flex-wrap gap-2">
+              {(["all", "meta", "google"] as ("all" | AdPlatform)[]).map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  onClick={() => setView(p)}
+                  className={`flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold ${shown === p ? "border-brand-olive bg-brand-olive-tint text-brand-brown" : "border-slate-300 bg-white text-slate-700 hover:border-slate-400"}`}
+                >
+                  {p === "all" ? (
+                    "All platforms"
+                  ) : (
+                    <>
+                      {platformLogo(p)} {p === "meta" ? "Meta (Facebook & Instagram)" : "Google Ads"}
+                    </>
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
+
           {loading && !cur ? (
             <LoadingBlock className="h-[420px]" label="Loading figures from Meta and Google Ads" />
           ) : cur ? (
             <div className={`space-y-4 transition-opacity ${loading ? "opacity-60" : ""}`}>
-              <KpiGrid items={kpis(cur.totals, data?.previous?.totals ?? null, currency, campaign.objective)} prevLabel={prevLabel} />
+              <KpiGrid items={kpis(cur.totals, prevTotals, currency, campaign.objective)} prevLabel={prevLabel} />
 
               <div className="rounded-2xl border border-slate-200 bg-white p-5">
                 <h3 className="mb-3 font-semibold text-slate-900">Spend and {resultLabel(campaign.objective).toLowerCase()} by day</h3>
@@ -169,6 +207,13 @@ export default function CampaignAnalytics({ campaign, onLinksSaved }: { campaign
                 <h3 className="border-b border-slate-200 px-5 py-3 font-semibold text-slate-900">Ads</h3>
                 <AdsTable ads={cur.ads} currency={currency} objective={campaign.objective} />
               </div>
+            </div>
+          ) : all ? (
+            <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-10 text-center">
+              <p className="text-sm text-slate-600">No {shown === "google" ? "Google Ads" : "Meta"} campaigns are linked to this campaign yet.</p>
+              <button type="button" onClick={() => setLinking(true)} className="mt-3 text-sm font-semibold text-brand-olive hover:underline">
+                Link {shown === "google" ? "Google Ads" : "Meta"} campaigns
+              </button>
             </div>
           ) : null}
         </>

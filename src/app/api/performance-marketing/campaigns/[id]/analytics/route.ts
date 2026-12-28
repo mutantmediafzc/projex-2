@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { callerWithRole } from "@/lib/userRoleAccess";
 import { campaignLinks, linkedFigures, linkedTotals } from "@/lib/ads/figures";
-import type { AdLink } from "@/lib/ads/types";
+import { addTotals, emptyTotals, type AdLink, type AdPlatform, type Totals } from "@/lib/ads/types";
 
 export const maxDuration = 120;
 
@@ -32,7 +32,10 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
   const start = Date.parse(`${from}T00:00:00Z`);
   const days = Math.round((Date.parse(`${to}T00:00:00Z`) - start) / DAY) + 1;
   const [current, previous] = await Promise.all([linkedFigures(links, from!, to!), linkedFigures(links, iso(start - days * DAY), iso(start - DAY))]);
-  return NextResponse.json({ links, current, previous: { totals: previous.totals }, previousFrom: iso(start - days * DAY), previousTo: iso(start - DAY) });
+  // Each platform's previous totals too, for the Meta and Google Ads views.
+  const byPlatform: Partial<Record<AdPlatform, Totals>> = {};
+  for (const l of previous.links) if (l.figures) byPlatform[l.link.platform] = addTotals(byPlatform[l.link.platform] ?? emptyTotals(), l.figures.totals);
+  return NextResponse.json({ links, current, previous: { totals: previous.totals, byPlatform }, previousFrom: iso(start - days * DAY), previousTo: iso(start - DAY) });
 }
 
 export async function PUT(request: NextRequest, context: { params: Promise<{ id: string }> }) {

@@ -21,6 +21,10 @@
       "schedule": "0 4 * * *"
     },
     {
+      "path": "/api/notifications/meeting-reminders",
+      "schedule": "*/5 * * * *"
+    },
+    {
       "path": "/api/social-media/publish-due",
       "schedule": "*/5 * * * *"
     },

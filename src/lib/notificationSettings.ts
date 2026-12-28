@@ -140,6 +140,16 @@ export const NOTIFICATION_DEFINITIONS: NotificationDefinition[] = [
     defaultPeopleNames: ["Raven Peralta"],
   },
   {
+    key: "meeting.reminder",
+    group: "Calendar",
+    label: "Meeting starts in 30 minutes",
+    description: "A reminder in the bell 30 minutes before each meeting on the calendar. Cancelled and all-day events are skipped.",
+    audienceOptions: [{ key: "attendees", label: "People on the meeting", help: "The calendar owner and the Cream staff invited, except anyone who declined" }],
+    people: true,
+    defaults: { enabled: true, roles: [], audiences: ["attendees"] },
+    note: "Specific people added here get a reminder for every meeting.",
+  },
+  {
     key: "leave.request",
     group: "Holiday Tracker",
     label: "New leave request",

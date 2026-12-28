@@ -35,10 +35,32 @@ type Row = {
   companyId: string | null;
   account: AccountClient | null;
   name: string;
+  invoiceCount: number;
   openCount: number;
   openTotal: number;
   moa: MoaState;
 };
+
+const OPEN_STATUSES = ["active", "sent", "overdue", "partially_paid"];
+
+type InvoiceRow = { id: string; client_name: string; total: number; status: string | null; issue_date: string | null; project: { company_id: string | null } | null };
+
+/** Every issued invoice (drafts and cancelled left out), paged past Supabase's 1,000-row limit. */
+async function loadInvoices(): Promise<InvoiceRow[]> {
+  const all: InvoiceRow[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await supabaseClient
+      .from("invoices")
+      .select("id, client_name, total, status, issue_date, project:projects(company_id)")
+      .eq("invoice_type", "invoice")
+      .not("status", "in", "(cancelled,draft)")
+      .order("id")
+      .range(from, from + 999);
+    if (error) throw new Error(error.message);
+    all.push(...((data ?? []) as unknown as InvoiceRow[]));
+    if (!data || data.length < 1000) return all;
+  }
+}
 
 /** Open invoices from this far back count as a current client. */
 const OPEN_INVOICE_DAYS = 90;
@@ -68,7 +90,7 @@ export default function AccountsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
-  const [categoryFilter, setCategoryFilter] = useState<string>("");
+  const [categoryFilter, setCategoryFilter] = useState<string>("open");
   const [statementFor, setStatementFor] = useState<string | null>(null);
 
   useEffect(() => {
@@ -76,15 +98,10 @@ export default function AccountsPage() {
     (async () => {
       try {
         const since = new Date(Date.now() - OPEN_INVOICE_DAYS * 86_400_000).toISOString().slice(0, 10);
-        const [{ data, error: loadError }, { data: moas }, { data: openInvoices }, { data: deletions }, { data: companyRows }] = await Promise.all([
+        const [{ data, error: loadError }, { data: moas }, allInvoices, { data: deletions }, { data: companyRows }] = await Promise.all([
           supabaseClient.from("account_clients").select("*").order("created_at", { ascending: false }),
           supabaseClient.from("company_documents").select("company_id, status").eq("doc_type", "moa"),
-          supabaseClient
-            .from("invoices")
-            .select("id, client_name, total, issue_date, project:projects(company_id)")
-            .eq("invoice_type", "invoice")
-            .in("status", ["active", "sent", "overdue", "partially_paid"])
-            .gte("issue_date", since),
+          loadInvoices(),
           supabaseClient.from("invoice_deletions").select("invoice_id"),
           supabaseClient.from("companies").select("id, name, legal_name"),
         ]);
@@ -109,7 +126,7 @@ export default function AccountsPage() {
         const rowFor = (companyId: string, name: string): Row => {
           const existing = byCompany.get(companyId);
           if (existing) return existing;
-          const row: Row = { key: companyId, companyId, account: null, name, openCount: 0, openTotal: 0, moa: moaFor(companyId) };
+          const row: Row = { key: companyId, companyId, account: null, name, invoiceCount: 0, openCount: 0, openTotal: 0, moa: moaFor(companyId) };
           byCompany.set(companyId, row);
           return row;
         };
@@ -127,24 +144,27 @@ export default function AccountsPage() {
             const row = rowFor(account.company_id, companyName.get(account.company_id) ?? account.client_name);
             if (!row.account) row.account = account;
           } else {
-            unlinked.push({ key: account.id, companyId: null, account, name: account.client_name, openCount: 0, openTotal: 0, moa: "none" });
+            unlinked.push({ key: account.id, companyId: null, account, name: account.client_name, invoiceCount: 0, openCount: 0, openTotal: 0, moa: "none" });
           }
         });
         signed.forEach((companyId) => {
           if (companyName.has(companyId)) rowFor(companyId, companyName.get(companyId)!);
         });
-        ((openInvoices ?? []) as unknown as { id: string; client_name: string; total: number; project: { company_id: string | null } | null }[]).forEach((invoice) => {
+        allInvoices.forEach((invoice) => {
           if (deleted.has(invoice.id)) return;
           const companyId = invoice.project?.company_id || companyByName.get((invoice.client_name || "").trim().toLowerCase());
           if (!companyId) return;
           const name = companyName.get(companyId) || invoice.client_name;
           if (/^mutant( media)?$/i.test(name.trim())) return; // Our own internal invoices.
           const row = rowFor(companyId, name);
-          row.openCount += 1;
-          row.openTotal += Number(invoice.total) || 0;
+          row.invoiceCount += 1;
+          if (OPEN_STATUSES.includes(invoice.status ?? "") && (invoice.issue_date ?? "") >= since) {
+            row.openCount += 1;
+            row.openTotal += Number(invoice.total) || 0;
+          }
         });
 
-        setRows([...byCompany.values(), ...unlinked].sort((a, b) => a.name.localeCompare(b.name)));
+        setRows([...byCompany.values(), ...unlinked].filter((row) => row.invoiceCount > 0).sort((a, b) => a.name.localeCompare(b.name)));
         setError(null);
       } catch (err) {
         if (alive) {
@@ -162,7 +182,8 @@ export default function AccountsPage() {
 
   const filteredRows = useMemo(() => {
     let result = rows;
-    if (categoryFilter) result = result.filter((row) => row.account?.client_category === categoryFilter);
+    if (categoryFilter === "open") result = result.filter((row) => row.openCount > 0);
+    else if (categoryFilter) result = result.filter((row) => row.account?.client_category === categoryFilter);
     const term = search.trim().toLowerCase();
     if (term) {
       result = result.filter((row) =>
@@ -182,7 +203,7 @@ export default function AccountsPage() {
       {/* Header */}
       <div>
         <h1 className="text-2xl font-semibold text-slate-900">Accounts</h1>
-        <p className="mt-1 text-sm text-slate-500">Account statements for every client: open invoices, monthly fees and MOA status.</p>
+        <p className="mt-1 text-sm text-slate-500">Account statements for every client with invoices: open invoices, monthly fees and MOA status.</p>
       </div>
 
       {/* Summary */}
@@ -216,7 +237,7 @@ export default function AccountsPage() {
           className="h-9 w-full rounded-full border border-slate-300 bg-white px-4 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none sm:w-72"
         />
         <div className="flex flex-wrap gap-1.5">
-          {([["", "All"], ["active_retainer", "Retainers"], ["project_based", "Project based"]] as const).map(([value, label]) => (
+          {([["open", "Open"], ["", "All"], ["active_retainer", "Retainers"], ["project_based", "Project based"]] as const).map(([value, label]) => (
             <button
               key={value || "all"}
               type="button"
@@ -237,8 +258,8 @@ export default function AccountsPage() {
         <div className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</div>
       ) : filteredRows.length === 0 ? (
         <div className="flex h-40 flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white text-center">
-          <p className="text-sm font-semibold text-slate-800">{search || categoryFilter ? "No clients found" : "No clients yet"}</p>
-          <p className="mt-1 text-xs text-slate-500">{search || categoryFilter ? "Try another search or filter." : "Clients show here once they have an open invoice or an MOA."}</p>
+          <p className="text-sm font-semibold text-slate-800">{search || categoryFilter ? (categoryFilter === "open" && !search ? "No open invoices" : "No clients found") : "No clients yet"}</p>
+          <p className="mt-1 text-xs text-slate-500">{search || categoryFilter ? "Try another search or filter." : "Clients show here once they have an invoice."}</p>
         </div>
       ) : (
         <ClientTable rows={filteredRows} onStatement={setStatementFor} />

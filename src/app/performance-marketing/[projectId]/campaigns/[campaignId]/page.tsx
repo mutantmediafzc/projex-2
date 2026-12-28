@@ -7,21 +7,19 @@ import { supabaseClient } from "@/lib/supabaseClient";
 import CampaignDrawer from "@/components/performance/CampaignDrawer";
 import CreativeRequestDrawer from "@/components/creatives/CreativeRequestDrawer";
 import CampaignAnalytics from "@/components/performance/CampaignAnalytics";
-import CampaignReport from "@/components/performance/CampaignReport";
 import LoadingBlock from "@/components/LoadingBlock";
 import { CAMPAIGN_SELECT, STATUS_PILL, campaignStatus, money, objectiveMeta, platformMeta, totalBudget, type AdCampaign } from "@/lib/campaigns";
 import { REQUEST_SELECT, requestToItem, type CreativeItem } from "@/lib/creatives";
 import { loadUserNames } from "@/lib/creativesData";
 import { CreativeList, dateRange, normaliseCampaign, one } from "@/components/performance/campaignShared";
 
-type Tab = "overview" | "analytics" | "report";
+type Tab = "overview" | "analytics";
 const TABS: { id: Tab; label: string }[] = [
   { id: "overview", label: "Overview" },
   { id: "analytics", label: "Analytics" },
-  { id: "report", label: "Report" },
 ];
 
-/** One campaign: its details and creatives, live analytics from Meta and Google Ads, and monthly reports. */
+/** One campaign: its details and creatives, and live analytics from Meta and Google Ads. Monthly reports are per client. */
 export default function CampaignPage({ params }: { params: Promise<{ projectId: string; campaignId: string }> }) {
   const { projectId, campaignId } = use(params);
   return (
@@ -137,8 +135,6 @@ function CampaignView({ projectId, campaignId }: { projectId: string; campaignId
 
       {tab === "analytics" ? (
         <CampaignAnalytics campaign={campaign} onLinksSaved={(links) => setCampaign({ ...campaign, ad_links: links })} />
-      ) : tab === "report" ? (
-        <CampaignReport campaign={campaign} />
       ) : (
         <div className="space-y-5">
           <div className="grid gap-4 rounded-2xl border border-slate-200 bg-white p-5 md:grid-cols-[1fr_1.4fr]">

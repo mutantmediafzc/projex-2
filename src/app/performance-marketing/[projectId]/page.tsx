@@ -13,6 +13,7 @@ import { CAMPAIGN_SELECT, STATUS_PILL, campaignStatus, money, objectiveMeta, tot
 import { REQUEST_SELECT, requestToItem, type CreativeItem } from "@/lib/creatives";
 import { loadUserNames } from "@/lib/creativesData";
 import LoadingBlock from "@/components/LoadingBlock";
+import ClientReport from "@/components/performance/ClientReport";
 import { CampaignPreview, CreativeList, dateRange, normaliseCampaign, one } from "@/components/performance/campaignShared";
 
 type Project = { id: string; name: string; calendar_name: string | null; company: { id: string; name: string; logo_url: string | null } | null };
@@ -24,7 +25,7 @@ export default function PerformanceMarketingProjectPage({ params }: { params: Pr
   const router = useRouter();
   const [project, setProject] = useState<Project | null>(null);
   const [campaigns, setCampaigns] = useState<AdCampaign[]>([]);
-  const [tab, setTab] = useState<"campaigns" | "shoot-hours">("campaigns");
+  const [tab, setTab] = useState<"campaigns" | "reports" | "shoot-hours">("campaigns");
   const [creatives, setCreatives] = useState<CreativeItem[]>([]);
   const [owners, setOwners] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
@@ -117,6 +118,7 @@ export default function PerformanceMarketingProjectPage({ params }: { params: Pr
       <div className="flex gap-1 border-b border-slate-200">
         {[
           { id: "campaigns" as const, label: "Campaigns" },
+          { id: "reports" as const, label: "Reports" },
           { id: "shoot-hours" as const, label: "Shoot Hours" },
         ].map((item) => (
           <button
@@ -133,6 +135,8 @@ export default function PerformanceMarketingProjectPage({ params }: { params: Pr
       {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
 
       {tab === "shoot-hours" && <ShootHours projectId={projectId} />}
+
+      {tab === "reports" && (loading ? <LoadingBlock className="h-40" label="Loading reports" /> : <ClientReport projectId={projectId} clientName={clientName} campaigns={campaigns} />)}
 
       {tab === "campaigns" && (
       <>

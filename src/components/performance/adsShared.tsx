@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { money } from "@/lib/campaigns";
+import { formatMoney } from "@/lib/money";
 import type { AdRow, AdsetRow, DayRow, Totals } from "@/lib/ads/types";
 
 /** Shared pieces for a campaign's Analytics and Report tabs. */
@@ -31,7 +32,31 @@ export const GOOGLE_ADS_LOGO = (
     <circle cx="6.4" cy="18.4" r="3.6" fill="#34A853" />
   </svg>
 );
-export const platformLogo = (platform: string) => (platform === "google" ? GOOGLE_ADS_LOGO : META_LOGO);
+export const INSTAGRAM_LOGO = (
+  <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden>
+    <defs>
+      <radialGradient id="ads-ig" cx="30%" cy="107%" r="150%">
+        <stop offset="0" stopColor="#fdf497" />
+        <stop offset="0.05" stopColor="#fdf497" />
+        <stop offset="0.45" stopColor="#fd5949" />
+        <stop offset="0.6" stopColor="#d6249f" />
+        <stop offset="0.9" stopColor="#285AEB" />
+      </radialGradient>
+    </defs>
+    <rect width="24" height="24" rx="6" fill="url(#ads-ig)" />
+    <rect x="5" y="5" width="14" height="14" rx="4" fill="none" stroke="#fff" strokeWidth="1.8" />
+    <circle cx="12" cy="12" r="3.3" fill="none" stroke="#fff" strokeWidth="1.8" />
+    <circle cx="16.3" cy="7.7" r="1.05" fill="#fff" />
+  </svg>
+);
+/** Meta ads run on Facebook and Instagram, so Meta shows both logos. */
+export const META_ADS_LOGOS = (
+  <span className="flex shrink-0 items-center -space-x-1.5">
+    <span className="rounded-full ring-2 ring-white">{META_LOGO}</span>
+    <span className="rounded-md ring-2 ring-white">{INSTAGRAM_LOGO}</span>
+  </span>
+);
+export const platformLogo = (platform: string) => (platform === "google" ? GOOGLE_ADS_LOGO : META_ADS_LOGOS);
 
 export const compact = (v: number | null | undefined) => {
   if (v == null || Number.isNaN(v)) return "–";
@@ -39,13 +64,8 @@ export const compact = (v: number | null | undefined) => {
   if (Math.abs(v) >= 10_000) return `${(v / 1000).toFixed(1)}K`;
   return Math.round(v).toLocaleString("en-GB");
 };
-const moneyPrecise = (v: number, currency: string) => {
-  try {
-    return new Intl.NumberFormat("en-GB", { style: "currency", currency, minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v);
-  } catch {
-    return `${currency} ${v.toFixed(2)}`;
-  }
-};
+/** Money with pence/fils, in the same style as the rest of Cream (the dirham sign for AED). */
+const moneyPrecise = (v: number, currency: string) => formatMoney(v, currency, 2);
 
 /** Results are leads, except for messaging campaigns, where they are conversations started. */
 export const resultKey = (objective: string | null | undefined): "leads" | "messages" => (objective === "messaging" ? "messages" : "leads");

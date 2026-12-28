@@ -492,7 +492,7 @@ function Movers({ cur, old, prev }: { cur: Result["current"]; old?: Result["prev
 /** Search Console's Performance report, live for any period, then the GA4 and AI figures Cream adds. */
 export default function SeoAnalytics({ projectId }: { projectId: string }) {
   const [section, setSection] = useState<Section>("performance");
-  const [range, setRange] = useState(() => lastDays(28));
+  const [range, setRange] = useState(() => lastDays(30));
   const [data, setData] = useState<Result | null>(null);
   const [cache, setCache] = useState<Record<string, Result>>({});
   const [loading, setLoading] = useState(false);
@@ -576,7 +576,7 @@ export default function SeoAnalytics({ projectId }: { projectId: string }) {
               {dated && data ? ` · ${data.from === data.to ? formatDay(data.from) : `${formatDay(data.from)} to ${formatDay(data.to)}`}` : ""}
             </p>
           </div>
-          {dated && <GscPeriodPicker value={range} onChange={setRange} initial="28" />}
+          {dated && <GscPeriodPicker value={range} onChange={setRange} initial="30" />}
         </div>
 
         {section === "vitals" && <VitalsReport projectId={projectId} />}

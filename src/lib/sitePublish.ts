@@ -302,7 +302,7 @@ export async function importFromSite(projectId: string) {
       status: post.status === "published" ? "live" : post.status === "scheduled" ? "scheduled" : "draft",
       content_type: "on_page",
       platforms,
-      publication_type: "website",
+      publication_type: "website_blog",
       scheduled_date: post.published_at?.slice(0, 10) ?? null,
       title: post.title,
       title_ar: post.title_ar || null,

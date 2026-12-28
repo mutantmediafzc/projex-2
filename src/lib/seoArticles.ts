@@ -24,6 +24,11 @@ export type Article = {
   author_id: string | null;
   /** Author name as typed on the card. */
   author: string | null;
+  /** The author's job title, shown with their name. */
+  author_title?: string | null;
+  /** Media contact for press releases. */
+  contact_phone?: string | null;
+  contact_email?: string | null;
   /** When someone confirmed it was submitted to Google, Bing and Yandex for indexing (set on going Live). */
   indexing_confirmed_at: string | null;
   /** Connected website (src/lib/sitePublish.ts): the post there, its state and the last sync. */
@@ -63,7 +68,7 @@ export type SiteFields = {
 };
 
 export const ARTICLE_FIELDS =
-  "id, project_id, publication_type, content_type, platforms, status, scheduled_date, scheduled_time, title, title_ar, content, content_ar, faqs, faqs_ar, image_url, author_id, author, indexing_confirmed_at, site_post_id, site_slug, site_status, site_fields, site_synced_at, site_sync_error, live_url, gbp_post, linkedin_post, linkedin_url, press_release, press_url, created_at, updated_at";
+  "id, project_id, publication_type, content_type, platforms, status, scheduled_date, scheduled_time, title, title_ar, content, content_ar, faqs, faqs_ar, image_url, author_id, author, author_title, contact_phone, contact_email, indexing_confirmed_at, site_post_id, site_slug, site_status, site_fields, site_synced_at, site_sync_error, live_url, gbp_post, linkedin_post, linkedin_url, press_release, press_url, created_at, updated_at";
 
 export const ARTICLE_STATUSES: { key: ArticleStatus; label: string; chip: string; dot: string; hint: string }[] = [
   { key: "draft", label: "Draft", chip: "bg-slate-100 text-slate-700 ring-slate-200", dot: "bg-slate-400", hint: "Being written" },
@@ -88,6 +93,11 @@ export const ARTICLE_PLATFORMS: { key: ArticlePlatform; label: string; short: st
   { key: "press_distribution", label: "Press Distribution", short: "Press" },
   { key: "google_business_profile", label: "Google Business Profile", short: "GBP" },
 ];
+
+/** Platforms a new article starts with: on-page goes to the website and LinkedIn, a press release also goes to press distribution. */
+export function defaultPlatforms(contentType: ContentType): ArticlePlatform[] {
+  return contentType === "press_release" ? ["press_distribution", "website", "linkedin"] : ["website", "linkedin"];
+}
 
 export function statusMeta(status: string | null | undefined) {
   return ARTICLE_STATUSES.find((item) => item.key === status) ?? ARTICLE_STATUSES[0];

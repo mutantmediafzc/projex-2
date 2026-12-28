@@ -674,6 +674,8 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
   const now = monthName(m.month);
   const nowShort = monthName(m.month, true);
   const prevShort = monthName(m.prev, true);
+  // AI Search tables list 10 rows from the December 2026 report on; reports already generated keep 8.
+  const aiRows = month >= "2026-12" ? 10 : 8;
   // A question naming the client itself always "names" it, so only questions without the brand are counted.
   const brandWords = [client, domain, domain.split(".")[0]].filter((w) => w && w.length > 2).map((w) => w.toLowerCase());
   const unbranded = (m.aiAnswers?.answers ?? []).filter((a) => !brandWords.some((w) => a.prompt.toLowerCase().includes(w)));
@@ -1071,8 +1073,8 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
                 })()}
               </div>
               <div className={`grid gap-4 ${m.citations.queries?.length ? "lg:grid-cols-2 print:grid-cols-2" : ""}`}>
-                <Table head={["Most cited pages", "Citations"]} align={["l", "r"]} rows={(m.citations.pages ?? []).slice(0, 8).map((p) => [path(p.url), fmt(p.citations)])} />
-                {!!m.citations.queries?.length && <Table head={["Search that led AI to the site", "Citations", "Share"]} align={["l", "r", "r"]} rows={m.citations.queries.slice(0, 8).map((q) => [q.q, fmt(q.citations), q.share ?? "–"])} />}
+                <Table head={["Most cited pages", "Citations"]} align={["l", "r"]} rows={(m.citations.pages ?? []).slice(0, aiRows).map((p) => [path(p.url), fmt(p.citations)])} />
+                {!!m.citations.queries?.length && <Table head={["Search that led AI to the site", "Citations", "Share"]} align={["l", "r", "r"]} rows={m.citations.queries.slice(0, aiRows).map((q) => [q.q, fmt(q.citations), q.share ?? "–"])} />}
               </div>
               <Note text={notes.citations} />
             </>
@@ -1092,11 +1094,11 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
             <Stat value={fmt(m.askedCount[1])} label="Questions people asked that showed the site" dark />
           </div>
           <div className="grid gap-4 lg:grid-cols-2 print:grid-cols-2">
-            <Table head={["Top pages in Google AI features", "Impr."]} align={["l", "r"]} rows={mergePages(m.ai?.pages ?? []).slice(0, 8).map((p) => [p.path, fmt(p.i)])} />
+            <Table head={["Top pages in Google AI features", "Impr."]} align={["l", "r"]} rows={mergePages(m.ai?.pages ?? []).slice(0, aiRows).map((p) => [p.path, fmt(p.i)])} />
             {m.aiQueries.length ? (
-              <Table head={["What people searched that showed the site in AI answers", "Impr."]} align={["l", "r"]} rows={m.aiQueries.slice(0, 8).map((t) => [t.q, fmt(t.i)])} />
+              <Table head={["What people searched that showed the site in AI answers", "Impr."]} align={["l", "r"]} rows={m.aiQueries.slice(0, aiRows).map((t) => [t.q, fmt(t.i)])} />
             ) : (
-              <Table head={["Questions people asked Google that showed the site", "Impr.", "Position"]} align={["l", "r", "r"]} rows={m.askedSearches.slice(0, 8).map((t) => [t.q, fmt(t.i), t.p])} />
+              <Table head={["Questions people asked Google that showed the site", "Impr.", "Position"]} align={["l", "r", "r"]} rows={m.askedSearches.slice(0, aiRows).map((t) => [t.q, fmt(t.i), t.p])} />
             )}
           </div>
           {pending.includes("answers") ? (

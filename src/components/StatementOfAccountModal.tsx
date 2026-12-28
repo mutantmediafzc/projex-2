@@ -131,7 +131,7 @@ export default function StatementOfAccountModal({ companyId: initialCompany, com
 
   // Rendered on <body> so the app header and sidebar can never sit on top of it.
   return createPortal(
-    <div className="fixed inset-0 z-[200] flex items-start justify-center overflow-y-auto bg-black/40 p-4 sm:p-8" onClick={onClose}>
+    <div className="fixed inset-0 z-[99999] flex items-start justify-center overflow-y-auto bg-black/40 p-4 sm:p-8" onClick={onClose}>
       <div className="w-full max-w-4xl rounded-2xl bg-white shadow-xl" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Statement of account">
         <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-6 py-4">
           <div>

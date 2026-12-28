@@ -77,7 +77,9 @@ export function htmlToBlocks(html: string | null | undefined): SiteBlock[] {
       } else if (tag === "table") {
         const rows = el.querySelectorAll("tr").map((tr) => tr.querySelectorAll("th, td").map((cell) => clean(inline(cell))));
         if (!rows.length) continue;
-        const hasHead = el.querySelectorAll("thead th, tr:first-child th").length > 0;
+        // Cream's editor writes every cell as <td data-row>; its tables always have a header row.
+        const fromEditor = !el.querySelector("th") && el.querySelector("td[data-row]") !== null && rows.length > 1;
+        const hasHead = fromEditor || el.querySelectorAll("thead th, tr:first-child th").length > 0;
         const [head, ...rest] = rows;
         blocks.push(hasHead ? { type: "table", head, rows: rest } : { type: "table", head: [], rows });
       } else if (tag === "p" || tag === "div" || tag === "section" || tag === "article") {

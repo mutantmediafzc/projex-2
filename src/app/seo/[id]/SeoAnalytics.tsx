@@ -6,6 +6,7 @@ import { formatDay } from "@/components/DateRangePicker";
 import PeriodPicker, { lastDays } from "@/components/PeriodPicker";
 import GscChart, { formatMetric, GSC_METRICS, type GscDay, type GscMetric } from "@/components/seo/GscChart";
 import { countryName } from "@/lib/countryNames";
+import { HttpsReport, PagesReport, Panel, SitemapsReport, UrlInspection, useHttps, useSitemaps, useVitals, vitalsStatus, VitalsReport } from "./SearchConsoleReports";
 
 type SearchBrief = {
   totals: { clicks: number; impressions: number; ctr: number; position: number };
@@ -42,6 +43,8 @@ type Result = {
     ai: { clicks: number; impressions: number } | null;
     traffic: Traffic;
     aiReferrals: { total: number } | null;
+    terms?: Term[];
+    pages?: PageRow[];
   };
 };
 
@@ -291,8 +294,218 @@ function GscTable({ cur, active }: { cur: Result["current"]; active: GscMetric[]
   );
 }
 
+// ── Sections (Search Console's own menu) ───────────────────────────────────
+
+type Section = "overview" | "insights" | "performance" | "inspection" | "pages" | "sitemaps" | "vitals" | "https";
+const SECTIONS: { key: Section; label: string; group?: string; title: string; note: string; icon: string }[] = [
+  { key: "overview", label: "Overview", title: "Overview", note: "Search performance, indexing and experience at a glance", icon: "M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z" },
+  { key: "insights", label: "Insights", title: "Insights", note: "What moved, plus AI visibility and what visitors did", icon: "M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.9V16h5v-.2c0-.8.4-1.5 1-1.9A6 6 0 0 0 12 3z" },
+  { key: "performance", label: "Performance", title: "Performance on Search results", note: "Live from Search Console · Search type: Web", icon: "M3 17l6-6 4 4 8-8M14 7h7v7" },
+  { key: "inspection", label: "URL inspection", title: "URL inspection", note: "What Google's index knows about one page", icon: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-5-5" },
+  { key: "pages", label: "Pages", group: "Indexing", title: "Page indexing", note: "Which pages Google has indexed, and why the others aren't", icon: "M7 3h7l5 5v13H7zM14 3v5h5" },
+  { key: "sitemaps", label: "Sitemaps", group: "Indexing", title: "Sitemaps", note: "Sitemaps submitted in Search Console", icon: "M4 4h6v6H4zM14 14h6v6h-6zM7 10v4h10" },
+  { key: "vitals", label: "Core Web Vitals", group: "Experience", title: "Core Web Vitals", note: "Loading, responsiveness and stability for real Chrome users", icon: "M12 21a9 9 0 1 1 9-9M12 12l4-4" },
+  { key: "https", label: "HTTPS", group: "Experience", title: "HTTPS", note: "Whether every page is served securely", icon: "M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4" },
+];
+
+function SectionNav({ value, onChange }: { value: Section; onChange: (s: Section) => void }) {
+  return (
+    <nav className="flex gap-1 overflow-x-auto lg:sticky lg:top-4 lg:flex-col lg:self-start lg:overflow-visible">
+      {SECTIONS.map((s, index) => {
+        const heading = s.group !== SECTIONS[index - 1]?.group ? s.group : undefined;
+        return (
+          <div key={s.key} className="contents lg:block">
+            {heading && <p className="hidden px-3 pb-1 pt-4 text-xs font-semibold text-slate-500 lg:block">{heading}</p>}
+            <button
+              type="button"
+              onClick={() => onChange(s.key)}
+              className={`flex shrink-0 items-center gap-3 rounded-full px-3 py-2 text-sm transition-colors lg:w-full ${value === s.key ? "bg-[#c2e7ff] font-semibold text-slate-900" : "text-slate-700 hover:bg-slate-100"}`}
+            >
+              <svg className="h-[18px] w-[18px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d={s.icon} />
+              </svg>
+              {s.label}
+            </button>
+          </div>
+        );
+      })}
+    </nav>
+  );
+}
+
+// ── Overview ─────────────────────────────────────────────────────────────────
+
+function Overview({
+  projectId,
+  cur,
+  totals,
+  before,
+  prev,
+  go,
+}: {
+  projectId: string;
+  cur: Result["current"];
+  totals?: { clicks: number; impressions: number; ctr: number; position: number };
+  before?: { clicks: number; impressions: number; ctr: number; position: number };
+  prev: string;
+  go: (s: Section) => void;
+}) {
+  const sitemaps = useSitemaps(projectId);
+  const vitals = useVitals(projectId);
+  const https = useHttps(projectId);
+  const discovered = (sitemaps.data?.sitemaps ?? []).filter((s) => !s.isSitemapsIndex).reduce((sum, s) => sum + s.submitted, 0);
+  const sitemapIssues = (sitemaps.data?.sitemaps ?? []).filter((s) => s.errors || s.warnings).length;
+  const label = { good: "Good", warn: "Needs improvement", bad: "Poor", neutral: "No data" } as const;
+  const tone = { good: "text-green-700", warn: "text-amber-600", bad: "text-rose-600", neutral: "text-slate-400" } as const;
+  const change = (now?: number, was?: number) =>
+    now != null && was != null && Math.abs(now - was) >= 0.5 ? `${now > was ? "▲" : "▼"} ${n(Math.abs(now - was))} vs ${prev}` : "";
+  const link = (s: Section, text: string) => (
+    <button type="button" onClick={() => go(s)} className="text-xs font-semibold text-[#1a73e8] hover:underline">
+      {text}
+    </button>
+  );
+  const vStatus = (key: "phone" | "desktop") => (vitals.data?.missingKey ? "neutral" : vitalsStatus(vitals.data?.[key] ?? undefined));
+
+  return (
+    <div className="space-y-5">
+      <Panel title="Performance" note="Clicks from Google Search" action={link("performance", "Full report")}>
+        <div className="mb-3 flex flex-wrap gap-8">
+          <div>
+            <p className="text-xs text-slate-500">Total clicks</p>
+            <p className="text-2xl font-semibold tabular-nums text-[#1a73e8]">{n(totals?.clicks)}</p>
+            <p className="text-xs text-slate-500">{change(totals?.clicks, before?.clicks)}</p>
+          </div>
+          <div>
+            <p className="text-xs text-slate-500">Total impressions</p>
+            <p className="text-2xl font-semibold tabular-nums text-[#5E35B1]">{n(totals?.impressions)}</p>
+            <p className="text-xs text-slate-500">{change(totals?.impressions, before?.impressions)}</p>
+          </div>
+        </div>
+        <GscChart days={cur.daily ?? []} active={["c"]} />
+      </Panel>
+      <div className="grid gap-5 lg:grid-cols-2">
+        <Panel title="Indexing" note="Page indexing and sitemaps" action={link("pages", "Check page indexing")}>
+          {sitemaps.error ? (
+            <p className="text-sm text-rose-700">{sitemaps.error}</p>
+          ) : !sitemaps.data ? (
+            <p className="text-sm text-slate-500">Reading sitemaps…</p>
+          ) : (
+            <dl className="space-y-3 text-sm">
+              <div className="flex justify-between">
+                <dt className="text-slate-500">Pages in submitted sitemaps</dt>
+                <dd className="font-semibold tabular-nums text-slate-900">{n(discovered)}</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-slate-500">Sitemaps</dt>
+                <dd className="font-semibold tabular-nums text-slate-900">{n(sitemaps.data.sitemaps.length)}</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-slate-500">Sitemaps with errors or warnings</dt>
+                <dd className={`font-semibold tabular-nums ${sitemapIssues ? "text-rose-600" : "text-green-700"}`}>{n(sitemapIssues)}</dd>
+              </div>
+              <div className="pt-1">{link("sitemaps", "Open Sitemaps")}</div>
+            </dl>
+          )}
+        </Panel>
+        <Panel title="Experience" note="Core Web Vitals and HTTPS" action={link("vitals", "Open Core Web Vitals")}>
+          <dl className="space-y-3 text-sm">
+            {(["phone", "desktop"] as const).map((k) => (
+              <div key={k} className="flex justify-between">
+                <dt className="text-slate-500">{k === "phone" ? "Mobile" : "Desktop"}</dt>
+                <dd className={`font-semibold ${tone[vStatus(k)]}`}>
+                  {vitals.data ? (vitals.data.missingKey ? "Needs a CrUX API key" : label[vStatus(k)]) : vitals.error ? "Unavailable" : "Reading…"}
+                </dd>
+              </div>
+            ))}
+            <div className="flex justify-between">
+              <dt className="text-slate-500">HTTPS</dt>
+              <dd className={`font-semibold ${https.data ? (https.data.httpUrls.length === 0 && https.data.httpRedirects ? "text-green-700" : "text-rose-600") : "text-slate-400"}`}>
+                {https.data ? `${n(https.data.httpsUrls)} of ${n(https.data.inSitemaps)} pages on HTTPS` : https.error ? "Unavailable" : "Checking…"}
+              </dd>
+            </div>
+            <div className="pt-1">{link("https", "Open HTTPS")}</div>
+          </dl>
+        </Panel>
+      </div>
+    </div>
+  );
+}
+
+// ── Insights: what moved ─────────────────────────────────────────────────────
+
+function MoverList({ title, rows, tone, prev }: { title: string; rows: { label: string; href?: string; now: number; was: number }[]; tone: "up" | "down"; prev: string }) {
+  return (
+    <Panel title={title} note={`Clicks, compared with the ${prev}`}>
+      {!rows.length ? (
+        <p className="text-sm text-slate-500">Nothing moved this way.</p>
+      ) : (
+        <ul className="divide-y divide-slate-100 text-sm">
+          {rows.map((r) => (
+            <li key={r.label} className="flex items-center justify-between gap-3 py-2">
+              {r.href ? (
+                <a href={r.href} target="_blank" rel="noreferrer" className="truncate text-slate-800 hover:text-[#1a73e8] hover:underline" dir="auto">
+                  {r.label}
+                </a>
+              ) : (
+                <span className="truncate text-slate-800" dir="auto">
+                  {r.label}
+                </span>
+              )}
+              <span className={`shrink-0 tabular-nums font-semibold ${tone === "up" ? "text-green-700" : "text-rose-600"}`}>
+                {tone === "up" ? "↑" : "↓"} {n(Math.abs(r.now - r.was))} <span className="font-normal text-slate-400">({n(r.was)} → {n(r.now)})</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
+  );
+}
+
+function Movers({ cur, old, prev }: { cur: Result["current"]; old?: Result["previous"]; prev: string }) {
+  const before = new Map((old?.terms ?? []).map((t) => [t.q, t]));
+  const pagesBefore = new Map((old?.pages ?? []).map((p) => [p.url, p]));
+  const queries = cur.terms
+    .map((t) => ({ label: t.q, now: t.c, was: before.get(t.q)?.c ?? 0, isNew: !before.has(t.q), i: t.i }))
+    .filter((t) => t.now !== t.was);
+  const pages = cur.pages
+    .map((p) => ({ label: path(p.url), href: p.url, now: p.c, was: pagesBefore.get(p.url)?.c ?? 0, isNew: !pagesBefore.has(p.url), i: p.i }))
+    .filter((p) => p.now !== p.was);
+  const up = (list: typeof queries) => [...list].sort((a, b) => b.now - b.was - (a.now - a.was)).filter((x) => x.now > x.was).slice(0, 8);
+  const down = (list: typeof queries) => [...list].sort((a, b) => a.now - a.was - (b.now - b.was)).filter((x) => x.now < x.was).slice(0, 8);
+  const fresh = cur.terms.filter((t) => !before.has(t.q) && old?.terms?.length).sort((a, b) => b.i - a.i).slice(0, 8);
+
+  return (
+    <div className="space-y-5">
+      <div className="grid gap-5 lg:grid-cols-2">
+        <MoverList title="Searches trending up" rows={up(queries)} tone="up" prev={prev} />
+        <MoverList title="Searches trending down" rows={down(queries)} tone="down" prev={prev} />
+        <MoverList title="Pages trending up" rows={up(pages)} tone="up" prev={prev} />
+        <MoverList title="Pages trending down" rows={down(pages)} tone="down" prev={prev} />
+      </div>
+      {fresh.length > 0 && (
+        <Panel title="New searches" note={`Searches that showed the site this period but not in the ${prev}`}>
+          <ul className="divide-y divide-slate-100 text-sm">
+            {fresh.map((t) => (
+              <li key={t.q} className="flex justify-between gap-3 py-2">
+                <span className="truncate text-slate-800" dir="auto">
+                  {t.q}
+                </span>
+                <span className="shrink-0 tabular-nums text-slate-600">
+                  {n(t.i)} impressions · {n(t.c)} clicks
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      )}
+    </div>
+  );
+}
+
 /** Search Console's Performance report, live for any period, then the GA4 and AI figures Cream adds. */
 export default function SeoAnalytics({ projectId }: { projectId: string }) {
+  const [section, setSection] = useState<Section>("overview");
   const [range, setRange] = useState(() => lastDays(28));
   const [data, setData] = useState<Result | null>(null);
   const [cache, setCache] = useState<Record<string, Result>>({});
@@ -361,130 +574,156 @@ export default function SeoAnalytics({ projectId }: { projectId: string }) {
         ]
       : [];
 
+  const dated = section === "overview" || section === "insights" || section === "performance";
+  const info = SECTIONS.find((x) => x.key === section)!;
+
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-semibold text-slate-900">Performance on Search results</h2>
-          <p className="text-sm text-slate-500">
-            Live from Search Console · Search type: Web
-            {data ? ` · ${data.from === data.to ? formatDay(data.from) : `${formatDay(data.from)} to ${formatDay(data.to)}`}` : ""}
-          </p>
-        </div>
-        <PeriodPicker value={range} onChange={setRange} initial="28" />
-      </div>
-
-      {error && <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>}
-
-      {loading && !data ? (
-        <div className="space-y-4">
-          <div className="h-[380px] animate-pulse rounded-2xl bg-slate-100" />
-          <div className="h-64 animate-pulse rounded-2xl bg-slate-100" />
-        </div>
-      ) : data && !data.connected.gsc && !data.connected.ga4 ? (
-        <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
-          Add this client&apos;s Search Console property and GA4 property in the Settings tab to see figures here.
-        </div>
-      ) : data && cur ? (
-        <div className={`space-y-5 transition-opacity ${loading ? "opacity-50" : ""}`}>
-          {(data.errors.length > 0 || !data.connected.gsc || !data.connected.ga4) && (
-            <ul className="space-y-1 text-sm text-amber-700">
-              {!data.connected.gsc && <li>Search Console isn&apos;t set for this client in Settings, so search figures are missing.</li>}
-              {!data.connected.ga4 && <li>GA4 isn&apos;t set for this client in Settings, so website figures are missing.</li>}
-              {data.errors.map((e) => (
-                <li key={e}>{e}</li>
-              ))}
-            </ul>
-          )}
-
-          {data.connected.gsc && (
-            <>
-              <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-                <div className="grid grid-cols-2 lg:grid-cols-4">
-                  {tiles.map((t) => {
-                    const m = GSC_METRICS.find((x) => x.key === t.key)!;
-                    const on = active.includes(t.key);
-                    const diff = t.now != null && t.was != null ? t.now - t.was : null;
-                    const good = diff !== null && (t.key === "p" ? diff < 0 : diff > 0);
-                    return (
-                      <button
-                        key={t.key}
-                        type="button"
-                        onClick={() => toggle(t.key)}
-                        aria-pressed={on}
-                        className={`px-5 py-4 text-left transition-colors ${on ? "text-white" : "text-slate-700 hover:bg-slate-50"}`}
-                        style={on ? { background: m.color } : undefined}
-                      >
-                        <span className="flex items-center gap-2 text-sm font-medium">
-                          <span
-                            className={`flex h-4 w-4 items-center justify-center rounded-[3px] border-2 text-[10px] leading-none ${on ? "border-white bg-white" : "border-slate-400"}`}
-                            style={on ? { color: m.color } : undefined}
-                          >
-                            {on ? "✓" : ""}
-                          </span>
-                          {m.total}
-                        </span>
-                        <span className="mt-2 block text-3xl font-semibold tabular-nums">
-                          {t.now == null ? "–" : t.key === "ctr" ? `${t.now.toFixed(1)}%` : t.key === "p" ? t.now.toFixed(1) : formatMetric(t.key, t.now)}
-                        </span>
-                        <span className={`mt-1 block text-xs ${on ? "text-white/85" : "text-slate-500"}`}>
-                          {diff === null
-                            ? " "
-                            : Math.abs(diff) < 0.05
-                              ? `Same as ${prev}`
-                              : `${good ? "▲" : "▼"} ${t.key === "ctr" ? `${Math.abs(diff).toFixed(1)} pt` : t.key === "p" ? Math.abs(diff).toFixed(1) : n(Math.abs(diff))} vs ${prev}`}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-                <div className="border-t border-slate-200 px-2 py-3 sm:px-4">
-                  <GscChart days={cur.daily ?? []} active={active} />
-                </div>
-              </div>
-
-              <GscTable cur={cur} active={active} />
-            </>
-          )}
-
-          {extra.length > 0 && (
-            <>
-              <div className="pt-2">
-                <h3 className="text-base font-semibold text-slate-900">Beyond Search Console</h3>
-                <p className="text-sm text-slate-500">Compared with the {prev}.</p>
-              </div>
-              <div className="grid gap-5 lg:grid-cols-2">
-                <MetricRow title="Search and AI visibility" items={extra.slice(0, 4)} prev={prev} />
-                <MetricRow title="Website (Google Analytics)" items={extra.slice(4)} prev={prev} />
-              </div>
-            </>
-          )}
-
-          <div className="grid gap-5 lg:grid-cols-3">
-            {cur.traffic?.channels && cur.traffic.channels.length > 0 && (
-              <BarList title="Sessions by channel" head={["Channel", "Sessions"]} rows={cur.traffic.channels.map((c) => ({ label: c.channel, value: c.sessions }))} />
-            )}
-            {cur.traffic && (
-              <BarList
-                title="Leads and website clicks"
-                head={["Action", "Count"]}
-                rows={[{ label: "Leads", value: cur.traffic.leads }, ...CLICK_GROUPS.map((g) => ({ label: g.label, value: cur.traffic?.websiteClicks[g.key] ?? 0 }))]}
-              />
-            )}
-            {(cur.aiReferrals?.sources.length ?? 0) > 0 && (
-              <BarList title="Visits from AI assistants" head={["Assistant", "Sessions"]} rows={cur.aiReferrals!.sources.map((s) => ({ label: s.source, value: s.sessions }))} />
-            )}
-            {cur.aiPages.length > 0 && (
-              <BarList
-                title="Pages in Google AI Overviews"
-                head={["Page", "Impressions"]}
-                rows={cur.aiPages.map((p) => ({ label: path(p.url), href: p.url, value: p.i }))}
-              />
-            )}
+    <div className="grid gap-6 lg:grid-cols-[13rem_minmax(0,1fr)]">
+      <SectionNav value={section} onChange={setSection} />
+      <div className="min-w-0 space-y-5">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h2 className="text-xl font-semibold text-slate-900">{info.title}</h2>
+            <p className="text-sm text-slate-500">
+              {info.note}
+              {dated && data ? ` · ${data.from === data.to ? formatDay(data.from) : `${formatDay(data.from)} to ${formatDay(data.to)}`}` : ""}
+            </p>
           </div>
-          <p className="text-xs text-slate-500">Search Console figures run about two days behind, so Today and the last couple of days fill in later.</p>
+          {dated && <PeriodPicker value={range} onChange={setRange} initial="28" />}
         </div>
-      ) : null}
+
+        {section === "inspection" && <UrlInspection projectId={projectId} />}
+        {section === "pages" && <PagesReport projectId={projectId} />}
+        {section === "sitemaps" && <SitemapsReport projectId={projectId} />}
+        {section === "vitals" && <VitalsReport projectId={projectId} />}
+        {section === "https" && <HttpsReport projectId={projectId} />}
+
+        {dated && (
+          <>
+            {error && <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>}
+            {loading && !data ? (
+              <div className="space-y-4">
+                <div className="h-[380px] animate-pulse rounded-2xl bg-slate-100" />
+                <div className="h-64 animate-pulse rounded-2xl bg-slate-100" />
+              </div>
+            ) : data && !data.connected.gsc && !data.connected.ga4 ? (
+              <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+                Add this client&apos;s Search Console property and GA4 property in the Settings tab to see figures here.
+              </div>
+            ) : data && cur ? (
+              <div className={`space-y-5 transition-opacity ${loading ? "opacity-50" : ""}`}>
+              {(data.errors.length > 0 || !data.connected.gsc || !data.connected.ga4) && (
+                <ul className="space-y-1 text-sm text-amber-700">
+                  {!data.connected.gsc && <li>Search Console isn&apos;t set for this client in Settings, so search figures are missing.</li>}
+                  {!data.connected.ga4 && <li>GA4 isn&apos;t set for this client in Settings, so website figures are missing.</li>}
+                  {data.errors.map((e) => (
+                    <li key={e}>{e}</li>
+                  ))}
+                </ul>
+              )}
+                {section === "overview" && <Overview projectId={projectId} cur={cur} totals={totals} before={before} prev={prev} go={setSection} />}
+
+                {section === "performance" && (
+                  <>
+                {data.connected.gsc && (
+                  <>
+                    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+                      <div className="grid grid-cols-2 lg:grid-cols-4">
+                        {tiles.map((t) => {
+                          const m = GSC_METRICS.find((x) => x.key === t.key)!;
+                          const on = active.includes(t.key);
+                          const diff = t.now != null && t.was != null ? t.now - t.was : null;
+                          const good = diff !== null && (t.key === "p" ? diff < 0 : diff > 0);
+                          return (
+                            <button
+                              key={t.key}
+                              type="button"
+                              onClick={() => toggle(t.key)}
+                              aria-pressed={on}
+                              className={`px-5 py-4 text-left transition-colors ${on ? "text-white" : "text-slate-700 hover:bg-slate-50"}`}
+                              style={on ? { background: m.color } : undefined}
+                            >
+                              <span className="flex items-center gap-2 text-sm font-medium">
+                                <span
+                                  className={`flex h-4 w-4 items-center justify-center rounded-[3px] border-2 text-[10px] leading-none ${on ? "border-white bg-white" : "border-slate-400"}`}
+                                  style={on ? { color: m.color } : undefined}
+                                >
+                                  {on ? "✓" : ""}
+                                </span>
+                                {m.total}
+                              </span>
+                              <span className="mt-2 block text-3xl font-semibold tabular-nums">
+                                {t.now == null ? "–" : t.key === "ctr" ? `${t.now.toFixed(1)}%` : t.key === "p" ? t.now.toFixed(1) : formatMetric(t.key, t.now)}
+                              </span>
+                              <span className={`mt-1 block text-xs ${on ? "text-white/85" : "text-slate-500"}`}>
+                                {diff === null
+                                  ? " "
+                                  : Math.abs(diff) < 0.05
+                                    ? `Same as ${prev}`
+                                    : `${good ? "▲" : "▼"} ${t.key === "ctr" ? `${Math.abs(diff).toFixed(1)} pt` : t.key === "p" ? Math.abs(diff).toFixed(1) : n(Math.abs(diff))} vs ${prev}`}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <div className="border-t border-slate-200 px-2 py-3 sm:px-4">
+                        <GscChart days={cur.daily ?? []} active={active} />
+                      </div>
+                    </div>
+
+                    <GscTable cur={cur} active={active} />
+                  </>
+                )}
+
+                  </>
+                )}
+
+                {section === "insights" && (
+                  <>
+                    <Movers cur={cur} old={old} prev={prev} />
+                {extra.length > 0 && (
+                  <>
+                    <div className="pt-2">
+                      <h3 className="text-base font-semibold text-slate-900">Beyond Search Console</h3>
+                      <p className="text-sm text-slate-500">Compared with the {prev}.</p>
+                    </div>
+                    <div className="grid gap-5 lg:grid-cols-2">
+                      <MetricRow title="Search and AI visibility" items={extra.slice(0, 4)} prev={prev} />
+                      <MetricRow title="Website (Google Analytics)" items={extra.slice(4)} prev={prev} />
+                    </div>
+                  </>
+                )}
+
+                <div className="grid gap-5 lg:grid-cols-3">
+                  {cur.traffic?.channels && cur.traffic.channels.length > 0 && (
+                    <BarList title="Sessions by channel" head={["Channel", "Sessions"]} rows={cur.traffic.channels.map((c) => ({ label: c.channel, value: c.sessions }))} />
+                  )}
+                  {cur.traffic && (
+                    <BarList
+                      title="Leads and website clicks"
+                      head={["Action", "Count"]}
+                      rows={[{ label: "Leads", value: cur.traffic.leads }, ...CLICK_GROUPS.map((g) => ({ label: g.label, value: cur.traffic?.websiteClicks[g.key] ?? 0 }))]}
+                    />
+                  )}
+                  {(cur.aiReferrals?.sources.length ?? 0) > 0 && (
+                    <BarList title="Visits from AI assistants" head={["Assistant", "Sessions"]} rows={cur.aiReferrals!.sources.map((s) => ({ label: s.source, value: s.sessions }))} />
+                  )}
+                  {cur.aiPages.length > 0 && (
+                    <BarList
+                      title="Pages in Google AI Overviews"
+                      head={["Page", "Impressions"]}
+                      rows={cur.aiPages.map((p) => ({ label: path(p.url), href: p.url, value: p.i }))}
+                    />
+                  )}
+                </div>
+                  </>
+                )}
+                <p className="text-xs text-slate-500">Search Console figures run about two days behind, so Today and the last couple of days fill in later.</p>
+              </div>
+            ) : null}
+          </>
+        )}
+      </div>
     </div>
   );
 }

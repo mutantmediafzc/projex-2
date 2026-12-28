@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { formatMoney } from "@/lib/money";
@@ -105,8 +106,9 @@ export default function StatementOfAccountModal({ companyId: initialCompany, com
 
   const matches = (companies ?? []).filter((c) => c.label.toLowerCase().includes(query.trim().toLowerCase())).slice(0, 50);
 
-  return (
-    <div className="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-black/30 p-4 sm:p-8" onClick={onClose}>
+  // Rendered on <body> so the app header and sidebar can never sit on top of it.
+  return createPortal(
+    <div className="fixed inset-0 z-[200] flex items-start justify-center overflow-y-auto bg-black/40 p-4 sm:p-8" onClick={onClose}>
       <div className="w-full max-w-4xl rounded-2xl bg-white shadow-xl" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Statement of account">
         <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-6 py-4">
           <div>
@@ -245,6 +247,7 @@ export default function StatementOfAccountModal({ companyId: initialCompany, com
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

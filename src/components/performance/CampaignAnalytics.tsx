@@ -173,6 +173,40 @@ export default function CampaignAnalytics({ campaign, onLinksSaved }: { campaign
   );
 }
 
+/** Sends the browser to Facebook or Google to (re)connect the ads login. */
+async function startConnect(which: "meta" | "google") {
+  const { url } =
+    which === "meta"
+      ? await adsApi<{ url: string }>("/api/ads/meta/connect", { method: "POST" })
+      : await adsApi<{ url: string }>("/api/seo/google/connect", { method: "POST", body: JSON.stringify({ back: window.location.pathname }) });
+  window.location.href = url;
+}
+
+/** A button that reconnects one ads login, for when the saved login can't read the ad accounts. */
+function ReconnectButton({ which }: { which: "meta" | "google" }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <span className="mt-3 flex flex-wrap items-center gap-3">
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => {
+          setBusy(true);
+          startConnect(which).catch((e: unknown) => {
+            setError(e instanceof Error ? e.message : "Couldn't start the connection.");
+            setBusy(false);
+          });
+        }}
+        className="flex items-center gap-2 rounded-full border border-slate-300 bg-white px-3.5 py-1.5 text-sm font-semibold text-slate-900 hover:bg-slate-50 disabled:opacity-50"
+      >
+        {platformLogo(which)} {busy ? "Opening…" : which === "meta" ? "Reconnect Meta Ads" : "Reconnect Google (allow Google Ads)"}
+      </button>
+      {error && <span className="text-xs text-rose-700">{error}</span>}
+    </span>
+  );
+}
+
 /** What is and isn't connected, with the buttons to connect. */
 function ConnectionBar({ status }: { status: Status | null }) {
   const [busy, setBusy] = useState<string | null>(null);
@@ -186,11 +220,7 @@ function ConnectionBar({ status }: { status: Status | null }) {
     setBusy(which);
     setError(null);
     try {
-      const { url } =
-        which === "meta"
-          ? await adsApi<{ url: string }>("/api/ads/meta/connect", { method: "POST" })
-          : await adsApi<{ url: string }>("/api/seo/google/connect", { method: "POST", body: JSON.stringify({ back: window.location.pathname }) });
-      window.location.href = url;
+      await startConnect(which);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't start the connection.");
       setBusy(null);
@@ -309,7 +339,10 @@ function LinkEditor({ campaign, status, onCancel, onSaved }: { campaign: AdCampa
       ) : !list ? (
         <LoadingBlock className="mt-4 h-32" label="Loading ad accounts" />
       ) : typeof list === "string" ? (
-        <p className="mt-4 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{list}</p>
+        <div className="mt-4 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">
+          {list}
+          {status?.canConnect && <ReconnectButton which={platform} />}
+        </div>
       ) : (
         <div className="mt-4 grid gap-4 md:grid-cols-2">
           <div>

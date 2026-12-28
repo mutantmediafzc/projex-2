@@ -1,123 +1,398 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { formatDay } from "@/components/DateRangePicker";
 import PeriodPicker, { lastDays } from "@/components/PeriodPicker";
-import TrendChart, { type TrendLine } from "@/components/TrendChart";
-import { PLATFORM_NAMES, totalFigures } from "@/lib/socialStrategy";
+import { PLATFORM_NAMES } from "@/lib/socialStrategy";
 import { PLATFORM_ICONS } from "./socialMediaUtils";
-import { Kpi, OVERVIEW, TONES } from "./report/[month]/SocialReportView";
 
+/**
+ * Live analytics per platform, laid out like Meta Business Suite's "Content overview":
+ * metric figures with their change, a views chart with an organic/ads or followers breakdown,
+ * the breakdown totals beside it, and the top content by views.
+ */
+
+type Kind = "post" | "carousel" | "reel" | "story" | "video";
 type Metrics = Partial<Record<string, number | null>>;
-type Post = {
-  id: string;
-  url: string | null;
-  caption: string;
-  image: string | null;
-  date: string;
-  views: number | null;
-  engagement: number | null;
-};
-type Row = {
-  platform: string;
-  metrics: Metrics;
-  top_posts: Post[];
-  error: string | null;
-};
-type Series = {
-  buckets: { from: string; to: string }[];
-  series: Partial<Record<string, number[]>>;
-};
+type Post = { id: string; url: string | null; caption: string; image: string | null; date: string; views: number | null; engagement: number | null; kind?: Kind };
+type Row = { platform: string; metrics: Metrics; top_posts: Post[]; error: string | null };
+type Breakdown = { kind: "ads" | "followers"; a: number; b: number; series: { a: number[]; b: number[] } };
+type TypeTotals = Partial<Record<"post" | "carousel" | "reel" | "story", { views?: number; interactions?: number; reach?: number }>>;
 type Result = {
   platforms: string[];
   from: string;
   to: string;
-  previousFrom: string;
-  previousTo: string;
   current: Row[];
   previous: Row[];
-  series?: Series;
-};
-
-const LINE: Record<string, string> = {
-  instagram: "#c13584",
-  facebook: "#1877f2",
-  youtube: "#ff0000",
-  tiktok: "#111827",
-  total: "#66683f",
-};
-
-/** Views over time, one line per platform plus the total. */
-function ViewsChart({ data }: { data: Series }) {
-  const platforms = Object.keys(data.series).filter(
-    (p) => data.series[p]?.length,
-  );
-  if (!platforms.length) return null;
-  const total = data.buckets.map((_, i) =>
-    platforms.reduce((sum, p) => sum + (data.series[p]?.[i] ?? 0), 0),
-  );
-  const lines: TrendLine[] = [
-    ...(platforms.length > 1
-      ? [
-          {
-            key: "total",
-            label: "Total",
-            color: LINE.total,
-            values: total,
-            bold: true,
-          },
-        ]
-      : []),
-    ...platforms.map((p) => ({
-      key: p,
-      label: PLATFORM_NAMES[p] ?? p,
-      color: LINE[p] ?? "#64748b",
-      values: data.series[p]!,
-    })),
-  ];
-  return (
-    <TrendChart title="Views over time" buckets={data.buckets} lines={lines} />
-  );
-}
-
-const COLUMNS: {
-  key: string;
-  label: string;
-  percent?: boolean;
-  signed?: boolean;
-}[] = [
-  { key: "views", label: "Views" },
-  { key: "reach", label: "Reach" },
-  { key: "engagement", label: "Engagements" },
-  { key: "engagement_rate", label: "Eng. rate", percent: true },
-  { key: "net_followers", label: "Net followers", signed: true },
-  { key: "followers_total", label: "Followers" },
-  { key: "posts", label: "Posts" },
-];
-const show = (
-  v: number | null | undefined,
-  percent?: boolean,
-  signed?: boolean,
-) =>
-  v == null
-    ? "–"
-    : percent
-      ? `${v.toFixed(2)}%`
-      : `${signed && v > 0 ? "+" : ""}${Math.round(v).toLocaleString("en-GB")}`;
-
-const sumOf = (rows: Row[], key: string) => {
-  const values = rows
-    .map((r) => r.metrics?.[key])
-    .filter((v): v is number => typeof v === "number");
-  return values.length ? values.reduce((a, b) => a + b, 0) : undefined;
+  series?: { buckets: { from: string; to: string }[]; series: Partial<Record<string, number[]>> };
+  detail?: Partial<Record<string, { breakdowns: Breakdown[]; types?: TypeTotals }>>;
 };
 
 const DAY = 86_400_000;
+const n = (v: number | null | undefined) => (v == null ? "–" : Math.round(v).toLocaleString("en-GB"));
+const compact = (v: number | null | undefined) => {
+  if (v == null) return "–";
+  if (Math.abs(v) >= 1_000_000) return `${(v / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`;
+  if (Math.abs(v) >= 10_000) return `${(v / 1000).toFixed(1).replace(/\.0$/, "")}K`;
+  return Math.round(v).toLocaleString("en-GB");
+};
+const minutes = (v: number | null | undefined) => {
+  if (v == null) return "–";
+  const total = Math.round(v * 60);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  return h ? `${h}h ${m}m` : `${m}m ${String(s).padStart(2, "0")}s`;
+};
+
+/** Meta's change figure: an arrow and the percentage, green up and red down. */
+function Change({ now, was }: { now?: number | null; was?: number | null }) {
+  if (now == null || was == null || was === 0) return null;
+  const pct = ((now - was) / Math.abs(was)) * 100;
+  if (Math.abs(pct) < 0.05) return <span className="text-sm text-slate-500">0%</span>;
+  const up = pct > 0;
+  return (
+    <span className={`inline-flex items-center gap-0.5 text-sm font-medium ${up ? "text-[#0a7c5a]" : "text-[#c4122f]"}`}>
+      {up ? "↑" : "↓"} {Math.abs(pct).toFixed(1)}%
+    </span>
+  );
+}
+
+// ── Chart ────────────────────────────────────────────────────────────────────
+
+type Line = { key: string; label: string; color: string; values: number[]; bold?: boolean };
+
+function niceMax(v: number) {
+  if (v <= 0) return 1;
+  const step = v / 3;
+  const p = 10 ** Math.floor(Math.log10(step));
+  const unit = [1, 2, 2.5, 5, 10].find((m) => m * p >= step) ?? 10;
+  return unit * p * 3;
+}
+
+function ViewsChart({ buckets, lines }: { buckets: { from: string; to: string }[]; lines: Line[] }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(700);
+  const [hover, setHover] = useState<number | null>(null);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setWidth(Math.max(300, Math.round(e.contentRect.width))));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const H = 240;
+  const P = { top: 12, right: 12, bottom: 28, left: 44 };
+  const w = width - P.left - P.right;
+  const h = H - P.top - P.bottom;
+  const max = niceMax(Math.max(0, ...lines.flatMap((l) => l.values)));
+  const x = (i: number) => P.left + (buckets.length <= 1 ? w / 2 : (i / (buckets.length - 1)) * w);
+  const y = (v: number) => P.top + h - (v / max) * h;
+  const every = Math.max(1, Math.ceil(buckets.length / Math.max(2, Math.floor(w / 80))));
+  const label = (b: { from: string }) => new Date(`${b.from}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+
+  return (
+    <div ref={box} className="relative">
+      <svg
+        width={width}
+        height={H}
+        className="block select-none"
+        onMouseMove={(e) => {
+          const px = e.clientX - e.currentTarget.getBoundingClientRect().left;
+          const i = buckets.length <= 1 ? 0 : Math.round(((px - P.left) / w) * (buckets.length - 1));
+          setHover(Math.min(buckets.length - 1, Math.max(0, i)));
+        }}
+        onMouseLeave={() => setHover(null)}
+      >
+        {[0, 1, 2, 3].map((k) => {
+          const v = (max * k) / 3;
+          return (
+            <g key={k}>
+              <line x1={P.left} x2={width - P.right} y1={y(v)} y2={y(v)} stroke="#e4e6eb" />
+              <text x={P.left - 8} y={y(v) + 4} textAnchor="end" fontSize={11} fill="#65676b">
+                {compact(v)}
+              </text>
+            </g>
+          );
+        })}
+        {buckets.map((b, i) =>
+          i % every === 0 ? (
+            <text key={b.from} x={x(i)} y={H - 8} textAnchor="middle" fontSize={11} fill="#65676b">
+              {label(b)}
+            </text>
+          ) : null,
+        )}
+        {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={P.top} y2={P.top + h} stroke="#bcc0c4" />}
+        {lines.map((l) => (
+          <polyline key={l.key} fill="none" stroke={l.color} strokeWidth={l.bold ? 2.5 : 2} strokeLinejoin="round" points={l.values.map((v, i) => `${x(i)},${y(v)}`).join(" ")} />
+        ))}
+      </svg>
+      {hover !== null && (
+        <div className="pointer-events-none absolute top-2 z-10 w-44 rounded-lg border border-slate-200 bg-white p-2.5 text-xs shadow-lg" style={{ left: Math.min(Math.max(x(hover) + 10, 0), width - 180) }}>
+          <p className="mb-1 font-semibold text-slate-900">
+            {buckets[hover].from === buckets[hover].to ? formatDay(buckets[hover].from) : `${formatDay(buckets[hover].from)} – ${formatDay(buckets[hover].to)}`}
+          </p>
+          {lines.map((l) => (
+            <p key={l.key} className="flex justify-between gap-2 py-0.5">
+              <span className="flex items-center gap-1.5 text-slate-600">
+                <span className="h-2 w-2 rounded-full" style={{ background: l.color }} />
+                {l.label}
+              </span>
+              <span className="font-semibold tabular-nums text-slate-900">{n(l.values[hover])}</span>
+            </p>
+          ))}
+        </div>
+      )}
+      <div className="mt-1 flex flex-wrap justify-center gap-5 text-sm text-slate-700">
+        {lines.map((l) => (
+          <span key={l.key} className="flex items-center gap-2">
+            <span className="h-1 w-5 rounded-full" style={{ background: l.color }} />
+            {l.label}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ── One platform: Content overview ───────────────────────────────────────────
+
+const TYPE_TABS: { key: "all" | "posts" | "stories" | "reels"; label: string; kinds: Kind[] }[] = [
+  { key: "all", label: "All", kinds: [] },
+  { key: "posts", label: "Posts", kinds: ["post", "carousel", "video"] },
+  { key: "stories", label: "Stories", kinds: ["story"] },
+  { key: "reels", label: "Reels", kinds: ["reel"] },
+];
+const BREAKDOWN_LABEL = { ads: { menu: "Organic/ads", a: "From organic", b: "From ads" }, followers: { menu: "Followers/non-followers", a: "From non-followers", b: "From followers" } };
+const COLORS = { total: "#0a7c86", a: "#3b9be6", b: "#9fd8f5" };
+
+function KindIcon({ kind }: { kind?: Kind }) {
+  if (!kind || kind === "post") return null;
+  const d =
+    kind === "reel" || kind === "video"
+      ? "M4 4h16v16H4zM4 9h16M9 4l2 5M15 4l2 5M10.5 12.5v5l4-2.5z"
+      : kind === "carousel"
+        ? "M7 7h12v12H7zM4 16V4h12"
+        : "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2";
+  return (
+    <span className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-md bg-black/40 text-white">
+      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <path d={d} />
+      </svg>
+    </span>
+  );
+}
+
+function PlatformOverview({
+  row,
+  before,
+  buckets,
+  views,
+  detail,
+  rangeLabel,
+}: {
+  row: Row;
+  before?: Row;
+  buckets: { from: string; to: string }[];
+  views?: number[];
+  detail?: { breakdowns: Breakdown[]; types?: TypeTotals };
+  rangeLabel: string;
+}) {
+  const [type, setType] = useState<(typeof TYPE_TABS)[number]["key"]>("all");
+  const [split, setSplit] = useState<"none" | "ads" | "followers">("none");
+  const [menu, setMenu] = useState(false);
+  const m = row.metrics ?? {};
+  const p = before?.metrics ?? {};
+  const types = detail?.types;
+  const tab = TYPE_TABS.find((t) => t.key === type)!;
+  const typed = (key: "views" | "interactions" | "reach") =>
+    type === "all" || !types ? undefined : tab.kinds.reduce<number | undefined>((sum, k) => {
+      const v = types[k as keyof TypeTotals]?.[key];
+      return v == null ? sum : (sum ?? 0) + v;
+    }, undefined);
+  const breakdown = detail?.breakdowns.find((b) => b.kind === split);
+  const available = detail?.breakdowns ?? [];
+
+  const tiles: { label: string; now?: number | null; was?: number | null; show: (v?: number | null) => string; hint: string }[] = [
+    { label: "Views", now: type === "all" ? m.views : typed("views"), was: type === "all" ? p.views : undefined, show: compact, hint: "How many times your content was played or displayed" },
+    { label: "Viewers", now: type === "all" ? m.reach : typed("reach"), was: type === "all" ? p.reach : undefined, show: compact, hint: "Unique accounts that saw your content" },
+    { label: "Content interactions", now: type === "all" ? m.engagement : typed("interactions"), was: type === "all" ? p.engagement : undefined, show: compact, hint: "Reactions, comments, shares and saves" },
+    ...(m.watch_minutes != null ? [{ label: "Watch time", now: m.watch_minutes, was: p.watch_minutes, show: minutes, hint: "Total time people watched your videos" }] : []),
+    ...(type === "all" ? [{ label: "Net follows", now: m.net_followers, was: p.net_followers, show: (v?: number | null) => (v == null ? "–" : `${v > 0 ? "+" : ""}${compact(v)}`), hint: "Follows minus unfollows" }] : []),
+  ];
+
+  const lines: Line[] = views
+    ? [
+        { key: "total", label: "Views", color: COLORS.total, values: views, bold: true },
+        ...(breakdown
+          ? [
+              { key: "a", label: BREAKDOWN_LABEL[breakdown.kind].a, color: COLORS.a, values: breakdown.series.a },
+              { key: "b", label: BREAKDOWN_LABEL[breakdown.kind].b, color: COLORS.b, values: breakdown.series.b },
+            ]
+          : []),
+      ]
+    : [];
+  const showTypeTabs = Boolean(types);
+  const posts = row.top_posts.filter((post) => type === "all" || tab.kinds.includes(post.kind ?? "post"));
+
+  return (
+    <div className="space-y-4">
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h3 className="flex items-center gap-2.5 text-lg font-semibold text-slate-900">
+            <span className="flex h-7 w-7 items-center justify-center">{PLATFORM_ICONS[row.platform]}</span>
+            {PLATFORM_NAMES[row.platform] ?? row.platform} · Content overview
+          </h3>
+          {available.length > 0 && (
+            <div className="relative">
+              <button type="button" onClick={() => setMenu((v) => !v)} className="flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800 hover:bg-slate-50">
+                Breakdown: {split === "none" ? "None" : BREAKDOWN_LABEL[split].menu} <span className="text-xs">▾</span>
+              </button>
+              {menu && (
+                <div className="absolute right-0 z-20 mt-1 w-60 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg">
+                  {(["none", ...available.map((b) => b.kind)] as const).map((k) => (
+                    <button
+                      key={k}
+                      type="button"
+                      onClick={() => {
+                        setSplit(k);
+                        setMenu(false);
+                      }}
+                      className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm ${split === k ? "bg-[#e7f3ff]" : "hover:bg-slate-50"}`}
+                    >
+                      <span className={`flex h-4 w-4 items-center justify-center rounded-full border-2 ${split === k ? "border-[#0866ff]" : "border-slate-400"}`}>
+                        {split === k && <span className="h-2 w-2 rounded-full bg-[#0866ff]" />}
+                      </span>
+                      {k === "none" ? "No breakdown" : BREAKDOWN_LABEL[k].menu}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {showTypeTabs && (
+          <div className="mt-4 flex gap-1">
+            {TYPE_TABS.map((t) => (
+              <button
+                key={t.key}
+                type="button"
+                onClick={() => setType(t.key)}
+                className={`rounded-lg px-4 py-2 text-sm font-medium ${type === t.key ? "bg-[#e7f3ff] text-[#0866ff]" : "text-slate-700 hover:bg-slate-100"}`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {row.error ? (
+          <p className="mt-5 text-sm text-amber-700">{row.error}</p>
+        ) : (
+          <>
+            <div className="mt-5 flex flex-wrap gap-x-10 gap-y-4">
+              {tiles.map((t, i) => (
+                <div key={t.label} className={`min-w-[9rem] rounded-lg px-3 py-2 ${i === 0 ? "border-2 border-[#0866ff]" : ""}`} title={t.hint}>
+                  <p className="text-sm font-semibold text-slate-800">{t.label}</p>
+                  <p className="mt-1 flex items-baseline gap-2">
+                    <span className="text-3xl tabular-nums text-slate-900">{t.show(t.now)}</span>
+                    <Change now={t.now} was={t.was} />
+                  </p>
+                </div>
+              ))}
+            </div>
+
+            {type === "all" && lines.length > 0 && (
+              <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_15rem]">
+                <ViewsChart buckets={buckets} lines={lines} />
+                <div className="space-y-4 lg:border-l lg:border-slate-200 lg:pl-6">
+                  <div>
+                    <p className="text-base font-semibold text-slate-900">Views breakdown</p>
+                    <p className="text-xs text-slate-500">{rangeLabel}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold text-slate-800">Total</p>
+                    <p className="flex items-baseline gap-2">
+                      <span className="text-2xl tabular-nums text-slate-900">{n(m.views)}</span>
+                      <Change now={m.views} was={p.views} />
+                    </p>
+                  </div>
+                  {(breakdown ?? available[0]) &&
+                    (() => {
+                      const b = breakdown ?? available[0];
+                      return (
+                        <>
+                          <div>
+                            <p className="text-sm font-semibold text-slate-800">{BREAKDOWN_LABEL[b.kind].a}</p>
+                            <p className="text-2xl tabular-nums text-slate-900">{n(b.a)}</p>
+                          </div>
+                          <div className="border-b border-slate-200 pb-4">
+                            <p className="text-sm font-semibold text-slate-800">{BREAKDOWN_LABEL[b.kind].b}</p>
+                            <p className="text-2xl tabular-nums text-slate-900">{n(b.b)}</p>
+                          </div>
+                        </>
+                      );
+                    })()}
+                  <div>
+                    <p className="text-sm font-semibold text-slate-800">Viewers</p>
+                    <p className="flex items-baseline gap-2">
+                      <span className="text-2xl tabular-nums text-slate-900">{n(m.reach)}</span>
+                      <Change now={m.reach} was={p.reach} />
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
+          </>
+        )}
+      </div>
+
+      {posts.length > 0 && (
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+          <h3 className="mb-4 flex items-center gap-2.5 text-lg font-semibold text-slate-900">
+            <span className="flex h-7 w-7 items-center justify-center">{PLATFORM_ICONS[row.platform]}</span>
+            Top content by views
+          </h3>
+          <div className="flex gap-3 overflow-x-auto pb-1">
+            {posts.map((post) => (
+              <a
+                key={post.id}
+                href={post.url ?? undefined}
+                target="_blank"
+                rel="noreferrer"
+                className="group w-44 shrink-0"
+                title={post.caption}
+              >
+                <span className="relative block aspect-[4/5] overflow-hidden rounded-lg bg-slate-100">
+                  {post.image ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={post.image} alt="" className="h-full w-full object-cover transition-transform group-hover:scale-[1.02]" />
+                  ) : (
+                    <span className="flex h-full items-center justify-center">{PLATFORM_ICONS[row.platform]}</span>
+                  )}
+                  <KindIcon kind={post.kind} />
+                </span>
+                <span className="mt-2 block text-sm font-semibold tabular-nums text-slate-900">{post.views != null ? `${n(post.views)} views` : "–"}</span>
+                <span className="block text-xs text-slate-500">
+                  {post.date ? formatDay(post.date.slice(0, 10)) : ""}
+                  {post.engagement != null ? ` · ${n(post.engagement)} interactions` : ""}
+                </span>
+              </a>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Page ─────────────────────────────────────────────────────────────────────
 
 /** Live figures from the connected accounts for any period, compared with the same number of days before it. */
 export default function SocialAnalytics({ projectId }: { projectId: string }) {
-  const [range, setRange] = useState(() => lastDays(7));
+  const [range, setRange] = useState(() => lastDays(28));
   const [data, setData] = useState<Result | null>(null);
   const [cache, setCache] = useState<Record<string, Result>>({});
   const [loading, setLoading] = useState(false);
@@ -136,27 +411,16 @@ export default function SocialAnalytics({ projectId }: { projectId: string }) {
       setError(null);
       try {
         const { data: session } = await supabaseClient.auth.getSession();
-        const res = await fetch(
-          `/api/social-media/${projectId}/analytics?from=${range.from}&to=${range.to}`,
-          {
-            headers: {
-              Authorization: `Bearer ${session.session?.access_token ?? ""}`,
-            },
-          },
-        );
-        const body = (await res.json().catch(() => ({}))) as Result & {
-          error?: string;
-        };
-        if (!res.ok)
-          throw new Error(body.error ?? "Couldn't read the figures.");
+        const res = await fetch(`/api/social-media/${projectId}/analytics?from=${range.from}&to=${range.to}`, {
+          headers: { Authorization: `Bearer ${session.session?.access_token ?? ""}` },
+        });
+        const body = (await res.json().catch(() => ({}))) as Result & { error?: string };
+        if (!res.ok) throw new Error(body.error ?? "Couldn't read the figures.");
         if (cancelled) return;
         setData(body);
         setCache((c) => ({ ...c, [cacheKey]: body }));
       } catch (e) {
-        if (!cancelled)
-          setError(
-            e instanceof Error ? e.message : "Couldn't read the figures.",
-          );
+        if (!cancelled) setError(e instanceof Error ? e.message : "Couldn't read the figures.");
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -168,27 +432,10 @@ export default function SocialAnalytics({ projectId }: { projectId: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId, range.from, range.to]);
 
-  const current = data?.current ?? [];
-  const previous = data?.previous ?? [];
-  const now = totalFigures(current);
-  const before = totalFigures(previous);
-  const days = data
-    ? Math.round(
-        (Date.parse(`${data.to}T00:00:00Z`) -
-          Date.parse(`${data.from}T00:00:00Z`)) /
-          DAY,
-      ) + 1
-    : 0;
-  const prevLabel = days === 1 ? "the day before" : `previous ${days} days`;
-  const errors = current.filter((r) => r.error);
-  const top = current
-    .flatMap((r) => r.top_posts.map((p) => ({ ...p, platform: r.platform })))
-    .sort(
-      (a, b) =>
-        (b.views ?? -1) - (a.views ?? -1) ||
-        (b.engagement ?? 0) - (a.engagement ?? 0),
-    )
-    .slice(0, 6);
+  const days = data ? Math.round((Date.parse(`${data.to}T00:00:00Z`) - Date.parse(`${data.from}T00:00:00Z`)) / DAY) + 1 : 0;
+  const rangeLabel = data ? (data.from === data.to ? formatDay(data.from) : `${formatDay(data.from)} – ${formatDay(data.to)}`) : "";
+  const order = useMemo(() => ["facebook", "instagram", "tiktok", "youtube"], []);
+  const rows = [...(data?.current ?? [])].sort((a, b) => order.indexOf(a.platform) - order.indexOf(b.platform));
 
   return (
     <div className="space-y-5">
@@ -196,206 +443,38 @@ export default function SocialAnalytics({ projectId }: { projectId: string }) {
         <div>
           <h2 className="text-xl font-semibold text-slate-900">Analytics</h2>
           <p className="text-sm text-slate-500">
-            Live from the connected accounts
-            {data
-              ? ` · ${data.from === data.to ? formatDay(data.from) : `${formatDay(data.from)} to ${formatDay(data.to)}`}, compared with the ${prevLabel}`
-              : ""}
-            .
+            Live from the connected accounts{data ? ` · ${rangeLabel}, changes compared with the previous ${days === 1 ? "day" : `${days} days`}` : ""}
           </p>
         </div>
-        <PeriodPicker value={range} onChange={setRange} />
+        <PeriodPicker value={range} onChange={setRange} initial="28" />
       </div>
 
-      {error && (
-        <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
-          {error}
-        </p>
-      )}
+      {error && <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>}
 
       {loading && !data ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {Array.from({ length: 8 }).map((_, i) => (
-            <div
-              key={i}
-              className="h-32 animate-pulse rounded-2xl bg-slate-100"
-            />
-          ))}
+        <div className="space-y-4">
+          <div className="h-[420px] animate-pulse rounded-2xl bg-slate-100" />
+          <div className="h-64 animate-pulse rounded-2xl bg-slate-100" />
         </div>
       ) : data && !data.platforms.length ? (
         <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
-          No accounts are connected yet. Connect them in the Settings tab to see
-          figures here.
+          No accounts are connected yet. Connect them in the Settings tab to see figures here.
         </div>
       ) : data ? (
-        <div
-          className={`space-y-5 transition-opacity ${loading ? "opacity-50" : ""}`}
-        >
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {OVERVIEW.map((k, i) => {
-              const tone = TONES[i % TONES.length];
-              const value =
-                k.key === "engagement_rate"
-                  ? now.engagement_rate
-                  : k.key === "profile_taps"
-                    ? sumOf(current, "profile_taps")
-                    : now[k.key];
-              const prev =
-                k.key === "engagement_rate"
-                  ? before.engagement_rate
-                  : k.key === "profile_taps"
-                    ? sumOf(previous, "profile_taps")
-                    : before[k.key];
-              return (
-                <Kpi
-                  key={k.key}
-                  icon={k.icon}
-                  tile={tone.tile}
-                  circle={tone.circle}
-                  label={k.label}
-                  now={value}
-                  before={k.key === "followers_total" ? undefined : prev}
-                  percent={k.key === "engagement_rate"}
-                  signed={k.key === "net_followers"}
-                  prev={prevLabel}
-                  note={
-                    k.key === "followers_total"
-                      ? "Across the connected accounts today"
-                      : undefined
-                  }
-                />
-              );
-            })}
-          </div>
-
-          {data.series && <ViewsChart data={data.series} />}
-
-          {errors.length > 0 && (
-            <ul className="space-y-1 text-sm text-amber-700">
-              {errors.map((r) => (
-                <li key={r.platform}>
-                  {PLATFORM_NAMES[r.platform] ?? r.platform}: {r.error}
-                </li>
-              ))}
-            </ul>
-          )}
-
-          <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
-            <table className="w-full min-w-[640px] text-sm">
-              <thead>
-                <tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  <th className="px-5 py-3">Platform</th>
-                  {COLUMNS.map((c) => (
-                    <th key={c.key} className="px-3 py-3 text-right">
-                      {c.label}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {current.map((r) => {
-                  const prev = previous.find((p) => p.platform === r.platform);
-                  return (
-                    <tr
-                      key={r.platform}
-                      className="border-b border-slate-100 last:border-0"
-                    >
-                      <td className="px-5 py-3">
-                        <span className="flex items-center gap-2 font-medium text-slate-900">
-                          <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200">
-                            {PLATFORM_ICONS[r.platform]}
-                          </span>
-                          {PLATFORM_NAMES[r.platform] ?? r.platform}
-                        </span>
-                      </td>
-                      {COLUMNS.map((c) => {
-                        const v = r.metrics?.[c.key];
-                        const p = prev?.metrics?.[c.key];
-                        const diff =
-                          c.key !== "followers_total" &&
-                          typeof v === "number" &&
-                          typeof p === "number"
-                            ? v - p
-                            : null;
-                        return (
-                          <td
-                            key={c.key}
-                            className="px-3 py-3 text-right tabular-nums text-slate-900"
-                          >
-                            {show(v, c.percent, c.signed)}
-                            {diff !== null && Math.abs(diff) > 0.004 && (
-                              <span
-                                className={`block text-[11px] font-semibold ${diff > 0 ? "text-green-600" : "text-rose-600"}`}
-                              >
-                                {diff > 0 ? "▲" : "▼"}{" "}
-                                {c.percent
-                                  ? `${Math.abs(diff).toFixed(2)} pt`
-                                  : Math.abs(Math.round(diff)).toLocaleString(
-                                      "en-GB",
-                                    )}
-                              </span>
-                            )}
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-
-          {top.length > 0 && (
-            <div className="rounded-2xl border border-slate-200 bg-white p-5">
-              <p className="mb-4 text-sm font-semibold text-slate-900">
-                Top posts in this period
-              </p>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {top.map((p) => (
-                  <a
-                    key={`${p.platform}-${p.id}`}
-                    href={p.url ?? undefined}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="flex gap-3 rounded-xl border border-slate-200 p-3 hover:border-slate-300 hover:bg-slate-50"
-                  >
-                    {p.image ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={p.image}
-                        alt=""
-                        className="h-16 w-16 shrink-0 rounded-lg object-cover"
-                      />
-                    ) : (
-                      <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-slate-100">
-                        {PLATFORM_ICONS[p.platform]}
-                      </span>
-                    )}
-                    <span className="min-w-0 text-xs">
-                      <span className="flex items-center gap-1.5 text-slate-500">
-                        {PLATFORM_ICONS[p.platform]}
-                        {p.date ? formatDay(p.date.slice(0, 10)) : ""}
-                      </span>
-                      <span className="mt-1 line-clamp-2 text-slate-700">
-                        {p.caption || "No caption"}
-                      </span>
-                      <span className="mt-1 block font-semibold text-slate-900">
-                        {p.views != null
-                          ? `${p.views.toLocaleString("en-GB")} views`
-                          : ""}
-                        {p.engagement != null
-                          ? `${p.views != null ? " · " : ""}${p.engagement.toLocaleString("en-GB")} engagements`
-                          : ""}
-                      </span>
-                    </span>
-                  </a>
-                ))}
-              </div>
-            </div>
-          )}
+        <div className={`space-y-8 transition-opacity ${loading ? "opacity-50" : ""}`}>
+          {rows.map((row) => (
+            <PlatformOverview
+              key={row.platform}
+              row={row}
+              before={data.previous.find((r) => r.platform === row.platform)}
+              buckets={data.series?.buckets ?? []}
+              views={data.series?.series[row.platform]}
+              detail={data.detail?.[row.platform]}
+              rangeLabel={rangeLabel}
+            />
+          ))}
           <p className="text-xs text-slate-500">
-            Reach is unique accounts, so it can&apos;t be added up across days:
-            Facebook shows its own daily, weekly or 28-day figure, whichever
-            fits the period best. Today&apos;s figures fill in through the day.
+            Viewers are unique accounts, so they can&apos;t be added up across days: Facebook shows its own daily, weekly or 28-day figure, whichever fits the period best. Today&apos;s figures fill in through the day.
           </p>
         </div>
       ) : null}

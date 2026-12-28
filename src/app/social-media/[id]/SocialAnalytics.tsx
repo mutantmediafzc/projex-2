@@ -15,7 +15,7 @@ import LoadingBlock from "@/components/LoadingBlock";
  * the breakdown totals beside it, and the top content by views.
  */
 
-type Kind = "post" | "carousel" | "reel" | "story" | "video" | "live";
+type Kind = "post" | "carousel" | "reel" | "story" | "video";
 type Metrics = Partial<Record<string, number | null>>;
 type Post = { id: string; url: string | null; caption: string; image: string | null; date: string; views: number | null; engagement: number | null; kind?: Kind };
 type Row = { platform: string; metrics: Metrics; top_posts: Post[]; error: string | null };
@@ -28,7 +28,7 @@ type Result = {
   current: Row[];
   previous: Row[];
   series?: { buckets: { from: string; to: string }[]; series: Partial<Record<string, number[]>> };
-  detail?: Partial<Record<string, { breakdowns: Breakdown[]; types?: TypeTotals; problems?: string[] }>>;
+  detail?: Partial<Record<string, { breakdowns: Breakdown[]; types?: TypeTotals }>>;
 };
 
 const DAY = 86_400_000;
@@ -160,12 +160,11 @@ function ViewsChart({ buckets, lines }: { buckets: { from: string; to: string }[
 
 // ── One platform: Content overview ───────────────────────────────────────────
 
-const TYPE_TABS: { key: "all" | "posts" | "stories" | "reels" | "live"; label: string; kinds: Kind[] }[] = [
+const TYPE_TABS: { key: "all" | "posts" | "stories" | "reels"; label: string; kinds: Kind[] }[] = [
   { key: "all", label: "All", kinds: [] },
   { key: "posts", label: "Posts", kinds: ["post", "carousel", "video"] },
   { key: "stories", label: "Stories", kinds: ["story"] },
   { key: "reels", label: "Reels", kinds: ["reel"] },
-  { key: "live", label: "Live", kinds: ["live"] },
 ];
 
 /** The platforms' own coloured logos, as on Meta Business Suite and YouTube Studio. */
@@ -217,9 +216,7 @@ const COLORS = { total: "#0a7c86", a: "#3b9be6", b: "#9fd8f5" };
 function KindIcon({ kind }: { kind?: Kind }) {
   if (!kind || kind === "post") return null;
   const d =
-    kind === "live"
-      ? "M12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 4.9a10 10 0 0 0 0 14.2M19.1 4.9a10 10 0 0 1 0 14.2"
-      : kind === "reel" || kind === "video"
+    kind === "reel" || kind === "video"
       ? "M4 4h16v16H4zM4 9h16M9 4l2 5M15 4l2 5M10.5 12.5v5l4-2.5z"
       : kind === "carousel"
         ? "M7 7h12v12H7zM4 16V4h12"
@@ -245,7 +242,7 @@ function PlatformOverview({
   before?: Row;
   buckets: { from: string; to: string }[];
   views?: number[];
-  detail?: { breakdowns: Breakdown[]; types?: TypeTotals; problems?: string[] };
+  detail?: { breakdowns: Breakdown[]; types?: TypeTotals };
   rangeLabel: string;
 }) {
   const [type, setType] = useState<(typeof TYPE_TABS)[number]["key"]>("all");
@@ -322,14 +319,9 @@ function PlatformOverview({
           )}
         </div>
 
-        {!showTypeTabs && row.platform === "facebook" && (detail?.problems?.length ?? 0) > 0 && (
-          <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800" title={detail!.problems!.join("\n")}>
-            Posts, Stories, Reels and Live figures aren&apos;t available: Meta didn&apos;t return them for this Page ({detail!.problems![0]}).
-          </p>
-        )}
         {showTypeTabs && (
           <div className="mt-4 flex gap-1">
-            {TYPE_TABS.filter((t) => t.key !== "live" || row.platform === "facebook").map((t) => (
+            {TYPE_TABS.map((t) => (
               <button
                 key={t.key}
                 type="button"

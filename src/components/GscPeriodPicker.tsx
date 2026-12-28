@@ -5,14 +5,14 @@ import DateRangePicker from "@/components/DateRangePicker";
 import { dubaiToday, lastDays } from "@/components/PeriodPicker";
 
 /**
- * Search Console's date control (used on every analytics page): 24 hours, 7 days, 28 days, 3 months, and More for
+ * Search Console's date control (used on every analytics page): 24 hours, 7 days, 30 days, 3 months, and More for
  * the last 6, 12 or 16 months or custom dates.
  */
 
 const QUICK = [
   { id: "24h", label: "24 hours", days: 1 },
   { id: "7", label: "7 days", days: 7 },
-  { id: "28", label: "28 days", days: 28 },
+  { id: "30", label: "30 days", days: 30 },
   { id: "3m", label: "3 months", days: 91 },
 ] as const;
 const MORE = [
@@ -26,7 +26,7 @@ type Id = (typeof QUICK)[number]["id"] | (typeof MORE)[number]["id"];
 export default function GscPeriodPicker({
   value,
   onChange,
-  initial = "28",
+  initial = "30",
   longest = 16,
 }: {
   value: { from: string; to: string };

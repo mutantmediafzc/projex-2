@@ -438,7 +438,7 @@ function PlatformOverview({
 
 /** Live figures from the connected accounts for any period, compared with the same number of days before it. */
 export default function SocialAnalytics({ projectId }: { projectId: string }) {
-  const [range, setRange] = useState(() => lastDays(28));
+  const [range, setRange] = useState(() => lastDays(30));
   const [data, setData] = useState<Result | null>(null);
   const [cache, setCache] = useState<Record<string, Result>>({});
   const [loading, setLoading] = useState(false);
@@ -492,7 +492,7 @@ export default function SocialAnalytics({ projectId }: { projectId: string }) {
             Live from the connected accounts{data ? ` · ${rangeLabel}, changes compared with the previous ${days === 1 ? "day" : `${days} days`}` : ""}
           </p>
         </div>
-        <GscPeriodPicker value={range} onChange={setRange} initial="28" longest={12} />
+        <GscPeriodPicker value={range} onChange={setRange} initial="30" longest={12} />
       </div>
 
       {error && <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>}

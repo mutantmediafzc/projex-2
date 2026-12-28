@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import GscPeriodPicker from "@/components/GscPeriodPicker";
-import { dubaiToday } from "@/components/PeriodPicker";
+import { lastDays } from "@/components/PeriodPicker";
 import LoadingBlock from "@/components/LoadingBlock";
 import { money, platformMeta, type AdCampaign } from "@/lib/campaigns";
 import { AD_PLATFORM_LABEL, addTotals, emptyTotals, mergeDays, type AdAccount, type AdCampaignOption, type AdLink, type AdPlatform, type LinkFigures, type Totals, type AdRow, type AdsetRow, type DayRow } from "@/lib/ads/types";
@@ -14,18 +14,10 @@ type Result = { links: AdLink[]; current: Figures | null; previous: { totals: To
 
 const formatDay = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
-/** The campaign's date range so far: start date to today (or the end date, if it has ended). */
-function campaignRange(campaign: AdCampaign) {
-  const today = dubaiToday();
-  const from = campaign.start_date && campaign.start_date <= today ? campaign.start_date : today;
-  const to = campaign.end_date && campaign.end_date < today ? campaign.end_date : today;
-  return { from, to: to < from ? from : to };
-}
-
 /** A campaign's Analytics tab: live figures from its linked Meta Ads and Google Ads campaigns. */
 export default function CampaignAnalytics({ campaign, onLinksSaved }: { campaign: AdCampaign; onLinksSaved: (links: AdLink[]) => void }) {
   const [status, setStatus] = useState<Status | null>(null);
-  const [range, setRange] = useState(() => campaignRange(campaign));
+  const [range, setRange] = useState(() => lastDays(30));
   const [data, setData] = useState<Result | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -107,7 +99,7 @@ export default function CampaignAnalytics({ campaign, onLinksSaved }: { campaign
                 </button>
               </p>
             </div>
-            <GscPeriodPicker value={range} onChange={setRange} initial="custom" longest={12} />
+            <GscPeriodPicker value={range} onChange={setRange} initial="30" longest={12} />
           </div>
 
           {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}

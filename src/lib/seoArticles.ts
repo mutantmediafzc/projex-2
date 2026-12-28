@@ -94,9 +94,11 @@ export const ARTICLE_PLATFORMS: { key: ArticlePlatform; label: string; short: st
   { key: "google_business_profile", label: "Google Business Profile", short: "GBP" },
 ];
 
-/** Platforms a new article starts with: on-page goes to the website and LinkedIn, a press release also goes to press distribution. */
+/** Platforms a new article starts with: the website, LinkedIn and Google Business Profile; a press release also goes to press distribution. */
 export function defaultPlatforms(contentType: ContentType): ArticlePlatform[] {
-  return contentType === "press_release" ? ["press_distribution", "website", "linkedin"] : ["website", "linkedin"];
+  return contentType === "press_release"
+    ? ["press_distribution", "website", "linkedin", "google_business_profile"]
+    : ["website", "linkedin", "google_business_profile"];
 }
 
 export function statusMeta(status: string | null | undefined) {

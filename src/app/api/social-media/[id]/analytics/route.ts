@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { creamUser } from "@/lib/social/auth";
-import { rangeFigures, rangeSeries, reportPlatforms } from "@/lib/social/insights";
+import { rangeDetail, rangeFigures, rangeSeries, reportPlatforms } from "@/lib/social/insights";
 
 export const maxDuration = 120;
 
@@ -23,11 +23,12 @@ export async function GET(request: NextRequest, { params }: Params) {
   if (days > 400) return NextResponse.json({ error: "Pick a period of 13 months or less." }, { status: 400 });
   const prevFrom = iso(start - days * DAY);
   const prevTo = iso(start - DAY);
-  const [platforms, current, previous, series] = await Promise.all([
+  const [platforms, current, previous, series, detail] = await Promise.all([
     reportPlatforms(id),
     rangeFigures(id, from, to),
     rangeFigures(id, prevFrom, prevTo),
     rangeSeries(id, from, to),
+    rangeDetail(id, from, to),
   ]);
-  return NextResponse.json({ platforms: platforms.map((p) => p.platform), from, to, previousFrom: prevFrom, previousTo: prevTo, current, previous, series });
+  return NextResponse.json({ platforms: platforms.map((p) => p.platform), from, to, previousFrom: prevFrom, previousTo: prevTo, current, previous, series, detail });
 }

@@ -32,7 +32,10 @@ export type MonthMetrics = {
   posts?: number;
 };
 
-export type TopPost = { id: string; url: string | null; caption: string; image: string | null; date: string; views: number | null; engagement: number | null };
+export type TopPost = { id: string; url: string | null; caption: string; image: string | null; date: string; views: number | null; engagement: number | null; kind?: ContentKind };
+
+/** What a post is, for the content-type tabs and the icon on its thumbnail. */
+export type ContentKind = "post" | "carousel" | "reel" | "story" | "video";
 
 export type Connection = {
   provider: string;
@@ -213,7 +216,7 @@ async function facebookRange(conn: Connection, range: Range, projectId: string):
       followers_total: info?.followers_count ?? info?.fan_count,
       posts: listed ? posts.length : undefined,
     },
-    top: top.slice(0, 5),
+    top: top.slice(0, 12),
   };
 }
 
@@ -254,12 +257,12 @@ async function instagramRange(conn: Connection, range: Range): Promise<{ metrics
   const follows = followFlow ? (followFlow.FOLLOWER ?? 0) : undefined;
   const unfollows = followFlow ? (followFlow.NON_FOLLOWER ?? 0) : undefined;
 
-  type IgMedia = { id: string; caption?: string; permalink?: string; timestamp: string; media_url?: string; thumbnail_url?: string; media_type?: string };
+  type IgMedia = { id: string; caption?: string; permalink?: string; timestamp: string; media_url?: string; thumbnail_url?: string; media_type?: string; media_product_type?: string };
   const media =
     (await attempt(async () =>
       (
         await graph<{ data?: IgMedia[] }>(`${ig}/media`, {
-          fields: "id,caption,permalink,timestamp,media_url,thumbnail_url,media_type",
+          fields: "id,caption,permalink,timestamp,media_url,thumbnail_url,media_type,media_product_type",
           since,
           until,
           limit: 100,
@@ -282,6 +285,7 @@ async function instagramRange(conn: Connection, range: Range): Promise<{ metrics
         date: m.timestamp,
         views: stats?.views ?? null,
         engagement: stats?.engagement ?? null,
+        kind: (m.media_product_type === "REELS" ? "reel" : m.media_product_type === "STORY" ? "story" : m.media_type === "CAROUSEL_ALBUM" ? "carousel" : m.media_type === "VIDEO" ? "video" : "post") as ContentKind,
       } satisfies TopPost;
     }),
   );
@@ -299,7 +303,7 @@ async function instagramRange(conn: Connection, range: Range): Promise<{ metrics
       profile_taps: profileTaps,
       posts: media.length,
     },
-    top: top.slice(0, 5),
+    top: top.slice(0, 12),
   };
 }
 
@@ -446,7 +450,7 @@ export async function refreshMonth(projectId: string, month: string) {
       } else {
         try {
           const r = await pull(conn, monthRange(month), projectId);
-          row = { metrics: r.metrics, top_posts: r.top, error: null };
+          row = { metrics: r.metrics, top_posts: r.top.slice(0, 5), error: null };
         } catch (e) {
           row = { metrics: {}, top_posts: [], error: e instanceof Error ? e.message : "Couldn't read the figures." };
         }
@@ -571,4 +575,100 @@ export async function rangeSeries(projectId: string, from: string, to: string) {
     }),
   );
   return { buckets: list, series };
+}
+
+// ---------- Analytics tab: breakdowns (Meta's "Content overview") ----------
+
+export type Breakdown = { kind: "ads" | "followers"; a: number; b: number; series: { a: number[]; b: number[] } };
+export type TypeTotals = Partial<Record<"post" | "carousel" | "reel" | "story", { views?: number; interactions?: number; reach?: number }>>;
+
+/** Facebook Page views split by a breakdown dimension (is_from_ads or is_from_followers), per bucket and in total. */
+async function facebookViewsSplit(conn: Connection, list: SeriesBucket[], breakdown: "is_from_ads" | "is_from_followers"): Promise<Breakdown | undefined> {
+  const a = list.map(() => 0);
+  const b = list.map(() => 0);
+  const all = dayRange(list[0].from, list[list.length - 1].to);
+  let seen = false;
+  for (let s = all.since; s < all.until; s += 90 * 86_400) {
+    const res = await graph<DayValues>(`${conn.facebook_page_id}/insights`, {
+      metric: "page_media_view",
+      period: "day",
+      breakdown,
+      since: s,
+      until: Math.min(s + 90 * 86_400, all.until),
+      access_token: conn.page_token ?? "",
+    });
+    for (const v of res.data?.[0]?.values ?? []) {
+      if (!v.end_time || typeof v.value !== "object" || v.value === null) continue;
+      seen = true;
+      const day = new Date(Date.parse(v.end_time) - 86_400_000).toISOString().slice(0, 10);
+      const i = bucketOf(list, day);
+      if (i < 0) continue;
+      for (const [key, value] of Object.entries(v.value)) {
+        // "1"/"true" is the ads (or followers) share; everything else is organic (or non-followers).
+        const yes = /^(1|true|yes)$/i.test(key);
+        if (yes) b[i] += Number(value) || 0;
+        else a[i] += Number(value) || 0;
+      }
+    }
+  }
+  if (!seen) return undefined;
+  const sum = (x: number[]) => x.reduce((t, n) => t + n, 0);
+  // a = organic / non-followers, b = ads / followers
+  return { kind: breakdown === "is_from_ads" ? "ads" : "followers", a: sum(a), b: sum(b), series: { a, b } };
+}
+
+/** Instagram views per bucket split by follower type, and the period's totals by content type. */
+async function instagramSplit(conn: Connection, list: SeriesBucket[]) {
+  const ig = conn.instagram_id!;
+  const token = conn.page_token!;
+  const followers = await attempt(async () => {
+    const rows = await inBatches(list, 8, async (bucket) => {
+      const r = dayRange(bucket.from, bucket.to);
+      if (r.until <= r.since) return { FOLLOWER: 0, NON_FOLLOWER: 0 } as Record<string, number>;
+      return (await instagramTotals(ig, token, "views", r.since, r.until, "follower_type")).parts;
+    });
+    const f = rows.map((p) => p.FOLLOWER ?? 0);
+    const n = rows.map((p) => p.NON_FOLLOWER ?? 0);
+    const sum = (x: number[]) => x.reduce((t, v) => t + v, 0);
+    return sum(f) + sum(n) > 0 ? ({ kind: "followers", a: sum(n), b: sum(f), series: { a: n, b: f } } satisfies Breakdown) : undefined;
+  });
+  const all = dayRange(list[0].from, list[list.length - 1].to);
+  const byType = async (metric: string) => (await instagramTotals(ig, token, metric, all.since, all.until, "media_product_type")).parts;
+  const [views, interactions, reach] = await Promise.all([attempt(() => byType("views")), attempt(() => byType("total_interactions")), attempt(() => byType("reach"))]);
+  const types: TypeTotals = {};
+  const map: Record<string, keyof TypeTotals> = { POST: "post", CAROUSEL_CONTAINER: "carousel", AD: "post", REEL: "reel", STORY: "story" };
+  for (const [source, values] of [["views", views], ["interactions", interactions], ["reach", reach]] as const) {
+    for (const [key, value] of Object.entries(values ?? {})) {
+      const t = map[key];
+      if (!t) continue;
+      types[t] = { ...(types[t] ?? {}), [source]: ((types[t]?.[source] as number | undefined) ?? 0) + value };
+    }
+  }
+  return { followers, types: Object.keys(types).length ? types : undefined };
+}
+
+/**
+ * The extras the Analytics tab shows per platform: views by organic/ads and followers/non-followers
+ * (where Meta provides them), per bucket for the chart and in total, and Instagram totals by content type.
+ */
+export async function rangeDetail(projectId: string, from: string, to: string) {
+  const list = buckets(from, to);
+  const platforms = await reportPlatforms(projectId);
+  const out: Partial<Record<ReportedPlatform, { breakdowns: Breakdown[]; types?: TypeTotals }>> = {};
+  await Promise.all(
+    platforms.map(async ({ platform, conn }) => {
+      if (platform === "facebook" && conn.facebook_page_id && conn.page_token) {
+        const [ads, followers] = await Promise.all([
+          attempt(() => facebookViewsSplit(conn, list, "is_from_ads")),
+          attempt(() => facebookViewsSplit(conn, list, "is_from_followers")),
+        ]);
+        out.facebook = { breakdowns: [ads, followers].filter((x): x is Breakdown => Boolean(x)) };
+      }
+      if (platform === "instagram" && conn.instagram_id && conn.page_token) {
+        const r = await instagramSplit(conn, list);
+        out.instagram = { breakdowns: r.followers ? [r.followers] : [], types: r.types };
+      }
+    }),
+  );
+  return out;
 }

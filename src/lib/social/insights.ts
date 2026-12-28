@@ -35,7 +35,7 @@ export type MonthMetrics = {
 export type TopPost = { id: string; url: string | null; caption: string; image: string | null; date: string; views: number | null; engagement: number | null; kind?: ContentKind };
 
 /** What a post is, for the content-type tabs and the icon on its thumbnail. */
-export type ContentKind = "post" | "carousel" | "reel" | "story" | "video" | "live";
+export type ContentKind = "post" | "carousel" | "reel" | "story" | "video";
 
 export type Connection = {
   provider: string;
@@ -584,7 +584,7 @@ export async function rangeSeries(projectId: string, from: string, to: string) {
 // ---------- Analytics tab: breakdowns (Meta's "Content overview") ----------
 
 export type Breakdown = { kind: "ads" | "followers"; a: number; b: number; series: { a: number[]; b: number[] } };
-export type TypeTotals = Partial<Record<"post" | "carousel" | "reel" | "story" | "live", { views?: number; interactions?: number; reach?: number }>>;
+export type TypeTotals = Partial<Record<"post" | "carousel" | "reel" | "story", { views?: number; interactions?: number; reach?: number }>>;
 
 /** Facebook Page views split by a breakdown dimension (is_from_ads or is_from_followers), per bucket and in total. */
 async function facebookViewsSplit(conn: Connection, list: SeriesBucket[], breakdown: "is_from_ads" | "is_from_followers"): Promise<Breakdown | undefined> {
@@ -652,114 +652,22 @@ async function instagramSplit(conn: Connection, list: SeriesBucket[]) {
 }
 
 /**
- * Facebook views and interactions by format (Posts, Stories, Reels, Live). Meta's Page insights
- * have no content-type breakdown, so each item's own post_media_view is added up, as Meta Business
- * Suite's Content overview does.
- */
-async function facebookTypes(conn: Connection, from: string, to: string): Promise<{ types?: TypeTotals; problems: string[] }> {
-  const page = conn.facebook_page_id!;
-  const token = conn.page_token!;
-  const { since, until } = dayRange(from, to);
-  type Item = { kind: keyof TypeTotals; postId: string; interactions?: number };
-  const items = new Map<string, Item>();
-  const inRange = (t?: string) => {
-    const at = t ? Date.parse(t) / 1000 : NaN;
-    return at >= since && at < until;
-  };
-  /** Every page of an edge, up to 500 items. */
-  async function list<T>(edge: string, params: Record<string, string | number>) {
-    const out: T[] = [];
-    let after: string | undefined;
-    for (let i = 0; i < 5; i++) {
-      const res = await graph<{ data?: T[]; paging?: { cursors?: { after?: string }; next?: string } }>(`${page}/${edge}`, { ...params, limit: 100, access_token: token, ...(after ? { after } : {}) });
-      out.push(...(res.data ?? []));
-      after = res.paging?.next ? res.paging.cursors?.after : undefined;
-      if (!after) break;
-    }
-    return out;
-  }
-
-  const problems: string[] = [];
-  /** Like attempt(), but keeps Meta's reason so the tab can say why a format is missing. */
-  const note = async <T,>(label: string, fn: () => Promise<T>) => {
-    try {
-      return await fn();
-    } catch (e) {
-      problems.push(`${label}: ${e instanceof Error ? e.message : String(e)}`);
-      return undefined;
-    }
-  };
-  const [stories, reels, lives, posts] = await Promise.all([
-    note("Stories", () => list<{ post_id?: string; creation_time?: string; status?: string }>("stories", { since, until })),
-    note("Reels", () => list<{ id: string; post_id?: string; created_time?: string }>("video_reels", { fields: "id,post_id,created_time", since, until })),
-    note("Live", () => list<{ id: string; creation_time?: string; video?: { id: string } }>("live_videos", { fields: "id,creation_time,video{id}", since, until })),
-    note("Posts", () =>
-      list<{ id: string; created_time?: string; permalink_url?: string; shares?: { count?: number }; reactions?: { summary?: { total_count?: number } }; comments?: { summary?: { total_count?: number } } }>(
-        "published_posts",
-        { fields: "id,created_time,permalink_url,shares,reactions.summary(total_count).limit(0),comments.summary(total_count).limit(0)", since, until },
-      ),
-    ),
-  ]);
-  // Without the Page's own post list the Posts figure would be a guess, so show no formats at all.
-  if (!posts) return { problems };
-
-  // Story times come back as Unix seconds (as a string) or as an ISO date.
-  const storyTime = (t?: string) => (t && /^\d+$/.test(t) ? new Date(Number(t) * 1000).toISOString() : t);
-  for (const st of stories ?? []) if (st.post_id && inRange(storyTime(st.creation_time))) items.set(st.post_id, { kind: "story", postId: st.post_id });
-  for (const r of reels ?? []) if (inRange(r.created_time)) items.set(r.post_id ?? `${page}_${r.id}`, { kind: "reel", postId: r.post_id ?? `${page}_${r.id}` });
-  for (const l of lives ?? []) if (l.video?.id && inRange(l.creation_time)) items.set(`${page}_${l.video.id}`, { kind: "live", postId: `${page}_${l.video.id}` });
-  for (const p of posts ?? []) {
-    const interactions = (p.reactions?.summary?.total_count ?? 0) + (p.comments?.summary?.total_count ?? 0) + (p.shares?.count ?? 0);
-    const known = items.get(p.id);
-    if (known) {
-      known.interactions = interactions;
-      continue;
-    }
-    const kind = facebookKind(p.permalink_url);
-    items.set(p.id, { kind: kind === "reel" ? "reel" : "post", postId: p.id, interactions });
-  }
-
-  const totals: TypeTotals = {};
-  let read = 0;
-  let viewError: string | undefined;
-  await inBatches([...items.values()], 25, async (item) => {
-    let views: number | undefined;
-    try {
-      const res = await graph<DayValues>(`${item.postId}/insights`, { metric: "post_media_view", access_token: token });
-      const v = res.data?.[0]?.values?.[0]?.value;
-      views = typeof v === "number" ? v : undefined;
-    } catch (e) {
-      viewError ??= e instanceof Error ? e.message : String(e);
-    }
-    if (views != null) read++;
-    const t = (totals[item.kind] ??= {});
-    if (views != null) t.views = (t.views ?? 0) + views;
-    if (item.interactions != null) t.interactions = (t.interactions ?? 0) + item.interactions;
-  });
-  // Items listed but no views readable: the figures would all be 0, which is wrong, so show none.
-  if (items.size && !read) return { problems: [...problems, `Views per post: ${viewError ?? "Meta returned no views for any post"}`] };
-  // Every format is listed (zero when nothing was posted), so the tabs show 0 rather than "–".
-  for (const k of ["post", "story", "reel", "live"] as const) totals[k] ??= { views: 0, interactions: 0 };
-  return { types: totals, problems };
-}
-
-/**
  * The extras the Analytics tab shows per platform: views by organic/ads and followers/non-followers
  * (where Meta provides them), per bucket for the chart and in total, and Instagram totals by content type.
  */
 export async function rangeDetail(projectId: string, from: string, to: string) {
   const list = buckets(from, to);
   const platforms = await reportPlatforms(projectId);
-  const out: Partial<Record<ReportedPlatform, { breakdowns: Breakdown[]; types?: TypeTotals; problems?: string[] }>> = {};
+  const out: Partial<Record<ReportedPlatform, { breakdowns: Breakdown[]; types?: TypeTotals }>> = {};
   await Promise.all(
     platforms.map(async ({ platform, conn }) => {
       if (platform === "facebook" && conn.facebook_page_id && conn.page_token) {
-        const [ads, followers, types] = await Promise.all([
+        const [ads, followers] = await Promise.all([
           attempt(() => facebookViewsSplit(conn, list, "is_from_ads")),
           attempt(() => facebookViewsSplit(conn, list, "is_from_followers")),
-          attempt(() => facebookTypes(conn, from, to)),
         ]);
-        out.facebook = { breakdowns: [ads, followers].filter((x): x is Breakdown => Boolean(x)), types: types?.types, problems: types?.problems };
+        // Meta gives no content-type split for Facebook Pages (and won't list the posts), so no type tabs.
+        out.facebook = { breakdowns: [ads, followers].filter((x): x is Breakdown => Boolean(x)) };
       }
       if (platform === "instagram" && conn.instagram_id && conn.page_token) {
         const r = await instagramSplit(conn, list);

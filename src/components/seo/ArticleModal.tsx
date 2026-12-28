@@ -1,6 +1,6 @@
 "use client";
 
-import { isSuperRole } from "@/lib/userRoleAccess";
+import { isSuperRole } from "@/lib/roles";
 import { notifyContentStatus } from "@/lib/notifications";
 import { formatTime12 } from "@/lib/social/time";
 import { useEffect, useRef, useState } from "react";

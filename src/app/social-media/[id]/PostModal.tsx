@@ -1,6 +1,6 @@
 "use client";
 
-import { isSuperRole } from "@/lib/userRoleAccess";
+import { isSuperRole } from "@/lib/roles";
 import { formatTime12 } from "@/lib/social/time";
 import { useState, useRef, useEffect } from "react";
 import { createPortal } from "react-dom";

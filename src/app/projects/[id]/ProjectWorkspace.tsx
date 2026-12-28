@@ -1,5 +1,6 @@
 "use client";
 
+import { CLIENT_TEAM_MAP } from "@/lib/projectTeam";
 import ContactDrawer from "@/components/ContactDrawer";
 import { formatTaskDateTime } from "@/lib/taskDates";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -425,6 +426,20 @@ export default function ProjectWorkspace({ project: initialProject, company, con
     setSavedHint(true);
     window.setTimeout(() => setSavedHint(false), 1500);
     return true;
+  }
+
+  /** A newly linked client takes this project's team, so approvals, notifications and calendar access match the Team page. */
+  async function copyTeamTo(field: "social_calendar_id" | "seo_client_id" | "email_client_id", clientId: string) {
+    const service = field === "social_calendar_id" ? "social" : field === "seo_client_id" ? "seo" : "email";
+    const { data } = await supabaseClient.from("projects").select("team").eq("id", project.id).maybeSingle();
+    const team = ((data?.team as Record<string, string[] | undefined> | null) ?? {});
+    const updates: Record<string, string[] | null> = {};
+    Object.entries(CLIENT_TEAM_MAP[service]).forEach(([column, role]) => {
+      if (role && team[role] !== undefined) updates[column] = team[role]?.length ? team[role]! : null;
+    });
+    if (!Object.keys(updates).length) return;
+    const { error: syncError } = await supabaseClient.from("social_projects").update(updates).eq("id", clientId);
+    if (syncError) setError(`Linked, but the team could not be copied onto it: ${syncError.message}`);
   }
 
   async function changeStatus(next: ProjectStatus) {
@@ -923,7 +938,10 @@ export default function ProjectWorkspace({ project: initialProject, company, con
                         aria-label={`Linked ${linkable.title}`}
                         value={project[linkable.field] ?? ""}
                         onChange={(event) => {
-                          void save({ [linkable.field]: event.target.value || null });
+                          const id = event.target.value || null;
+                          void save({ [linkable.field]: id }).then((ok) => {
+                            if (ok && id) void copyTeamTo(linkable.field, id);
+                          });
                           setEditingLink(null);
                         }}
                         className={fieldClass}

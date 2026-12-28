@@ -161,6 +161,8 @@ export function sitePostFor(article: ArticleRow, connection: SiteConnection, sta
     seo_title_ar: fields.seo_title_ar ?? "",
     seo_description_ar: fields.seo_description_ar ?? "",
     author_id: author,
+    // Sites that store the author's name rather than an id read this.
+    author_name: article.author?.trim() ?? "",
     category: fields.category || connection.categories[0] || "News",
     service: fields.service ?? "",
     read_minutes: Math.max(1, Math.round(words / 220)),

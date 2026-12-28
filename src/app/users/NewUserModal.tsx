@@ -11,7 +11,7 @@ interface Props {
 
 export default function NewUserModal({ onClose }: Props) {
   const router = useRouter();
-  const { isSuperAdmin } = useUserRole();
+  const { isSuperAdmin, isOwner } = useUserRole();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -203,6 +203,7 @@ export default function NewUserModal({ onClose }: Props) {
                 <option value="staff">Staff</option>
                 <option value="admin">Admin</option>
                 {isSuperAdmin && <option value="super_admin">Super Admin</option>}
+                {isOwner && <option value="owner">Owner</option>}
               </select>
             </div>
             <div className="space-y-1.5">

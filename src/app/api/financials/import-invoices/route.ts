@@ -68,7 +68,7 @@ export async function POST(request: NextRequest) {
       .eq("id", authData.user.id)
       .single();
 
-    if (userRow?.role !== "admin" && userRow?.role !== "super_admin") {
+    if (userRow?.role !== "admin" && userRow?.role !== "super_admin" && userRow?.role !== "owner") {
       return NextResponse.json({ error: "Admin access required" }, { status: 403 });
     }
 

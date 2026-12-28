@@ -1,5 +1,6 @@
 "use client";
 
+import { isSuperRole } from "@/lib/userRoleAccess";
 import { formatTime12 } from "@/lib/social/time";
 import { useState, useRef, useEffect } from "react";
 import { createPortal } from "react-dom";
@@ -166,7 +167,7 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
       if (cancelled) return;
       const approvers = ((owner.data as { client_approver_ids?: string[] | null } | null)?.client_approver_ids ?? []) as string[];
       // May approve on the client's behalf: a Super Admin assigned to the client's Client Approval role.
-      setIsSuperAdmin((me.data as { role?: string } | null)?.role === "super_admin" && Boolean(auth.user && approvers.includes(auth.user.id)));
+      setIsSuperAdmin(isSuperRole((me.data as { role?: string } | null)?.role) && Boolean(auth.user && approvers.includes(auth.user.id)));
       setApproved(Boolean((client.data ?? []).length || (internal.data ?? []).length));
     })();
     return () => {

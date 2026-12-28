@@ -7,8 +7,10 @@ export type NavLink = {
   /** Only active on an exact path match (used for section index pages). */
   exact?: boolean;
   adminOnly?: boolean;
-  /** Only Super Admins (role super_admin). */
+  /** Only Super Admins and Owners. */
   superAdminOnly?: boolean;
+  /** Only Owners (it shows salaries). */
+  ownerOnly?: boolean;
   qaAdminOnly?: boolean;
   /** Also needs the expense_access permission (same rule as the Expenses tab had). */
   expenseAccessOnly?: boolean;
@@ -80,7 +82,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/financials/invoices", label: "Invoices", icon: "invoice", adminOnly: true },
       { href: "/financials/expenses", label: "Expenses", icon: "expense" },
       { href: "/financials", label: "Reports", icon: "reports", exact: true, adminOnly: true },
-      { href: "/financials/revenue", label: "Revenue Tracker", icon: "revenue", superAdminOnly: true },
+      { href: "/financials/revenue", label: "Revenue Tracker", icon: "revenue", ownerOnly: true },
       { href: "/accounts", label: "Accounts", icon: "accounts", adminOnly: true },
     ],
   },

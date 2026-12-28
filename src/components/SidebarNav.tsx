@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { useUserRole } from "@/app/profile/hooks/useUserRole";
+import { useAccess } from "@/components/access/useAccess";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { isQaAdminEmail } from "@/lib/qaTracking";
 import { NAV_GROUPS, isNavLinkActive, type NavGroup } from "@/lib/navConfig";
@@ -31,8 +31,8 @@ function writeCollapsedGroups(ids: string[]) {
 
 /** Groups and links the signed-in user is allowed to see. */
 export function useVisibleNavGroups() {
-  const { role, hasExpenseAccess, isSuperAdmin, loading } = useUserRole();
-  const isAdmin = role === "admin";
+  // Which pages each role can open: User Management > Access.
+  const { canOpen, hasExpenseAccess, loading } = useAccess();
   const [isQaAdmin, setIsQaAdmin] = useState(false);
 
   useEffect(() => {
@@ -48,8 +48,7 @@ export function useVisibleNavGroups() {
   const groups: NavGroup[] = NAV_GROUPS.map((group) => ({
     ...group,
     items: group.items.filter((item) => {
-      if (item.adminOnly && !isAdmin) return false;
-      if (item.superAdminOnly && !isSuperAdmin) return false;
+      if (!canOpen(item)) return false;
       if (item.qaAdminOnly && !isQaAdmin) return false;
       if (item.expenseAccessOnly && !hasExpenseAccess) return false;
       return true;

@@ -1,7 +1,8 @@
 "use client";
 
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { useAccess } from "@/components/access/useAccess";
 import { useEffect } from "react";
 
 interface RequireAdminProps {
@@ -10,9 +11,14 @@ interface RequireAdminProps {
 }
 
 export default function RequireAdmin({ children, allowExpenseRole = false }: RequireAdminProps) {
-  const { role, loading } = useUserRole();
+  const { role, loading: roleLoading } = useUserRole();
+  const access = useAccess();
+  const pathname = usePathname();
   const router = useRouter();
-  const isAllowed = role === "admin" || (allowExpenseRole && role === "expense");
+  // A sidebar page follows User Management > Access; anything else stays Admins only.
+  const byAccess = access.loading ? null : access.canOpenPath(pathname);
+  const loading = roleLoading || access.loading;
+  const isAllowed = byAccess ?? (role === "admin" || (allowExpenseRole && role === "expense"));
 
   useEffect(() => {
     if (!loading && !isAllowed) {

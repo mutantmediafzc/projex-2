@@ -1,3 +1,4 @@
+import { isSuperRole } from "@/lib/userRoleAccess";
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { callerWithRole } from "@/lib/userRoleAccess";
@@ -9,7 +10,7 @@ import { callerWithRole } from "@/lib/userRoleAccess";
 export async function DELETE(request: Request, context: { params: Promise<{ id: string }> }) {
   const caller = await callerWithRole(request);
   if (!caller) return NextResponse.json({ error: "Please sign in again." }, { status: 401 });
-  if (caller.role !== "super_admin") return NextResponse.json({ error: "Only Super Admins can remove payments." }, { status: 403 });
+  if (!isSuperRole(caller.role)) return NextResponse.json({ error: "Only Super Admins can remove payments." }, { status: 403 });
 
   const { id } = await context.params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) return NextResponse.json({ error: "Invalid payment ID" }, { status: 400 });

@@ -1,5 +1,6 @@
 "use client";
 
+import { isSuperRole } from "@/lib/userRoleAccess";
 import { notifyContentStatus } from "@/lib/notifications";
 import { formatTime12 } from "@/lib/social/time";
 import { useEffect, useRef, useState } from "react";
@@ -134,7 +135,7 @@ export default function ArticleModal({
         supabaseClient.from("social_projects").select("client_approver_ids").eq("id", client.id).maybeSingle(),
       ]);
       const ids = ((owner.data as { client_approver_ids?: string[] | null } | null)?.client_approver_ids ?? []) as string[];
-      if (!cancelled) setCanApproveForClient(ids.includes(auth.user.id) && (me.data as { role?: string } | null)?.role === "super_admin");
+      if (!cancelled) setCanApproveForClient(ids.includes(auth.user.id) && isSuperRole((me.data as { role?: string } | null)?.role));
     })();
     return () => {
       cancelled = true;

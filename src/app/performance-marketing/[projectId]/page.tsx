@@ -11,6 +11,7 @@ import CreativeRequestDrawer from "@/components/creatives/CreativeRequestDrawer"
 import { CAMPAIGN_SELECT, STATUS_PILL, campaignStatus, money, objectiveMeta, platformMeta, totalBudget, type AdCampaign } from "@/lib/campaigns";
 import { REQUEST_SELECT, creativeStatusMeta, formatCreativeDate, isCreativeOverdue, requestToItem, specsText, type CreativeItem } from "@/lib/creatives";
 import { loadUserNames } from "@/lib/creativesData";
+import LoadingBlock from "@/components/LoadingBlock";
 
 type Project = { id: string; name: string; calendar_name: string | null; company: { id: string; name: string; logo_url: string | null } | null };
 
@@ -209,7 +210,7 @@ export default function PerformanceMarketingProjectPage({ params }: { params: Pr
       <section className="space-y-3">
         <h2 className="text-xl font-semibold text-slate-900">Campaign list</h2>
         {loading ? (
-          <div className="h-40 animate-pulse rounded-2xl bg-slate-100" />
+          <LoadingBlock className="h-40" label="Loading campaigns" />
         ) : campaigns.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-10 text-center">
             <p className="text-sm text-slate-600">No campaigns yet for this client.</p>

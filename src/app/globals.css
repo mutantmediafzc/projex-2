@@ -1009,3 +1009,25 @@ textarea::placeholder {
 .dual-scroll::-webkit-scrollbar-thumb:hover {
   background: rgba(98, 85, 74, 0.95);
 }
+
+/* Loading boxes: a light band sweeps across so it is obvious something is loading. */
+@keyframes creamShimmer {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+.cream-shimmer {
+  position: relative;
+  overflow: hidden;
+  background: #ebe5d6;
+}
+.cream-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.85) 50%, transparent 100%);
+  animation: creamShimmer 1.2s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cream-shimmer::after { animation-duration: 3s; }
+}

@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { monthKey, monthLabel } from "@/lib/seoArticles";
+import LoadingBlock from "@/components/LoadingBlock";
 
 type Metrics = Partial<Record<MetricKey, number | null>> & { report_url?: string | null };
 
@@ -92,7 +93,7 @@ export default function EmailReports({ projectId }: { projectId: string }) {
       </div>
 
       {loading ? (
-        <div className="h-24 animate-pulse rounded-2xl bg-slate-100" />
+        <LoadingBlock label="Loading reports" />
       ) : reports.length === 0 ? (
         <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">No reports yet.</div>
       ) : (

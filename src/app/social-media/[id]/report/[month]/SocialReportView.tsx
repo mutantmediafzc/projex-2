@@ -10,6 +10,7 @@ import { CompetitorTable, CompetitorTopPosts, type CompetitorAccount } from "../
 import { assetPreviewSrc, fallBackToFullImage } from "@/lib/dropbox";
 import { formatTime12 } from "@/lib/social/time";
 import { PLATFORM_NAMES, SOCIAL_DELIVERABLES, countDeliverables, monthLabel, shiftMonth, throughDay, totalFigures, socialReportTitle, type SocialDeliverables, type SocialNarrative, type SocialTarget } from "@/lib/socialStrategy";
+import LoadingBlock from "@/components/LoadingBlock";
 
 type Metrics = Partial<Record<"views" | "reach" | "engagement" | "engagement_rate" | "net_followers" | "followers_total" | "profile_taps" | "watch_minutes" | "posts", number>>;
 type TopPost = { id: string; url: string | null; caption: string; image: string | null; date: string; views: number | null; engagement: number | null };
@@ -241,7 +242,7 @@ export default function SocialReportView({ id, month }: { id: string; month: str
       "Strategy drafted.",
     );
 
-  if (!data) return <div className="mx-auto mt-8 h-64 max-w-5xl animate-pulse rounded-2xl bg-slate-100" />;
+  if (!data) return <LoadingBlock className="mx-auto mt-8 h-64 max-w-5xl" label="Loading report" />;
   const n = narrative;
   const setN = (patch: Partial<SocialNarrative>) => setNarrative((x) => ({ summary: "", bottomLine: "", findings: [], priorities: [], focus: "", notes: {}, ...(x ?? {}), ...patch }));
   const lastPulledAt = data.current.map((r) => r.fetched_at).sort().pop();

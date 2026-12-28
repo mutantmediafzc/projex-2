@@ -6,6 +6,7 @@ import { supabaseClient } from "@/lib/supabaseClient";
 import { liveTitle } from "@/lib/seoReportTitle";
 import { throughDay } from "@/lib/socialStrategy";
 import { PLATFORM_NAMES, TOTAL_FIGURES, monthLabel, shiftMonth, socialReportTitle, totalFigures } from "@/lib/socialStrategy";
+import LoadingBlock from "@/components/LoadingBlock";
 
 type ReportRow = { month: string; title: string | null; status: "draft" | "published"; generated_at: string | null };
 type FigureRow = { month: string; platform: string; metrics: Record<string, number | null>; fetched_at: string };
@@ -102,7 +103,7 @@ export default function SocialReports({ projectId, clientName }: { projectId: st
       </div>
       {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
       {loading ? (
-        <div className="h-24 animate-pulse rounded-2xl bg-slate-100" />
+        <LoadingBlock label="Loading reports" />
       ) : reports.length === 0 ? (
         <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">No reports yet.</div>
       ) : (

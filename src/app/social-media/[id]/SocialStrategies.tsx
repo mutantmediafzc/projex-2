@@ -13,6 +13,7 @@ import {
   type SocialStrategyData,
   type SocialStrategyRow,
 } from "@/lib/socialStrategy";
+import LoadingBlock from "@/components/LoadingBlock";
 
 const fmt = (n: number | null | undefined) => (n === null || n === undefined ? "–" : n.toLocaleString("en-GB"));
 
@@ -110,7 +111,7 @@ export default function SocialStrategies({ projectId, clientName }: { projectId:
       {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
 
       {loading ? (
-        <div className="h-24 animate-pulse rounded-2xl bg-slate-100" />
+        <LoadingBlock label="Loading strategies" />
       ) : items.length === 0 ? (
         <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">No strategy yet. Write a monthly report in the Reports tab, then draft next month&apos;s strategy from it, or add one here.</div>
       ) : (

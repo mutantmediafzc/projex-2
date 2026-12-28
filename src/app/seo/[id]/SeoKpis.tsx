@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { supabaseClient } from "@/lib/supabaseClient";
+import LoadingBlock from "@/components/LoadingBlock";
 
 type Strategy = { id: string; title: string; quarter: string | null };
 
@@ -104,7 +105,7 @@ export default function SeoKpis({ projectId }: { projectId: string }) {
       </div>
 
       {loading ? (
-        <div className="h-24 animate-pulse rounded-2xl bg-slate-100" />
+        <LoadingBlock label="Loading KPIs" />
       ) : kpis.length === 0 ? (
         <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">No KPIs yet. Add the deliverables and goals for a period.</div>
       ) : (

@@ -5,7 +5,7 @@ import DateRangePicker from "@/components/DateRangePicker";
 import { dubaiToday, lastDays } from "@/components/PeriodPicker";
 
 /**
- * Search Console's date control: 24 hours, 7 days, 28 days, 3 months, and More for
+ * Search Console's date control (used on every analytics page): 24 hours, 7 days, 28 days, 3 months, and More for
  * the last 6, 12 or 16 months or custom dates.
  */
 
@@ -23,18 +23,30 @@ const MORE = [
 ] as const;
 type Id = (typeof QUICK)[number]["id"] | (typeof MORE)[number]["id"];
 
-export default function GscPeriodPicker({ value, onChange, initial = "28" }: { value: { from: string; to: string }; onChange: (range: { from: string; to: string }) => void; initial?: Id }) {
+export default function GscPeriodPicker({
+  value,
+  onChange,
+  initial = "28",
+  longest = 16,
+}: {
+  value: { from: string; to: string };
+  onChange: (range: { from: string; to: string }) => void;
+  initial?: Id;
+  /** The longest preset under More: Search Console keeps 16 months, other sources 12. */
+  longest?: 12 | 16;
+}) {
+  const more = MORE.filter((m) => longest === 16 || m.id !== "16m");
   const [active, setActive] = useState<Id>(initial);
   const [open, setOpen] = useState(false);
   const [choice, setChoice] = useState<Id>("6m");
   const [custom, setCustom] = useState(value);
-  const moreActive = MORE.find((m) => m.id === active);
+  const moreActive = more.find((m) => m.id === active);
 
   const segment = (on: boolean) =>
     `flex items-center gap-1.5 px-3.5 py-1.5 text-sm transition-colors ${on ? "bg-[#c2e7ff] font-medium text-slate-900" : "text-slate-700 hover:bg-slate-50"}`;
 
   function apply() {
-    const pick = MORE.find((m) => m.id === choice)!;
+    const pick = more.find((m) => m.id === choice)!;
     if (pick.id === "custom") onChange(custom);
     else onChange(lastDays(pick.days));
     setActive(choice);
@@ -77,7 +89,7 @@ export default function GscPeriodPicker({ value, onChange, initial = "28" }: { v
           <div className="w-full max-w-lg rounded-3xl bg-white p-7 shadow-xl" onClick={(e) => e.stopPropagation()}>
             <h3 className="text-2xl text-slate-900">Date range</h3>
             <div className="mt-6 space-y-4">
-              {MORE.map((m) => (
+              {more.map((m) => (
                 <label key={m.id} className="flex cursor-pointer items-center gap-4 text-base text-slate-800">
                   <span className={`flex h-5 w-5 items-center justify-center rounded-full border-2 ${choice === m.id ? "border-[#1a73e8]" : "border-slate-500"}`}>
                     {choice === m.id && <span className="h-2.5 w-2.5 rounded-full bg-[#1a73e8]" />}

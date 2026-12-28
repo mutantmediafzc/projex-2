@@ -11,7 +11,7 @@ import ContentCalendar from "./ContentCalendar";
 import ClientAccess from "./ClientAccess";
 import SocialSettings from "./SocialSettings";
 import SocialReports from "./SocialReports";
-import SocialCompetitors from "./SocialCompetitors";
+import SocialAnalytics from "./SocialAnalytics";
 import SocialStrategies from "./SocialStrategies";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
 
@@ -39,9 +39,9 @@ type SocialProject = {
 const TABS = [
   { id: "calendar", label: "Content Calendar", icon: CalendarIcon },
   { id: "shoot-hours", label: "Shoot Hours", icon: ClockIcon },
+  { id: "live-analytics", label: "Analytics", icon: ChartIcon },
   { id: "analytics", label: "Strategy", icon: ChartIcon },
   { id: "quarterly", label: "Reports", icon: ReportIcon },
-  { id: "competitors", label: "Competitors", icon: ChartIcon },
   { id: "settings", label: "Settings", icon: GearIcon },
 ];
 
@@ -391,6 +391,7 @@ export default function SocialProjectPage({ params }: { params: Promise<{ id: st
           <ContentCalendar projectId={project.id} projectName={clientName} platforms={project.platforms} brandColor={project.brand_color} company={project.company} />
         )}
         {activeTab === "shoot-hours" && <ShootHours socialProjectId={project.id} />}
+        {activeTab === "live-analytics" && <SocialAnalytics projectId={project.id} />}
         {activeTab === "analytics" && <SocialStrategies projectId={project.id} clientName={clientName} />}
         {activeTab === "settings" && (
           <div className="space-y-6">
@@ -492,7 +493,6 @@ export default function SocialProjectPage({ params }: { params: Promise<{ id: st
             <ClientAccess projectId={project.id} projectName={clientName} />
           </div>
         )}
-        {activeTab === "competitors" && <SocialCompetitors projectId={project.id} />}
         {activeTab === "quarterly" && (
           <SocialReports projectId={project.id} clientName={clientName} />
         )}

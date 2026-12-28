@@ -50,7 +50,7 @@ const TILES: { key: keyof Metrics; label: string; percent?: boolean; signed?: bo
   { key: "watch_minutes", label: "Watch time (minutes)" },
   { key: "posts", label: "Posts published" },
 ];
-const OVERVIEW: { key: "views" | "reach" | "engagement" | "engagement_rate" | "net_followers" | "followers_total" | "posts" | "profile_taps"; label: string; icon: string }[] = [
+export const OVERVIEW: { key: "views" | "reach" | "engagement" | "engagement_rate" | "net_followers" | "followers_total" | "posts" | "profile_taps"; label: string; icon: string }[] = [
   { key: "views", label: "Views", icon: "eye" },
   { key: "reach", label: "Accounts reached", icon: "visits" },
   { key: "engagement", label: "Engagements", icon: "heart" },
@@ -60,13 +60,13 @@ const OVERVIEW: { key: "views" | "reach" | "engagement" | "engagement_rate" | "n
   { key: "posts", label: "Posts published", icon: "pages" },
   { key: "profile_taps", label: "Profile button taps", icon: "click" },
 ];
-const TONES = [
+export const TONES = [
   { tile: "bg-brand-olive", circle: "bg-brand-olive-tint/60" },
   { tile: "bg-amber-500", circle: "bg-amber-100/70" },
   { tile: "bg-blue-500", circle: "bg-blue-100/70" },
   { tile: "bg-orange-500", circle: "bg-orange-100/70" },
 ];
-const KPI_ICONS: Record<string, string[]> = {
+export const KPI_ICONS: Record<string, string[]> = {
   eye: ["M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z", "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"],
   visits: ["M3 3v18h18", "M7 15l4-4 3 3 5-6"],
   heart: ["M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8Z"],
@@ -82,7 +82,7 @@ const sumOf = (rows: { metrics: Metrics }[], key: keyof Metrics) => {
 };
 
 /** An overview card in the SEO & GEO report's style: coloured icon tile, soft circle, figure and the move since last month. */
-function Kpi({ icon, tile, circle, label, now, before, prev, note, percent, signed }: { icon: string; tile: string; circle: string; label: string; now?: number; before?: number; prev: string; note?: string; percent?: boolean; signed?: boolean }) {
+export function Kpi({ icon, tile, circle, label, now, before, prev, note, percent, signed }: { icon: string; tile: string; circle: string; label: string; now?: number; before?: number; prev: string; note?: string; percent?: boolean; signed?: boolean }) {
   const diff = now != null && before != null ? now - before : null;
   const shown = now == null ? "–" : percent ? `${now.toFixed(2)}%` : `${signed && now > 0 ? "+" : ""}${Math.round(now).toLocaleString("en-GB")}`;
   return (

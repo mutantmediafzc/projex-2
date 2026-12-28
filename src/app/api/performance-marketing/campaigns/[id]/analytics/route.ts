@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { callerWithRole } from "@/lib/userRoleAccess";
-import { campaignLinks, linkedFigures } from "@/lib/ads/figures";
+import { campaignLinks, linkedFigures, linkedTotals } from "@/lib/ads/figures";
 import type { AdLink } from "@/lib/ads/types";
 
 export const maxDuration = 120;
@@ -11,7 +11,7 @@ const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 const valid = (d: string | null) => Boolean(d && /^\d{4}-\d{2}-\d{2}$/.test(d));
 
 /**
- * GET ?from&to  the campaign's figures from its linked Meta / Google Ads campaigns, with the previous period
+* GET ?from&to[&summary=1]  the campaign's figures from its linked Meta / Google Ads campaigns, with the previous period
  * PUT { links }   save which ad campaigns make up this campaign
  */
 export async function GET(request: NextRequest, context: { params: Promise<{ id: string }> }) {
@@ -25,6 +25,9 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
   if (!campaign) return NextResponse.json({ error: "Campaign not found." }, { status: 404 });
   const links = (campaign.ad_links ?? []).filter((l) => l.campaigns?.length);
   if (!links.length) return NextResponse.json({ links: [], current: null, previous: null });
+
+  // ?summary=1: totals only, for the campaign list.
+  if (request.nextUrl.searchParams.get("summary")) return NextResponse.json({ links, ...(await linkedTotals(links, from!, to!)) });
 
   const start = Date.parse(`${from}T00:00:00Z`);
   const days = Math.round((Date.parse(`${to}T00:00:00Z`) - start) / DAY) + 1;

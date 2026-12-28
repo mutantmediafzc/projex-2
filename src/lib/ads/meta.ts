@@ -202,3 +202,24 @@ export async function metaFigures(accountId: string, campaignIds: string[], from
     ),
   };
 }
+
+/** Just the totals, for the campaign list's preview (one request). */
+export async function metaTotals(accountId: string, campaignIds: string[], from: string, to: string) {
+  const access_token = await token();
+  const res = await graph<{ data?: InsightRow[] }>(`${accountId}/insights`, {
+    level: "account",
+    filtering: JSON.stringify([{ field: "campaign.id", operator: "IN", value: campaignIds }]),
+    time_range: JSON.stringify({ since: from, until: to }),
+    fields: "spend,impressions,reach,clicks,inline_link_clicks,actions",
+    access_token,
+  });
+  const t = res.data?.[0];
+  return {
+    spend: num(t?.spend),
+    impressions: num(t?.impressions),
+    reach: t?.reach != null ? num(t.reach) : null,
+    clicks: num(t?.inline_link_clicks ?? t?.clicks),
+    leads: count(t?.actions, LEAD_TYPES),
+    messages: count(t?.actions, MESSAGE_TYPES),
+  };
+}

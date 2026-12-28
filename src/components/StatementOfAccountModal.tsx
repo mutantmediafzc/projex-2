@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { formatMoney } from "@/lib/money";
+import { dubaiDate } from "@/lib/dubaiDate";
 import type { AccountCompanyForPDF } from "@/app/accounts/[id]/SOAPDF";
 
 const SOADownload = dynamic(() => import("@/app/accounts/[id]/SOAPDF").then((m) => m.AccountSOAPDFDownload), { ssr: false });
@@ -94,9 +95,9 @@ export default function StatementOfAccountModal({ companyId: initialCompany, com
   const invoiced = shown.reduce((s, i) => s + i.total, 0);
   const paid = shown.reduce((s, i) => s + Math.min(i.total, paidBy[i.id] ?? 0), 0);
   const balance = shown.reduce((s, i) => s + Math.max(0, i.total - (paidBy[i.id] ?? 0)), 0);
-  const today = new Date().toISOString().slice(0, 10);
-  // Balance due = outstanding on invoices past their due date; Not due = outstanding on the rest.
-  const notDue = shown.reduce((s, i) => s + (i.due_date && i.due_date.slice(0, 10) >= today ? Math.max(0, i.total - (paidBy[i.id] ?? 0)) : 0), 0);
+  const today = dubaiDate();
+  // Balance due = outstanding on invoices due today or earlier (Dubai date); Not due = due after today.
+  const notDue = shown.reduce((s, i) => s + (i.due_date && i.due_date.slice(0, 10) > today ? Math.max(0, i.total - (paidBy[i.id] ?? 0)) : 0), 0);
   const pastDue = Math.max(0, balance - notDue);
   const currency = shown[0]?.currency ?? "AED";
   const period = from || to ? `${from ? fmtDate(from) : "Beginning"} to ${to ? fmtDate(to) : "Present"}` : "All dates";
@@ -278,7 +279,7 @@ export default function StatementOfAccountModal({ companyId: initialCompany, com
                       shown.map((i) => {
                         const p = paidBy[i.id] ?? 0;
                         const due = Math.max(0, i.total - p);
-                        const overdue = due > 0 && i.due_date && i.due_date.slice(0, 10) < today;
+                        const overdue = due > 0 && i.due_date && i.due_date.slice(0, 10) <= today;
                         return (
                           <tr key={i.id} className="border-b border-slate-100 last:border-b-0">
                             <td className="px-3 py-2 font-medium text-slate-900">{i.invoice_number}</td>

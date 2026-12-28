@@ -64,7 +64,7 @@ export async function askClaudeTagged<K extends string>(params: Anthropic.Messag
   const out = {} as Record<K, string>;
   for (const tag of tags) {
     const match = text.match(new RegExp(`<${tag}>([\\s\\S]*?)(?:</${tag}>|$)`));
-    out[tag] = (match?.[1] ?? "").replace(/\u2014/g, ", ").trim();
+    out[tag] = (match?.[1] ?? "").replace(/\s*\u2014\s*/g, ", ").trim();
   }
   if (!tags.some((tag) => out[tag])) {
     console.error("askClaudeTagged: nothing usable", { stop: res.stop_reason, head: text.slice(0, 300) });

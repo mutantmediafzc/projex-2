@@ -6,7 +6,6 @@ import { formatDay } from "@/components/DateRangePicker";
 import PeriodPicker, { lastDays } from "@/components/PeriodPicker";
 import GscChart, { formatMetric, GSC_METRICS, type GscDay, type GscMetric } from "@/components/seo/GscChart";
 import { countryName } from "@/lib/countryNames";
-import { Kpi, TONES } from "@/app/social-media/[id]/report/[month]/SocialReportView";
 
 type SearchBrief = {
   totals: { clicks: number; impressions: number; ctr: number; position: number };
@@ -64,12 +63,63 @@ const path = (url: string) => {
   }
 };
 
-function Card({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) {
+type Metric = { label: string; now?: number; before?: number; percent?: boolean; note?: string };
+
+/** Google Analytics style: plain figures in a row, each with its change underneath. */
+function MetricRow({ title, items, prev }: { title: string; items: Metric[]; prev: string }) {
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-5">
       <p className="text-sm font-semibold text-slate-900">{title}</p>
-      {note && <p className="mt-0.5 text-xs text-slate-500">{note}</p>}
-      <div className="mt-4">{children}</div>
+      <div className="mt-4 grid grid-cols-2 gap-y-5 sm:grid-cols-4 sm:divide-x sm:divide-slate-100">
+        {items.map((m) => {
+          const diff = m.now != null && m.before != null ? m.now - m.before : null;
+          const pct = diff !== null && m.before ? (diff / Math.abs(m.before)) * 100 : null;
+          return (
+            <div key={m.label} className="pr-3 sm:px-4 sm:first:pl-0" title={m.note}>
+              <p className="text-xs text-slate-500">{m.label}</p>
+              <p className="mt-1 text-2xl font-semibold tabular-nums text-slate-900">{m.now == null ? "–" : m.percent ? `${m.now.toFixed(1)}%` : n(m.now)}</p>
+              {diff !== null && Math.abs(diff) >= 0.05 ? (
+                <p className={`mt-0.5 text-xs font-medium ${diff > 0 ? "text-green-700" : "text-rose-600"}`} title={`vs ${prev}`}>
+                  {diff > 0 ? "↑" : "↓"} {m.percent ? `${Math.abs(diff).toFixed(1)} pt` : pct !== null ? `${Math.abs(pct).toFixed(0)}%` : n(Math.abs(diff))}
+                </p>
+              ) : (
+                <p className="mt-0.5 text-xs text-slate-400">{diff === null ? " " : "No change"}</p>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** Google Analytics style list: label and value, with a thin bar under each row. */
+function BarList({ title, head, rows }: { title: string; head: [string, string]; rows: { label: string; value: number; href?: string }[] }) {
+  const max = Math.max(...rows.map((r) => r.value), 1);
+  return (
+    <div className="rounded-2xl border border-slate-200 bg-white p-5">
+      <p className="text-sm font-semibold text-slate-900">{title}</p>
+      <div className="mt-3 flex justify-between border-b border-slate-200 pb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+        <span>{head[0]}</span>
+        <span>{head[1]}</span>
+      </div>
+      <ul>
+        {rows.slice(0, 8).map((r) => (
+          <li key={r.label} className="border-b border-slate-100 py-2 last:border-0">
+            <div className="flex items-center justify-between gap-3 text-sm">
+              {r.href ? (
+                <a href={r.href} target="_blank" rel="noreferrer" className="truncate text-slate-800 hover:text-[#1a73e8] hover:underline" title={r.href}>
+                  {r.label}
+                </a>
+              ) : (
+                <span className="truncate text-slate-800">{r.label}</span>
+              )}
+              <span className="shrink-0 tabular-nums text-slate-900">{n(r.value)}</span>
+            </div>
+            <div className="mt-1.5 h-[3px] rounded-full bg-[#1a73e8]" style={{ width: `${Math.max(2, (r.value / max) * 100)}%` }} />
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -401,166 +451,35 @@ export default function SeoAnalytics({ projectId }: { projectId: string }) {
             <>
               <div className="pt-2">
                 <h3 className="text-base font-semibold text-slate-900">Beyond Search Console</h3>
-                <p className="text-sm text-slate-500">Rankings, AI visibility and what visitors did on the website, compared with the {prev}.</p>
+                <p className="text-sm text-slate-500">Compared with the {prev}.</p>
               </div>
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                {extra.map((k, i) => {
-                  const tone = TONES[i % TONES.length];
-                  return (
-                    <Kpi
-                      key={k.label}
-                      icon={k.icon}
-                      tile={tone.tile}
-                      circle={tone.circle}
-                      label={k.label}
-                      now={k.now}
-                      before={k.before}
-                      percent={k.percent}
-                      prev={prev}
-                      note={k.note}
-                    />
-                  );
-                })}
+              <div className="grid gap-5 lg:grid-cols-2">
+                <MetricRow title="Search and AI visibility" items={extra.slice(0, 4)} prev={prev} />
+                <MetricRow title="Website (Google Analytics)" items={extra.slice(4)} prev={prev} />
               </div>
             </>
           )}
 
-          <div className="grid gap-5 lg:grid-cols-2">
-            {cur.traffic && (
-              <Card
-                title="Leads and website clicks"
-                note={`Compared with the ${prev}`}
-              >
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                  {[
-                    {
-                      key: "leads",
-                      label: "Leads",
-                      now: cur.traffic.leads,
-                      before: old?.traffic?.leads,
-                    },
-                    ...CLICK_GROUPS.map((g) => ({
-                      key: g.key,
-                      label: g.label,
-                      now: cur.traffic?.websiteClicks[g.key] ?? 0,
-                      before: old?.traffic?.websiteClicks[g.key],
-                    })),
-                  ].map((x) => {
-                    const diff = x.before != null ? x.now - x.before : null;
-                    return (
-                      <div
-                        key={x.key}
-                        className="rounded-xl border border-slate-200 p-3"
-                      >
-                        <p className="text-xs font-medium text-slate-500">
-                          {x.label}
-                        </p>
-                        <p className="mt-1 text-xl font-semibold tabular-nums text-slate-900">
-                          {n(x.now)}
-                        </p>
-                        {diff !== null && diff !== 0 && (
-                          <p
-                            className={`text-[11px] font-semibold ${diff > 0 ? "text-green-600" : "text-rose-600"}`}
-                          >
-                            {diff > 0 ? "▲" : "▼"} {n(Math.abs(diff))}
-                          </p>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </Card>
-            )}
+          <div className="grid gap-5 lg:grid-cols-3">
             {cur.traffic?.channels && cur.traffic.channels.length > 0 && (
-              <Card
-                title="Where visitors came from"
-                note="Website sessions by channel"
-              >
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-                      <th className="pb-2">Channel</th>
-                      <th className="pb-2 text-right">Sessions</th>
-                      <th className="pb-2 text-right">Engaged</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {cur.traffic.channels.map((c) => (
-                      <tr key={c.channel} className="border-t border-slate-100">
-                        <td className="py-2 text-slate-800">{c.channel}</td>
-                        <td className="py-2 text-right tabular-nums text-slate-900">
-                          {n(c.sessions)}
-                        </td>
-                        <td className="py-2 text-right tabular-nums text-slate-600">
-                          {c.engagementRate.toFixed(1)}%
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </Card>
+              <BarList title="Sessions by channel" head={["Channel", "Sessions"]} rows={cur.traffic.channels.map((c) => ({ label: c.channel, value: c.sessions }))} />
             )}
-            {(cur.aiPages.length > 0 ||
-              (cur.aiReferrals?.sources.length ?? 0) > 0) && (
-              <Card
-                title="AI visibility"
-                note="Pages shown in Google AI Overviews and AI Mode, and visits from AI assistants"
-              >
-                {cur.aiPages.length > 0 && (
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-                        <th className="pb-2">Page in Google AI</th>
-                        <th className="pb-2 text-right">Impr.</th>
-                        <th className="pb-2 text-right">Clicks</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {cur.aiPages.map((p) => (
-                        <tr key={p.url} className="border-t border-slate-100">
-                          <td className="max-w-[16rem] truncate py-2 pr-3">
-                            <a
-                              href={p.url}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="text-slate-800 hover:text-brand-olive hover:underline"
-                              title={p.url}
-                            >
-                              {path(p.url)}
-                            </a>
-                          </td>
-                          <td className="py-2 text-right tabular-nums text-slate-900">
-                            {n(p.i)}
-                          </td>
-                          <td className="py-2 text-right tabular-nums text-slate-600">
-                            {n(p.c)}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                )}
-                {(cur.aiReferrals?.sources.length ?? 0) > 0 && (
-                  <div className={cur.aiPages.length ? "mt-4" : ""}>
-                    <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                      Visits from AI assistants
-                    </p>
-                    <div className="flex flex-wrap gap-2">
-                      {cur.aiReferrals!.sources.map((s) => (
-                        <span
-                          key={s.source}
-                          className="rounded-full border border-slate-200 px-3 py-1 text-xs text-slate-700"
-                        >
-                          {s.source}{" "}
-                          <span className="font-semibold text-slate-900">
-                            {n(s.sessions)}
-                          </span>
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </Card>
+            {cur.traffic && (
+              <BarList
+                title="Leads and website clicks"
+                head={["Action", "Count"]}
+                rows={[{ label: "Leads", value: cur.traffic.leads }, ...CLICK_GROUPS.map((g) => ({ label: g.label, value: cur.traffic?.websiteClicks[g.key] ?? 0 }))]}
+              />
+            )}
+            {(cur.aiReferrals?.sources.length ?? 0) > 0 && (
+              <BarList title="Visits from AI assistants" head={["Assistant", "Sessions"]} rows={cur.aiReferrals!.sources.map((s) => ({ label: s.source, value: s.sessions }))} />
+            )}
+            {cur.aiPages.length > 0 && (
+              <BarList
+                title="Pages in Google AI Overviews"
+                head={["Page", "Impressions"]}
+                rows={cur.aiPages.map((p) => ({ label: path(p.url), href: p.url, value: p.i }))}
+              />
             )}
           </div>
           <p className="text-xs text-slate-500">Search Console figures run about two days behind, so Today and the last couple of days fill in later.</p>

@@ -388,7 +388,7 @@ async function notifyFailure(post: Post, lines: string[]) {
     name: `Post didn't publish: ${name}`,
     content: `"${post.subject || "Untitled post"}" could not be published automatically. ${lines.join(" · ")} Fix it, then press Publish now on the post.`,
     source: "social_workflow",
-    link: `/social-media/${post.project_id}?post=${post.id}`,
+    link: `/social-media/${post.project_id}?open=${post.id}`,
     priority: "high",
   });
 }

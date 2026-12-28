@@ -208,7 +208,8 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
   }
 
   // What would stop Cream from publishing this post automatically, shown in the Publish automatically box.
-  const slideCount = mediaUrls.length;
+  // A single image or video lives in image_asset_url / video_url, not media_urls, so count what will actually post.
+  const slideCount = postMedia({ media_urls: mediaUrls, video_url: isVideoFile(videoUrl) ? videoUrl : null, image_asset_url: imageAssetUrl }).length;
   const lowerType = contentType.toLowerCase();
   const publishProblem =
     slideCount === 0

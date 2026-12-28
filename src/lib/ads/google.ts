@@ -144,3 +144,14 @@ export async function googleFigures(customerId: string, campaignIds: string[], f
     adsets: [...byGroup.values()],
   };
 }
+
+/** Just the totals, for the campaign list's preview (one query). */
+export async function googleTotals(customerId: string, campaignIds: string[], from: string, to: string) {
+  const list = campaignIds.map((c) => clean(c)).filter(Boolean).join(",");
+  const rows = await search<{ metrics: Metrics }>(
+    clean(customerId),
+    `SELECT campaign.id, metrics.cost_micros, metrics.impressions, metrics.clicks, metrics.conversions FROM campaign WHERE campaign.id IN (${list}) AND segments.date BETWEEN '${from}' AND '${to}'`,
+  );
+  const sum = (f: (m: Metrics) => number) => rows.reduce((s, r) => s + f(r.metrics), 0);
+  return { spend: sum(spendOf), impressions: sum((m) => n(m.impressions)), reach: null, clicks: sum((m) => n(m.clicks)), leads: Math.round(sum((m) => n(m.conversions)) * 10) / 10, messages: 0 };
+}

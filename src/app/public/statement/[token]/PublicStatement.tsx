@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { AccountCompanyForPDF } from "@/app/accounts/[id]/SOAPDF";
 import { formatMoney } from "@/lib/money";
+import { dubaiDate } from "@/lib/dubaiDate";
 
 export type StatementInvoice = { id: string; invoice_number: string; project_name: string; issue_date: string; due_date: string | null; total: number; currency: string };
 export type StatementPayment = { invoice_id: string; amount: number; payment_date: string | null };
@@ -18,7 +19,7 @@ export default function PublicStatement({ company, invoices, payments }: { compa
   const [downloading, setDownloading] = useState(false);
   const name = company.legal_name || company.name;
   const currency = invoices[0]?.currency ?? "AED";
-  const today = new Date().toISOString().slice(0, 10);
+  const today = dubaiDate();
   const paidBy: Record<string, number> = {};
   const paidOn: Record<string, string> = {};
   payments.forEach((payment) => {
@@ -29,7 +30,7 @@ export default function PublicStatement({ company, invoices, payments }: { compa
   const rows = invoices.map((invoice) => {
     const paid = Math.min(invoice.total, paidBy[invoice.id] ?? 0);
     const balance = Math.max(0, invoice.total - paid);
-    const notDue = balance > 0 && !!invoice.due_date && invoice.due_date.slice(0, 10) >= today;
+    const notDue = balance > 0 && !!invoice.due_date && invoice.due_date.slice(0, 10) > today;
     return { invoice, paid, balance, notDue, overdue: balance > 0 && !notDue && !!invoice.due_date };
   });
   const invoiced = rows.reduce((sum, row) => sum + row.invoice.total, 0);

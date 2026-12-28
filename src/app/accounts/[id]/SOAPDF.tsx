@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { Document, Font, Image, Page, pdf, PDFViewer, StyleSheet, Text, View } from "@react-pdf/renderer";
 import { pdfMoney } from "@/lib/pdfMoney";
+import { dubaiDate } from "@/lib/dubaiDate";
 
 export type AccountCompanyForPDF = {
   name: string;
@@ -156,15 +157,15 @@ export function SOADocument({
   const statementNumber = `SOA-${statementSeries}-${String(invoices.length).padStart(3, "0")}`;
   const logoSrc = typeof window === "undefined" ? "https://www.creamcrm.io/logos/mutant-logo.png" : `${window.location.origin}/logos/mutant-logo.png`;
   const currency = invoices[0]?.currency ?? "AED";
-  const today = generatedAt.toISOString().slice(0, 10);
+  const today = dubaiDate(generatedAt);
   const rows = invoices.map((invoice) => {
     const paid = Math.min(invoice.total, paidByInvoice[invoice.id] || 0);
     return { invoice, paid, balance: Math.max(0, invoice.total - paid) };
   });
   const totalAmount = rows.reduce((sum, row) => sum + row.invoice.total, 0);
   const totalPaid = rows.reduce((sum, row) => sum + row.paid, 0);
-  // Balance Due is only what is past its due date; the rest is shown as Not Yet Due.
-  const notYetDue = rows.reduce((sum, row) => sum + (row.invoice.due_date && row.invoice.due_date.slice(0, 10) >= today ? row.balance : 0), 0);
+  // Balance Due is what is due today or earlier (Dubai date); later due dates show as Not Yet Due.
+  const notYetDue = rows.reduce((sum, row) => sum + (row.invoice.due_date && row.invoice.due_date.slice(0, 10) > today ? row.balance : 0), 0);
   const pastDue = Math.max(0, accountBalance - notYetDue);
 
   return (
@@ -217,7 +218,7 @@ export function SOADocument({
             <Text style={[styles.tableHeaderCell, styles.balanceCol]}>Balance</Text>
           </View>
           {rows.map(({ invoice, paid, balance }) => {
-            const overdue = balance > 0 && invoice.due_date && invoice.due_date.slice(0, 10) < today;
+            const overdue = balance > 0 && invoice.due_date && invoice.due_date.slice(0, 10) <= today;
             return (
               <View key={invoice.id} style={styles.tableRow} wrap={false}>
                 <Text style={[styles.tableCell, styles.dateCol]}>{formatDate(invoice.issue_date)}</Text>

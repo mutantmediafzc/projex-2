@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import StatementOfAccountModal from "@/components/StatementOfAccountModal";
 import Link from "next/link";
 import { supabaseClient } from "@/lib/supabaseClient";
 import RequireAdmin from "@/components/RequireAdmin";
@@ -78,6 +79,7 @@ export default function AccountsPage() {
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<string>("");
   const [showForm, setShowForm] = useState(false);
+  const [statementFor, setStatementFor] = useState<string | null>(null);
 
   useEffect(() => {
     loadClients();
@@ -257,6 +259,9 @@ export default function AccountsPage() {
                 ) : (
                   <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">No MOA</span>
                 )}
+                <button type="button" onClick={() => setStatementFor(row.companyId)} className="rounded-full border border-slate-300 bg-white px-3 py-1 text-xs font-semibold text-slate-800 hover:bg-slate-50">
+                  Statement
+                </button>
                 <Link href={`/companies/${row.companyId}`} className="rounded-full border border-slate-300 bg-white px-3 py-1 text-xs font-semibold text-slate-800 hover:bg-slate-50">
                   {row.moaSent ? "Open company" : "Create MOA"}
                 </Link>
@@ -265,6 +270,8 @@ export default function AccountsPage() {
           </ul>
         </section>
       )}
+
+      {statementFor && <StatementOfAccountModal companyId={statementFor} onClose={() => setStatementFor(null)} />}
 
       {/* New Client Form */}
       {showForm && <NewClientForm onCreated={handleClientCreated} onCancel={() => setShowForm(false)} />}

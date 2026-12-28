@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import StatementOfAccountModal from "@/components/StatementOfAccountModal";
 import Link from "next/link";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { documentNumber } from "@/lib/invoiceNumber";
@@ -760,6 +761,7 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
 
   // Filters
   const [dateFromFilter, setDateFromFilter] = useState("");
+  const [showStatement, setShowStatement] = useState(false);
   const [dateToFilter, setDateToFilter] = useState("");
   const [typeFilter, setTypeFilter] = useState<FinancialsViewMode>(view);
   // Empty = all statuses; otherwise any of the ticked ones.
@@ -1313,12 +1315,19 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
             </button>
           )}
           {view === "invoice" && (
+            <button type="button" onClick={() => setShowStatement(true)} className="rounded-full border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50">
+              Statement of account
+            </button>
+          )}
+          {view === "invoice" && (
             <button type="button" onClick={() => { setCreateType("invoice"); setShowCreateModal(true); }} className="rounded-full bg-brand-brown px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90">
               + New invoice
             </button>
           )}
         </div>
       </div>
+
+      {showStatement && <StatementOfAccountModal companyId={companyFilter !== "all" ? companyFilter : null} companies={companyOptions} onClose={() => setShowStatement(false)} />}
 
       {/* Summary: only the figures for this page */}
       <div className={`grid grid-cols-2 gap-3 ${statCards.length >= 5 ? "lg:grid-cols-5" : statCards.length === 4 ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>

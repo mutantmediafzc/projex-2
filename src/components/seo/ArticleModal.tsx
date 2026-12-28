@@ -1197,6 +1197,7 @@ export default function ArticleModal({
                       })}
                     </div>
                   </div>
+                  <PublishNotice platforms={platforms} site={site?.site_url ?? null} date={date} />
                 </div>
               </div>
             ) : null}
@@ -1326,5 +1327,44 @@ export default function ArticleModal({
       )}
     </div>,
     document.body,
+  );
+}
+
+/**
+ * Says how each chosen platform gets published: the website automatically when the client's site is
+ * connected to Cream; everything else by hand. Updates as platforms are switched on and off.
+ */
+function PublishNotice({ platforms, site, date }: { platforms: ArticlePlatform[]; site: string | null; date: string }) {
+  const auto = platforms.includes("website") && Boolean(site);
+  const manual = ARTICLE_PLATFORMS.filter((item) => platforms.includes(item.key) && !(item.key === "website" && auto)).map((item) =>
+    item.key === "website" ? "Website (not connected to Cream)" : item.label,
+  );
+  const day = date ? new Date(`${date.slice(0, 10)}T12:00:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" }) : "the publish date";
+  const host = site ? site.replace(/^https?:\/\//, "").replace(/\/$/, "") : "";
+  if (!platforms.length) return null;
+  return (
+    <div className="space-y-3">
+      {auto && (
+        <div className="rounded-2xl border border-brand-olive/30 bg-brand-olive-tint/40 p-4">
+          <label className="flex items-start gap-3">
+            <input type="checkbox" checked readOnly disabled className="mt-0.5 h-5 w-5 shrink-0 accent-brand-olive" aria-label="Publishes to the website automatically" />
+            <span>
+              <span className="block text-sm font-semibold text-slate-900">Publishes to the website automatically</span>
+              <span className="mt-0.5 block text-sm text-slate-600">
+                Once it&apos;s Scheduled, Cream sends it to {host}, and the website puts it live on {day} at 00:02 (Dubai). Cream marks it Live when it&apos;s up.
+              </span>
+            </span>
+          </label>
+        </div>
+      )}
+      {manual.length > 0 && (
+        <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4">
+          <p className="text-sm font-semibold text-rose-800">Post manually: {manual.join(", ")}</p>
+          <p className="mt-0.5 text-sm text-rose-700">
+            Cream doesn&apos;t publish to {manual.length === 1 ? "this platform" : "these platforms"}. Post it on {day}, using the text in {manual.length === 1 ? "its tab" : "each platform's tab"}.
+          </p>
+        </div>
+      )}
+    </div>
   );
 }

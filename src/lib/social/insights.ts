@@ -35,7 +35,7 @@ export type MonthMetrics = {
 export type TopPost = { id: string; url: string | null; caption: string; image: string | null; date: string; views: number | null; engagement: number | null; kind?: ContentKind };
 
 /** What a post is, for the content-type tabs and the icon on its thumbnail. */
-export type ContentKind = "post" | "carousel" | "reel" | "story" | "video";
+export type ContentKind = "post" | "carousel" | "reel" | "story" | "video" | "live";
 
 export type Connection = {
   provider: string;
@@ -105,6 +105,9 @@ function windows(since: number, until: number) {
 // ---------- Facebook ----------
 
 type DayValues = { data?: { name: string; values?: { value: number | Record<string, number>; end_time?: string }[] }[] };
+
+/** A Facebook post's format from its link: /reel/ is a Reel, /videos/ a video, anything else a post. */
+const facebookKind = (url?: string | null): ContentKind => (url && /\/reels?\//.test(url) ? "reel" : url && /\/videos\//.test(url) ? "video" : "post");
 
 async function facebookDaySum(page: string, token: string, metric: string, since: number, until: number) {
   const res = await graph<DayValues>(`${page}/insights`, { metric, period: "day", since, until, access_token: token });
@@ -200,6 +203,7 @@ async function facebookRange(conn: Connection, range: Range, projectId: string):
         date: p.created_time,
         views: postViews ?? null,
         engagement: (p.reactions?.summary?.total_count ?? 0) + (p.comments?.summary?.total_count ?? 0) + (p.shares?.count ?? 0),
+        kind: facebookKind(p.permalink_url),
       } satisfies TopPost;
     }),
   );
@@ -580,7 +584,7 @@ export async function rangeSeries(projectId: string, from: string, to: string) {
 // ---------- Analytics tab: breakdowns (Meta's "Content overview") ----------
 
 export type Breakdown = { kind: "ads" | "followers"; a: number; b: number; series: { a: number[]; b: number[] } };
-export type TypeTotals = Partial<Record<"post" | "carousel" | "reel" | "story", { views?: number; interactions?: number; reach?: number }>>;
+export type TypeTotals = Partial<Record<"post" | "carousel" | "reel" | "story" | "live", { views?: number; interactions?: number; reach?: number }>>;
 
 /** Facebook Page views split by a breakdown dimension (is_from_ads or is_from_followers), per bucket and in total. */
 async function facebookViewsSplit(conn: Connection, list: SeriesBucket[], breakdown: "is_from_ads" | "is_from_followers"): Promise<Breakdown | undefined> {
@@ -648,6 +652,79 @@ async function instagramSplit(conn: Connection, list: SeriesBucket[]) {
 }
 
 /**
+ * Facebook views and interactions by format (Posts, Stories, Reels, Live). Meta's Page insights
+ * have no content-type breakdown, so each item's own post_media_view is added up, as Meta Business
+ * Suite's Content overview does.
+ */
+async function facebookTypes(conn: Connection, from: string, to: string): Promise<TypeTotals | undefined> {
+  const page = conn.facebook_page_id!;
+  const token = conn.page_token!;
+  const { since, until } = dayRange(from, to);
+  type Item = { kind: keyof TypeTotals; postId: string; interactions?: number };
+  const items = new Map<string, Item>();
+  const inRange = (t?: string) => {
+    const at = t ? Date.parse(t) / 1000 : NaN;
+    return at >= since && at < until;
+  };
+  /** Every page of an edge, up to 500 items. */
+  async function list<T>(edge: string, params: Record<string, string | number>) {
+    const out: T[] = [];
+    let after: string | undefined;
+    for (let i = 0; i < 5; i++) {
+      const res = await graph<{ data?: T[]; paging?: { cursors?: { after?: string }; next?: string } }>(`${page}/${edge}`, { ...params, limit: 100, access_token: token, ...(after ? { after } : {}) });
+      out.push(...(res.data ?? []));
+      after = res.paging?.next ? res.paging.cursors?.after : undefined;
+      if (!after) break;
+    }
+    return out;
+  }
+
+  const [stories, reels, lives, posts] = await Promise.all([
+    attempt(() => list<{ post_id?: string; creation_time?: string; status?: string }>("stories", { since, until })),
+    attempt(() => list<{ id: string; post_id?: string; created_time?: string }>("video_reels", { fields: "id,post_id,created_time", since, until })),
+    attempt(() => list<{ id: string; creation_time?: string; video?: { id: string } }>("live_videos", { fields: "id,creation_time,video{id}", since, until })),
+    attempt(() =>
+      list<{ id: string; created_time?: string; permalink_url?: string; shares?: { count?: number }; reactions?: { summary?: { total_count?: number } }; comments?: { summary?: { total_count?: number } } }>(
+        "published_posts",
+        { fields: "id,created_time,permalink_url,shares,reactions.summary(total_count).limit(0),comments.summary(total_count).limit(0)", since, until },
+      ),
+    ),
+  ]);
+  if (!stories && !reels && !lives && !posts) return undefined;
+
+  // Story times come back as Unix seconds (as a string) or as an ISO date.
+  const storyTime = (t?: string) => (t && /^\d+$/.test(t) ? new Date(Number(t) * 1000).toISOString() : t);
+  for (const st of stories ?? []) if (st.post_id && inRange(storyTime(st.creation_time))) items.set(st.post_id, { kind: "story", postId: st.post_id });
+  for (const r of reels ?? []) if (inRange(r.created_time)) items.set(r.post_id ?? `${page}_${r.id}`, { kind: "reel", postId: r.post_id ?? `${page}_${r.id}` });
+  for (const l of lives ?? []) if (l.video?.id && inRange(l.creation_time)) items.set(`${page}_${l.video.id}`, { kind: "live", postId: `${page}_${l.video.id}` });
+  for (const p of posts ?? []) {
+    const interactions = (p.reactions?.summary?.total_count ?? 0) + (p.comments?.summary?.total_count ?? 0) + (p.shares?.count ?? 0);
+    const known = items.get(p.id);
+    if (known) {
+      known.interactions = interactions;
+      continue;
+    }
+    const kind = facebookKind(p.permalink_url);
+    items.set(p.id, { kind: kind === "reel" ? "reel" : "post", postId: p.id, interactions });
+  }
+
+  const totals: TypeTotals = {};
+  await inBatches([...items.values()], 25, async (item) => {
+    const views = await attempt(async () => {
+      const res = await graph<DayValues>(`${item.postId}/insights`, { metric: "post_media_view", access_token: token });
+      const v = res.data?.[0]?.values?.[0]?.value;
+      return typeof v === "number" ? v : undefined;
+    });
+    const t = (totals[item.kind] ??= {});
+    if (views != null) t.views = (t.views ?? 0) + views;
+    if (item.interactions != null) t.interactions = (t.interactions ?? 0) + item.interactions;
+  });
+  // Every format is listed (zero when nothing was posted), so the tabs show 0 rather than "–".
+  for (const k of ["post", "story", "reel", "live"] as const) totals[k] ??= { views: 0, interactions: 0 };
+  return totals;
+}
+
+/**
  * The extras the Analytics tab shows per platform: views by organic/ads and followers/non-followers
  * (where Meta provides them), per bucket for the chart and in total, and Instagram totals by content type.
  */
@@ -658,11 +735,12 @@ export async function rangeDetail(projectId: string, from: string, to: string) {
   await Promise.all(
     platforms.map(async ({ platform, conn }) => {
       if (platform === "facebook" && conn.facebook_page_id && conn.page_token) {
-        const [ads, followers] = await Promise.all([
+        const [ads, followers, types] = await Promise.all([
           attempt(() => facebookViewsSplit(conn, list, "is_from_ads")),
           attempt(() => facebookViewsSplit(conn, list, "is_from_followers")),
+          attempt(() => facebookTypes(conn, from, to)),
         ]);
-        out.facebook = { breakdowns: [ads, followers].filter((x): x is Breakdown => Boolean(x)) };
+        out.facebook = { breakdowns: [ads, followers].filter((x): x is Breakdown => Boolean(x)), types };
       }
       if (platform === "instagram" && conn.instagram_id && conn.page_token) {
         const r = await instagramSplit(conn, list);

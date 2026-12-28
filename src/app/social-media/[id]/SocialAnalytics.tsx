@@ -15,7 +15,7 @@ import LoadingBlock from "@/components/LoadingBlock";
  * the breakdown totals beside it, and the top content by views.
  */
 
-type Kind = "post" | "carousel" | "reel" | "story" | "video";
+type Kind = "post" | "carousel" | "reel" | "story" | "video" | "live";
 type Metrics = Partial<Record<string, number | null>>;
 type Post = { id: string; url: string | null; caption: string; image: string | null; date: string; views: number | null; engagement: number | null; kind?: Kind };
 type Row = { platform: string; metrics: Metrics; top_posts: Post[]; error: string | null };
@@ -160,19 +160,66 @@ function ViewsChart({ buckets, lines }: { buckets: { from: string; to: string }[
 
 // ── One platform: Content overview ───────────────────────────────────────────
 
-const TYPE_TABS: { key: "all" | "posts" | "stories" | "reels"; label: string; kinds: Kind[] }[] = [
+const TYPE_TABS: { key: "all" | "posts" | "stories" | "reels" | "live"; label: string; kinds: Kind[] }[] = [
   { key: "all", label: "All", kinds: [] },
   { key: "posts", label: "Posts", kinds: ["post", "carousel", "video"] },
   { key: "stories", label: "Stories", kinds: ["story"] },
   { key: "reels", label: "Reels", kinds: ["reel"] },
+  { key: "live", label: "Live", kinds: ["live"] },
 ];
+
+/** The platforms' own coloured logos, as on Meta Business Suite and YouTube Studio. */
+const PLATFORM_LOGOS: Record<string, React.ReactNode> = {
+  facebook: (
+    <svg viewBox="0 0 24 24" className="h-7 w-7" aria-hidden>
+      <circle cx="12" cy="12" r="12" fill="#0866FF" />
+      <path fill="#fff" d="M15.12 15.47l.53-3.47h-3.33V9.75c0-.95.47-1.87 1.96-1.87h1.51V4.93s-1.37-.24-2.69-.24c-2.74 0-4.53 1.66-4.53 4.67V12H5.53v3.47h3.04V24c.61.1 1.24.15 1.88.15s1.27-.05 1.88-.15v-8.53h2.79z" />
+    </svg>
+  ),
+  instagram: (
+    <svg viewBox="0 0 24 24" className="h-7 w-7" aria-hidden>
+      <defs>
+        <radialGradient id="ig-logo" cx="30%" cy="107%" r="150%">
+          <stop offset="0" stopColor="#fdf497" />
+          <stop offset="0.05" stopColor="#fdf497" />
+          <stop offset="0.45" stopColor="#fd5949" />
+          <stop offset="0.6" stopColor="#d6249f" />
+          <stop offset="0.9" stopColor="#285AEB" />
+        </radialGradient>
+      </defs>
+      <rect width="24" height="24" rx="6" fill="url(#ig-logo)" />
+      <rect x="5" y="5" width="14" height="14" rx="4" fill="none" stroke="#fff" strokeWidth="1.8" />
+      <circle cx="12" cy="12" r="3.3" fill="none" stroke="#fff" strokeWidth="1.8" />
+      <circle cx="16.3" cy="7.7" r="1.05" fill="#fff" />
+    </svg>
+  ),
+  tiktok: (
+    <svg viewBox="0 0 24 24" className="h-7 w-7" aria-hidden>
+      <rect width="24" height="24" rx="6" fill="#000" />
+      <g transform="translate(3.2 3.2) scale(0.73)">
+        <path fill="#25F4EE" d="M18.59 5.69a4.83 4.83 0 0 1-3.77-4.25V1h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64c.3 0 .6.04.88.13V8.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 4 19.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4c-.35 0-.7-.03-1.04-.1z" />
+        <path fill="#FE2C55" d="M20.59 7.69a4.83 4.83 0 0 1-3.77-4.25V3h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64c.3 0 .6.04.88.13V10.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 6 21.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4c-.35 0-.7-.03-1.04-.1z" />
+        <path fill="#fff" d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64c.3 0 .6.04.88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4c-.35 0-.7-.03-1.04-.1z" />
+      </g>
+    </svg>
+  ),
+  youtube: (
+    <svg viewBox="0 0 24 24" className="h-7 w-7" aria-hidden>
+      <path fill="#FF0000" d="M23.5 6.19a3.02 3.02 0 0 0-2.12-2.14C19.5 3.55 12 3.55 12 3.55s-7.5 0-9.38.5A3.02 3.02 0 0 0 .5 6.19C0 8.07 0 12 0 12s0 3.93.5 5.81a3.02 3.02 0 0 0 2.12 2.14c1.88.5 9.38.5 9.38.5s7.5 0 9.38-.5a3.02 3.02 0 0 0 2.12-2.14C24 15.93 24 12 24 12s0-3.93-.5-5.81z" />
+      <path fill="#fff" d="M9.55 15.57V8.43L15.82 12z" />
+    </svg>
+  ),
+};
+const platformLogo = (platform: string) => PLATFORM_LOGOS[platform] ?? PLATFORM_ICONS[platform];
 const BREAKDOWN_LABEL = { ads: { menu: "Organic/ads", a: "From organic", b: "From ads" }, followers: { menu: "Followers/non-followers", a: "From non-followers", b: "From followers" } };
 const COLORS = { total: "#0a7c86", a: "#3b9be6", b: "#9fd8f5" };
 
 function KindIcon({ kind }: { kind?: Kind }) {
   if (!kind || kind === "post") return null;
   const d =
-    kind === "reel" || kind === "video"
+    kind === "live"
+      ? "M12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 4.9a10 10 0 0 0 0 14.2M19.1 4.9a10 10 0 0 1 0 14.2"
+      : kind === "reel" || kind === "video"
       ? "M4 4h16v16H4zM4 9h16M9 4l2 5M15 4l2 5M10.5 12.5v5l4-2.5z"
       : kind === "carousel"
         ? "M7 7h12v12H7zM4 16V4h12"
@@ -243,7 +290,7 @@ function PlatformOverview({
       <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h3 className="flex items-center gap-2.5 text-lg font-semibold text-slate-900">
-            <span className="flex h-7 w-7 items-center justify-center">{PLATFORM_ICONS[row.platform]}</span>
+            <span className="flex h-7 w-7 items-center justify-center">{platformLogo(row.platform)}</span>
             {PLATFORM_NAMES[row.platform] ?? row.platform} · Content overview
           </h3>
           {available.length > 0 && (
@@ -277,7 +324,7 @@ function PlatformOverview({
 
         {showTypeTabs && (
           <div className="mt-4 flex gap-1">
-            {TYPE_TABS.map((t) => (
+            {TYPE_TABS.filter((t) => t.key !== "live" || row.platform === "facebook").map((t) => (
               <button
                 key={t.key}
                 type="button"
@@ -354,7 +401,7 @@ function PlatformOverview({
       {posts.length > 0 && (
         <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
           <h3 className="mb-4 flex items-center gap-2.5 text-lg font-semibold text-slate-900">
-            <span className="flex h-7 w-7 items-center justify-center">{PLATFORM_ICONS[row.platform]}</span>
+            <span className="flex h-7 w-7 items-center justify-center">{platformLogo(row.platform)}</span>
             Top content by views
           </h3>
           <div className="flex gap-3 overflow-x-auto pb-1">
@@ -372,7 +419,7 @@ function PlatformOverview({
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={post.image} alt="" className="h-full w-full object-cover transition-transform group-hover:scale-[1.02]" />
                   ) : (
-                    <span className="flex h-full items-center justify-center">{PLATFORM_ICONS[row.platform]}</span>
+                    <span className="flex h-full items-center justify-center">{platformLogo(row.platform)}</span>
                   )}
                   <KindIcon kind={post.kind} />
                 </span>

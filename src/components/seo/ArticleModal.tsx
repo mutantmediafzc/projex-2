@@ -81,7 +81,8 @@ export default function ArticleModal({
   onSaved,
   onDeleted,
 }: Props) {
-  const [tab, setTab] = useState<"publishing" | "en" | "ar" | "website" | "gbp">("publishing");
+  const [tab, setTab] = useState<"publishing" | "website" | "gbp">("publishing");
+  const [lang, setLang] = useState<"en" | "ar" | "faq">("en");
   // Connected website (Settings > Website): Cream sends the article there when it is Scheduled.
   const [site, setSite] = useState<{ site_url: string; categories: string[]; authors: { id: string; name: string }[] } | null>(null);
   const [siteFields, setSiteFields] = useState<SiteFields>(article?.site_fields ?? {});
@@ -221,6 +222,8 @@ export default function ArticleModal({
     if (order >= 3 && !date) return "Set the publish date first";
     if (order >= 3 && platforms.length === 0)
       return "Pick at least one platform first";
+    if (order >= 3 && site && platforms.includes("website") && [siteFields.seo_title, siteFields.seo_title_ar, siteFields.seo_description, siteFields.seo_description_ar].some((value) => !value?.trim()))
+      return "Fill in the English and Arabic Meta Title and Meta Description (Website tab) first";
     return "";
   }
 
@@ -254,7 +257,8 @@ export default function ArticleModal({
 
   async function save() {
     if (!title.trim()) {
-      setTab("en");
+      setTab("website");
+      setLang("en");
       setError("Give it an English title.");
       return;
     }
@@ -362,9 +366,100 @@ export default function ArticleModal({
   }
 
   const brand = client.brand_color || "#66683F";
-  const ar = tab === "ar";
-  const langFaqs = ar ? faqsAr : faqs;
-  const setLangFaqs = ar ? setFaqsAr : setFaqs;
+  const ar = lang === "ar";
+
+  function faqEditor(isAr: boolean) {
+    const list = isAr ? faqsAr : faqs;
+    const setList = isAr ? setFaqsAr : setFaqs;
+    return (
+                <div>
+                  <div className="mb-2 flex items-center justify-between">
+                    <p className={sectionTitle}>
+                      {isAr ? "الأسئلة الشائعة" : "FAQs"}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setList((current) => [
+                          ...current,
+                          { question: "", answer: "" },
+                        ])
+                      }
+                      className="text-sm font-semibold text-brand-olive hover:underline"
+                    >
+                      {isAr ? "+ إضافة سؤال" : "+ Add a question"}
+                    </button>
+                  </div>
+                  {list.length === 0 ? (
+                    <p className="rounded-lg border border-dashed border-slate-300 px-3 py-4 text-center text-sm text-slate-500">
+                      {isAr
+                        ? "لا توجد أسئلة بعد"
+                        : "No FAQs yet. Add the questions people ask about this topic."}
+                    </p>
+                  ) : (
+                    <ol className="space-y-3">
+                      {list.map((faq, index) => (
+                        <li
+                          key={index}
+                          className="rounded-xl border border-slate-200 p-3"
+                        >
+                          <div className="mb-2 flex items-center justify-between">
+                            <span className="text-xs font-semibold text-slate-500">
+                              {isAr
+                                ? `سؤال ${index + 1}`
+                                : `Question ${index + 1}`}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setList((current) =>
+                                  current.filter(
+                                    (_, position) => position !== index,
+                                  ),
+                                )
+                              }
+                              className="text-xs font-semibold text-rose-600 hover:underline"
+                            >
+                              {isAr ? "حذف" : "Remove"}
+                            </button>
+                          </div>
+                          <input
+                            value={faq.question}
+                            onChange={(event) =>
+                              setList((current) =>
+                                current.map((item, position) =>
+                                  position === index
+                                    ? { ...item, question: event.target.value }
+                                    : item,
+                                ),
+                              )
+                            }
+                            placeholder={isAr ? "السؤال" : "Question"}
+                            className={`${field} mb-2`}
+                          />
+                          <textarea
+                            value={faq.answer}
+                            onChange={(event) =>
+                              setList((current) =>
+                                current.map((item, position) =>
+                                  position === index
+                                    ? { ...item, answer: event.target.value }
+                                    : item,
+                                ),
+                              )
+                            }
+                            rows={3}
+                            placeholder={isAr ? "الإجابة" : "Answer"}
+                            className="w-full resize-y rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none"
+                          />
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </div>
+    );
+  }
+
 
   return createPortal(
     <div
@@ -633,13 +728,7 @@ export default function ArticleModal({
               {(
                 [
                   { key: "publishing", label: "Publishing", note: "" },
-                  { key: "en", label: "English", note: "" },
-                  {
-                    key: "ar",
-                    label: "Arabic",
-                    note: "",
-                  },
-                  ...(site ? [{ key: "website", label: "Website", note: "" }] : []),
+                  { key: "website", label: "Website", note: "" },
                   { key: "gbp", label: "GBP", note: "" },
                 ] as { key: typeof tab; label: string; note: string }[]
               ).map((item) => (
@@ -663,92 +752,150 @@ export default function ArticleModal({
               ))}
             </div>
 
-            {tab === "website" && site ? (
-              <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm">
-                  <p className="font-semibold text-slate-900">
-                    {current?.site_status === "published"
-                      ? "Live on the website"
-                      : current?.site_status === "scheduled"
-                        ? "On the website, waiting for its date"
-                        : current?.site_status === "draft"
-                          ? "On the website as a Draft"
-                          : "Not on the website yet"}
-                  </p>
-                  <p className="mt-1 text-slate-600">
-                    {current?.live_url ? (
-                      <a href={current.live_url} target="_blank" rel="noreferrer" className="font-medium text-brand-olive hover:underline">
-                        {current.live_url}
-                      </a>
-                    ) : (
-                      <>Marked Scheduled, it is sent to {site.site_url.replace(/^https:\/\//, "")} straight away and the site publishes it at 00:02 on its date. Cream then marks it Live.</>
-                    )}
-                  </p>
-                  {current?.site_sync_error && <p className="mt-2 font-medium text-rose-600">Last send failed: {current.site_sync_error}</p>}
-                  {current?.site_synced_at && !current.site_sync_error && (
-                    <p className="mt-2 text-xs text-slate-500">Last sent {new Date(current.site_synced_at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }).replace(/\b(am|pm)\b/i, (x) => x.toUpperCase())}</p>
+            {tab === "website" ? (
+              <div className="flex min-h-0 flex-1 flex-col">
+                <div className="flex shrink-0 gap-1 border-b border-slate-100 bg-slate-50/60 px-5 py-2">
+                  {([["en", "English"], ["ar", "Arabic"], ["faq", "FAQ"]] as const).map(([key, text]) => (
+                    <button key={key} type="button" onClick={() => setLang(key)} className={`rounded-full px-3 py-1.5 text-xs font-semibold ${lang === key ? "bg-brand-olive text-white" : "text-slate-600 hover:bg-slate-100"}`}>
+                      {text}
+                    </button>
+                  ))}
+                </div>
+                <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">
+                  {site && (
+                    <>
+                        <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm">
+                          <p className="font-semibold text-slate-900">
+                            {current?.site_status === "published"
+                              ? "Live on the website"
+                              : current?.site_status === "scheduled"
+                                ? "On the website, waiting for its date"
+                                : current?.site_status === "draft"
+                                  ? "On the website as a Draft"
+                                  : "Not on the website yet"}
+                          </p>
+                          <p className="mt-1 text-slate-600">
+                            {current?.live_url ? (
+                              <a href={current.live_url} target="_blank" rel="noreferrer" className="font-medium text-brand-olive hover:underline">
+                                {current.live_url}
+                              </a>
+                            ) : (
+                              <>Marked Scheduled, it is sent to {site.site_url.replace(/^https:\/\//, "")} straight away and the site publishes it at 00:02 on its date. Cream then marks it Live.</>
+                            )}
+                          </p>
+                          {current?.site_sync_error && <p className="mt-2 font-medium text-rose-600">Last send failed: {current.site_sync_error}</p>}
+                          {current?.site_synced_at && !current.site_sync_error && (
+                            <p className="mt-2 text-xs text-slate-500">Last sent {new Date(current.site_synced_at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }).replace(/\b(am|pm)\b/i, (x) => x.toUpperCase())}</p>
+                          )}
+                        </div>
+                        <div className="grid gap-4 sm:grid-cols-2">
+                          <div>
+                            <label className={label}>Web address (slug)</label>
+                            <input value={siteSlug} onChange={(event) => setSiteSlug(event.target.value.toLowerCase().replace(/[^a-z0-9-]+/g, "-"))} placeholder="From the English title" disabled={current?.site_status === "published"} className={`${field} disabled:bg-slate-50 disabled:text-slate-500`} />
+                          </div>
+                          <div>
+                            <label className={label}>Category</label>
+                            <div className="flex flex-wrap gap-1.5">
+                              {(site.categories.length ? site.categories : ["News"]).map((category) => {
+                                const on = (siteFields.category || site.categories[0] || "News") === category;
+                                return (
+                                  <button key={category} type="button" onClick={() => setSiteFields((f) => ({ ...f, category }))} aria-pressed={on} className={`rounded-full border px-3 py-1.5 text-xs font-medium ${on ? "border-brand-olive bg-brand-olive-tint text-brand-brown" : "border-slate-300 bg-white text-slate-600 hover:border-slate-400"}`}>
+                                    {category}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        </div>
+                        {site.authors.length > 0 && (
+                          <div className="sm:max-w-md">
+                            <p className={label}>Author</p>
+                            <div className="flex flex-wrap gap-1.5">
+                              {site.authors.map((person) => {
+                                const on = siteFields.author_id ? siteFields.author_id === person.id : person.name.trim().toLowerCase() === author.trim().toLowerCase();
+                                return (
+                                  <button key={person.id} type="button" onClick={() => { setSiteFields((f) => ({ ...f, author_id: person.id })); setAuthor(person.name); }} aria-pressed={on} className={`rounded-full border px-3 py-1.5 text-xs font-medium ${on ? "border-brand-olive bg-brand-olive-tint text-brand-brown" : "border-slate-300 bg-white text-slate-600 hover:border-slate-400"}`}>
+                                    {person.name}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
+                    </>
                   )}
-                </div>
-                <p className="text-xs text-slate-500">Optional. Anything left empty is filled in from the article when it is sent.</p>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div>
-                    <label className={label}>Web address (slug)</label>
-                    <input value={siteSlug} onChange={(event) => setSiteSlug(event.target.value.toLowerCase().replace(/[^a-z0-9-]+/g, "-"))} placeholder="From the English title" disabled={current?.site_status === "published"} className={`${field} disabled:bg-slate-50 disabled:text-slate-500`} />
-                  </div>
-                  <div>
-                    <label className={label}>Category</label>
-                    <div className="flex flex-wrap gap-1.5">
-                      {(site.categories.length ? site.categories : ["News"]).map((category) => {
-                        const on = (siteFields.category || site.categories[0] || "News") === category;
-                        return (
-                          <button key={category} type="button" onClick={() => setSiteFields((f) => ({ ...f, category }))} aria-pressed={on} className={`rounded-full border px-3 py-1.5 text-xs font-medium ${on ? "border-brand-olive bg-brand-olive-tint text-brand-brown" : "border-slate-300 bg-white text-slate-600 hover:border-slate-400"}`}>
-                            {category}
-                          </button>
-                        );
-                      })}
+                  {!site?.authors.length && (
+                    <div className="sm:max-w-md">
+                      <label className={label}>Author</label>
+                      <input value={author} onChange={(event) => setAuthor(event.target.value)} placeholder="Name shown as the author" className={field} />
                     </div>
-                  </div>
-                </div>
-                {site.authors.length > 0 && (
-                  <div className="sm:max-w-md">
-                    <p className={label}>Author on the website</p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {site.authors.map((person) => {
-                        const on = siteFields.author_id ? siteFields.author_id === person.id : person.name.trim().toLowerCase() === author.trim().toLowerCase();
-                        return (
-                          <button key={person.id} type="button" onClick={() => { setSiteFields((f) => ({ ...f, author_id: person.id })); setAuthor(person.name); }} aria-pressed={on} className={`rounded-full border px-3 py-1.5 text-xs font-medium ${on ? "border-brand-olive bg-brand-olive-tint text-brand-brown" : "border-slate-300 bg-white text-slate-600 hover:border-slate-400"}`}>
-                            {person.name}
-                          </button>
-                        );
-                      })}
+                  )}
+                  {lang === "faq" ? (
+                    <div className="space-y-6">
+                      {faqEditor(false)}
+                      <div dir="rtl">{faqEditor(true)}</div>
                     </div>
-                  </div>
-                )}
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div>
-                    <label className={label}>Summary (English)</label>
-                    <textarea value={siteFields.excerpt ?? ""} onChange={(event) => setSiteFields((f) => ({ ...f, excerpt: event.target.value }))} rows={3} placeholder="One or two sentences for cards and search results" className={`${field} h-auto py-2`} />
-                  </div>
-                  <div dir="rtl">
-                    <label className={label}>الملخص</label>
-                    <textarea value={siteFields.excerpt_ar ?? ""} onChange={(event) => setSiteFields((f) => ({ ...f, excerpt_ar: event.target.value }))} rows={3} className={`${field} h-auto py-2`} />
-                  </div>
-                  <div>
-                    <label className={label}>Cover image description (English)</label>
-                    <input value={siteFields.image_alt ?? ""} onChange={(event) => setSiteFields((f) => ({ ...f, image_alt: event.target.value }))} placeholder="What the cover shows" className={field} />
-                  </div>
-                  <div dir="rtl">
-                    <label className={label}>وصف الصورة</label>
-                    <input value={siteFields.image_alt_ar ?? ""} onChange={(event) => setSiteFields((f) => ({ ...f, image_alt_ar: event.target.value }))} className={field} />
-                  </div>
-                  <div>
-                    <label className={label}>Search title (optional)</label>
-                    <input value={siteFields.seo_title ?? ""} onChange={(event) => setSiteFields((f) => ({ ...f, seo_title: event.target.value }))} placeholder="Uses the title when empty" className={field} />
-                  </div>
-                  <div>
-                    <label className={label}>Search description (optional)</label>
-                    <input value={siteFields.seo_description ?? ""} onChange={(event) => setSiteFields((f) => ({ ...f, seo_description: event.target.value }))} placeholder="Uses the summary when empty" className={field} />
-                  </div>
+                  ) : (
+                    <div key={lang} dir={ar ? "rtl" : "ltr"} className="space-y-5">
+                        <div>
+                          <label className={label}>
+                            {ar ? "العنوان" : "Title"}{" "}
+                            {!ar && <span className="text-rose-500">*</span>}
+                          </label>
+                          <input
+                            value={ar ? titleAr : title}
+                            onChange={(event) =>
+                              ar
+                                ? setTitleAr(event.target.value)
+                                : setTitle(event.target.value)
+                            }
+                            placeholder={
+                              ar
+                                ? "العنوان كما سيُنشر"
+                                : "The headline as it will be published"
+                            }
+                            className={field}
+                          />
+                        </div>
+
+                        <div>
+                          <p className={label}>{ar ? "المحتوى" : "Content"}</p>
+                          <RichTextEditor
+                            value={ar ? contentAr : content}
+                            onChange={ar ? setContentAr : setContent}
+                            toolbar="article"
+                            dir={ar ? "rtl" : "ltr"}
+                            minHeight="280px"
+                            placeholder={
+                              ar ? "اكتب المقال هنا" : "Write the article here"
+                            }
+                          />
+                        </div>
+
+                      {site && (
+                        <div className="grid gap-4 sm:grid-cols-2">
+                          <div className="sm:col-span-2">
+                            <label className={label}>{ar ? "الملخص" : "Summary"}</label>
+                            <textarea value={(ar ? siteFields.excerpt_ar : siteFields.excerpt) ?? ""} onChange={(event) => setSiteFields((f) => ({ ...f, [ar ? "excerpt_ar" : "excerpt"]: event.target.value }))} rows={3} placeholder={ar ? "" : "One or two sentences shown on the article card and at the top of the article. Filled in from the article when empty."} className={`${field} h-auto py-2`} />
+                          </div>
+                          <div>
+                            <label className={label}>{ar ? "عنوان الميتا" : "Meta Title"} <span className="text-rose-500">*</span></label>
+                            <input value={(ar ? siteFields.seo_title_ar : siteFields.seo_title) ?? ""} onChange={(event) => setSiteFields((f) => ({ ...f, [ar ? "seo_title_ar" : "seo_title"]: event.target.value }))} placeholder={ar ? "" : "The headline Google shows"} className={field} />
+                            <p className={`mt-1 text-xs ${((ar ? siteFields.seo_title_ar : siteFields.seo_title) ?? "").length > 60 ? "text-rose-600" : "text-slate-500"}`}>{((ar ? siteFields.seo_title_ar : siteFields.seo_title) ?? "").length}/60</p>
+                          </div>
+                          <div>
+                            <label className={label}>{ar ? "النص البديل لصورة الغلاف" : "Cover Image Alt Text"}</label>
+                            <input value={(ar ? siteFields.image_alt_ar : siteFields.image_alt) ?? ""} onChange={(event) => setSiteFields((f) => ({ ...f, [ar ? "image_alt_ar" : "image_alt"]: event.target.value }))} placeholder={ar ? "" : "What the cover shows"} className={field} />
+                          </div>
+                          <div className="sm:col-span-2">
+                            <label className={label}>{ar ? "وصف الميتا" : "Meta Description"} <span className="text-rose-500">*</span></label>
+                            <textarea value={(ar ? siteFields.seo_description_ar : siteFields.seo_description) ?? ""} onChange={(event) => setSiteFields((f) => ({ ...f, [ar ? "seo_description_ar" : "seo_description"]: event.target.value }))} rows={2} placeholder={ar ? "" : "The text Google shows under the headline"} className={`${field} h-auto py-2`} />
+                            <p className={`mt-1 text-xs ${((ar ? siteFields.seo_description_ar : siteFields.seo_description) ?? "").length > 160 ? "text-rose-600" : "text-slate-500"}`}>{((ar ? siteFields.seo_description_ar : siteFields.seo_description) ?? "").length}/160</p>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
             ) : tab === "gbp" ? (
@@ -863,145 +1010,9 @@ export default function ArticleModal({
                       })}
                     </div>
                   </div>
-                  <div className="sm:max-w-md">
-                    <label className={label}>Author</label>
-                    <input
-                      value={author}
-                      onChange={(event) => setAuthor(event.target.value)}
-                      placeholder="Name shown as the author"
-                      className={field}
-                    />
-                  </div>
                 </div>
               </div>
-            ) : (
-              <div
-                key={tab}
-                dir={ar ? "rtl" : "ltr"}
-                className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5"
-              >
-                <div>
-                  <label className={label}>
-                    {ar ? "العنوان" : "Title"}{" "}
-                    {!ar && <span className="text-rose-500">*</span>}
-                  </label>
-                  <input
-                    value={ar ? titleAr : title}
-                    onChange={(event) =>
-                      ar
-                        ? setTitleAr(event.target.value)
-                        : setTitle(event.target.value)
-                    }
-                    placeholder={
-                      ar
-                        ? "العنوان كما سيُنشر"
-                        : "The headline as it will be published"
-                    }
-                    className={field}
-                  />
-                </div>
-
-                <div>
-                  <p className={label}>{ar ? "المحتوى" : "Content"}</p>
-                  <RichTextEditor
-                    value={ar ? contentAr : content}
-                    onChange={ar ? setContentAr : setContent}
-                    toolbar="article"
-                    dir={ar ? "rtl" : "ltr"}
-                    minHeight="280px"
-                    placeholder={
-                      ar ? "اكتب المقال هنا" : "Write the article here"
-                    }
-                  />
-                </div>
-
-                <div>
-                  <div className="mb-2 flex items-center justify-between">
-                    <p className={sectionTitle}>
-                      {ar ? "الأسئلة الشائعة" : "FAQs"}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setLangFaqs((current) => [
-                          ...current,
-                          { question: "", answer: "" },
-                        ])
-                      }
-                      className="text-sm font-semibold text-brand-olive hover:underline"
-                    >
-                      {ar ? "+ إضافة سؤال" : "+ Add a question"}
-                    </button>
-                  </div>
-                  {langFaqs.length === 0 ? (
-                    <p className="rounded-lg border border-dashed border-slate-300 px-3 py-4 text-center text-sm text-slate-500">
-                      {ar
-                        ? "لا توجد أسئلة بعد"
-                        : "No FAQs yet. Add the questions people ask about this topic."}
-                    </p>
-                  ) : (
-                    <ol className="space-y-3">
-                      {langFaqs.map((faq, index) => (
-                        <li
-                          key={index}
-                          className="rounded-xl border border-slate-200 p-3"
-                        >
-                          <div className="mb-2 flex items-center justify-between">
-                            <span className="text-xs font-semibold text-slate-500">
-                              {ar
-                                ? `سؤال ${index + 1}`
-                                : `Question ${index + 1}`}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setLangFaqs((current) =>
-                                  current.filter(
-                                    (_, position) => position !== index,
-                                  ),
-                                )
-                              }
-                              className="text-xs font-semibold text-rose-600 hover:underline"
-                            >
-                              {ar ? "حذف" : "Remove"}
-                            </button>
-                          </div>
-                          <input
-                            value={faq.question}
-                            onChange={(event) =>
-                              setLangFaqs((current) =>
-                                current.map((item, position) =>
-                                  position === index
-                                    ? { ...item, question: event.target.value }
-                                    : item,
-                                ),
-                              )
-                            }
-                            placeholder={ar ? "السؤال" : "Question"}
-                            className={`${field} mb-2`}
-                          />
-                          <textarea
-                            value={faq.answer}
-                            onChange={(event) =>
-                              setLangFaqs((current) =>
-                                current.map((item, position) =>
-                                  position === index
-                                    ? { ...item, answer: event.target.value }
-                                    : item,
-                                ),
-                              )
-                            }
-                            rows={3}
-                            placeholder={ar ? "الإجابة" : "Answer"}
-                            className="w-full resize-y rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none"
-                          />
-                        </li>
-                      ))}
-                    </ol>
-                  )}
-                </div>
-              </div>
-            )}
+            ) : null}
 
             {/* Footer */}
             <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-5 py-3">

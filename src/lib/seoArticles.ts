@@ -45,6 +45,8 @@ export type SiteFields = {
   excerpt_ar?: string;
   seo_title?: string;
   seo_description?: string;
+  seo_title_ar?: string;
+  seo_description_ar?: string;
   category?: string;
   service?: string;
   image_alt?: string;

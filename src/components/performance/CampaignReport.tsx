@@ -4,10 +4,10 @@ import { useEffect, useMemo, useState } from "react";
 import LoadingBlock from "@/components/LoadingBlock";
 import { dubaiToday } from "@/components/PeriodPicker";
 import { money, platformMeta, type AdCampaign } from "@/lib/campaigns";
-import type { AdRow, DayRow, LinkFigures, Totals } from "@/lib/ads/types";
-import { AdsTable, KpiGrid, SpendChart, adsApi, compact, kpis, platformLogo, resultKey, resultLabel } from "@/components/performance/adsShared";
+import type { AdRow, AdsetRow, DayRow, LinkFigures, Totals } from "@/lib/ads/types";
+import { AdsTable, AdsetsTable, KpiGrid, SpendChart, adsApi, compact, kpis, platformLogo, resultKey, resultLabel } from "@/components/performance/adsShared";
 
-type ReportFigures = { month: string; from: string; to: string; current: { links: LinkFigures[]; totals: Totals; days: DayRow[]; ads: AdRow[] }; previous: { totals: Totals } } | null;
+type ReportFigures = { month: string; from: string; to: string; current: { links: LinkFigures[]; totals: Totals; days: DayRow[]; ads: AdRow[]; adsets?: AdsetRow[] }; previous: { totals: Totals } } | null;
 type Report = { month: string; figures: ReportFigures; summary: string; next_steps: string; saved_at: string | null };
 type Saved = { month: string; saved_at: string };
 
@@ -185,6 +185,10 @@ export default function CampaignReport({ campaign }: { campaign: AdCampaign }) {
                       </div>
                     );
                   })}
+              </div>
+              <div className="rounded-2xl border border-slate-200 bg-white">
+                <h4 className="border-b border-slate-200 px-5 py-3 font-semibold text-slate-900">Ad sets</h4>
+                <AdsetsTable rows={f.current.adsets ?? []} currency={currency} objective={campaign.objective} />
               </div>
               <div className="rounded-2xl border border-slate-200 bg-white">
                 <h4 className="border-b border-slate-200 px-5 py-3 font-semibold text-slate-900">Top ads</h4>

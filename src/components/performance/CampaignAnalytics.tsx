@@ -5,11 +5,11 @@ import GscPeriodPicker from "@/components/GscPeriodPicker";
 import { dubaiToday } from "@/components/PeriodPicker";
 import LoadingBlock from "@/components/LoadingBlock";
 import { money, platformMeta, type AdCampaign } from "@/lib/campaigns";
-import { AD_PLATFORM_LABEL, type AdAccount, type AdCampaignOption, type AdLink, type AdPlatform, type LinkFigures, type Totals, type AdRow, type DayRow } from "@/lib/ads/types";
-import { AdsTable, KpiGrid, SpendChart, adsApi, compact, kpis, platformLogo, resultKey, resultLabel } from "@/components/performance/adsShared";
+import { AD_PLATFORM_LABEL, type AdAccount, type AdCampaignOption, type AdLink, type AdPlatform, type LinkFigures, type Totals, type AdRow, type AdsetRow, type DayRow } from "@/lib/ads/types";
+import { AdsTable, AdsetsTable, KpiGrid, SpendChart, adsApi, compact, kpis, platformLogo, resultKey, resultLabel } from "@/components/performance/adsShared";
 
 type Status = { meta: { name: string | null; expires: string | null } | null; google: { email: string; ready: boolean } | null; canConnect: boolean };
-type Figures = { links: LinkFigures[]; totals: Totals; days: DayRow[]; ads: AdRow[] };
+type Figures = { links: LinkFigures[]; totals: Totals; days: DayRow[]; ads: AdRow[]; adsets?: AdsetRow[] };
 type Result = { links: AdLink[]; current: Figures | null; previous: { totals: Totals } | null };
 
 const formatDay = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
@@ -161,6 +161,10 @@ export default function CampaignAnalytics({ campaign, onLinksSaved }: { campaign
                 </div>
               </div>
 
+              <div className="rounded-2xl border border-slate-200 bg-white">
+                <h3 className="border-b border-slate-200 px-5 py-3 font-semibold text-slate-900">Ad sets</h3>
+                <AdsetsTable rows={cur.adsets ?? []} currency={currency} objective={campaign.objective} />
+              </div>
               <div className="rounded-2xl border border-slate-200 bg-white">
                 <h3 className="border-b border-slate-200 px-5 py-3 font-semibold text-slate-900">Ads</h3>
                 <AdsTable ads={cur.ads} currency={currency} objective={campaign.objective} />

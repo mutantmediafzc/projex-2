@@ -1,6 +1,6 @@
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { graph } from "@/lib/social/meta";
-import type { AdAccount, AdCampaignOption, AdRow, DayRow, PlatformFigures } from "@/lib/ads/types";
+import type { AdAccount, AdCampaignOption, AdRow, AdsetRow, DayRow, PlatformFigures } from "@/lib/ads/types";
 
 /**
  * Server-only: Meta Ads reporting through the one Meta login connected in Cream (Mutant Media, a
@@ -105,6 +105,9 @@ type InsightRow = {
   campaign_id?: string;
   ad_id?: string;
   ad_name?: string;
+  adset_id?: string;
+  adset_name?: string;
+  campaign_name?: string;
   spend?: string;
   impressions?: string;
   reach?: string;
@@ -132,25 +135,23 @@ export async function metaFigures(accountId: string, campaignIds: string[], from
   const time_range = JSON.stringify({ since: from, until: to });
   const fields = "spend,impressions,reach,clicks,inline_link_clicks,actions";
 
-  const [totalRes, days, ads] = await Promise.all([
+  type AdNode = { id: string; creative?: { thumbnail_url?: string; image_url?: string } };
+  const [totalRes, days, ads, adsets, adNodes] = await Promise.all([
     graph<{ data?: InsightRow[] }>(`${accountId}/insights`, { level: "account", filtering, time_range, fields, access_token }),
     all<InsightRow>(`${accountId}/insights`, { level: "account", filtering, time_range, time_increment: 1, fields: `date_start,${fields}` }, 2000),
-    all<InsightRow>(`${accountId}/insights`, { level: "ad", filtering, time_range, fields: `ad_id,ad_name,${fields}` }, 500),
+    all<InsightRow>(`${accountId}/insights`, { level: "ad", filtering, time_range, fields: `ad_id,ad_name,adset_name,${fields}` }, 500),
+    all<InsightRow>(`${accountId}/insights`, { level: "adset", filtering, time_range, fields: `adset_id,adset_name,campaign_name,${fields}` }, 500),
+    // The ads' creatives, for the thumbnails (a square preview of each ad).
+    all<AdNode>(`${accountId}/ads`, { filtering, fields: "id,creative{thumbnail_url,image_url}", thumbnail_width: 320, thumbnail_height: 320 }, 500).catch((e: unknown) => {
+      console.warn("[meta ads] thumbnails", e instanceof Error ? e.message : e);
+      return [] as AdNode[];
+    }),
   ]);
 
-  // Thumbnails for the ads table.
   const thumbs = new Map<string, string>();
-  const ids = ads.map((a) => a.ad_id).filter((id): id is string => Boolean(id)).slice(0, 50);
-  if (ids.length) {
-    const res = await graph<Record<string, { creative?: { thumbnail_url?: string; image_url?: string } }>>("", {
-      ids: ids.join(","),
-      fields: "creative{thumbnail_url,image_url}",
-      access_token,
-    }).catch(() => ({}) as Record<string, { creative?: { thumbnail_url?: string; image_url?: string } }>);
-    for (const [id, value] of Object.entries(res)) {
-      const url = value.creative?.image_url || value.creative?.thumbnail_url;
-      if (url) thumbs.set(id, url);
-    }
+  for (const node of adNodes) {
+    const url = node.creative?.thumbnail_url || node.creative?.image_url;
+    if (url) thumbs.set(node.id, url);
   }
 
   const t = totalRes.data?.[0];
@@ -167,6 +168,7 @@ export async function metaFigures(accountId: string, campaignIds: string[], from
     name: a.ad_name ?? "",
     platform: "meta",
     image: a.ad_id ? (thumbs.get(a.ad_id) ?? null) : null,
+    adset: a.adset_name ?? null,
     spend: num(a.spend),
     impressions: num(a.impressions),
     clicks: num(a.inline_link_clicks ?? a.clicks),
@@ -185,5 +187,18 @@ export async function metaFigures(accountId: string, campaignIds: string[], from
     },
     days: dayRows,
     ads: adRows,
+    adsets: adsets.map(
+      (a): AdsetRow => ({
+        id: a.adset_id ?? "",
+        name: a.adset_name ?? "",
+        platform: "meta",
+        campaign: a.campaign_name ?? null,
+        spend: num(a.spend),
+        impressions: num(a.impressions),
+        clicks: num(a.inline_link_clicks ?? a.clicks),
+        leads: count(a.actions, LEAD_TYPES),
+        messages: count(a.actions, MESSAGE_TYPES),
+      }),
+    ),
   };
 }

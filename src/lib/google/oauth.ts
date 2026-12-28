@@ -6,7 +6,8 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
  * (Mutant's production account). Uses the same OAuth client as Google Calendar.
  */
 
-const SCOPES = ["openid", "email", "https://www.googleapis.com/auth/webmasters.readonly", "https://www.googleapis.com/auth/analytics.readonly"];
+// Google Ads (adwords) is for Performance Marketing reporting; Cream only reads campaigns and their figures.
+const SCOPES = ["openid", "email", "https://www.googleapis.com/auth/webmasters.readonly", "https://www.googleapis.com/auth/analytics.readonly", "https://www.googleapis.com/auth/adwords"];
 const clientId = () => process.env.GOOGLE_CALENDAR_CLIENT_ID ?? "";
 const clientSecret = () => process.env.GOOGLE_CALENDAR_CLIENT_SECRET ?? "";
 const sign = (v: string) => createHmac("sha256", clientSecret()).update(`seo:${v}`).digest("base64url");

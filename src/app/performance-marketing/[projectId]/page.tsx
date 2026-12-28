@@ -12,6 +12,8 @@ import { CAMPAIGN_SELECT, STATUS_PILL, campaignStatus, money, objectiveMeta, pla
 import { REQUEST_SELECT, creativeStatusMeta, formatCreativeDate, isCreativeOverdue, requestToItem, specsText, type CreativeItem } from "@/lib/creatives";
 import { loadUserNames } from "@/lib/creativesData";
 import LoadingBlock from "@/components/LoadingBlock";
+import CampaignAnalytics from "@/components/performance/CampaignAnalytics";
+import CampaignReport from "@/components/performance/CampaignReport";
 
 type Project = { id: string; name: string; calendar_name: string | null; company: { id: string; name: string; logo_url: string | null } | null };
 
@@ -45,6 +47,8 @@ export default function PerformanceMarketingProjectPage({ params }: { params: Pr
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<Set<string>>(new Set());
+  // Each open campaign has its own tab: details and creatives, live analytics, or the monthly report.
+  const [view, setView] = useState<Record<string, "overview" | "analytics" | "report">>({});
   const [campaignDrawer, setCampaignDrawer] = useState<{ campaign: AdCampaign | null } | null>(null);
   const [creativeDrawer, setCreativeDrawer] = useState<{ item: CreativeItem | null; campaignId: string | null } | null>(null);
 
@@ -247,6 +251,31 @@ export default function PerformanceMarketingProjectPage({ params }: { params: Pr
 
                 {expanded && (
                   <div className="space-y-5 border-t border-slate-200 bg-slate-50/40 px-5 py-5">
+                    <div className="flex gap-1 border-b border-slate-200">
+                      {[
+                        { id: "overview" as const, label: "Overview" },
+                        { id: "analytics" as const, label: "Analytics" },
+                        { id: "report" as const, label: "Report" },
+                      ].map((item) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => setView((v) => ({ ...v, [campaign.id]: item.id }))}
+                          className={`-mb-px border-b-2 px-3 py-2 text-sm font-medium transition-colors ${(view[campaign.id] ?? "overview") === item.id ? "border-brand-olive text-brand-olive" : "border-transparent text-slate-500 hover:text-slate-800"}`}
+                        >
+                          {item.label}
+                        </button>
+                      ))}
+                    </div>
+                    {view[campaign.id] === "analytics" ? (
+                      <CampaignAnalytics
+                        campaign={campaign}
+                        onLinksSaved={(links) => setCampaigns((list) => list.map((c) => (c.id === campaign.id ? { ...c, ad_links: links } : c)))}
+                      />
+                    ) : view[campaign.id] === "report" ? (
+                      <CampaignReport campaign={campaign} />
+                    ) : (
+                    <>
                     <div className="grid gap-4 md:grid-cols-[1fr_1.4fr]">
                       <dl className="space-y-3 text-sm">
                         <div>
@@ -297,6 +326,8 @@ export default function PerformanceMarketingProjectPage({ params }: { params: Pr
                       </div>
                     </div>
                     <CreativeList items={assets} campaignId={campaign.id} />
+                    </>
+                    )}
                   </div>
                 )}
               </article>

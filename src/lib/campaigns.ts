@@ -1,6 +1,7 @@
 /** Performance Marketing campaigns (table marketing_campaigns). */
 
 import { formatMoney as sharedFormatMoney } from "@/lib/money";
+import type { AdLink } from "@/lib/ads/types";
 
 export type CampaignObjective = "brand_awareness" | "lead_generation" | "messaging" | "website_traffic";
 
@@ -18,11 +19,13 @@ export type AdCampaign = {
   description: string | null;
   is_active: boolean;
   created_at: string;
+  /** The Meta / Google Ads campaigns this campaign is made of, for its Analytics and Report tabs. */
+  ad_links?: AdLink[];
   project?: { id: string; name: string; company: { id: string; name: string; logo_url: string | null } | null } | null;
 };
 
 export const CAMPAIGN_SELECT =
-  "id, project_id, name, objective, start_date, end_date, platform_budgets, currency, description, is_active, created_at, project:projects(id, name, company:companies(id, name, logo_url))";
+  "id, project_id, name, objective, start_date, end_date, platform_budgets, currency, description, is_active, created_at, ad_links, project:projects(id, name, company:companies(id, name, logo_url))";
 
 export const OBJECTIVES: { key: CampaignObjective; label: string; chip: string }[] = [
   { key: "brand_awareness", label: "Brand Awareness", chip: "bg-violet-50 text-violet-700 ring-violet-200" },

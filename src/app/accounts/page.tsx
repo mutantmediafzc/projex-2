@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import StatementOfAccountModal from "@/components/StatementOfAccountModal";
 import Link from "next/link";
+import { createPortal } from "react-dom";
 import { supabaseClient } from "@/lib/supabaseClient";
 import RequireAdmin from "@/components/RequireAdmin";
 import { formatMoney as sharedFormatMoney } from "@/lib/money";
@@ -35,10 +36,46 @@ type Row = {
   companyId: string | null;
   account: AccountClient | null;
   name: string;
+  invoiceCount: number;
   openCount: number;
   openTotal: number;
   moa: MoaState;
+  /** Private link token for the client's statement page. */
+  statementToken: string | null;
+  /** Contact on the latest invoice: who the statement is sent to. */
+  contact: { name: string | null; email: string | null; phone: string | null; date: string };
 };
+
+const OPEN_STATUSES = ["active", "sent", "overdue", "partially_paid"];
+
+type InvoiceRow = {
+  id: string;
+  client_name: string;
+  total: number;
+  status: string | null;
+  issue_date: string | null;
+  contact_name: string | null;
+  client_email: string | null;
+  client_phone: string | null;
+  project: { company_id: string | null } | null;
+};
+
+/** Every issued invoice (drafts and cancelled left out), paged past Supabase's 1,000-row limit. */
+async function loadInvoices(): Promise<InvoiceRow[]> {
+  const all: InvoiceRow[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await supabaseClient
+      .from("invoices")
+      .select("id, client_name, total, status, issue_date, contact_name, client_email, client_phone, project:projects(company_id)")
+      .eq("invoice_type", "invoice")
+      .not("status", "in", "(cancelled,draft)")
+      .order("id")
+      .range(from, from + 999);
+    if (error) throw new Error(error.message);
+    all.push(...((data ?? []) as unknown as InvoiceRow[]));
+    if (!data || data.length < 1000) return all;
+  }
+}
 
 /** Open invoices from this far back count as a current client. */
 const OPEN_INVOICE_DAYS = 90;
@@ -68,25 +105,20 @@ export default function AccountsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
-  const [categoryFilter, setCategoryFilter] = useState<string>("");
-  const [statementFor, setStatementFor] = useState<string | null>(null);
+  const [categoryFilter, setCategoryFilter] = useState<string>("open");
+  const [statementFor, setStatementFor] = useState<{ companyId: string; view: boolean } | null>(null);
 
   useEffect(() => {
     let alive = true;
     (async () => {
       try {
         const since = new Date(Date.now() - OPEN_INVOICE_DAYS * 86_400_000).toISOString().slice(0, 10);
-        const [{ data, error: loadError }, { data: moas }, { data: openInvoices }, { data: deletions }, { data: companyRows }] = await Promise.all([
+        const [{ data, error: loadError }, { data: moas }, allInvoices, { data: deletions }, { data: companyRows }] = await Promise.all([
           supabaseClient.from("account_clients").select("*").order("created_at", { ascending: false }),
           supabaseClient.from("company_documents").select("company_id, status").eq("doc_type", "moa"),
-          supabaseClient
-            .from("invoices")
-            .select("id, client_name, total, issue_date, project:projects(company_id)")
-            .eq("invoice_type", "invoice")
-            .in("status", ["active", "sent", "overdue", "partially_paid"])
-            .gte("issue_date", since),
+          loadInvoices(),
           supabaseClient.from("invoice_deletions").select("invoice_id"),
-          supabaseClient.from("companies").select("id, name, legal_name"),
+          supabaseClient.from("companies").select("id, name, legal_name, statement_token"),
         ]);
         if (!alive) return;
         if (loadError) throw new Error(loadError.message);
@@ -99,7 +131,8 @@ export default function AccountsPage() {
         });
         const moaFor = (companyId: string | null): MoaState => (companyId && signed.has(companyId) ? "signed" : companyId && sent.has(companyId) ? "sent" : "none");
 
-        const companies = (companyRows ?? []) as { id: string; name: string; legal_name: string | null }[];
+        const companies = (companyRows ?? []) as { id: string; name: string; legal_name: string | null; statement_token: string | null }[];
+        const tokenFor = new Map(companies.map((company) => [company.id, company.statement_token]));
         const companyName = new Map(companies.map((company) => [company.id, company.name]));
         // Invoices carry the legal name (older ones the company name).
         const companyByName = new Map(companies.flatMap((company) => [[company.name.trim().toLowerCase(), company.id], ...(company.legal_name ? [[company.legal_name.trim().toLowerCase(), company.id]] : [])] as [string, string][]));
@@ -109,7 +142,7 @@ export default function AccountsPage() {
         const rowFor = (companyId: string, name: string): Row => {
           const existing = byCompany.get(companyId);
           if (existing) return existing;
-          const row: Row = { key: companyId, companyId, account: null, name, openCount: 0, openTotal: 0, moa: moaFor(companyId) };
+          const row: Row = { key: companyId, companyId, account: null, name, invoiceCount: 0, openCount: 0, openTotal: 0, moa: moaFor(companyId), statementToken: tokenFor.get(companyId) ?? null, contact: { name: null, email: null, phone: null, date: "" } };
           byCompany.set(companyId, row);
           return row;
         };
@@ -127,24 +160,30 @@ export default function AccountsPage() {
             const row = rowFor(account.company_id, companyName.get(account.company_id) ?? account.client_name);
             if (!row.account) row.account = account;
           } else {
-            unlinked.push({ key: account.id, companyId: null, account, name: account.client_name, openCount: 0, openTotal: 0, moa: "none" });
+            unlinked.push({ key: account.id, companyId: null, account, name: account.client_name, invoiceCount: 0, openCount: 0, openTotal: 0, moa: "none", statementToken: null, contact: { name: null, email: null, phone: null, date: "" } });
           }
         });
         signed.forEach((companyId) => {
           if (companyName.has(companyId)) rowFor(companyId, companyName.get(companyId)!);
         });
-        ((openInvoices ?? []) as unknown as { id: string; client_name: string; total: number; project: { company_id: string | null } | null }[]).forEach((invoice) => {
+        allInvoices.forEach((invoice) => {
           if (deleted.has(invoice.id)) return;
           const companyId = invoice.project?.company_id || companyByName.get((invoice.client_name || "").trim().toLowerCase());
           if (!companyId) return;
           const name = companyName.get(companyId) || invoice.client_name;
           if (/^mutant( media)?$/i.test(name.trim())) return; // Our own internal invoices.
           const row = rowFor(companyId, name);
-          row.openCount += 1;
-          row.openTotal += Number(invoice.total) || 0;
+          row.invoiceCount += 1;
+          if ((invoice.client_email || invoice.client_phone) && (invoice.issue_date ?? "") >= row.contact.date) {
+            row.contact = { name: invoice.contact_name, email: invoice.client_email, phone: invoice.client_phone, date: invoice.issue_date ?? "" };
+          }
+          if (OPEN_STATUSES.includes(invoice.status ?? "") && (invoice.issue_date ?? "") >= since) {
+            row.openCount += 1;
+            row.openTotal += Number(invoice.total) || 0;
+          }
         });
 
-        setRows([...byCompany.values(), ...unlinked].sort((a, b) => a.name.localeCompare(b.name)));
+        setRows([...byCompany.values(), ...unlinked].filter((row) => row.invoiceCount > 0).sort((a, b) => a.name.localeCompare(b.name)));
         setError(null);
       } catch (err) {
         if (alive) {
@@ -162,7 +201,8 @@ export default function AccountsPage() {
 
   const filteredRows = useMemo(() => {
     let result = rows;
-    if (categoryFilter) result = result.filter((row) => row.account?.client_category === categoryFilter);
+    if (categoryFilter === "open") result = result.filter((row) => row.openCount > 0);
+    else if (categoryFilter) result = result.filter((row) => row.account?.client_category === categoryFilter);
     const term = search.trim().toLowerCase();
     if (term) {
       result = result.filter((row) =>
@@ -182,7 +222,7 @@ export default function AccountsPage() {
       {/* Header */}
       <div>
         <h1 className="text-2xl font-semibold text-slate-900">Accounts</h1>
-        <p className="mt-1 text-sm text-slate-500">Account statements for every client: open invoices, monthly fees and MOA status.</p>
+        <p className="mt-1 text-sm text-slate-500">Account statements for every client with invoices: open invoices, monthly fees and MOA status.</p>
       </div>
 
       {/* Summary */}
@@ -204,7 +244,7 @@ export default function AccountsPage() {
         </div>
       </div>
 
-      {statementFor && <StatementOfAccountModal companyId={statementFor} onClose={() => setStatementFor(null)} />}
+      {statementFor && <StatementOfAccountModal companyId={statementFor.companyId} startViewing={statementFor.view} onClose={() => setStatementFor(null)} />}
 
       {/* Filters */}
       <div className="flex flex-wrap items-center gap-2">
@@ -216,7 +256,7 @@ export default function AccountsPage() {
           className="h-9 w-full rounded-full border border-slate-300 bg-white px-4 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none sm:w-72"
         />
         <div className="flex flex-wrap gap-1.5">
-          {([["", "All"], ["active_retainer", "Retainers"], ["project_based", "Project based"]] as const).map(([value, label]) => (
+          {([["open", "Open"], ["", "All"], ["active_retainer", "Retainers"], ["project_based", "Project based"]] as const).map(([value, label]) => (
             <button
               key={value || "all"}
               type="button"
@@ -237,11 +277,11 @@ export default function AccountsPage() {
         <div className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</div>
       ) : filteredRows.length === 0 ? (
         <div className="flex h-40 flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white text-center">
-          <p className="text-sm font-semibold text-slate-800">{search || categoryFilter ? "No clients found" : "No clients yet"}</p>
-          <p className="mt-1 text-xs text-slate-500">{search || categoryFilter ? "Try another search or filter." : "Clients show here once they have an open invoice or an MOA."}</p>
+          <p className="text-sm font-semibold text-slate-800">{search || categoryFilter ? (categoryFilter === "open" && !search ? "No open invoices" : "No clients found") : "No clients yet"}</p>
+          <p className="mt-1 text-xs text-slate-500">{search || categoryFilter ? "Try another search or filter." : "Clients show here once they have an invoice."}</p>
         </div>
       ) : (
-        <ClientTable rows={filteredRows} onStatement={setStatementFor} />
+        <ClientTable rows={filteredRows} onStatement={(companyId, view) => setStatementFor({ companyId, view })} />
       )}
     </div>
     </RequireAdmin>
@@ -250,7 +290,9 @@ export default function AccountsPage() {
 
 const CONTRACT_BADGE = "inline-flex whitespace-nowrap rounded-full bg-brand-olive-tint px-2 py-0.5 text-[11px] font-semibold text-brand-olive";
 
-function ClientTable({ rows, onStatement }: { rows: Row[]; onStatement: (companyId: string) => void }) {
+const ICON_BUTTON = "flex h-8 w-8 items-center justify-center rounded-full border border-slate-300 bg-white text-slate-600 hover:bg-slate-50";
+
+function ClientTable({ rows, onStatement }: { rows: Row[]; onStatement: (companyId: string, view: boolean) => void }) {
   const hasContract = rows.some((row) => row.account?.contract_type);
   const totalOpen = rows.reduce((sum, row) => sum + row.openTotal, 0);
   const totalFees = rows.reduce((sum, row) => sum + monthlyFee(row.account), 0);
@@ -303,9 +345,15 @@ function ClientTable({ rows, onStatement }: { rows: Row[]; onStatement: (company
                 </td>
                 <td className="px-4 py-2.5 text-right">
                   {row.companyId && (
-                    <button type="button" onClick={() => onStatement(row.companyId!)} className="rounded-full border border-slate-300 bg-white px-3 py-1 text-xs font-semibold text-slate-800 hover:bg-slate-50">
-                      Statement
-                    </button>
+                    <div className="flex items-center justify-end gap-1.5">
+                      <button type="button" onClick={() => onStatement(row.companyId!, true)} title="View PDF" aria-label="View PDF" className={ICON_BUTTON}>
+                        <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                      </button>
+                      <StatementShareMenu row={row} />
+                      <button type="button" onClick={() => onStatement(row.companyId!, false)} title="Edit" aria-label="Edit" className={ICON_BUTTON}>
+                        <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                      </button>
+                    </div>
                   )}
                 </td>
               </tr>
@@ -322,5 +370,82 @@ function ClientTable({ rows, onStatement }: { rows: Row[]; onStatement: (company
         </tfoot>
       </table>
     </div>
+  );
+}
+
+/** Share a client's statement: its private page link, by copy, email or WhatsApp. Same menu as invoices. */
+function StatementShareMenu({ row }: { row: Row }) {
+  // Where the menu opens (viewport position). It floats above the table so the table's scroll box can't clip it.
+  const [at, setAt] = useState<{ top: number; right: number } | null>(null);
+  const [copied, setCopied] = useState(false);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const open = at !== null;
+  const setOpen = (value: boolean) => {
+    if (!value) return setAt(null);
+    const rect = buttonRef.current?.getBoundingClientRect();
+    if (rect) setAt({ top: rect.bottom + 4, right: window.innerWidth - rect.right });
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    function handler(event: MouseEvent) {
+      const target = event.target as Node;
+      if (!menuRef.current?.contains(target) && !buttonRef.current?.contains(target)) setAt(null);
+    }
+    const close = () => setAt(null);
+    document.addEventListener("mousedown", handler);
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    return () => {
+      document.removeEventListener("mousedown", handler);
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+    };
+  }, [open]);
+
+  if (!row.statementToken) return null;
+  const url = `${window.location.origin}/public/statement/${row.statementToken}`;
+  const greeting = row.contact.name?.trim().split(/\s+/)[0] || row.name;
+  const message = `Hi ${greeting}, here is your statement of account from Mutant Media: ${url}`;
+  const phone = (row.contact.phone || "").replace(/[^0-9]/g, "");
+  const item = "block w-full px-3 py-2 text-left text-sm text-slate-800 hover:bg-brand-olive-tint";
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(url);
+    } catch {
+      window.prompt("Copy this link", url);
+    }
+    setCopied(true);
+    setTimeout(() => {
+      setCopied(false);
+      setOpen(false);
+    }, 1200);
+  }
+
+  return (
+    <>
+      <button ref={buttonRef} type="button" onClick={() => setOpen(!open)} className="h-8 rounded-full border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-50">
+        Share
+      </button>
+      {at && createPortal(
+        <div ref={menuRef} style={{ top: at.top, right: at.right }} className="fixed z-[100] w-52 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 text-left shadow-lg">
+          <button type="button" onClick={() => void copy()} className={item}>{copied ? "Link copied" : "Copy link"}</button>
+          <a href={url} target="_blank" rel="noreferrer" className={item} onClick={() => setOpen(false)}>Open external statement</a>
+          <a
+            href={`mailto:${row.contact.email ?? ""}?subject=${encodeURIComponent(`Mutant Media: Statement of account for ${row.name}`)}&body=${encodeURIComponent(message)}`}
+            className={item}
+            onClick={() => setOpen(false)}
+          >
+            Send by email
+          </a>
+          <a href={`https://wa.me/${phone}?text=${encodeURIComponent(message)}`} target="_blank" rel="noreferrer" className={item} onClick={() => setOpen(false)}>
+            Send on WhatsApp
+          </a>
+        </div>,
+        document.body,
+      )}
+    </>
   );
 }

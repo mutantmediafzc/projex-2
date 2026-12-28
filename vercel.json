@@ -17,6 +17,10 @@
       "schedule": "0 3 4 * *"
     },
     {
+      "path": "/api/seo/site-live-check",
+      "schedule": "0 4 * * *"
+    },
+    {
       "path": "/api/notifications/press-release-due",
       "schedule": "0 4 * * *"
     },

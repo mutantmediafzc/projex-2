@@ -11,6 +11,7 @@ import SeoStrategies from "./SeoStrategies";
 import SeoReports from "./SeoReports";
 import TechnicalChecks from "./TechnicalChecks";
 import SeoSettings from "./SeoSettings";
+import WebsiteConnection from "./WebsiteConnection";
 import ClientAccess from "@/app/social-media/[id]/ClientAccess";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
 
@@ -94,7 +95,7 @@ function ReportIcon() {
 export default function SeoClientPage({ params }: { params: Promise<{ id: string }> }) {
   const resolvedParams = use(params);
   const router = useRouter();
-  const { role, userId, loading: roleLoading } = useUserRole();
+  const { role, userId, isSuperAdmin, loading: roleLoading } = useUserRole();
   const isAdmin = role === "admin";
   // Admins (and HR) see every client; everyone else only clients they are on the team for, as on the list.
   const seesAllClients = role === "admin" || role === "hr";
@@ -325,6 +326,7 @@ export default function SeoClientPage({ params }: { params: Promise<{ id: string
                 </div>
               )}
             </section>
+            <WebsiteConnection clientId={project.id} canManage={isAdmin || isSuperAdmin} />
             <SeoSettings clientId={project.id} />
             {/* The client's shared link: Strategy, Calendar and Reports */}
             <ClientAccess projectId={project.id} projectName={clientName} viewPath="/seo/view" itemNoun="article" />

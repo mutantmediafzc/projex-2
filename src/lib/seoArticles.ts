@@ -26,12 +26,35 @@ export type Article = {
   author: string | null;
   /** When someone confirmed it was submitted to Google, Bing and Yandex for indexing (set on going Live). */
   indexing_confirmed_at: string | null;
+  /** Connected website (src/lib/sitePublish.ts): the post there, its state and the last sync. */
+  site_post_id?: string | null;
+  site_slug?: string | null;
+  site_status?: "draft" | "scheduled" | "published" | null;
+  site_fields?: SiteFields | null;
+  site_synced_at?: string | null;
+  site_sync_error?: string | null;
+  live_url?: string | null;
+  /** Google Business Profile post text (GBP tab). */
+  gbp_post?: string | null;
   created_at: string;
   updated_at: string | null;
 };
 
+export type SiteFields = {
+  excerpt?: string;
+  excerpt_ar?: string;
+  seo_title?: string;
+  seo_description?: string;
+  category?: string;
+  service?: string;
+  image_alt?: string;
+  image_alt_ar?: string;
+  author_id?: string | null;
+  [key: string]: unknown;
+};
+
 export const ARTICLE_FIELDS =
-  "id, project_id, publication_type, content_type, platforms, status, scheduled_date, scheduled_time, title, title_ar, content, content_ar, faqs, faqs_ar, image_url, author_id, author, indexing_confirmed_at, created_at, updated_at";
+  "id, project_id, publication_type, content_type, platforms, status, scheduled_date, scheduled_time, title, title_ar, content, content_ar, faqs, faqs_ar, image_url, author_id, author, indexing_confirmed_at, site_post_id, site_slug, site_status, site_fields, site_synced_at, site_sync_error, live_url, gbp_post, created_at, updated_at";
 
 export const ARTICLE_STATUSES: { key: ArticleStatus; label: string; chip: string; dot: string; hint: string }[] = [
   { key: "draft", label: "Draft", chip: "bg-slate-100 text-slate-700 ring-slate-200", dot: "bg-slate-400", hint: "Being written" },

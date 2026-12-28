@@ -203,15 +203,6 @@ export default function AccountsPage() {
           <h1 className="text-2xl font-semibold text-slate-900">Accounts</h1>
           <p className="mt-1 text-sm text-slate-500">Clients with a signed MOA: contracts, services signed and monthly fees.</p>
         </div>
-        <button
-          type="button"
-          onClick={() => setShowForm(!showForm)}
-          className={showForm
-            ? "rounded-full border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50"
-            : "rounded-full bg-brand-brown px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90"}
-        >
-          {showForm ? "Cancel" : "+ New client"}
-        </button>
       </div>
 
       {/* Summary */}
@@ -238,7 +229,6 @@ export default function AccountsPage() {
       {!loading && signedNoAccount.length > 0 && (
         <section className="rounded-2xl border border-slate-200 bg-white p-4">
           <h2 className="text-sm font-semibold text-slate-900">MOA signed, not set up here yet ({signedNoAccount.length})</h2>
-          <p className="mt-0.5 text-xs text-slate-500">Add them with + New client to track their contract and monthly fee.</p>
           <p className="mt-2 text-sm text-slate-700">{signedNoAccount.map((row) => row.name).join(", ")}</p>
         </section>
       )}

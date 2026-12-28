@@ -55,6 +55,7 @@ type ArticleRow = {
   faqs_ar: { question: string; answer: string }[] | null;
   image_url: string | null;
   author: string | null;
+  author_title?: string | null;
   site_post_id: string | null;
   site_slug: string | null;
   site_fields: SiteFields | null;
@@ -64,7 +65,7 @@ type ArticleRow = {
 };
 
 const ARTICLE_SELECT =
-  "id, project_id, status, content_type, platforms, scheduled_date, title, title_ar, content, content_ar, faqs, faqs_ar, image_url, author, site_post_id, site_slug, site_fields, site_status, site_image_source, site_image_url";
+  "id, project_id, status, content_type, platforms, scheduled_date, title, title_ar, content, content_ar, faqs, faqs_ar, image_url, author, author_title, site_post_id, site_slug, site_fields, site_status, site_image_source, site_image_url";
 
 const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
 const hostOf = (siteUrl: string) => new URL(siteUrl).host;
@@ -161,6 +162,9 @@ export function sitePostFor(article: ArticleRow, connection: SiteConnection, sta
     seo_title_ar: fields.seo_title_ar ?? "",
     seo_description_ar: fields.seo_description_ar ?? "",
     author_id: author,
+    // Sites that store the author's name rather than an id read this.
+    author_name: article.author?.trim() ?? "",
+    author_title: article.author_title?.trim() ?? "",
     category: fields.category || connection.categories[0] || "News",
     service: fields.service ?? "",
     read_minutes: Math.max(1, Math.round(words / 220)),

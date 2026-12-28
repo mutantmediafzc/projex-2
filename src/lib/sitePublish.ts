@@ -169,6 +169,9 @@ export function sitePostFor(article: ArticleRow, connection: SiteConnection, sta
     image_alt_ar: fields.image_alt_ar?.trim() || article.title_ar?.trim() || "",
     body: htmlToBlocks(article.content),
     body_ar: htmlToBlocks(article.content_ar),
+    // Sites that store HTML rather than blocks (Host Libya and the other ATEX International Exhibitions sites) read these.
+    body_html: blocksToHtml(htmlToBlocks(article.content)),
+    body_ar_html: blocksToHtml(htmlToBlocks(article.content_ar)),
     faq: faqOut(article.faqs),
     faq_ar: faqOut(article.faqs_ar),
     sources: fields.sources ?? [],
@@ -260,6 +263,8 @@ type SiteListPost = {
   image_alt_ar?: string | null;
   body?: unknown;
   body_ar?: unknown;
+  body_html?: string;
+  body_ar_html?: string;
   faq?: { q: string; a: string }[];
   faq_ar?: { q: string; a: string }[] | null;
   sources?: { text: string }[];
@@ -306,8 +311,8 @@ export async function importFromSite(projectId: string) {
       scheduled_date: post.published_at?.slice(0, 10) ?? null,
       title: post.title,
       title_ar: post.title_ar || null,
-      content: blocksToHtml(post.body) || null,
-      content_ar: blocksToHtml(post.body_ar) || null,
+      content: post.body_html || blocksToHtml(post.body) || null,
+      content_ar: post.body_ar_html || blocksToHtml(post.body_ar) || null,
       faqs: (post.faq ?? []).map((faq) => ({ question: faq.q, answer: faq.a })),
       faqs_ar: (post.faq_ar ?? []).map((faq) => ({ question: faq.q, answer: faq.a })),
       image_url: post.image_url || null,

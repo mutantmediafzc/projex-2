@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { creamUser } from "@/lib/social/auth";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
-import { searchConsoleAiMonth, searchConsoleMonth } from "@/lib/google/searchConsole";
+import { searchConsoleAiMonth, searchConsoleDevices, searchConsoleMonth } from "@/lib/google/searchConsole";
 import { analyticsAiReferrals, analyticsDaily, analyticsMonth } from "@/lib/google/analytics";
 import { intoBuckets, trendBuckets } from "@/lib/trendBuckets";
 
@@ -40,7 +40,7 @@ export async function GET(request: NextRequest, { params }: Params) {
   const eventMap = (settings?.ga4_event_map as Record<string, string[]> | null) ?? {};
   const none = <T,>() => Promise.resolve({ data: null as T | null, error: null as string | null });
 
-  const [search, searchPrev, ai, aiPrev, traffic, trafficPrev, daily, referrals, referralsPrev] = await Promise.all([
+  const [search, searchPrev, ai, aiPrev, traffic, trafficPrev, daily, referrals, referralsPrev, devices] = await Promise.all([
     gsc ? safe(() => searchConsoleMonth(gsc, from, to)) : none<Awaited<ReturnType<typeof searchConsoleMonth>>>(),
     gsc ? safe(() => searchConsoleMonth(gsc, prevFrom, prevTo)) : none<Awaited<ReturnType<typeof searchConsoleMonth>>>(),
     gsc ? safe(() => searchConsoleAiMonth(gsc, from, to)) : none<Awaited<ReturnType<typeof searchConsoleAiMonth>>>(),
@@ -50,6 +50,7 @@ export async function GET(request: NextRequest, { params }: Params) {
     ga4 ? safe(() => analyticsDaily(ga4, from, to)) : none<Awaited<ReturnType<typeof analyticsDaily>>>(),
     ga4 ? safe(() => analyticsAiReferrals(ga4, from, to)) : none<Awaited<ReturnType<typeof analyticsAiReferrals>>>(),
     ga4 ? safe(() => analyticsAiReferrals(ga4, prevFrom, prevTo)) : none<Awaited<ReturnType<typeof analyticsAiReferrals>>>(),
+    gsc ? safe(() => searchConsoleDevices(gsc, from, to)) : none<Awaited<ReturnType<typeof searchConsoleDevices>>>(),
   ]);
 
   const list = trendBuckets(from, to);
@@ -73,8 +74,12 @@ export async function GET(request: NextRequest, { params }: Params) {
       ai: ai.data?.totals ?? null,
       traffic: traffic.data && { totals: traffic.data.totals, leads: traffic.data.leads, websiteClicks: traffic.data.websiteClicks, channels: traffic.data.channels.slice(0, 8) },
       aiReferrals: referrals.data ? { total: sum(referrals.data), sources: referrals.data.slice(0, 8) } : null,
-      terms: (search.data?.terms ?? []).sort((a, b) => b.c - a.c || b.i - a.i).slice(0, 20),
-      pages: (search.data?.pages ?? []).sort((a, b) => b.c - a.c || b.i - a.i).slice(0, 10),
+      // Search Console's own tables: the top 1,000 rows each, as its Performance report shows.
+      terms: (search.data?.terms ?? []).sort((a, b) => b.c - a.c || b.i - a.i).slice(0, 1000),
+      pages: (search.data?.pages ?? []).sort((a, b) => b.c - a.c || b.i - a.i).slice(0, 1000),
+      countries: (search.data?.countries ?? []).sort((a, b) => b.c - a.c || b.i - a.i),
+      devices: (devices.data ?? []).sort((a, b) => b.c - a.c || b.i - a.i),
+      daily: gscDaily,
       aiPages: (ai.data?.pages ?? []).sort((a, b) => b.i - a.i).slice(0, 8),
     },
     previous: {

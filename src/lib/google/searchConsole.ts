@@ -55,7 +55,7 @@ export async function searchConsoleMonth(property: string, startDate: string, en
     range: { startDate, endDate },
     days: daily.length,
     totals: { clicks: total.clicks, impressions: total.impressions, ctr: round(total.ctr * 100, 2), position: round(total.position) },
-    daily: daily.map((r) => ({ d: r.keys?.[0], c: r.clicks, i: r.impressions })),
+    daily: daily.map((r) => ({ d: r.keys?.[0], c: r.clicks, i: r.impressions, ctr: round(r.ctr * 100, 2), p: round(r.position) })),
     counts: {
       terms: terms.length,
       top10: terms.filter((t) => t.p <= 10).length,
@@ -67,6 +67,12 @@ export async function searchConsoleMonth(property: string, startDate: string, en
     pages: pages.map((r) => ({ url: r.keys?.[0] ?? "", c: r.clicks, i: r.impressions, p: round(r.position) })),
     countries: countries.map((r) => ({ country: r.keys?.[0] ?? "", c: r.clicks, i: r.impressions, p: round(r.position) })),
   };
+}
+
+/** Clicks, impressions and position by device (desktop, mobile, tablet), for the Analytics tab. */
+export async function searchConsoleDevices(property: string, startDate: string, endDate: string) {
+  const rows = await query(property, { startDate, endDate, type: "web", dataState: "all", dimensions: ["device"] });
+  return rows.map((r) => ({ device: r.keys?.[0] ?? "", c: r.clicks, i: r.impressions, p: round(r.position) }));
 }
 
 /** Google AI features (AI Overviews, AI Mode): the generativeAi scope added to the API on 9 Dec 2026. */

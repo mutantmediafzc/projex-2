@@ -495,7 +495,7 @@ export default function ArticleModal({
     const doc = new DOMParser().parseFromString(content || "", "text/html");
     doc.querySelectorAll("table").forEach((table) => {
       const rows = Array.from(table.querySelectorAll("tr")).map((row) => Array.from(row.querySelectorAll("th, td")).map((cell) => (cell.textContent ?? "").trim()));
-      const [head, ...body] = table.querySelector("th") ? rows : [[], ...rows];
+      const [head, ...body] = table.querySelector("th") || rows.length > 1 ? rows : [[], ...rows];
       const list = doc.createElement("ul");
       for (const cells of body) {
         if (!cells.some(Boolean)) continue;

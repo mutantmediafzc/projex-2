@@ -34,7 +34,7 @@ export type MonthMetrics = {
 
 export type TopPost = { id: string; url: string | null; caption: string; image: string | null; date: string; views: number | null; engagement: number | null };
 
-type Connection = {
+export type Connection = {
   provider: string;
   facebook_page_id: string | null;
   page_token: string | null;
@@ -292,7 +292,7 @@ async function instagramMonth(conn: Connection, month: string): Promise<{ metric
 
 // ---------- YouTube ----------
 
-async function youtubeToken(conn: Connection) {
+export async function youtubeToken(conn: Connection) {
   const expires = conn.token_expires_at ? new Date(conn.token_expires_at).getTime() : 0;
   if (conn.user_token && expires - Date.now() > 5 * 60_000) return conn.user_token;
   if (!conn.refresh_token) throw new Error("The YouTube sign-in has expired. Reconnect it in the Settings tab.");
@@ -453,5 +453,5 @@ export async function refreshAll() {
       for (const m of months) await refreshMonth(id, m);
     }));
   }
-  return { clients: ids.length, months };
+  return { clients: ids, months };
 }

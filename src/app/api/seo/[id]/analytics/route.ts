@@ -30,7 +30,7 @@ export async function GET(request: NextRequest, { params }: Params) {
   }
   const start = Date.parse(`${from}T00:00:00Z`);
   const days = Math.round((Date.parse(`${to}T00:00:00Z`) - start) / DAY) + 1;
-  if (days > 400) return NextResponse.json({ error: "Pick a period of 13 months or less." }, { status: 400 });
+  if (days > 500) return NextResponse.json({ error: "Pick a period of 16 months or less." }, { status: 400 });
   const prevFrom = iso(start - days * DAY);
   const prevTo = iso(start - DAY);
 
@@ -82,7 +82,7 @@ export async function GET(request: NextRequest, { params }: Params) {
       daily: gscDaily,
       aiPages: (ai.data?.pages ?? []).sort((a, b) => b.i - a.i).slice(0, 1000),
       // Google AI Overviews and AI Mode, in the same shape as the search tables.
-      aiQueries: (ai.data?.queries ?? []).sort((a, b) => b.c - a.c || b.i - a.i).slice(0, 1000),
+      aiDevices: (ai.data?.devices ?? []).sort((a, b) => b.c - a.c || b.i - a.i),
       aiCountries: (ai.data?.countries ?? []).sort((a, b) => b.c - a.c || b.i - a.i),
       aiDaily: ai.data?.daily ?? [],
     },

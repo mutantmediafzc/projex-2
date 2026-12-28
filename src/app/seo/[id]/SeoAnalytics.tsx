@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { formatDay } from "@/components/DateRangePicker";
-import PeriodPicker, { lastDays } from "@/components/PeriodPicker";
+import { lastDays } from "@/components/PeriodPicker";
+import GscPeriodPicker from "@/components/GscPeriodPicker";
 import GscChart, { formatMetric, GSC_METRICS, type GscDay, type GscMetric } from "@/components/seo/GscChart";
 import { countryName } from "@/lib/countryNames";
 import { HttpsReport, Panel, VitalsReport } from "./SearchConsoleReports";
@@ -34,7 +35,7 @@ type Result = {
     terms: Term[];
     pages: PageRow[];
     aiPages: PageRow[];
-    aiQueries?: Term[];
+    aiDevices?: { device: string; c: number; i: number }[];
     aiCountries?: { country: string; c: number; i: number }[];
     aiDaily?: GscDay[];
     countries?: { country: string; c: number; i: number; p: number }[];
@@ -145,7 +146,8 @@ const ctrOf = (c: number, i: number) => (i ? (c / i) * 100 : 0);
 const DEVICE: Record<string, string> = { DESKTOP: "Desktop", MOBILE: "Mobile", TABLET: "Tablet" };
 
 function GscTable({ cur, active, source = "search" }: { cur: Result["current"]; active: GscMetric[]; source?: "search" | "ai" }) {
-  const [tab, setTab] = useState<Tab>("queries");
+  // Google gives no searches for AI features, so the AI table starts on Pages.
+  const [tab, setTab] = useState<Tab>(source === "ai" ? "pages" : "queries");
   const [filter, setFilter] = useState("");
   const [sort, setSort] = useState<{ key: GscMetric | "label"; desc: boolean }>({ key: "c", desc: true });
   const [perPage, setPerPage] = useState(10);
@@ -153,7 +155,7 @@ function GscTable({ cur, active, source = "search" }: { cur: Result["current"]; 
 
   const rows = useMemo<TableRow[]>(() => {
     if (source === "ai") {
-      if (tab === "queries") return (cur.aiQueries ?? []).map((t) => ({ key: t.q, label: t.q, c: t.c, i: t.i, ctr: ctrOf(t.c, t.i), p: t.p }));
+      if (tab === "devices") return (cur.aiDevices ?? []).map((r) => ({ key: r.device, label: DEVICE[r.device] ?? r.device, c: r.c, i: r.i, ctr: ctrOf(r.c, r.i), p: 0 }));
       if (tab === "pages") return cur.aiPages.map((p) => ({ key: p.url, label: path(p.url), href: p.url, c: p.c, i: p.i, ctr: ctrOf(p.c, p.i), p: p.p ?? 0 }));
       if (tab === "countries") return (cur.aiCountries ?? []).map((r) => ({ key: r.country, label: countryName(r.country), c: r.c, i: r.i, ctr: ctrOf(r.c, r.i), p: 0 }));
       return (cur.aiDaily ?? []).map((r) => ({ key: r.d, label: formatDay(r.d), sort: r.d, c: r.c, i: r.i, ctr: r.ctr, p: r.p }));
@@ -178,7 +180,7 @@ function GscTable({ cur, active, source = "search" }: { cur: Result["current"]; 
   const pages = Math.max(1, Math.ceil(shown.length / perPage));
   const at = Math.min(page, pages - 1);
   const slice = shown.slice(at * perPage, at * perPage + perPage);
-  const columns = GSC_METRICS.filter((m) => active.includes(m.key));
+  const columns = GSC_METRICS.filter((m) => active.includes(m.key) && !(source === "ai" && m.key === "p"));
   const tabInfo = TABS.find((t) => t.key === tab)!;
 
   function pick(next: Tab) {
@@ -197,7 +199,7 @@ function GscTable({ cur, active, source = "search" }: { cur: Result["current"]; 
     <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-2">
         <div className="flex overflow-x-auto">
-          {TABS.filter((t) => source === "search" || t.key !== "devices").map((t) => (
+          {TABS.filter((t) => source === "search" || t.key !== "queries").map((t) => (
             <button
               key={t.key}
               type="button"
@@ -379,10 +381,9 @@ const SectionHeading = ({ title, note }: { title: string; note: string }) => (
 
 // ── Sections (Search Console's own menu) ───────────────────────────────────
 
-type Section = "performance" | "insights" | "vitals" | "https";
+type Section = "performance" | "vitals" | "https";
 const SECTIONS: { key: Section; label: string; title: string; note: string }[] = [
   { key: "performance", label: "Performance", title: "Performance", note: "Google AI Overviews, Search results and the website, live" },
-  { key: "insights", label: "Insights", title: "Insights", note: "Searches and pages that moved between the two periods" },
   { key: "vitals", label: "Core Web Vitals", title: "Core Web Vitals", note: "Loading, responsiveness and stability for real Chrome users" },
   { key: "https", label: "HTTPS", title: "HTTPS", note: "Whether every page is served securely" },
 ];
@@ -548,22 +549,22 @@ export default function SeoAnalytics({ projectId }: { projectId: string }) {
         ]
       : [];
 
-  const dated = section === "insights" || section === "performance";
+  const dated = section === "performance";
   const info = SECTIONS.find((x) => x.key === section)!;
 
   return (
     <div className="space-y-5">
       <SectionNav value={section} onChange={setSection} />
       <div className="min-w-0 space-y-5">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0">
             <h2 className="text-xl font-semibold text-slate-900">{info.title}</h2>
             <p className="text-sm text-slate-500">
               {info.note}
               {dated && data ? ` · ${data.from === data.to ? formatDay(data.from) : `${formatDay(data.from)} to ${formatDay(data.to)}`}` : ""}
             </p>
           </div>
-          {dated && <PeriodPicker value={range} onChange={setRange} initial="28" />}
+          {dated && <GscPeriodPicker value={range} onChange={setRange} initial="28" />}
         </div>
 
         {section === "vitals" && <VitalsReport projectId={projectId} />}
@@ -630,15 +631,16 @@ export default function SeoAnalytics({ projectId }: { projectId: string }) {
                           </div>
                         )}
 
-                        <SectionHeading title="Search results" note="Google Search, web results" />
+                        <SectionHeading title="Search results and analytics" note="Google Search results, and what visitors did on the website (Google Analytics)" />
                         <MetricTiles tiles={tiles} active={active} onToggle={toggle} days={cur.daily ?? []} prev={prev} />
                         <GscTable cur={cur} active={active} />
+                        <MetricRow title="Search visibility" items={extra.slice(0, 2)} prev={prev} />
+                        <Movers cur={cur} old={old} prev={prev} />
                       </>
                     )}
 
                     {cur.traffic && (
                       <>
-                        <SectionHeading title="Website (Google Analytics)" note={`What visitors did on the site, compared with the ${prev}`} />
                         <MetricRow title="Website" items={extra.slice(4)} prev={prev} />
                         <div className="grid gap-5 lg:grid-cols-2">
                           {cur.traffic.channels && cur.traffic.channels.length > 0 && (
@@ -655,12 +657,6 @@ export default function SeoAnalytics({ projectId }: { projectId: string }) {
                   </>
                 )}
 
-                {section === "insights" && (
-                  <>
-                    <MetricRow title="Search and AI visibility" items={extra.slice(0, 4)} prev={prev} />
-                    <Movers cur={cur} old={old} prev={prev} />
-                  </>
-                )}
                 <p className="text-xs text-slate-500">Search Console figures run about two days behind, so Today and the last couple of days fill in later.</p>
               </div>
             ) : null}

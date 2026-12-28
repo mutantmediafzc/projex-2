@@ -1,15 +1,24 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { formatMoney } from "@/lib/money";
 import type { AccountCompanyForPDF } from "@/app/accounts/[id]/SOAPDF";
 
 const SOADownload = dynamic(() => import("@/app/accounts/[id]/SOAPDF").then((m) => m.AccountSOAPDFDownload), { ssr: false });
+const SOAViewer = dynamic(() => import("@/app/accounts/[id]/SOAPDF").then((m) => m.SOAPDFViewer), {
+  ssr: false,
+  loading: () => (
+    <div className="flex h-full items-center justify-center">
+      <div className="h-10 w-10 animate-spin rounded-full border-4 border-brand-olive-tint border-t-brand-olive" />
+    </div>
+  ),
+});
 
 type Invoice = { id: string; project_id: string; project_name: string; invoice_number: string; status: string | null; issue_date: string; due_date: string | null; total: number; currency: string };
-type Payment = { invoice_id: string; amount: number };
+type Payment = { invoice_id: string; amount: number; payment_date: string | null };
 type CompanyOption = { id: string; label: string };
 
 const fmtDate = (d: string | null) => (d ? new Date(`${d.slice(0, 10)}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "–");
@@ -29,6 +38,7 @@ export default function StatementOfAccountModal({ companyId: initialCompany, com
   const [error, setError] = useState<string | null>(null);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+  const [viewing, setViewing] = useState(false);
 
   useEffect(() => {
     if (!companyId) return;
@@ -49,12 +59,12 @@ export default function StatementOfAccountModal({ companyId: initialCompany, com
           : { data: [], error: null };
         if (iErr) throw iErr;
         const rows: Invoice[] = (inv ?? []).map((i) => ({ ...i, project_id: i.project_id as string, project_name: names.get(i.project_id as string) ?? "–", total: Number(i.total) || 0, currency: (i.currency as string) || "AED" }) as Invoice);
-        const { data: pay, error: payErr } = rows.length ? await supabaseClient.from("invoice_payments").select("invoice_id, amount").in("invoice_id", rows.map((r) => r.id)) : { data: [], error: null };
+        const { data: pay, error: payErr } = rows.length ? await supabaseClient.from("invoice_payments").select("invoice_id, amount, payment_date").in("invoice_id", rows.map((r) => r.id)) : { data: [], error: null };
         if (payErr) throw payErr;
         if (!alive) return;
         setCompany(co as AccountCompanyForPDF & { id: string });
         setInvoices(rows);
-        setPayments((pay ?? []).map((p) => ({ invoice_id: p.invoice_id as string, amount: Number(p.amount) || 0 })));
+        setPayments((pay ?? []).map((p) => ({ invoice_id: p.invoice_id as string, amount: Number(p.amount) || 0, payment_date: (p.payment_date as string | null) ?? null })));
       } catch (e) {
         if (alive) setError(e instanceof Error ? e.message : "Couldn't load this company's invoices.");
       } finally {
@@ -69,14 +79,27 @@ export default function StatementOfAccountModal({ companyId: initialCompany, com
   const badRange = Boolean(from && to && from > to);
   const shown = useMemo(() => invoices.filter((i) => (!from || i.issue_date.slice(0, 10) >= from) && (!to || i.issue_date.slice(0, 10) <= to)), [invoices, from, to]);
   const paidBy = useMemo(() => payments.reduce<Record<string, number>>((m, p) => ((m[p.invoice_id] = (m[p.invoice_id] ?? 0) + p.amount), m), {}), [payments]);
+  // Date of the latest payment against each invoice.
+  const paidOn = useMemo(
+    () =>
+      payments.reduce<Record<string, string>>((m, p) => {
+        const day = p.payment_date?.slice(0, 10);
+        if (day && (!m[p.invoice_id] || day > m[p.invoice_id])) m[p.invoice_id] = day;
+        return m;
+      }, {}),
+    [payments],
+  );
   const shownIds = new Set(shown.map((i) => i.id));
   const shownPayments = payments.filter((p) => shownIds.has(p.invoice_id));
   const invoiced = shown.reduce((s, i) => s + i.total, 0);
   const paid = shown.reduce((s, i) => s + Math.min(i.total, paidBy[i.id] ?? 0), 0);
   const balance = shown.reduce((s, i) => s + Math.max(0, i.total - (paidBy[i.id] ?? 0)), 0);
+  const today = new Date().toISOString().slice(0, 10);
+  // Balance due = outstanding on invoices past their due date; Not due = outstanding on the rest.
+  const notDue = shown.reduce((s, i) => s + (i.due_date && i.due_date.slice(0, 10) >= today ? Math.max(0, i.total - (paidBy[i.id] ?? 0)) : 0), 0);
+  const pastDue = Math.max(0, balance - notDue);
   const currency = shown[0]?.currency ?? "AED";
   const period = from || to ? `${from ? fmtDate(from) : "Beginning"} to ${to ? fmtDate(to) : "Present"}` : "All dates";
-  const today = new Date().toISOString().slice(0, 10);
 
   function exportCsv() {
     if (!company) return;
@@ -84,15 +107,16 @@ export default function StatementOfAccountModal({ companyId: initialCompany, com
       ["Statement of Account", company.name],
       ["Period", period],
       [""],
-      ["Invoice number", "Project", "Invoice date", "Due date", "Status", "Total", "Paid", "Balance"],
+      ["Invoice number", "Project", "Invoice date", "Due date", "Paid on", "Status", "Total", "Paid", "Balance"],
       ...shown.map((i) => {
         const p = paidBy[i.id] ?? 0;
-        return [i.invoice_number, i.project_name, i.issue_date.slice(0, 10), i.due_date?.slice(0, 10) ?? "", i.status ?? "", i.total, p, Math.max(0, i.total - p)];
+        return [i.invoice_number, i.project_name, i.issue_date.slice(0, 10), i.due_date?.slice(0, 10) ?? "", paidOn[i.id] ?? "", i.status ?? "", i.total, p, Math.max(0, i.total - p)];
       }),
       [""],
       ["Total invoiced", invoiced],
       ["Total paid", paid],
-      ["Balance due", balance],
+      ["Not due", notDue],
+      ["Balance due", pastDue],
     ];
     const csv = rows.map((r) => r.map((c) => `"${String(c ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
@@ -105,8 +129,9 @@ export default function StatementOfAccountModal({ companyId: initialCompany, com
 
   const matches = (companies ?? []).filter((c) => c.label.toLowerCase().includes(query.trim().toLowerCase())).slice(0, 50);
 
-  return (
-    <div className="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-black/30 p-4 sm:p-8" onClick={onClose}>
+  // Rendered on <body> so the app header and sidebar can never sit on top of it.
+  return createPortal(
+    <div className="fixed inset-0 z-[200] flex items-start justify-center overflow-y-auto bg-black/40 p-4 sm:p-8" onClick={onClose}>
       <div className="w-full max-w-4xl rounded-2xl bg-white shadow-xl" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Statement of account">
         <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-6 py-4">
           <div>
@@ -120,6 +145,26 @@ export default function StatementOfAccountModal({ companyId: initialCompany, com
           </button>
         </div>
 
+        {viewing && company ? (
+          <div className="flex h-[80vh] flex-col">
+            <div className="flex items-center gap-3 border-b border-slate-200 px-6 py-2">
+              <button type="button" onClick={() => setViewing(false)} className="text-sm font-semibold text-brand-olive hover:underline">
+                ← Back to the list
+              </button>
+              <span className="text-xs text-slate-500">{period}</span>
+            </div>
+            <div className="flex-1 overflow-hidden">
+              <SOAViewer
+                clientName={company.name}
+                company={company}
+                invoices={shown.map((i) => ({ id: i.id, issue_date: i.issue_date, due_date: i.due_date, invoice_number: i.invoice_number, project_name: i.project_name, total: i.total, currency: i.currency }))}
+                payments={shownPayments}
+                accountBalance={balance}
+                period={period}
+              />
+            </div>
+          </div>
+        ) : (
         <div className="space-y-5 px-6 py-5">
           {!initialCompany && (
             <div>
@@ -166,6 +211,9 @@ export default function StatementOfAccountModal({ companyId: initialCompany, com
                   </button>
                 )}
                 <span className="flex-1" />
+                <button type="button" disabled={loading || !!error || badRange || !shown.length} onClick={() => setViewing(true)} className="h-10 rounded-full bg-brand-brown px-5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50">
+                  View statement
+                </button>
                 <button type="button" disabled={loading || !!error || badRange || !shown.length} onClick={exportCsv} className="h-10 rounded-full border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50">
                   Export Excel
                 </button>
@@ -173,7 +221,7 @@ export default function StatementOfAccountModal({ companyId: initialCompany, com
                   <SOADownload
                     clientName={company.name}
                     company={company}
-                    invoices={shown.map((i) => ({ id: i.id, issue_date: i.issue_date, invoice_number: i.invoice_number, project_name: i.project_name, total: i.total, currency: i.currency }))}
+                    invoices={shown.map((i) => ({ id: i.id, issue_date: i.issue_date, due_date: i.due_date, invoice_number: i.invoice_number, project_name: i.project_name, total: i.total, currency: i.currency }))}
                     payments={shownPayments}
                     accountBalance={balance}
                     period={period}
@@ -184,16 +232,17 @@ export default function StatementOfAccountModal({ companyId: initialCompany, com
               {badRange && <p className="text-sm text-rose-600">The start date must be on or before the end date.</p>}
               {error && <p className="text-sm text-rose-600">{error}</p>}
 
-              <div className="grid gap-3 sm:grid-cols-4">
+              <div className="grid gap-3 sm:grid-cols-5">
                 {[
                   ["Invoices", String(shown.length)],
                   ["Invoiced", formatMoney(invoiced, currency)],
                   ["Paid", formatMoney(paid, currency)],
-                  ["Balance due", formatMoney(balance, currency)],
+                  ["Not due", formatMoney(notDue, currency)],
+                  ["Balance due", formatMoney(pastDue, currency)],
                 ].map(([label, value]) => (
                   <div key={label} className="rounded-xl border border-slate-200 p-4">
                     <p className="text-xs font-medium text-slate-500">{label}</p>
-                    <p className={`mt-1 text-xl font-bold ${label === "Balance due" && balance > 0 ? "text-rose-700" : "text-slate-900"}`}>{loading ? "…" : value}</p>
+                    <p className={`mt-1 text-xl font-bold ${label === "Balance due" && pastDue > 0 ? "text-rose-700" : "text-slate-900"}`}>{loading ? "…" : value}</p>
                   </div>
                 ))}
               </div>
@@ -206,6 +255,7 @@ export default function StatementOfAccountModal({ companyId: initialCompany, com
                       <th className="px-3 py-2">Project</th>
                       <th className="px-3 py-2">Invoice date</th>
                       <th className="px-3 py-2">Due date</th>
+                      <th className="px-3 py-2">Paid on</th>
                       <th className="px-3 py-2 text-right">Total</th>
                       <th className="px-3 py-2 text-right">Paid</th>
                       <th className="px-3 py-2 text-right">Balance</th>
@@ -214,11 +264,11 @@ export default function StatementOfAccountModal({ companyId: initialCompany, com
                   <tbody>
                     {loading ? (
                       <tr>
-                        <td colSpan={7} className="px-3 py-6 text-center text-slate-500">Loading invoices…</td>
+                        <td colSpan={8} className="px-3 py-6 text-center text-slate-500">Loading invoices…</td>
                       </tr>
                     ) : shown.length === 0 ? (
                       <tr>
-                        <td colSpan={7} className="px-3 py-6 text-center text-slate-500">No invoices for this company{from || to ? " in these dates" : ""}.</td>
+                        <td colSpan={8} className="px-3 py-6 text-center text-slate-500">No invoices for this company{from || to ? " in these dates" : ""}.</td>
                       </tr>
                     ) : (
                       shown.map((i) => {
@@ -231,6 +281,7 @@ export default function StatementOfAccountModal({ companyId: initialCompany, com
                             <td className="px-3 py-2 text-slate-600">{i.project_name}</td>
                             <td className="px-3 py-2 text-slate-600">{fmtDate(i.issue_date)}</td>
                             <td className={`px-3 py-2 ${overdue ? "font-semibold text-rose-700" : "text-slate-600"}`}>{fmtDate(i.due_date)}</td>
+                            <td className="px-3 py-2 text-slate-600">{paidOn[i.id] ? fmtDate(paidOn[i.id]) : "—"}</td>
                             <td className="px-3 py-2 text-right tabular-nums text-slate-900">{formatMoney(i.total, i.currency)}</td>
                             <td className="px-3 py-2 text-right tabular-nums text-slate-600">{formatMoney(p, i.currency)}</td>
                             <td className={`px-3 py-2 text-right font-semibold tabular-nums ${due > 0 ? "text-slate-900" : "text-green-700"}`}>{due > 0 ? formatMoney(due, i.currency) : "Paid"}</td>
@@ -244,7 +295,9 @@ export default function StatementOfAccountModal({ companyId: initialCompany, com
             </>
           )}
         </div>
+        )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

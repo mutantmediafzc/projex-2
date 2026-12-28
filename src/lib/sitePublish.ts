@@ -300,6 +300,17 @@ export async function importFromSite(projectId: string) {
   const byTitle = new Map((existing ?? []).filter((row) => !row.site_post_id && row.title).map((row) => [normalise(row.title as string), row]));
   const authorName = new Map(authors.map((author) => [author.id, author.name]));
 
+  // Sites store their own images as paths ("/assets/news/x.jpg"). Cream shows the full address, and keeps the
+  // site's own value in site_image_url so an unchanged cover is sent back exactly as the site had it.
+  const absolute = (src?: string | null) => {
+    if (!src) return null;
+    try {
+      return new URL(src, connection.site_url).toString();
+    } catch {
+      return src;
+    }
+  };
+
   let added = 0;
   let updated = 0;
   for (const post of posts) {
@@ -319,12 +330,12 @@ export async function importFromSite(projectId: string) {
       content_ar: post.body_ar_html || blocksToHtml(post.body_ar) || null,
       faqs: (post.faq ?? []).map((faq) => ({ question: faq.q, answer: faq.a })),
       faqs_ar: (post.faq_ar ?? []).map((faq) => ({ question: faq.q, answer: faq.a })),
-      image_url: post.image_url || null,
+      image_url: absolute(post.image_url),
       author: (post.author_id && authorName.get(post.author_id)) || null,
       site_post_id: post.id,
       site_slug: post.slug,
       site_status: post.status,
-      site_image_source: post.image_url || null,
+      site_image_source: absolute(post.image_url),
       site_image_url: post.image_url || null,
       site_fields: {
         excerpt: post.excerpt ?? "",

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { supabaseClient } from "@/lib/supabaseClient";
+import { useViewAs, type ViewAs } from "@/lib/viewAs";
 
 export type UserRole = "employee" | "admin" | "hr" | "staff" | "expense" | null;
 
@@ -17,7 +18,8 @@ interface UseUserRoleResult {
   loading: boolean;
 }
 
-export function useUserRole(): UseUserRoleResult {
+/** The signed-in person's own role, ignoring any View as preview. */
+export function useRealUserRole(): UseUserRoleResult {
   const [role, setRole] = useState<UserRole>(null);
   const [hasExpenseAccess, setHasExpenseAccess] = useState(false);
   const [hasHrAccess, setHasHrAccess] = useState(false);
@@ -98,4 +100,25 @@ export function useUserRole(): UseUserRoleResult {
   }, []);
 
   return { role, hasExpenseAccess, hasHrAccess, isSuperAdmin, isOwner, userId, loading };
+}
+
+/** The role screens should follow: the previewed person's while an Owner is using View as. */
+function previewed(real: UseUserRoleResult, person: ViewAs): UseUserRoleResult {
+  const isOwner = person.role === "owner";
+  const isSuperAdmin = isOwner || person.role === "super_admin";
+  const isAdmin = isSuperAdmin || person.role === "admin";
+  return {
+    ...real,
+    role: isAdmin ? "admin" : "employee",
+    hasExpenseAccess: person.expenseAccess,
+    hasHrAccess: isAdmin,
+    isSuperAdmin,
+    isOwner,
+  };
+}
+
+export function useUserRole(): UseUserRoleResult {
+  const real = useRealUserRole();
+  const person = useViewAs();
+  return real.isOwner && person ? previewed(real, person) : real;
 }

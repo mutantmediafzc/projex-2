@@ -6,6 +6,7 @@ import RequireAuth from "@/components/RequireAuth";
 import AccessGate from "@/components/access/AccessGate";
 import { ShellSidebar, ShellHeader, ShellFrame } from "@/components/ShellVisibility";
 import HeaderUser from "@/components/HeaderUser";
+import ViewAsBanner from "@/components/ViewAsBanner";
 import HeaderNotificationsButton from "@/components/HeaderNotificationsButton";
 import HeaderSearch from "@/components/HeaderSearch";
 import { MessagesUnreadProvider } from "@/components/MessagesUnreadContext";
@@ -143,6 +144,7 @@ export default function RootLayout({
                       </div>
                     </header>
                   </ShellHeader>
+                  <ViewAsBanner />
                   <div className="relative z-0 flex-1 px-3 py-3 sm:px-4 sm:py-4 md:px-6 lg:px-8">
                     <AccessGate>{children}</AccessGate>
                   </div>

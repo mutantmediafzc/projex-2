@@ -17,6 +17,7 @@ import {
   toDropboxRawLink,
 } from "@/lib/dropbox";
 import {
+  defaultPlatforms,
   ARTICLE_FIELDS,
   ARTICLE_PLATFORMS,
   ARTICLE_STATUSES,
@@ -113,9 +114,12 @@ export default function ArticleModal({
     article?.content_type ?? "on_page",
   );
   const [platforms, setPlatforms] = useState<ArticlePlatform[]>(
-    article?.platforms ?? ["website"],
+    article?.platforms ?? defaultPlatforms(article?.content_type ?? "on_page"),
   );
   const [author, setAuthor] = useState(article?.author ?? "");
+  const [authorTitle, setAuthorTitle] = useState(article?.author_title ?? "");
+  const [contactPhone, setContactPhone] = useState(article?.contact_phone ?? "");
+  const [contactEmail, setContactEmail] = useState(article?.contact_email ?? "");
   const [imageUrl, setImageUrl] = useState(article?.image_url ?? "");
   const [title, setTitle] = useState(article?.title ?? "");
   const [titleAr, setTitleAr] = useState(article?.title_ar ?? "");
@@ -263,6 +267,8 @@ export default function ArticleModal({
     );
   }
 
+  const isPress = contentType === "press_release" || platforms.includes("press_distribution");
+
   async function save() {
     if (!title.trim()) {
       setTab("website");
@@ -287,6 +293,10 @@ export default function ArticleModal({
       platforms,
       publication_type: legacyPublicationType(contentType, platforms),
       author: author.trim() || null,
+      author_title: authorTitle.trim() || null,
+      // The media contact only applies to press releases.
+      contact_phone: isPress ? contactPhone.trim() || null : null,
+      contact_email: isPress ? contactEmail.trim() || null : null,
       image_url: imageUrl || null,
       title: title.trim(),
       title_ar: titleAr.trim() || null,
@@ -874,12 +884,18 @@ export default function ArticleModal({
                         )}
                     </>
                   )}
-                  {!siteTab?.authors.length && (
-                    <div className="sm:max-w-md">
-                      <label className={label}>Author</label>
-                      <input value={author} onChange={(event) => setAuthor(event.target.value)} placeholder="Name shown as the author" className={field} />
+                  <div className="grid gap-4 sm:max-w-2xl sm:grid-cols-2">
+                    {!siteTab?.authors.length && (
+                      <div>
+                        <label className={label}>Author</label>
+                        <input value={author} onChange={(event) => setAuthor(event.target.value)} placeholder="Name shown as the author" className={field} />
+                      </div>
+                    )}
+                    <div>
+                      <label className={label}>Job title</label>
+                      <input value={authorTitle} onChange={(event) => setAuthorTitle(event.target.value)} placeholder="e.g. Marketing Manager" className={field} />
                     </div>
-                  )}
+                  </div>
                   {lang === "faq" ? (
                     <div className="space-y-6">
                       {faqEditor(false)}
@@ -1004,6 +1020,16 @@ export default function ArticleModal({
                   >
                     Copy release
                   </button>
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className={label}>Media contact phone</label>
+                    <input type="tel" value={contactPhone} onChange={(event) => setContactPhone(event.target.value)} placeholder="Phone number for journalists" className={field} />
+                  </div>
+                  <div>
+                    <label className={label}>Media contact email</label>
+                    <input type="email" value={contactEmail} onChange={(event) => setContactEmail(event.target.value)} placeholder="Email for journalists" className={field} />
+                  </div>
                 </div>
                 <div className="sm:max-w-xl">
                   <label className={label}>EIN Presswire link</label>
@@ -1135,7 +1161,10 @@ export default function ArticleModal({
                         <button
                           key={item.key}
                           type="button"
-                          onClick={() => setContentType(item.key)}
+                          onClick={() => {
+                            setContentType(item.key);
+                            if (!article) setPlatforms(defaultPlatforms(item.key));
+                          }}
                           aria-pressed={contentType === item.key}
                           className={`h-10 text-sm font-medium ${contentType === item.key ? "bg-brand-olive text-white" : "bg-white text-slate-600 hover:bg-slate-50"}`}
                         >

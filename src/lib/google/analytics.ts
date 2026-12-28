@@ -199,3 +199,25 @@ export async function analyticsProperties() {
   } while (pageToken);
   return out;
 }
+
+/** Sessions per day (YYYY-MM-DD) for the Analytics tab's chart. */
+export async function analyticsDaily(propertyId: string, startDate: string, endDate: string) {
+  const rows = await runReport(propertyId, { dateRanges: [{ startDate, endDate }], dimensions: [{ name: "date" }], metrics: [{ name: "sessions" }], limit: 1000 });
+  return rows.map((r) => {
+    const d = r.dimensionValues?.[0]?.value ?? "";
+    return { d: `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`, sessions: num(r.metricValues?.[0]?.value) };
+  });
+}
+
+/** Sessions that came from AI assistants (ChatGPT, Perplexity, Gemini, Copilot, Claude), by source. */
+export async function analyticsAiReferrals(propertyId: string, startDate: string, endDate: string) {
+  const rows = await optionalReport(propertyId, {
+    dateRanges: [{ startDate, endDate }],
+    dimensions: [{ name: "sessionSource" }],
+    metrics: [{ name: "sessions" }],
+    dimensionFilter: { filter: { fieldName: "sessionSource", stringFilter: { matchType: "FULL_REGEXP", value: ".*(chatgpt|openai|perplexity|gemini|bard|copilot|claude|anthropic|deepseek|you\\.com|meta\\.ai).*", caseSensitive: false } } },
+    orderBys: [{ metric: { metricName: "sessions" }, desc: true }],
+    limit: 50,
+  });
+  return rows.map((r) => ({ source: r.dimensionValues?.[0]?.value ?? "", sessions: num(r.metricValues?.[0]?.value) }));
+}

@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { supabaseClient } from "@/lib/supabaseClient";
-import DateRangePicker, { formatDay } from "@/components/DateRangePicker";
+import { formatDay } from "@/components/DateRangePicker";
+import PeriodPicker, { lastDays } from "@/components/PeriodPicker";
+import TrendChart, { type TrendLine } from "@/components/TrendChart";
 import { PLATFORM_NAMES, totalFigures } from "@/lib/socialStrategy";
 import { PLATFORM_ICONS } from "./socialMediaUtils";
 import { Kpi, OVERVIEW, TONES } from "./report/[month]/SocialReportView";
@@ -45,216 +47,39 @@ const LINE: Record<string, string> = {
   tiktok: "#111827",
   total: "#66683f",
 };
-const shortDay = (day: string) =>
-  new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "short",
-    timeZone: "UTC",
-  });
 
-/** Views over time, one line per platform plus the total, in the style of Google and Meta analytics. */
+/** Views over time, one line per platform plus the total. */
 function ViewsChart({ data }: { data: Series }) {
-  const [hover, setHover] = useState<number | null>(null);
   const platforms = Object.keys(data.series).filter(
     (p) => data.series[p]?.length,
   );
-  if (!platforms.length || data.buckets.length < 2) return null;
-  const n = data.buckets.length;
+  if (!platforms.length) return null;
   const total = data.buckets.map((_, i) =>
     platforms.reduce((sum, p) => sum + (data.series[p]?.[i] ?? 0), 0),
   );
-  const lines = [
+  const lines: TrendLine[] = [
     ...(platforms.length > 1
-      ? [{ key: "total", label: "Total", values: total }]
+      ? [
+          {
+            key: "total",
+            label: "Total",
+            color: LINE.total,
+            values: total,
+            bold: true,
+          },
+        ]
       : []),
     ...platforms.map((p) => ({
       key: p,
       label: PLATFORM_NAMES[p] ?? p,
+      color: LINE[p] ?? "#64748b",
       values: data.series[p]!,
     })),
   ];
-  const top = Math.max(1, ...total);
-  const step = 10 ** Math.floor(Math.log10(top));
-  const yMax = Math.ceil(top / step) * step;
-  const W = 800;
-  const H = 240;
-  const L = 48;
-  const B = 28;
-  const x = (i: number) => L + (i / (n - 1)) * (W - L - 12);
-  const y = (v: number) => 12 + (1 - v / yMax) * (H - B - 12);
-  const bucket = (i: number) => {
-    const b = data.buckets[i];
-    return b.from === b.to
-      ? shortDay(b.from)
-      : `${shortDay(b.from)} – ${shortDay(b.to)}`;
-  };
-  const per = data.buckets[0].from === data.buckets[0].to ? "day" : "week";
-  const ticks = [0, Math.floor((n - 1) / 2), n - 1];
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm font-semibold text-slate-900">
-          Views over time{" "}
-          <span className="font-normal text-slate-500">
-            · per{" "}
-            {per === "day"
-              ? "day"
-              : `${Math.round((Date.parse(data.buckets[0].to) - Date.parse(data.buckets[0].from)) / 86_400_000) + 1} days`}
-          </span>
-        </p>
-        <div className="flex flex-wrap gap-3 text-xs text-slate-600">
-          {lines.map((l) => (
-            <span key={l.key} className="flex items-center gap-1.5">
-              <span
-                className="h-2 w-2 rounded-full"
-                style={{ background: LINE[l.key] ?? "#64748b" }}
-              />
-              {l.label}
-            </span>
-          ))}
-        </div>
-      </div>
-      <div className="relative">
-        <svg
-          viewBox={`0 0 ${W} ${H}`}
-          className="h-auto w-full"
-          onMouseLeave={() => setHover(null)}
-          onMouseMove={(e) => {
-            const box = e.currentTarget.getBoundingClientRect();
-            const px = ((e.clientX - box.left) / box.width) * W;
-            setHover(
-              Math.max(
-                0,
-                Math.min(
-                  n - 1,
-                  Math.round(((px - L) / (W - L - 12)) * (n - 1)),
-                ),
-              ),
-            );
-          }}
-        >
-          {[0, 0.25, 0.5, 0.75, 1].map((f) => (
-            <g key={f}>
-              <line
-                x1={L}
-                x2={W - 12}
-                y1={y(yMax * f)}
-                y2={y(yMax * f)}
-                stroke="#e2e8f0"
-                strokeDasharray={f ? "3 4" : undefined}
-              />
-              <text
-                x={L - 8}
-                y={y(yMax * f) + 4}
-                textAnchor="end"
-                className="fill-slate-400 text-[11px]"
-              >
-                {Math.round(yMax * f).toLocaleString("en-GB", {
-                  notation: "compact",
-                })}
-              </text>
-            </g>
-          ))}
-          {ticks.map((i) => (
-            <text
-              key={i}
-              x={x(i)}
-              y={H - 8}
-              textAnchor={i === 0 ? "start" : i === n - 1 ? "end" : "middle"}
-              className="fill-slate-400 text-[11px]"
-            >
-              {shortDay(data.buckets[i].from)}
-            </text>
-          ))}
-          {lines.map((l) => (
-            <polyline
-              key={l.key}
-              fill="none"
-              stroke={LINE[l.key] ?? "#64748b"}
-              strokeWidth={l.key === "total" ? 2.5 : 1.75}
-              strokeLinejoin="round"
-              strokeLinecap="round"
-              opacity={l.key === "total" ? 1 : 0.85}
-              points={l.values.map((v, i) => `${x(i)},${y(v)}`).join(" ")}
-            />
-          ))}
-          {hover !== null && (
-            <g>
-              <line
-                x1={x(hover)}
-                x2={x(hover)}
-                y1={12}
-                y2={H - B}
-                stroke="#94a3b8"
-              />
-              {lines.map((l) => (
-                <circle
-                  key={l.key}
-                  cx={x(hover)}
-                  cy={y(l.values[hover] ?? 0)}
-                  r={3.5}
-                  fill="#fff"
-                  stroke={LINE[l.key] ?? "#64748b"}
-                  strokeWidth={2}
-                />
-              ))}
-            </g>
-          )}
-        </svg>
-        {hover !== null && (
-          <div
-            className="pointer-events-none absolute top-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs shadow-lg"
-            style={{
-              left: `${(x(hover) / W) * 100}%`,
-              transform:
-                hover > n / 2
-                  ? "translateX(calc(-100% - 12px))"
-                  : "translateX(12px)",
-            }}
-          >
-            <p className="mb-1 font-semibold text-slate-900">{bucket(hover)}</p>
-            {lines.map((l) => (
-              <p
-                key={l.key}
-                className="flex items-center justify-between gap-4 text-slate-600"
-              >
-                <span className="flex items-center gap-1.5">
-                  <span
-                    className="h-2 w-2 rounded-full"
-                    style={{ background: LINE[l.key] ?? "#64748b" }}
-                  />
-                  {l.label}
-                </span>
-                <span className="font-semibold tabular-nums text-slate-900">
-                  {(l.values[hover] ?? 0).toLocaleString("en-GB")}
-                </span>
-              </p>
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
+    <TrendChart title="Views over time" buckets={data.buckets} lines={lines} />
   );
 }
-
-const PRESETS = [
-  { id: "today", label: "Today", days: 1 },
-  { id: "7", label: "7 days", days: 7 },
-  { id: "14", label: "14 days", days: 14 },
-  { id: "28", label: "28 days", days: 28 },
-  { id: "3m", label: "3 months", days: 90 },
-  { id: "6m", label: "6 months", days: 180 },
-  { id: "12m", label: "12 months", days: 365 },
-  { id: "custom", label: "Custom", days: 0 },
-] as const;
-type PresetId = (typeof PRESETS)[number]["id"];
-
-const DAY = 86_400_000;
-/** Today in Dubai as YYYY-MM-DD. */
-const today = () =>
-  new Date(Date.now() + 4 * 3_600_000).toISOString().slice(0, 10);
-const daysBack = (day: string, n: number) =>
-  new Date(Date.parse(`${day}T00:00:00Z`) - n * DAY).toISOString().slice(0, 10);
 
 const COLUMNS: {
   key: string;
@@ -288,14 +113,11 @@ const sumOf = (rows: Row[], key: string) => {
   return values.length ? values.reduce((a, b) => a + b, 0) : undefined;
 };
 
+const DAY = 86_400_000;
+
 /** Live figures from the connected accounts for any period, compared with the same number of days before it. */
 export default function SocialAnalytics({ projectId }: { projectId: string }) {
-  const max = today();
-  const [preset, setPreset] = useState<PresetId>("7");
-  const [range, setRange] = useState(() => ({
-    from: daysBack(max, 6),
-    to: max,
-  }));
+  const [range, setRange] = useState(() => lastDays(7));
   const [data, setData] = useState<Result | null>(null);
   const [cache, setCache] = useState<Record<string, Result>>({});
   const [loading, setLoading] = useState(false);
@@ -346,12 +168,6 @@ export default function SocialAnalytics({ projectId }: { projectId: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId, range.from, range.to]);
 
-  const choose = (id: PresetId) => {
-    setPreset(id);
-    const p = PRESETS.find((x) => x.id === id)!;
-    if (p.days) setRange({ from: daysBack(max, p.days - 1), to: max });
-  };
-
   const current = data?.current ?? [];
   const previous = data?.previous ?? [];
   const now = totalFigures(current);
@@ -387,29 +203,7 @@ export default function SocialAnalytics({ projectId }: { projectId: string }) {
             .
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex flex-wrap gap-1 rounded-full border border-slate-200 bg-white p-1">
-            {PRESETS.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => choose(p.id)}
-                className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${preset === p.id ? "bg-brand-olive text-white" : "text-slate-600 hover:bg-slate-100"}`}
-              >
-                {p.label}
-              </button>
-            ))}
-          </div>
-          {preset === "custom" && (
-            <DateRangePicker
-              className="w-72"
-              from={range.from}
-              to={range.to}
-              max={max}
-              onChange={(from, to) => setRange({ from, to })}
-            />
-          )}
-        </div>
+        <PeriodPicker value={range} onChange={setRange} />
       </div>
 
       {error && (

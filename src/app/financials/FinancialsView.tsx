@@ -1054,7 +1054,8 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
         if (companyOfInvoice(inv)?.id !== companyFilter) return false;
       }
       if (dateFromFilter || dateToFilter) {
-        const ymd = inv.issue_date?.slice(0, 10);
+        // Invoices are filtered by due date (falls back to the invoice date when no due date is set).
+        const ymd = (inv.due_date || inv.issue_date)?.slice(0, 10);
         if (dateFromFilter && ymd && ymd < dateFromFilter) return false;
         if (dateToFilter && ymd && ymd > dateToFilter) return false;
       }
@@ -1380,9 +1381,10 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
             <SearchableDropdown value={projectFilter} onChange={setProjectFilter} options={projectOptions} placeholder="projects" label="All projects" />
           </>
         )}
-        <input type="date" value={dateFromFilter} onChange={(e) => setDateFromFilter(e.target.value)} aria-label="From date" className={FILTER_FIELD} />
+        {!isExpenseView && typeFilter !== "expense" && <span className="text-xs font-semibold text-slate-500">Due</span>}
+        <input type="date" value={dateFromFilter} onChange={(e) => setDateFromFilter(e.target.value)} aria-label={!isExpenseView && typeFilter !== "expense" ? "Due from" : "From date"} className={FILTER_FIELD} />
         <span className="text-xs text-slate-500">to</span>
-        <input type="date" value={dateToFilter} onChange={(e) => setDateToFilter(e.target.value)} aria-label="To date" className={FILTER_FIELD} />
+        <input type="date" value={dateToFilter} onChange={(e) => setDateToFilter(e.target.value)} aria-label={!isExpenseView && typeFilter !== "expense" ? "Due to" : "To date"} className={FILTER_FIELD} />
         {hasActiveFilters && (
           <button type="button" onClick={clearFilters} className="rounded-full px-2 py-1 text-xs font-semibold text-brand-olive hover:underline">
             Clear filters

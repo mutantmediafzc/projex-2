@@ -27,6 +27,7 @@ import {
   type ContentType,
   type Faq,
   type SiteFields,
+  type PressRelease,
   contentTypeLabel,
   htmlIsEmpty,
   legacyPublicationType,
@@ -81,7 +82,7 @@ export default function ArticleModal({
   onSaved,
   onDeleted,
 }: Props) {
-  const [tab, setTab] = useState<"publishing" | "website" | "gbp">("publishing");
+  const [tab, setTab] = useState<"publishing" | "website" | "press" | "linkedin" | "gbp">("publishing");
   const [lang, setLang] = useState<"en" | "ar" | "faq">("en");
   // Connected website (Settings > Website): Cream sends the article there when it is Scheduled.
   const [site, setSite] = useState<{ site_url: string; categories: string[]; authors: { id: string; name: string }[] } | null>(null);
@@ -90,6 +91,13 @@ export default function ArticleModal({
   const [gbpPost, setGbpPost] = useState(article?.gbp_post ?? "");
   const [gbpBusy, setGbpBusy] = useState(false);
   const [gbpNote, setGbpNote] = useState<string | null>(null);
+  const [linkedinPost, setLinkedinPost] = useState(article?.linkedin_post ?? "");
+  const [linkedinUrl, setLinkedinUrl] = useState(article?.linkedin_url ?? "");
+  const [linkedinNote, setLinkedinNote] = useState<string | null>(null);
+  const [press, setPress] = useState<PressRelease>(article?.press_release ?? { headline: "", summary: "", body: "" });
+  const [pressUrl, setPressUrl] = useState(article?.press_url ?? "");
+  const [pressBusy, setPressBusy] = useState(false);
+  const [pressNote, setPressNote] = useState<string | null>(null);
   // Saved here but the website refused it: the pop-up stays open, and closing it still refreshes the list.
   const [savedRow, setSavedRow] = useState<Article | null>(null);
   const current = savedRow ?? article;
@@ -290,6 +298,10 @@ export default function ArticleModal({
       site_fields: siteFields,
       site_slug: siteSlug.trim() || null,
       gbp_post: gbpPost.trim() || null,
+      linkedin_post: htmlIsEmpty(linkedinPost) ? null : linkedinPost,
+      linkedin_url: linkedinUrl.trim() || null,
+      press_release: press.headline.trim() || press.body.trim() ? press : null,
+      press_url: pressUrl.trim() || null,
       updated_at: new Date().toISOString(),
     };
     const result = current
@@ -460,6 +472,38 @@ export default function ArticleModal({
     );
   }
 
+
+  const siteTab = platforms.includes("website") ? site : null;
+  const tabs: { key: typeof tab; label: string }[] = [
+    { key: "publishing", label: "Publishing" },
+    { key: "website", label: platforms.includes("website") ? "Website" : "Content" },
+    ...(platforms.includes("press_distribution") ? [{ key: "press" as const, label: "Press Release" }] : []),
+    ...(platforms.includes("linkedin") ? [{ key: "linkedin" as const, label: "LinkedIn" }] : []),
+    ...(platforms.includes("google_business_profile") ? [{ key: "gbp" as const, label: "GBP" }] : []),
+  ];
+  const activeTab = tabs.some((item) => item.key === tab) ? tab : "publishing";
+  const articleLink =
+    current?.live_url ||
+    (siteTab ? `${siteTab.site_url}/insights/${siteSlug || title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}` : "");
+
+  /** The LinkedIn Article: the English article without empty paragraphs, its FAQs, and a closing line linking the title. */
+  function linkedinFromArticle() {
+    const escape = (value: string) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    let html = (content || "").replace(/<p>(\s|&nbsp;|<br\s*\/?>)*<\/p>/g, "");
+    const list = cleanFaqs(faqs);
+    if (list.length) html += `<h2>FAQs</h2>${list.map((faq) => `<h3>${escape(faq.question)}</h3><p>${escape(faq.answer)}</p>`).join("")}`;
+    if (articleLink) html += `<p>This article first appeared on the ${escape(client.name)} website: <a href="${escape(articleLink)}">${escape(title.trim())}</a>.</p>`;
+    return html;
+  }
+
+  async function copyRich(html: string) {
+    const plain = new DOMParser().parseFromString(html, "text/html").body.innerText;
+    if (typeof ClipboardItem !== "undefined") {
+      await navigator.clipboard.write([new ClipboardItem({ "text/html": new Blob([html], { type: "text/html" }), "text/plain": new Blob([plain], { type: "text/plain" }) })]);
+    } else {
+      await navigator.clipboard.writeText(plain);
+    }
+  }
 
   return createPortal(
     <div
@@ -725,34 +769,23 @@ export default function ArticleModal({
           {/* Right: content per language */}
           <div className="flex min-w-0 flex-1 flex-col">
             <div className="flex shrink-0 gap-1 border-b border-slate-200 px-5">
-              {(
-                [
-                  { key: "publishing", label: "Publishing", note: "" },
-                  { key: "website", label: "Website", note: "" },
-                  { key: "gbp", label: "GBP", note: "" },
-                ] as { key: typeof tab; label: string; note: string }[]
-              ).map((item) => (
+              {tabs.map((item) => (
                 <button
                   key={item.key}
                   type="button"
                   onClick={() => setTab(item.key)}
                   className={`-mb-px flex items-center gap-2 border-b-2 px-3 py-3 text-sm font-medium ${
-                    tab === item.key
+                    activeTab === item.key
                       ? "border-brand-olive text-brand-olive"
                       : "border-transparent text-slate-500 hover:text-slate-800"
                   }`}
                 >
                   {item.label}
-                  {item.note && (
-                    <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500">
-                      {item.note}
-                    </span>
-                  )}
                 </button>
               ))}
             </div>
 
-            {tab === "website" ? (
+            {activeTab === "website" ? (
               <div className="flex min-h-0 flex-1 flex-col">
                 <div className="flex shrink-0 gap-1 border-b border-slate-100 bg-slate-50/60 px-5 py-2">
                   {([["en", "English"], ["ar", "Arabic"], ["faq", "FAQ"]] as const).map(([key, text]) => (
@@ -762,7 +795,7 @@ export default function ArticleModal({
                   ))}
                 </div>
                 <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">
-                  {site && (
+                  {siteTab && (
                     <>
                         <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm">
                           <p className="font-semibold text-slate-900">
@@ -780,7 +813,7 @@ export default function ArticleModal({
                                 {current.live_url}
                               </a>
                             ) : (
-                              <>Marked Scheduled, it is sent to {site.site_url.replace(/^https:\/\//, "")} straight away and the site publishes it at 00:02 on its date. Cream then marks it Live.</>
+                              <>Marked Scheduled, it is sent to {siteTab.site_url.replace(/^https:\/\//, "")} straight away and the site publishes it at 00:02 on its date. Cream then marks it Live.</>
                             )}
                           </p>
                           {current?.site_sync_error && <p className="mt-2 font-medium text-rose-600">Last send failed: {current.site_sync_error}</p>}
@@ -796,8 +829,8 @@ export default function ArticleModal({
                           <div>
                             <label className={label}>Category</label>
                             <div className="flex flex-wrap gap-1.5">
-                              {(site.categories.length ? site.categories : ["News"]).map((category) => {
-                                const on = (siteFields.category || site.categories[0] || "News") === category;
+                              {(siteTab.categories.length ? siteTab.categories : ["News"]).map((category) => {
+                                const on = (siteFields.category || siteTab.categories[0] || "News") === category;
                                 return (
                                   <button key={category} type="button" onClick={() => setSiteFields((f) => ({ ...f, category }))} aria-pressed={on} className={`rounded-full border px-3 py-1.5 text-xs font-medium ${on ? "border-brand-olive bg-brand-olive-tint text-brand-brown" : "border-slate-300 bg-white text-slate-600 hover:border-slate-400"}`}>
                                     {category}
@@ -807,11 +840,11 @@ export default function ArticleModal({
                             </div>
                           </div>
                         </div>
-                        {site.authors.length > 0 && (
+                        {siteTab.authors.length > 0 && (
                           <div className="sm:max-w-md">
                             <p className={label}>Author</p>
                             <div className="flex flex-wrap gap-1.5">
-                              {site.authors.map((person) => {
+                              {siteTab.authors.map((person) => {
                                 const on = siteFields.author_id ? siteFields.author_id === person.id : person.name.trim().toLowerCase() === author.trim().toLowerCase();
                                 return (
                                   <button key={person.id} type="button" onClick={() => { setSiteFields((f) => ({ ...f, author_id: person.id })); setAuthor(person.name); }} aria-pressed={on} className={`rounded-full border px-3 py-1.5 text-xs font-medium ${on ? "border-brand-olive bg-brand-olive-tint text-brand-brown" : "border-slate-300 bg-white text-slate-600 hover:border-slate-400"}`}>
@@ -824,7 +857,7 @@ export default function ArticleModal({
                         )}
                     </>
                   )}
-                  {!site?.authors.length && (
+                  {!siteTab?.authors.length && (
                     <div className="sm:max-w-md">
                       <label className={label}>Author</label>
                       <input value={author} onChange={(event) => setAuthor(event.target.value)} placeholder="Name shown as the author" className={field} />
@@ -872,7 +905,7 @@ export default function ArticleModal({
                           />
                         </div>
 
-                      {site && (
+                      {siteTab && (
                         <div className="grid gap-4 sm:grid-cols-2">
                           <div className="sm:col-span-2">
                             <label className={label}>{ar ? "الملخص" : "Summary"}</label>
@@ -898,7 +931,114 @@ export default function ArticleModal({
                   )}
                 </div>
               </div>
-            ) : tab === "gbp" ? (
+            ) : activeTab === "press" ? (
+              <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-semibold text-slate-900">Press release</p>
+                    <p className="mt-0.5 text-xs text-slate-500">For EIN Presswire. Upload the cover under My Images and set it as the release&apos;s primary image.</p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={pressBusy || !current}
+                    title={current ? "" : "Save the article first"}
+                    onClick={async () => {
+                      if (!current) return;
+                      setPressBusy(true);
+                      setPressNote(null);
+                      try {
+                        const { data: session } = await supabaseClient.auth.getSession();
+                        const res = await fetch(`/api/seo/articles/${current.id}/press-draft`, { method: "POST", headers: { Authorization: `Bearer ${session.session?.access_token ?? ""}` } });
+                        const body = (await res.json().catch(() => ({}))) as { release?: PressRelease; error?: string };
+                        if (!res.ok || !body.release) throw new Error(body.error ?? "Couldn't write the release.");
+                        setPress(body.release);
+                      } catch (failure) {
+                        setPressNote(failure instanceof Error ? failure.message : "Couldn't write the release.");
+                      } finally {
+                        setPressBusy(false);
+                      }
+                    }}
+                    className="rounded-full bg-brand-olive px-4 py-2 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-50"
+                  >
+                    {pressBusy ? "Writing…" : press.body ? "Write again" : "Write with Claude"}
+                  </button>
+                </div>
+                <div>
+                  <label className={label}>Headline</label>
+                  <input value={press.headline} onChange={(event) => setPress((p) => ({ ...p, headline: event.target.value }))} className={field} />
+                  <p className={`mt-1 text-xs ${press.headline.length > 110 ? "text-rose-600" : "text-slate-500"}`}>{press.headline.length}/110</p>
+                </div>
+                <div>
+                  <label className={label}>Summary</label>
+                  <textarea value={press.summary} onChange={(event) => setPress((p) => ({ ...p, summary: event.target.value }))} rows={2} className={`${field} h-auto py-2`} />
+                  <p className={`mt-1 text-xs ${press.summary.length > 250 ? "text-rose-600" : "text-slate-500"}`}>{press.summary.length}/250</p>
+                </div>
+                <div>
+                  <label className={label}>Release</label>
+                  <textarea value={press.body} onChange={(event) => setPress((p) => ({ ...p, body: event.target.value }))} rows={14} placeholder="Write with Claude, or type the release here." className={`${field} h-auto py-2 leading-relaxed`} />
+                </div>
+                <div className="flex flex-wrap items-center justify-end gap-2 text-xs">
+                  {pressNote && <span className={pressNote === "Copied" ? "text-brand-olive" : "text-rose-600"}>{pressNote}</span>}
+                  <button
+                    type="button"
+                    disabled={!press.body}
+                    onClick={() => void navigator.clipboard.writeText(`${press.headline}\n\n${press.summary}\n\n${press.body}`).then(() => setPressNote("Copied"))}
+                    className="rounded-full border border-slate-300 bg-white px-3 py-1.5 font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50"
+                  >
+                    Copy release
+                  </button>
+                </div>
+                <div className="sm:max-w-xl">
+                  <label className={label}>EIN Presswire link</label>
+                  <input value={pressUrl} onChange={(event) => setPressUrl(event.target.value)} placeholder="Paste the release link once it is published" className={field} />
+                </div>
+              </div>
+            ) : activeTab === "linkedin" ? (
+              <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-semibold text-slate-900">LinkedIn Article</p>
+                    <p className="mt-0.5 text-xs text-slate-500">Publish as a native LinkedIn Article from the company page with the same cover image, schedule it for the article&apos;s date, then share it to the page feed.</p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={htmlIsEmpty(content)}
+                    onClick={() => setLinkedinPost(linkedinFromArticle())}
+                    className="rounded-full bg-brand-olive px-4 py-2 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-50"
+                  >
+                    {linkedinPost ? "Fill again from the article" : "Fill from the article"}
+                  </button>
+                </div>
+                <div>
+                  <label className={label}>Title</label>
+                  <div className="flex gap-2">
+                    <input value={title} readOnly className={`${field} bg-slate-50`} />
+                    <button type="button" onClick={() => void navigator.clipboard.writeText(title.trim()).then(() => setLinkedinNote("Title copied"))} className="shrink-0 rounded-full border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 hover:bg-slate-50">
+                      Copy
+                    </button>
+                  </div>
+                </div>
+                <div>
+                  <p className={label}>Article</p>
+                  <RichTextEditor value={linkedinPost} onChange={setLinkedinPost} toolbar="article" minHeight="280px" placeholder="Fill from the article, or write it here." />
+                </div>
+                <div className="flex flex-wrap items-center justify-end gap-2 text-xs">
+                  {linkedinNote && <span className="text-brand-olive">{linkedinNote}</span>}
+                  <button
+                    type="button"
+                    disabled={htmlIsEmpty(linkedinPost)}
+                    onClick={() => void copyRich(linkedinPost).then(() => setLinkedinNote("Article copied with its headings and link"), () => setLinkedinNote("Couldn't copy"))}
+                    className="rounded-full border border-slate-300 bg-white px-3 py-1.5 font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50"
+                  >
+                    Copy article
+                  </button>
+                </div>
+                <div className="sm:max-w-xl">
+                  <label className={label}>LinkedIn link</label>
+                  <input value={linkedinUrl} onChange={(event) => setLinkedinUrl(event.target.value)} placeholder="Paste the LinkedIn Article link once it is posted" className={field} />
+                </div>
+              </div>
+            ) : activeTab === "gbp" ? (
               <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
@@ -953,7 +1093,7 @@ export default function ArticleModal({
                   <p className="mt-1">Post it on the client&apos;s Google Business Profile with the cover image and a Learn more button, then tick Google Business Profile in Publishing. Cream will post it by itself once Google approves Cream for its Business Profile API.</p>
                 </div>
               </div>
-            ) : tab === "publishing" ? (
+            ) : activeTab === "publishing" ? (
               <div className="min-h-0 flex-1 overflow-y-auto p-5">
                 <div className="space-y-5">
                   <div className="grid gap-4 sm:grid-cols-2">

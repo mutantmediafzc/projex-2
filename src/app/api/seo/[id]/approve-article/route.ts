@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { syncArticle } from "@/lib/sitePublish";
 import { creamUser } from "@/lib/social/auth";
 import { clientApprover } from "@/lib/social/approval";
 
@@ -33,6 +34,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
   const ready = Boolean(article.scheduled_date) && ((article.platforms as string[] | null) ?? []).length > 0;
-  if (ready) await supabaseAdmin.from("website_blogs").update({ status: "scheduled", updated_at: new Date().toISOString() }).eq("id", article.id);
+  if (ready) {
+    await supabaseAdmin.from("website_blogs").update({ status: "scheduled", updated_at: new Date().toISOString() }).eq("id", article.id);
+    // A connected website gets it straight away (it waits there until its date).
+    await syncArticle(article.id as string).catch(() => null);
+  }
   return NextResponse.json({ ok: true, status: ready ? "scheduled" : article.status });
 }

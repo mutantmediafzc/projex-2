@@ -25,6 +25,7 @@ import {
   type ArticleStatus,
   type ContentType,
   type Faq,
+  type SiteFields,
   contentTypeLabel,
   htmlIsEmpty,
   legacyPublicationType,
@@ -79,7 +80,18 @@ export default function ArticleModal({
   onSaved,
   onDeleted,
 }: Props) {
-  const [tab, setTab] = useState<"publishing" | "en" | "ar">("publishing");
+  const [tab, setTab] = useState<"publishing" | "en" | "ar" | "website" | "gbp">("publishing");
+  // Connected website (Settings > Website): Cream sends the article there when it is Scheduled.
+  const [site, setSite] = useState<{ site_url: string; categories: string[]; authors: { id: string; name: string }[] } | null>(null);
+  const [siteFields, setSiteFields] = useState<SiteFields>(article?.site_fields ?? {});
+  const [siteSlug, setSiteSlug] = useState(article?.site_slug ?? "");
+  const [gbpPost, setGbpPost] = useState(article?.gbp_post ?? "");
+  const [gbpBusy, setGbpBusy] = useState(false);
+  const [gbpNote, setGbpNote] = useState<string | null>(null);
+  // Saved here but the website refused it: the pop-up stays open, and closing it still refreshes the list.
+  const [savedRow, setSavedRow] = useState<Article | null>(null);
+  const current = savedRow ?? article;
+  const close = () => (savedRow ? onSaved(savedRow) : onClose());
   const [status, setStatus] = useState<ArticleStatus>(
     article?.status ?? "draft",
   );
@@ -179,11 +191,26 @@ export default function ArticleModal({
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") close();
     }
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  });
+
+  useEffect(() => {
+    let alive = true;
+    supabaseClient
+      .from("seo_site_connections")
+      .select("site_url, enabled, categories, authors")
+      .eq("project_id", client.id)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (alive && data?.enabled) setSite({ site_url: data.site_url as string, categories: (data.categories as string[]) ?? [], authors: (data.authors as { id: string; name: string }[]) ?? [] });
+      });
+    return () => {
+      alive = false;
+    };
+  }, [client.id]);
 
   /** Why a stage can't be picked yet ("" when it can). */
   function blockedReason(key: ArticleStatus) {
@@ -255,13 +282,16 @@ export default function ArticleModal({
       faqs: cleanFaqs(faqs),
       faqs_ar: cleanFaqs(faqsAr),
       indexing_confirmed_at: status === "live" ? indexingConfirmedAt : null,
+      site_fields: siteFields,
+      site_slug: siteSlug.trim() || null,
+      gbp_post: gbpPost.trim() || null,
       updated_at: new Date().toISOString(),
     };
-    const result = article
+    const result = current
       ? await supabaseClient
           .from("website_blogs")
           .update(payload)
-          .eq("id", article.id)
+          .eq("id", current.id)
           .select(ARTICLE_FIELDS)
           .single()
       : await supabaseClient
@@ -274,15 +304,50 @@ export default function ArticleModal({
       setError(result.error?.message || "Could not save. Try again.");
       return;
     }
-    const saved = result.data as unknown as Article;
+    let saved = result.data as unknown as Article;
     if (saved.status === "content_approval" && article?.status !== "content_approval") void notifyContentStatus("seo", saved.id);
     if (saved.status === "client_approval" && article?.status !== "client_approval") void notifyContentStatus("seo", saved.id);
+
+    // Connected website: send it (Scheduled or Live), or take it back to Draft there.
+    if (site && platforms.includes("website") && (saved.status === "scheduled" || saved.status === "live" || saved.site_post_id)) {
+      setSaving(true);
+      try {
+        const { data: session } = await supabaseClient.auth.getSession();
+        const res = await fetch(`/api/seo/articles/${saved.id}/site-sync`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${session.session?.access_token ?? ""}` },
+        });
+        const body = (await res.json().catch(() => ({}))) as { error?: string };
+        const { data: fresh } = await supabaseClient.from("website_blogs").select(ARTICLE_FIELDS).eq("id", saved.id).single();
+        if (fresh) saved = fresh as unknown as Article;
+        if (!res.ok) {
+          setSavedRow(saved);
+          setTab("website");
+          setError(`Saved in Cream, but the website didn't take it: ${body.error ?? "unknown error"}`);
+          return;
+        }
+      } finally {
+        setSaving(false);
+      }
+    }
     onSaved(saved);
   }
 
   async function remove() {
     if (!article) return;
     setSaving(true);
+    // Sent to a connected website and not live yet: take it back to Draft there first, so it never publishes.
+    if (current?.site_post_id && current.site_status !== "published") {
+      await supabaseClient.from("website_blogs").update({ status: "draft" }).eq("id", article.id);
+      const { data: session } = await supabaseClient.auth.getSession();
+      const res = await fetch(`/api/seo/articles/${article.id}/site-sync`, { method: "POST", headers: { Authorization: `Bearer ${session.session?.access_token ?? ""}` } });
+      if (!res.ok) {
+        const body = (await res.json().catch(() => ({}))) as { error?: string };
+        setSaving(false);
+        setError(`Couldn't take it off the website, so it wasn't deleted: ${body.error ?? "unknown error"}`);
+        return;
+      }
+    }
     const { error: deleteError } = await supabaseClient
       .from("website_blogs")
       .delete()
@@ -303,7 +368,7 @@ export default function ArticleModal({
   return createPortal(
     <div
       className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/40 p-2 sm:p-6"
-      onClick={(event) => event.target === event.currentTarget && onClose()}
+      onClick={(event) => event.target === event.currentTarget && close()}
     >
       <div className="flex h-full max-h-[920px] w-full max-w-6xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
         {/* Header */}
@@ -343,7 +408,7 @@ export default function ArticleModal({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={close}
             aria-label="Close"
             className="rounded-lg p-2 text-xl leading-none text-slate-500 hover:bg-slate-100"
           >
@@ -573,7 +638,9 @@ export default function ArticleModal({
                     label: "Arabic",
                     note: "",
                   },
-                ] as const
+                  ...(site ? [{ key: "website", label: "Website", note: "" }] : []),
+                  { key: "gbp", label: "GBP", note: "" },
+                ] as { key: typeof tab; label: string; note: string }[]
               ).map((item) => (
                 <button
                   key={item.key}
@@ -595,7 +662,150 @@ export default function ArticleModal({
               ))}
             </div>
 
-            {tab === "publishing" ? (
+            {tab === "website" && site ? (
+              <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm">
+                  <p className="font-semibold text-slate-900">
+                    {current?.site_status === "published"
+                      ? "Live on the website"
+                      : current?.site_status === "scheduled"
+                        ? "On the website, waiting for its date"
+                        : current?.site_status === "draft"
+                          ? "On the website as a Draft"
+                          : "Not on the website yet"}
+                  </p>
+                  <p className="mt-1 text-slate-600">
+                    {current?.live_url ? (
+                      <a href={current.live_url} target="_blank" rel="noreferrer" className="font-medium text-brand-olive hover:underline">
+                        {current.live_url}
+                      </a>
+                    ) : (
+                      <>Marked Scheduled, it is sent to {site.site_url.replace(/^https:\/\//, "")} straight away and the site publishes it at 00:02 on its date. Cream then marks it Live.</>
+                    )}
+                  </p>
+                  {current?.site_sync_error && <p className="mt-2 font-medium text-rose-600">Last send failed: {current.site_sync_error}</p>}
+                  {current?.site_synced_at && !current.site_sync_error && (
+                    <p className="mt-2 text-xs text-slate-500">Last sent {new Date(current.site_synced_at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }).replace(/\b(am|pm)\b/i, (x) => x.toUpperCase())}</p>
+                  )}
+                </div>
+                <p className="text-xs text-slate-500">Optional. Anything left empty is filled in from the article when it is sent.</p>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className={label}>Web address (slug)</label>
+                    <input value={siteSlug} onChange={(event) => setSiteSlug(event.target.value.toLowerCase().replace(/[^a-z0-9-]+/g, "-"))} placeholder="From the English title" disabled={current?.site_status === "published"} className={`${field} disabled:bg-slate-50 disabled:text-slate-500`} />
+                  </div>
+                  <div>
+                    <label className={label}>Category</label>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(site.categories.length ? site.categories : ["News"]).map((category) => {
+                        const on = (siteFields.category || site.categories[0] || "News") === category;
+                        return (
+                          <button key={category} type="button" onClick={() => setSiteFields((f) => ({ ...f, category }))} aria-pressed={on} className={`rounded-full border px-3 py-1.5 text-xs font-medium ${on ? "border-brand-olive bg-brand-olive-tint text-brand-brown" : "border-slate-300 bg-white text-slate-600 hover:border-slate-400"}`}>
+                            {category}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+                {site.authors.length > 0 && (
+                  <div className="sm:max-w-md">
+                    <p className={label}>Author on the website</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {site.authors.map((person) => {
+                        const on = siteFields.author_id ? siteFields.author_id === person.id : person.name.trim().toLowerCase() === author.trim().toLowerCase();
+                        return (
+                          <button key={person.id} type="button" onClick={() => { setSiteFields((f) => ({ ...f, author_id: person.id })); setAuthor(person.name); }} aria-pressed={on} className={`rounded-full border px-3 py-1.5 text-xs font-medium ${on ? "border-brand-olive bg-brand-olive-tint text-brand-brown" : "border-slate-300 bg-white text-slate-600 hover:border-slate-400"}`}>
+                            {person.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className={label}>Summary (English)</label>
+                    <textarea value={siteFields.excerpt ?? ""} onChange={(event) => setSiteFields((f) => ({ ...f, excerpt: event.target.value }))} rows={3} placeholder="One or two sentences for cards and search results" className={`${field} h-auto py-2`} />
+                  </div>
+                  <div dir="rtl">
+                    <label className={label}>الملخص</label>
+                    <textarea value={siteFields.excerpt_ar ?? ""} onChange={(event) => setSiteFields((f) => ({ ...f, excerpt_ar: event.target.value }))} rows={3} className={`${field} h-auto py-2`} />
+                  </div>
+                  <div>
+                    <label className={label}>Cover image description (English)</label>
+                    <input value={siteFields.image_alt ?? ""} onChange={(event) => setSiteFields((f) => ({ ...f, image_alt: event.target.value }))} placeholder="What the cover shows" className={field} />
+                  </div>
+                  <div dir="rtl">
+                    <label className={label}>وصف الصورة</label>
+                    <input value={siteFields.image_alt_ar ?? ""} onChange={(event) => setSiteFields((f) => ({ ...f, image_alt_ar: event.target.value }))} className={field} />
+                  </div>
+                  <div>
+                    <label className={label}>Search title (optional)</label>
+                    <input value={siteFields.seo_title ?? ""} onChange={(event) => setSiteFields((f) => ({ ...f, seo_title: event.target.value }))} placeholder="Uses the title when empty" className={field} />
+                  </div>
+                  <div>
+                    <label className={label}>Search description (optional)</label>
+                    <input value={siteFields.seo_description ?? ""} onChange={(event) => setSiteFields((f) => ({ ...f, seo_description: event.target.value }))} placeholder="Uses the summary when empty" className={field} />
+                  </div>
+                </div>
+              </div>
+            ) : tab === "gbp" ? (
+              <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-semibold text-slate-900">Google Business Profile post</p>
+                    <p className="mt-0.5 text-xs text-slate-500">A shorter English version of the article, with the cover image and a Learn more button to it.</p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={gbpBusy || !current}
+                    title={current ? "" : "Save the article first"}
+                    onClick={async () => {
+                      if (!current) return;
+                      setGbpBusy(true);
+                      setGbpNote(null);
+                      try {
+                        const { data: session } = await supabaseClient.auth.getSession();
+                        const res = await fetch(`/api/seo/articles/${current.id}/gbp-draft`, { method: "POST", headers: { Authorization: `Bearer ${session.session?.access_token ?? ""}` } });
+                        const body = (await res.json().catch(() => ({}))) as { post?: string; error?: string };
+                        if (!res.ok || !body.post) throw new Error(body.error ?? "Couldn't write the post.");
+                        setGbpPost(body.post);
+                      } catch (failure) {
+                        setGbpNote(failure instanceof Error ? failure.message : "Couldn't write the post.");
+                      } finally {
+                        setGbpBusy(false);
+                      }
+                    }}
+                    className="rounded-full bg-brand-olive px-4 py-2 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-50"
+                  >
+                    {gbpBusy ? "Writing…" : gbpPost ? "Write again" : "Write with Claude"}
+                  </button>
+                </div>
+                <textarea value={gbpPost} onChange={(event) => setGbpPost(event.target.value)} rows={12} placeholder="Write with Claude, or type the post here." className={`${field} h-auto py-2 leading-relaxed`} />
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className={gbpPost.length > 1500 ? "font-semibold text-rose-600" : "text-slate-500"}>{gbpPost.length} / 1,500 characters</span>
+                  <div className="flex items-center gap-2">
+                    {gbpNote && <span className={gbpNote === "Copied" ? "text-brand-olive" : "text-rose-600"}>{gbpNote}</span>}
+                    <button
+                      type="button"
+                      disabled={!gbpPost}
+                      onClick={() => void navigator.clipboard.writeText(gbpPost).then(() => { setGbpNote(null); setGbpNote("Copied"); })}
+                      className="rounded-full border border-slate-300 bg-white px-3 py-1.5 font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50"
+                    >
+                      Copy text
+                    </button>
+                  </div>
+                </div>
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
+                  <p>
+                    <span className="font-semibold text-slate-800">Button link: </span>
+                    {current?.live_url || (site ? `${site.site_url}/insights/${siteSlug || "(from the title)"}` : "the article's link once it is live")}
+                  </p>
+                  <p className="mt-1">Post it on the client&apos;s Google Business Profile with the cover image and a Learn more button, then tick Google Business Profile in Publishing. Cream will post it by itself once Google approves Cream for its Business Profile API.</p>
+                </div>
+              </div>
+            ) : tab === "publishing" ? (
               <div className="min-h-0 flex-1 overflow-y-auto p-5">
                 <div className="space-y-5">
                   <div className="grid gap-4 sm:grid-cols-2">
@@ -833,10 +1043,10 @@ export default function ArticleModal({
                 )}
                 <button
                   type="button"
-                  onClick={onClose}
+                  onClick={close}
                   className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50"
                 >
-                  Cancel
+                  {savedRow ? "Close" : "Cancel"}
                 </button>
                 <button
                   type="button"
@@ -846,7 +1056,7 @@ export default function ArticleModal({
                 >
                   {saving
                     ? "Saving..."
-                    : article
+                    : current
                       ? "Save changes"
                       : "Add article"}
                 </button>

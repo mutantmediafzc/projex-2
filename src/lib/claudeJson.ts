@@ -17,8 +17,32 @@ export async function askClaudeJson<T>(params: Anthropic.MessageCreateParamsNonS
     try {
       return JSON.parse(json) as T;
     } catch {
-      // try again
+      // Claude often puts real line breaks inside long strings (posts, releases), which JSON doesn't allow.
+      try {
+        return JSON.parse(escapeControlCharsInStrings(json)) as T;
+      } catch {
+        // try again
+      }
     }
   }
   return null;
+}
+
+/** Escapes raw line breaks and tabs that sit inside JSON strings, leaving the structure between them alone. */
+function escapeControlCharsInStrings(json: string) {
+  let out = "";
+  let inString = false;
+  let escaped = false;
+  for (const char of json) {
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (char === "\\") escaped = true;
+      else if (char === '"') inString = false;
+      else if (char === "\n") { out += "\\n"; continue; }
+      else if (char === "\r") continue;
+      else if (char === "\t") { out += "\\t"; continue; }
+    } else if (char === '"') inString = true;
+    out += char;
+  }
+  return out;
 }

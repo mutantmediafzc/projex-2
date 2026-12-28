@@ -486,13 +486,30 @@ export default function ArticleModal({
     current?.live_url ||
     (siteTab ? `${siteTab.site_url}/insights/${siteSlug || title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}` : "");
 
-  /** The LinkedIn Article: the English article without empty paragraphs, its FAQs, and a closing line linking the title. */
+  /**
+   * The LinkedIn Article: the English article without empty paragraphs (LinkedIn has no tables, so each table
+   * becomes a list), its FAQs, and the closing line with the article title as the link.
+   */
   function linkedinFromArticle() {
     const escape = (value: string) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-    let html = (content || "").replace(/<p>(\s|&nbsp;|<br\s*\/?>)*<\/p>/g, "");
+    const doc = new DOMParser().parseFromString(content || "", "text/html");
+    doc.querySelectorAll("table").forEach((table) => {
+      const rows = Array.from(table.querySelectorAll("tr")).map((row) => Array.from(row.querySelectorAll("th, td")).map((cell) => (cell.textContent ?? "").trim()));
+      const [head, ...body] = table.querySelector("th") ? rows : [[], ...rows];
+      const list = doc.createElement("ul");
+      for (const cells of body) {
+        if (!cells.some(Boolean)) continue;
+        const item = doc.createElement("li");
+        const rest = cells.slice(1).map((cell, index) => (head[index + 1] ? `${head[index + 1]}: ${cell}` : cell)).filter((part) => !part.endsWith(": "));
+        item.innerHTML = `<strong>${escape(cells[0])}</strong>${rest.length ? `: ${escape(rest.join("; "))}` : ""}`;
+        list.appendChild(item);
+      }
+      table.replaceWith(list);
+    });
+    let html = doc.body.innerHTML.replace(/<p>(\s|&nbsp;|<br\s*\/?>)*<\/p>/g, "");
     const list = cleanFaqs(faqs);
     if (list.length) html += `<h2>FAQs</h2>${list.map((faq) => `<h3>${escape(faq.question)}</h3><p>${escape(faq.answer)}</p>`).join("")}`;
-    if (articleLink) html += `<p>This article first appeared on the ${escape(client.name)} website: <a href="${escape(articleLink)}">${escape(title.trim())}</a>.</p>`;
+    if (articleLink) html += `<p>For the full guide, read <a href="${escape(articleLink)}">${escape(title.trim())}</a> on the ${escape(client.name)} blog.</p>`;
     return html;
   }
 

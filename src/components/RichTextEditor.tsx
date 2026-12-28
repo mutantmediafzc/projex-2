@@ -48,7 +48,10 @@ export default function RichTextEditor({
 
   const formats = toolbar === "article" ? ["header", "bold", "italic", "underline", "list", "bullet", "link", "blockquote"] : ["bold", "italic", "underline", "list", "bullet"];
 
-  const handleChange = (content: string) => {
+  const handleChange = (content: string, _delta: unknown, source: string) => {
+    // Only the person's own edits count: Quill re-renders HTML it can't hold (tables, for one) when it loads,
+    // and passing that back would quietly rewrite content nobody touched.
+    if (source !== "user") return;
     // If content is empty HTML like <p><br></p>, convert to empty string
     if (isEmptyHtml(content)) {
       onChange("");

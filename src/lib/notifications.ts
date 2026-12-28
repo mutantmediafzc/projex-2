@@ -84,6 +84,7 @@ export const SOURCE_LABELS: Record<string, string> = {
   invoice: "Quotes & invoices",
   expense: "Expenses",
   deal: "Deals",
+  meeting: "Calendar",
 };
 
 let audioContext: AudioContext | null = null;

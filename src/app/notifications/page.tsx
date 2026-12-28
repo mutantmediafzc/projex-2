@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import NotificationIcon from "@/components/NotificationIcon";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { useTasksNotifications } from "@/components/TasksNotificationsContext";
 import { NOTIFICATION_SELECT, SOURCE_LABELS, normaliseNotification, notificationAction, notificationHref, relativeTime, type NotificationItem } from "@/lib/notifications";
@@ -227,7 +228,7 @@ export default function NotificationsPage() {
                   const busy = busyIds.has(item.id);
                   return (
                     <li key={item.id} className={`group flex items-start gap-3 px-4 py-3.5 ${unread ? "bg-brand-olive-tint/30" : ""}`}>
-                      <span className={`mt-2 h-2 w-2 shrink-0 rounded-full ${unread ? "bg-rose-500" : "bg-transparent"}`} aria-label={unread ? "Unread" : undefined} />
+                      <NotificationIcon item={item} unread={unread} />
                       <Link href={notificationHref(item)} onClick={() => void markRead(item)} className="min-w-0 flex-1">
                         <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                           <span className={`text-sm ${unread ? "font-semibold text-slate-900" : "font-medium text-slate-700"} ${done ? "line-through decoration-slate-900" : ""}`}>

@@ -6,6 +6,7 @@ import { useState, useRef, useEffect } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { supabaseClient } from "@/lib/supabaseClient";
+import { previewedRole } from "@/lib/viewAs";
 import { PLATFORM_ICONS, EMOJI_LIST } from "./socialMediaUtils";
 import DropboxChooseButton from "@/components/DropboxChooseButton";
 import BriefBoard from "@/components/BriefBoard";
@@ -167,7 +168,7 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
       if (cancelled) return;
       const approvers = ((owner.data as { client_approver_ids?: string[] | null } | null)?.client_approver_ids ?? []) as string[];
       // May approve on the client's behalf: a Super Admin assigned to the client's Client Approval role.
-      setIsSuperAdmin(isSuperRole((me.data as { role?: string } | null)?.role) && Boolean(auth.user && approvers.includes(auth.user.id)));
+      setIsSuperAdmin(isSuperRole(previewedRole((me.data as { role?: string } | null)?.role)) && Boolean(auth.user && approvers.includes(auth.user.id)));
       setApproved(Boolean((client.data ?? []).length || (internal.data ?? []).length));
     })();
     return () => {

@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { supabaseClient } from "@/lib/supabaseClient";
+import { previewedRole } from "@/lib/viewAs";
 import RichTextEditor from "@/components/RichTextEditor";
 import {
   IMAGE_EXTENSIONS,
@@ -148,7 +149,7 @@ export default function ArticleModal({
         supabaseClient.from("social_projects").select("client_approver_ids").eq("id", client.id).maybeSingle(),
       ]);
       const ids = ((owner.data as { client_approver_ids?: string[] | null } | null)?.client_approver_ids ?? []) as string[];
-      if (!cancelled) setCanApproveForClient(ids.includes(auth.user.id) && isSuperRole((me.data as { role?: string } | null)?.role));
+      if (!cancelled) setCanApproveForClient(ids.includes(auth.user.id) && isSuperRole(previewedRole((me.data as { role?: string } | null)?.role)));
     })();
     return () => {
       cancelled = true;

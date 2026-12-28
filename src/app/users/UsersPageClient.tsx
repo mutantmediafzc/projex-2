@@ -1,12 +1,15 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import Image from "next/image";
 import NewUserModal from "./NewUserModal";
 import EditUserModal from "./EditUserModal";
 import RequireAdmin from "@/components/RequireAdmin";
 import AccessTab from "./AccessTab";
 import { useAccess } from "@/components/access/useAccess";
+import { useRealUserRole } from "@/app/profile/hooks/useUserRole";
+import { startViewAs } from "@/lib/viewAs";
 
 type WorkStatus = "available" | "on_leave" | "wfh";
 
@@ -42,6 +45,8 @@ export default function UsersPageClient({ users }: Props) {
   // Users | Access (Access: Super Admins and Owners).
   const [section, setSection] = useState<"users" | "access">("users");
   const { role: viewerRole } = useAccess();
+  const { isOwner: realOwner, userId: myId } = useRealUserRole();
+  const router = useRouter();
   const canSeeAccess = viewerRole === "super_admin" || viewerRole === "owner";
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingUser, setEditingUser] = useState<UserRow | null>(null);
@@ -271,6 +276,21 @@ export default function UsersPageClient({ users }: Props) {
                         </span>
                       )}
                     </div>
+
+                    {/* View as: Owners preview what this person can see */}
+                    {realOwner && user.id !== myId && user.is_active !== false && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          startViewAs({ id: user.id, name: [user.firstName, user.lastName].filter(Boolean).join(" ") || user.email || "User", role: user.role });
+                          router.push("/");
+                        }}
+                        title="See Cream as this person sees it"
+                        className="shrink-0 mr-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 opacity-0 transition-all hover:border-amber-300 hover:bg-amber-50 hover:text-amber-800 group-hover:opacity-100"
+                      >
+                        View as
+                      </button>
+                    )}
 
                     {/* Edit Button */}
                     <button

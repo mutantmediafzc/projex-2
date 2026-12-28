@@ -31,5 +31,6 @@ export async function linkedFigures(links: AdLink[], from: string, to: string) {
     totals: ok.reduce((sum, r) => addTotals(sum, r.figures!.totals), emptyTotals()),
     days: mergeDays(ok.map((r) => r.figures!.days)),
     ads: ok.flatMap((r) => r.figures!.ads).sort((a, b) => b.spend - a.spend),
+    adsets: ok.flatMap((r) => r.figures!.adsets ?? []).sort((a, b) => b.spend - a.spend),
   };
 }

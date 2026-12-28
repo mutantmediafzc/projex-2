@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { money } from "@/lib/campaigns";
-import type { AdRow, DayRow, Totals } from "@/lib/ads/types";
+import type { AdRow, AdsetRow, DayRow, Totals } from "@/lib/ads/types";
 
 /** Shared pieces for a campaign's Analytics and Report tabs. */
 
@@ -121,6 +121,7 @@ export function SpendChart({ days, objective, currency }: { days: DayRow[]; obje
   const maxSpend = Math.max(...days.map((d) => d.spend), 1);
   const maxRes = Math.max(...days.map((d) => d[r]), 1);
   const step = w / days.length;
+  const barW = Math.min(36, Math.max(2, step * 0.64));
   const x = (i: number) => pad.l + i * step + step / 2;
   const ys = (v: number) => pad.t + h - (v / maxSpend) * h;
   const yr = (v: number) => pad.t + h - (v / maxRes) * h;
@@ -151,7 +152,7 @@ export function SpendChart({ days, objective, currency }: { days: DayRow[]; obje
           </g>
         ))}
         {days.map((d, i) => (
-          <rect key={d.d} x={x(i) - Math.max(1, step * 0.32)} y={ys(d.spend)} width={Math.max(2, step * 0.64)} height={pad.t + h - ys(d.spend)} rx="2" fill={hover === i ? "#a89f78" : "#c9c2a3"} />
+          <rect key={d.d} x={x(i) - barW / 2} y={ys(d.spend)} width={barW} height={pad.t + h - ys(d.spend)} rx="2" fill={hover === i ? "#a89f78" : "#c9c2a3"} />
         ))}
         <path d={line} fill="none" stroke="#0a7c86" strokeWidth="2" />
         {days.map((d, i) =>
@@ -203,7 +204,7 @@ export function AdsTable({ ads, currency, objective, limit }: { ads: AdRow[]; cu
             <tr key={`${ad.platform}-${ad.id}`} className="border-b border-slate-100 last:border-0">
               <td className="px-5 py-2.5">
                 <span className="flex items-center gap-3">
-                  <span className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-slate-100">
+                  <span className="relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-slate-100">
                     {ad.image ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={ad.image} alt="" className="h-full w-full object-cover" />
@@ -215,7 +216,10 @@ export function AdsTable({ ads, currency, objective, limit }: { ads: AdRow[]; cu
                     <span className="block max-w-[22rem] truncate font-medium text-slate-900" title={ad.name}>
                       {ad.name || "Untitled ad"}
                     </span>
-                    <span className="text-xs text-slate-500">{ad.platform === "google" ? "Google Ads" : "Meta Ads"}</span>
+                    <span className="block max-w-[22rem] truncate text-xs text-slate-500">
+                      {ad.platform === "google" ? "Google Ads" : "Meta Ads"}
+                      {ad.adset ? ` · ${ad.adset}` : ""}
+                    </span>
                   </span>
                 </span>
               </td>
@@ -225,6 +229,55 @@ export function AdsTable({ ads, currency, objective, limit }: { ads: AdRow[]; cu
               <td className="px-3 py-2.5 text-right tabular-nums">{ad.impressions ? `${((ad.clicks / ad.impressions) * 100).toFixed(2)}%` : "–"}</td>
               <td className="px-3 py-2.5 text-right tabular-nums">{compact(ad[r])}</td>
               <td className="px-5 py-2.5 text-right tabular-nums">{ad[r] ? moneyPrecise(ad.spend / ad[r], currency) : "–"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** Ad sets (Meta) and ad groups (Google Ads), ranked by spend. */
+export function AdsetsTable({ rows, currency, objective }: { rows: AdsetRow[]; currency: string; objective: string | null | undefined }) {
+  const r = resultKey(objective);
+  if (!rows.length) return <p className="px-5 py-8 text-center text-sm text-slate-500">No ad sets delivered in this period.</p>;
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="border-b border-slate-200 text-left text-xs font-semibold text-slate-500">
+            <th className="px-5 py-3">Ad set</th>
+            <th className="px-3 py-3 text-right">Spent</th>
+            <th className="px-3 py-3 text-right">Impressions</th>
+            <th className="px-3 py-3 text-right">Clicks</th>
+            <th className="px-3 py-3 text-right">CTR</th>
+            <th className="px-3 py-3 text-right">{resultLabel(objective)}</th>
+            <th className="px-5 py-3 text-right">Cost per result</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={`${row.platform}-${row.id}`} className="border-b border-slate-100 last:border-0">
+              <td className="px-5 py-2.5">
+                <span className="flex items-center gap-3">
+                  {platformLogo(row.platform)}
+                  <span className="min-w-0">
+                    <span className="block max-w-[24rem] truncate font-medium text-slate-900" title={row.name}>
+                      {row.name || "Untitled ad set"}
+                    </span>
+                    <span className="block max-w-[24rem] truncate text-xs text-slate-500">
+                      {row.platform === "google" ? "Ad group" : "Ad set"}
+                      {row.campaign ? ` · ${row.campaign}` : ""}
+                    </span>
+                  </span>
+                </span>
+              </td>
+              <td className="px-3 py-2.5 text-right tabular-nums">{money(row.spend, currency)}</td>
+              <td className="px-3 py-2.5 text-right tabular-nums">{compact(row.impressions)}</td>
+              <td className="px-3 py-2.5 text-right tabular-nums">{compact(row.clicks)}</td>
+              <td className="px-3 py-2.5 text-right tabular-nums">{row.impressions ? `${((row.clicks / row.impressions) * 100).toFixed(2)}%` : "–"}</td>
+              <td className="px-3 py-2.5 text-right tabular-nums">{compact(row[r])}</td>
+              <td className="px-5 py-2.5 text-right tabular-nums">{row[r] ? moneyPrecise(row.spend / row[r], currency) : "–"}</td>
             </tr>
           ))}
         </tbody>

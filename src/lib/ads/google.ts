@@ -1,6 +1,6 @@
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { connectionAccessToken } from "@/lib/google/oauth";
-import type { AdAccount, AdCampaignOption, AdRow, DayRow, PlatformFigures } from "@/lib/ads/types";
+import type { AdAccount, AdCampaignOption, AdRow, AdsetRow, DayRow, PlatformFigures } from "@/lib/ads/types";
 
 /**
  * Server-only: Google Ads reporting through Cream's Google reporting login (Mutant's production
@@ -95,11 +95,24 @@ export async function googleFigures(customerId: string, campaignIds: string[], f
   const where = `campaign.id IN (${list}) AND segments.date BETWEEN '${from}' AND '${to}'`;
   const [days, ads] = await Promise.all([
     search<{ segments: { date: string }; metrics: Metrics }>(id, `SELECT segments.date, metrics.cost_micros, metrics.impressions, metrics.clicks, metrics.conversions FROM campaign WHERE ${where}`),
-    search<{ adGroupAd: { ad: { id: string; name?: string; type?: string; responsiveSearchAd?: { headlines?: { text?: string }[] } } }; metrics: Metrics }>(
+    search<{ adGroup?: { name?: string }; adGroupAd: { ad: { id: string; name?: string; type?: string; responsiveSearchAd?: { headlines?: { text?: string }[] } } }; metrics: Metrics }>(
       id,
-      `SELECT ad_group_ad.ad.id, ad_group_ad.ad.name, ad_group_ad.ad.type, ad_group_ad.ad.responsive_search_ad.headlines, metrics.cost_micros, metrics.impressions, metrics.clicks, metrics.conversions FROM ad_group_ad WHERE ${where}`,
+      `SELECT ad_group.name, ad_group_ad.ad.id, ad_group_ad.ad.name, ad_group_ad.ad.type, ad_group_ad.ad.responsive_search_ad.headlines, metrics.cost_micros, metrics.impressions, metrics.clicks, metrics.conversions FROM ad_group_ad WHERE ${where}`,
     ),
   ]);
+  const groups = await search<{ campaign?: { name?: string }; adGroup: { id: string; name?: string }; metrics: Metrics }>(
+    id,
+    `SELECT campaign.name, ad_group.id, ad_group.name, metrics.cost_micros, metrics.impressions, metrics.clicks, metrics.conversions FROM ad_group WHERE ${where}`,
+  ).catch(() => []);
+  const byGroup = new Map<string, AdsetRow>();
+  for (const r of groups) {
+    const cur = byGroup.get(r.adGroup.id) ?? { id: r.adGroup.id, name: r.adGroup.name ?? r.adGroup.id, platform: "google" as const, campaign: r.campaign?.name ?? null, spend: 0, impressions: 0, clicks: 0, leads: 0, messages: 0 };
+    cur.spend += spendOf(r.metrics);
+    cur.impressions += n(r.metrics.impressions);
+    cur.clicks += n(r.metrics.clicks);
+    cur.leads += n(r.metrics.conversions);
+    byGroup.set(r.adGroup.id, cur);
+  }
 
   const byDay = new Map<string, DayRow>();
   for (const r of days) {
@@ -114,7 +127,7 @@ export async function googleFigures(customerId: string, campaignIds: string[], f
   for (const r of ads) {
     const ad = r.adGroupAd.ad;
     const name = ad.name || ad.responsiveSearchAd?.headlines?.[0]?.text || `${(ad.type ?? "Ad").replace(/_/g, " ").toLowerCase()} ${ad.id}`;
-    const cur = byAd.get(ad.id) ?? { id: ad.id, name, platform: "google" as const, image: null, spend: 0, impressions: 0, clicks: 0, leads: 0, messages: 0 };
+    const cur = byAd.get(ad.id) ?? { id: ad.id, name, platform: "google" as const, image: null, adset: r.adGroup?.name ?? null, spend: 0, impressions: 0, clicks: 0, leads: 0, messages: 0 };
     cur.spend += spendOf(r.metrics);
     cur.impressions += n(r.metrics.impressions);
     cur.clicks += n(r.metrics.clicks);
@@ -128,5 +141,6 @@ export async function googleFigures(customerId: string, campaignIds: string[], f
     totals: { spend: sum("spend"), impressions: sum("impressions"), reach: null, clicks: sum("clicks"), leads: Math.round(sum("leads") * 10) / 10, messages: 0 },
     days: dayRows,
     ads: [...byAd.values()],
+    adsets: [...byGroup.values()],
   };
 }

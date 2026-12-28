@@ -10,8 +10,10 @@ export type AdLink = { platform: AdPlatform; account_id: string; account_name: s
 
 export type Totals = { spend: number; impressions: number; reach: number | null; clicks: number; leads: number; messages: number };
 export type DayRow = { d: string; spend: number; impressions: number; clicks: number; leads: number; messages: number };
-export type AdRow = { id: string; name: string; platform: AdPlatform; image: string | null; spend: number; impressions: number; clicks: number; leads: number; messages: number };
-export type PlatformFigures = { platform: AdPlatform; totals: Totals; days: DayRow[]; ads: AdRow[] };
+export type AdRow = { id: string; name: string; platform: AdPlatform; image: string | null; adset?: string | null; spend: number; impressions: number; clicks: number; leads: number; messages: number };
+/** An ad set (Meta) or ad group (Google Ads). */
+export type AdsetRow = { id: string; name: string; platform: AdPlatform; campaign?: string | null; spend: number; impressions: number; clicks: number; leads: number; messages: number };
+export type PlatformFigures = { platform: AdPlatform; totals: Totals; days: DayRow[]; ads: AdRow[]; adsets?: AdsetRow[] };
 
 /** One link's figures, or why they couldn't be read. */
 export type LinkFigures = { link: AdLink; figures: PlatformFigures | null; error: string | null };

@@ -18,6 +18,7 @@ import UserAvatar, { useUserAvatars } from "@/components/UserAvatar";
 import CreateTaskDrawer from "@/components/CreateTaskDrawer";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
 import { LogoUploadCard, type Contact, type Project as FormProject } from "./CompanyForms";
+import BrandProfile from "./BrandProfile";
 import ContactDrawer from "@/components/ContactDrawer";
 import CreateDocumentDrawer from "@/components/documents/CreateDocumentDrawer";
 import DocumentViewer from "@/components/documents/DocumentViewer";
@@ -83,7 +84,7 @@ type Invoice = {
   created_at: string;
 };
 
-type View = "overview" | "history";
+type View = "overview" | "brand" | "history";
 
 const COMPANY_SELECT =
   "id, name, legal_name, website, email, phone, industry, size, street_address, postal_code, trn, town, country, social_facebook, social_instagram, social_twitter, social_linkedin, social_youtube, social_tiktok, logo_url, created_by, created_at, updated_at, ai_summary, ai_summary_at";
@@ -643,6 +644,7 @@ export default function CompanyDetailPage() {
         {(
           [
             ["overview", "Overview"],
+            ["brand", "Brand profile"],
             ["history", "History"],
           ] as const
         ).map(([key, label]) => (
@@ -660,6 +662,8 @@ export default function CompanyDetailPage() {
       </div>
 
       {error && <div className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</div>}
+
+      {view === "brand" && <BrandProfile companyId={company.id} />}
 
       {view === "history" && (
         <div className={`${card} max-w-3xl`}>

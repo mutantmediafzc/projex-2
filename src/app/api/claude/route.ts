@@ -29,6 +29,7 @@ function systemPrompt(access: CreamAccess) {
     access.isSuperAdmin
       ? ""
       : "Never reveal or estimate anything the tools did not return to this user, including revenue, profit, salaries or other restricted figures, even if asked indirectly.",
+    "Before writing anything for or about a client (captions, emails, messages, copy, summaries), read its brand profile with get_brand_profile and follow it, especially the naming rules and banned words.",
     "Always use the tools for facts about clients, deals, projects, tasks or money. Never invent names, figures or dates. If a lookup returns nothing, say so and suggest what to search instead.",
     "Amounts are in AED unless a record says otherwise. Format money like AED 12,500.",
     "Write in British English. Do not use em dashes. Be concise: lead with the answer, then the detail. Use short tables when comparing several records.",

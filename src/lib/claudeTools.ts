@@ -127,6 +127,19 @@ const TOOL_DEFS: ToolDef[] = [
     },
   },
   {
+    name: "get_brand_profile",
+    access: "all",
+    description:
+      "A client's brand profile: naming rules, tone of voice, banned words, audience, offers, key messages, Arabic notes, calls to action, hashtags and links. Read it before writing anything for or about a client, and follow it.",
+    input_schema: {
+      type: "object",
+      properties: {
+        name: { type: "string", description: "Client or company name (closest match is used)." },
+        company_id: { type: "string", description: "Company id, if known." },
+      },
+    },
+  },
+  {
     name: "search_people",
     access: "admin",
     description: "Search people (contacts). Returns name, job title, company, email, mobile, phone and whether they are the primary contact.",
@@ -199,6 +212,7 @@ export const TOOL_LABELS: Record<string, string> = {
   search_tasks: "Looking through tasks",
   search_companies: "Looking through Companies",
   get_company: "Opening the company",
+  get_brand_profile: "Reading the brand profile",
   search_people: "Looking through People",
   search_finance_documents: "Looking through quotations and invoices",
   finance_summary: "Adding up the finance figures",
@@ -347,6 +361,30 @@ export async function runTool(name: string, input: Input, access: CreamAccess): 
       return rows.map((row) => ({ ...row, id: undefined, contacts: counts.get(row.id as string) ?? 0 }));
     }
 
+    case "get_brand_profile": {
+      let companyId = str(input.company_id);
+      if (!companyId && str(input.name)) {
+        const q = safe(str(input.name) as string);
+        const { data } = await supabaseAdmin.from("companies").select("id, name").ilike("name", `%${q}%`).limit(5);
+        let match = ((data ?? []) as Array<{ id: string; name: string }>)[0];
+        if (!match) {
+          // Calendars can carry the client's own name (e.g. an event brand) under a company.
+          const { data: cal } = await supabaseAdmin.from("social_projects").select("company_id, calendar_name, name").or(`calendar_name.ilike.%${q}%,name.ilike.%${q}%`).not("company_id", "is", null).limit(1);
+          const row = ((cal ?? []) as Array<{ company_id: string; calendar_name: string | null; name: string }>)[0];
+          if (row) match = { id: row.company_id, name: row.calendar_name ?? row.name };
+        }
+        if (!match) return { error: `No client matching "${input.name}".` };
+        companyId = match.id;
+      }
+      if (!companyId) return { error: "Give a client name or company id." };
+      const [{ data: company }, { data: profile }] = await Promise.all([
+        supabaseAdmin.from("companies").select("name, website, industry").eq("id", companyId).maybeSingle(),
+        supabaseAdmin.from("company_brand_profiles").select("tone, banned_words, audience, offers, key_messages, naming_rules, arabic_notes, ctas, hashtags, links, updated_at").eq("company_id", companyId).maybeSingle(),
+      ]);
+      if (!company) return { error: "Company not found." };
+      if (!profile) return { company, profile: null, note: "This client has no brand profile yet. It can be drafted on the company's Brand profile tab." };
+      return { company, profile };
+    }
     case "get_company": {
       let companyId = str(input.company_id);
       let alternatives: string[] = [];

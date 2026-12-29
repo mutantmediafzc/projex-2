@@ -1,6 +1,7 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import type { User } from "@supabase/supabase-js";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { yearBalance, policyFor, isRemoteStaff, leaveYearOf } from "@/lib/leaveYearBalances";
 
 /**
  * Read-only Cream lookups for the Claude tab.
@@ -157,6 +158,34 @@ const TOOL_DEFS: ToolDef[] = [
     },
   },
   {
+    name: "search_staff",
+    access: "all",
+    description: "The Mutant Media team directory (Cream users): name, job title, email, office (Main Office in Dubai or Remote) and whether they still work here. Use for questions about staff, who does what, or someone's email.",
+    input_schema: {
+      type: "object",
+      properties: {
+        query: { type: "string", description: "Text to match in name, email or job title." },
+        include_left: { type: "boolean", description: "Also list staff who have left. Default false." },
+        limit: { type: "integer", description: `Max rows, up to ${MAX_ROWS}.` },
+      },
+    },
+  },
+  {
+    name: "staff_leave",
+    access: "all",
+    description:
+      "Holiday Tracker: who is on leave between two dates (approved leave only), plus public holidays in that range. Optionally filter to one person. Admins also get that person's leave balance for the year. Use for 'is X on leave today', 'who is off next week', 'when is X back'.",
+    input_schema: {
+      type: "object",
+      properties: {
+        from: { type: "string", description: "Start date YYYY-MM-DD. Default today (Dubai)." },
+        to: { type: "string", description: "End date YYYY-MM-DD. Default same as from." },
+        person: { type: "string", description: "Part of the staff member's name or email." },
+        include_pending: { type: "boolean", description: "Admins only: also list leave requests waiting for approval." },
+      },
+    },
+  },
+  {
     name: "search_finance_documents",
     access: "admin",
     description:
@@ -218,6 +247,8 @@ export const TOOL_LABELS: Record<string, string> = {
   get_company: "Opening the company",
   get_brand_profile: "Reading the brand profile",
   search_people: "Looking through People",
+  search_staff: "Looking through the team",
+  staff_leave: "Checking the Holiday Tracker",
   search_finance_documents: "Looking through quotations and invoices",
   finance_summary: "Adding up the finance figures",
   search_expenses: "Looking through Expenses",
@@ -454,6 +485,94 @@ export async function runTool(name: string, input: Input, access: CreamAccess): 
         ...row,
         company: one(row.company as { name: string } | { name: string }[] | null)?.name ?? null,
       }));
+    }
+
+    case "search_staff": {
+      let query = supabaseAdmin.from("users").select("full_name, email, job_title, office, is_active").order("full_name").limit(limitOf(input.limit));
+      if (input.include_left !== true) query = query.eq("is_active", true);
+      const text = str(input.query);
+      if (text) query = query.or(`full_name.ilike.%${safe(text)}%,email.ilike.%${safe(text)}%,job_title.ilike.%${safe(text)}%`);
+      const { data, error } = await query;
+      if (error) return { error: error.message };
+      return ((data ?? []) as Array<Record<string, unknown>>).map((row) => ({
+        name: row.full_name,
+        email: row.email,
+        job_title: row.job_title ?? null,
+        office: row.office === "remote" ? "Remote" : "Main Office (Dubai)",
+        still_works_here: row.is_active !== false,
+      }));
+    }
+
+    case "staff_leave": {
+      const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Dubai" });
+      const isDate = (v: unknown) => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
+      const from = isDate(input.from) ? (input.from as string) : today;
+      const to = isDate(input.to) ? (input.to as string) : from;
+      // The Holiday Tracker calendar is open to everyone; balances stay with admins (and your own).
+      const seesTeam = true;
+
+      type Staff = { id: string; full_name: string | null; email: string | null };
+      let people: Staff[] | null = null;
+      const text = str(input.person);
+      if (text) {
+        const { data } = await supabaseAdmin.from("users").select("id, full_name, email").or(`full_name.ilike.%${safe(text)}%,email.ilike.%${safe(text)}%`).limit(10);
+        people = (data ?? []) as Staff[];
+        if (people.length === 0) return { error: `No staff member matches "${text}".` };
+      }
+      let ids = people?.map((p) => p.id) ?? null;
+      if (!seesTeam) {
+        ids = (ids ?? [access.userId]).filter((id) => id === access.userId);
+        if (ids.length === 0) return { error: "You can only see your own leave in Cream." };
+      }
+
+      const statuses = input.include_pending === true && access.isAdmin ? ["approved", "pending"] : ["approved"];
+      let query = supabaseAdmin
+        .from("leaves")
+        .select("leave_type, start_date, end_date, days_count, status, reason, user:users!leaves_user_id_fkey(full_name, email)")
+        .in("status", statuses)
+        .lte("start_date", to)
+        .gte("end_date", from)
+        .order("start_date");
+      if (ids) query = query.in("user_id", ids);
+      const [{ data, error }, { data: holidays }] = await Promise.all([
+        query,
+        supabaseAdmin.from("public_holidays").select("name, holiday_date").gte("holiday_date", from).lte("holiday_date", to).order("holiday_date"),
+      ]);
+      if (error) return { error: error.message };
+
+      const result: Record<string, unknown> = {
+        from,
+        to,
+        weekends: "Saturday and Sunday are not working days at Mutant Media.",
+        public_holidays: holidays ?? [],
+        on_leave: ((data ?? []) as Array<Record<string, unknown>>).map((row) => ({
+          name: one(row.user as { full_name: string | null } | { full_name: string | null }[] | null)?.full_name ?? null,
+          type: row.leave_type,
+          start: row.start_date,
+          end: row.end_date,
+          working_days: row.days_count,
+          status: row.status,
+          ...(access.isAdmin ? { reason: row.reason ?? null } : {}),
+        })),
+      };
+      if (people) result.matched_staff = people.map((p) => p.full_name || p.email);
+
+      // A single person's balance: admins for anyone, everyone for themselves.
+      const balanceFor = people && people.length === 1 ? people[0].id : null;
+      if (balanceFor && (access.isAdmin || balanceFor === access.userId)) {
+        const year = leaveYearOf(from);
+        const [b, policy, remote] = await Promise.all([yearBalance(supabaseAdmin, balanceFor, year), policyFor(supabaseAdmin, year), isRemoteStaff(supabaseAdmin, balanceFor)]);
+        const annualTotal = Number(remote ? policy.excalibur_annual_total : policy.standard_annual_total) + b.carry_over;
+        const sickTotal = Number(remote ? policy.excalibur_sick_total : policy.standard_sick_total);
+        result.balance = {
+          year,
+          annual: { used: b.annual_used, total: annualTotal, left: Math.max(0, annualTotal - b.annual_used) },
+          sick: { used: b.sick_used, total: sickTotal, left: Math.max(0, sickTotal - b.sick_used) },
+          lieu_days_approved: b.lieu_used,
+          carry_over: b.carry_over,
+        };
+      }
+      return result;
     }
 
     case "search_finance_documents": {

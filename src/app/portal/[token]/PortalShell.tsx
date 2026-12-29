@@ -71,13 +71,7 @@ export default function PortalShell({ token, children }: { token: string; childr
           <div className="flex h-10 items-center px-3">
             <Image src="/logos/cream-logo.png" alt="Cream" width={1200} height={255} className="h-6 w-auto" />
           </div>
-          <div className="mb-4 mt-8 flex items-center gap-3 rounded-2xl bg-white px-3 py-3">
-            {logo}
-            <div className="min-w-0">
-              <p className="truncate text-sm font-bold">{data?.company.name ?? " "}</p>
-              <p className="text-xs text-[#647382]">Client portal</p>
-            </div>
-          </div>
+          <div className="h-6" />
           <nav className="flex-1 space-y-1 overflow-y-auto">
             {sections.map((s) => {
               const count = waitingFor(data, s.key);
@@ -103,10 +97,18 @@ export default function PortalShell({ token, children }: { token: string; childr
           <header className="shrink-0 bg-white px-4 pb-3 print:hidden md:px-6 md:pb-1 md:pt-6 lg:px-8" style={{ paddingTop: "max(1rem, env(safe-area-inset-top))" }}>
             <div className="flex items-center gap-3">
               <div className="min-w-0 flex-1">
-                <p className="truncate text-xs font-medium text-[#647382]">{data?.company.name ?? " "}</p>
+                <p className="truncate text-xs font-medium text-[#647382] md:hidden">{data?.company.name ?? " "}</p>
                 <h1 className="truncate text-[28px] font-extrabold leading-tight tracking-[-0.02em] md:text-[32px]">{title}</h1>
               </div>
               <span className="md:hidden">{logo}</span>
+              {/* Desktop: the client, top right (where Cream shows the signed-in person) */}
+              <div className="hidden shrink-0 items-center gap-3 rounded-full bg-[#F3F6F9] py-1.5 pl-1.5 pr-5 md:flex">
+                {logo}
+                <div className="min-w-0">
+                  <p className="max-w-[16rem] truncate text-sm font-bold">{data?.company.name ?? " "}</p>
+                  <p className="text-xs text-[#647382]">Client portal</p>
+                </div>
+              </div>
             </div>
           </header>
 

@@ -528,7 +528,7 @@ function Gauge({ label, value, note }: { label: string; value?: number | null; n
   const v = value ?? 0;
   const R = 52;
   return (
-    <div className="flex flex-col items-center justify-center rounded-[20px] bg-[#F7F6F3] p-5 text-center">
+    <div className="flex flex-col items-center justify-center self-start rounded-[20px] bg-[#F7F6F3] p-5 text-center">
       <div className="relative h-[130px] w-[130px]">
         <svg viewBox="0 0 130 130" className="h-full w-full -rotate-90" aria-hidden>
           <circle cx="65" cy="65" r={R} fill="none" stroke="#E8E6E0" strokeWidth="14" />

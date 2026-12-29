@@ -44,7 +44,7 @@ export default function PortalHome() {
       <section className="-mx-4 overflow-x-auto px-4 pb-1 md:-mx-6 md:px-6 lg:-mx-8 lg:px-8">
         <div className="flex gap-3 md:gap-4">
           {columns.map((col) => (
-            <div key={col.key} className={`flex w-[82%] shrink-0 flex-col rounded-[22px] border border-dashed p-3 sm:w-[300px] md:min-w-[260px] md:flex-1 ${col.tone.panel}`}>
+            <div key={col.key} className={`flex w-[82%] shrink-0 flex-col rounded-[22px] border border-dashed p-3 sm:w-[300px] md:w-auto md:min-w-[200px] md:flex-1 ${col.tone.panel}`}>
               <div className="flex items-start justify-between px-2 pb-3 pt-1">
                 <div className="min-w-0">
                   <p className={`truncate text-[15px] font-semibold ${col.tone.text}`}>{col.label}</p>
@@ -93,8 +93,8 @@ export default function PortalHome() {
         </section>
       )}
 
-      {/* Sections */}
-      <section>
+      {/* Sections (phones only: the sidebar lists them on desktop) */}
+      <section className="md:hidden">
         <h3 className="mb-2 px-1 text-[11px] font-medium uppercase tracking-[0.14em] text-[#8F8D87]">Everything we do for you</h3>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
           {availableSections(data)

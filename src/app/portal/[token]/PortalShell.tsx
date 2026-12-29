@@ -200,7 +200,7 @@ export default function PortalShell({ token, children }: { token: string; childr
 
           <main onScroll={onMainScroll} className="min-h-0 flex-1 overflow-y-auto overscroll-contain print:overflow-visible" style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 7rem)" }}>
             {/* Desktop page heading */}
-            <div className="hidden px-6 pb-2 pt-7 md:block lg:px-8">
+            <div className={`hidden px-6 pb-2 pt-7 lg:px-8 ${data ? "md:block" : ""}`}>
               <h1 className="text-[34px] font-semibold leading-tight tracking-[-0.035em]">{current === "home" ? `Welcome, ${data?.company.name ?? ""}` : title}</h1>
               <p className="mt-1 text-[15px] text-[#6B6A65]">{SUBTITLE[current](waitingTotal)}</p>
             </div>

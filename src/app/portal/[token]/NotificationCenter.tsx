@@ -32,6 +32,16 @@ function writeSet(key: string, value: Set<string>) {
 
 /** "Just now", "25m", "3h", "Yesterday", "12 Dec". */
 function ago(iso: string) {
+  // Date-only items (invoices, monthly reports) show the day, not a time.
+  if (iso.endsWith("T00:00:00Z")) {
+    const day = iso.slice(0, 10);
+    const local = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const today = new Date();
+    const yesterday = new Date(Date.now() - 86400000);
+    if (day === local(today)) return "Today";
+    if (day === local(yesterday)) return "Yesterday";
+    return new Date(`${day}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  }
   const then = new Date(iso).getTime();
   const mins = Math.round((Date.now() - then) / 60000);
   if (mins < 1) return "Just now";
@@ -43,7 +53,7 @@ function ago(iso: string) {
 
 /** Today, This week or Earlier. */
 function bucket(iso: string) {
-  const d = new Date(iso);
+  const d = iso.endsWith("T00:00:00Z") ? new Date(`${iso.slice(0, 10)}T12:00:00`) : new Date(iso);
   const start = new Date();
   start.setHours(0, 0, 0, 0);
   if (d >= start) return "Today";

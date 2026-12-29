@@ -40,10 +40,10 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       .rotate()
       .resize({ width: 2160, height: 2160, fit: "inside", withoutEnlargement: true })
       .flatten({ background: "#ffffff" })
-      .jpeg({ quality: 90, mozjpeg: true })
+      .jpeg({ quality: 90 })
       .toBuffer();
     return new NextResponse(new Uint8Array(jpeg), {
-      headers: { "Content-Type": "image/jpeg", "Content-Length": String(jpeg.length), "Cache-Control": "private, max-age=3600" },
+      headers: { "Content-Type": "image/jpeg", "Content-Length": String(jpeg.length), "Cache-Control": "public, max-age=3600, s-maxage=86400" },
     });
   }
 

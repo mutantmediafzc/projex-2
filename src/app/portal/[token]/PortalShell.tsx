@@ -67,7 +67,7 @@ export default function PortalShell({ token, children }: { token: string; childr
     <PortalContext.Provider value={{ token, data, error, reload: load }}>
       <div className="fixed inset-0 z-10 flex bg-white text-[#0E2338] print:static print:block">
         {/* Desktop sidebar: laid out like Cream's own (logo top left, full height), in the portal colours */}
-        <aside className="hidden w-64 shrink-0 flex-col bg-[#F3F6F9] px-3 py-3 print:!hidden md:flex">
+        <aside className="hidden w-[17rem] shrink-0 flex-col bg-[#F3F6F9] px-3 py-3 print:!hidden md:flex">
           <div className="mb-3 flex h-10 items-center px-2">
             <Image src="/logos/cream-logo.png" alt="Cream" width={1200} height={255} className="h-6 w-auto" />
           </div>
@@ -86,7 +86,7 @@ export default function PortalShell({ token, children }: { token: string; childr
                 <Link
                   key={s.key}
                   href={`${base}${s.path}`}
-                  className={`flex items-center gap-3 rounded-full px-4 py-3 text-sm font-semibold ${active ? "bg-[#0E2338] text-white" : "text-[#5B6B7A] hover:bg-white"}`}
+                  className={`flex items-center gap-3 whitespace-nowrap rounded-full px-3 py-2.5 text-sm font-semibold ${active ? "bg-[#0E2338] text-white" : "text-[#5B6B7A] hover:bg-white"}`}
                 >
                   <SectionIcon section={s.key} className="h-5 w-5" />
                   <span className="flex-1">{s.label}</span>

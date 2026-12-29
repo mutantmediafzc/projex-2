@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { money, usePortal } from "../portalData";
 import { thisMonth, useAds, type PortalAdReport } from "../useAds";
+import Odometer from "../Odometer";
 
 const OBJECTIVE: Record<string, string> = { brand_awareness: "Brand awareness", lead_generation: "Lead generation", messaging: "Messaging", website_traffic: "Website traffic" };
 const PLATFORM: Record<string, string> = { meta: "Meta", google: "Google", tiktok: "TikTok", linkedin: "LinkedIn", snapchat: "Snapchat", youtube: "YouTube", chatgpt: "ChatGPT", x: "X" };
@@ -76,7 +77,7 @@ export default function PortalAds() {
                         <span>{money(c.budget, c.currency)} monthly budget</span>
                       </div>
                       <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[#EFEDE8]">
-                        <div className="h-full rounded-full bg-[#A3D65C]" style={{ width: `${pct}%` }} />
+                        <div className="portal-grow h-full rounded-full bg-[#A3D65C]" style={{ width: `${pct}%` }} />
                       </div>
                     </div>
                   )}
@@ -116,7 +117,7 @@ function Stat({ label, value, loading }: { label: string; value: string | null; 
   return (
     <div className="rounded-[20px] border border-[#ECEAE4] bg-white p-4">
       <p className="text-xs font-medium text-slate-500">{label}</p>
-      {loading ? <span className="mt-2 block h-6 w-20 animate-pulse rounded bg-slate-100" /> : <p className="mt-1 truncate text-2xl font-semibold tracking-[-0.02em]">{value ?? "–"}</p>}
+      {loading ? <span className="mt-2 block h-6 w-20 animate-pulse rounded bg-slate-100" /> : <p className="mt-1 truncate text-2xl font-semibold tracking-[-0.02em]">{value ? <Odometer value={value} /> : "–"}</p>}
     </div>
   );
 }

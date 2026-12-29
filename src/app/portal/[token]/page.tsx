@@ -6,6 +6,7 @@ import type { PortalResults } from "@/app/api/portal/[token]/results/route";
 import type { PortalApproval, PortalContentItem, PortalNotification, PortalPerson } from "@/lib/portal";
 import { availableSections, money, usePortal, type PortalOverview } from "./portalData";
 import { SectionIcon } from "./icons";
+import Odometer from "./Odometer";
 import { thisMonth, useAds } from "./useAds";
 
 const SERVICE_LABEL = { social: "Social Media", seo: "SEO & GEO", email: "Email & WhatsApp" } as const;
@@ -22,8 +23,6 @@ const compact = (v: number | null | undefined) =>
   v == null ? "–" : v >= 1_000_000 ? `${(v / 1_000_000).toFixed(1)}M` : v >= 10_000 ? `${Math.round(v / 1000)}K` : v >= 1000 ? `${(v / 1000).toFixed(1)}K` : Math.round(v).toLocaleString("en-GB");
 const pct = (now: number | null | undefined, before: number | null | undefined) => (now == null || !before ? null : Math.round(((now - before) / before) * 100));
 
-// The float-up plays on the first visit to Home only, not every time the client comes back to it.
-let homeAnimated = false;
 const STEP = 110;
 /** Props that make a block float up, the given number of rows after the first. */
 function rise(animate: boolean, row: number) {
@@ -54,10 +53,8 @@ export default function PortalHome() {
   const { token, data } = usePortal();
   const base = `/portal/${token}`;
   const results = useResults(token);
-  const [animate] = useState(() => !homeAnimated);
-  useEffect(() => {
-    if (data) homeAnimated = true;
-  }, [data]);
+  // Home floats in every time the client arrives on it (the shell remounts it per page).
+  const animate = true;
   if (!data) return null;
   const r = (row: number) => rise(animate, row);
   const waiting = data.approvals.length > 0;
@@ -227,7 +224,9 @@ function ResultCard({ section, title, period, metrics, sentence, href, cta }: { 
         {metrics.map((m) => (
           <div key={m.label} className="min-w-0">
             <p className="text-[11px] font-semibold uppercase leading-tight tracking-[0.1em] text-[#8F8D87]">{m.label}</p>
-            <p className="mt-1 truncate text-[24px] font-semibold leading-tight tracking-[-0.03em] md:text-[26px]">{m.value}</p>
+            <p className="mt-1 truncate text-[24px] font-semibold leading-tight tracking-[-0.03em] md:text-[26px]">
+              <Odometer value={m.value} />
+            </p>
             {m.delta != null ? (
               <p className={`text-[12px] font-medium leading-snug ${(m.lowerIsBetter ? m.delta <= 0 : m.delta >= 0) ? "text-[#2F7D32]" : "text-[#B3261E]"}`}>
                 {m.delta > 0 ? "▲" : m.delta < 0 ? "▼" : ""} {Math.abs(m.delta)}%{m.note ? <span className="font-normal text-[#8F8D87]"> {m.note}</span> : null}
@@ -368,9 +367,9 @@ function Results({
       <Card key={w.id} className="flex flex-col">
         <CardHead section="website" title={w.name} period="Website project" />
         <p className="mt-5 text-[11px] font-semibold uppercase tracking-[0.1em] text-[#8F8D87]">Complete</p>
-        <p className="mt-1 text-[26px] font-semibold leading-tight tracking-[-0.03em]">{w.total ? `${share}%` : "Starting"}</p>
+        <p className="mt-1 text-[26px] font-semibold leading-tight tracking-[-0.03em]">{w.total ? <Odometer value={`${share}%`} /> : "Starting"}</p>
         <div className="mt-3 h-2 overflow-hidden rounded-full bg-[#EFEDE8]">
-          <div className="h-full rounded-full bg-gradient-to-r from-[#D4F26A] to-[#9BBF5A]" style={{ width: `${share}%` }} />
+          <div className="portal-grow h-full rounded-full bg-gradient-to-r from-[#D4F26A] to-[#9BBF5A]" style={{ width: `${share}%` }} />
         </div>
         <Link href={w.token ? `${base}/website/${w.token}` : `${base}/website`} className="mt-auto pt-4 text-[13px] font-medium text-[#3B6212]">
           See the timeline →
@@ -491,7 +490,9 @@ function Account({ data, base }: { data: PortalOverview; base: string }) {
             {due.slice(0, 3).map((i) => (
               <Link key={i.token} href={`${base}/invoices/${i.token}`} className={`flex items-center gap-3 rounded-2xl border px-4 py-3 ${i.status === "overdue" ? "border-[#F5C9C0] bg-[#FDF3F1]" : "border-[#ECEAE4]"}`}>
                 <div className="min-w-0 flex-1">
-                  <p className="text-[18px] font-semibold tracking-[-0.02em]">{money(i.total, i.currency)}</p>
+                  <p className="text-[18px] font-semibold tracking-[-0.02em]">
+                    <Odometer value={money(i.total, i.currency)} />
+                  </p>
                   <p className={`truncate text-[12px] ${i.status === "overdue" ? "font-medium text-[#B3261E]" : "text-[#8F8D87]"}`}>
                     {i.number} · {i.status === "overdue" ? "Overdue" : i.dueDate ? `Due ${dayShort(i.dueDate)}` : "Due"}
                   </p>

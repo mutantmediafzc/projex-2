@@ -204,7 +204,14 @@ export default function PortalShell({ token, children }: { token: string; childr
               <h1 className="text-[40px] font-semibold leading-[1.05] tracking-[-0.04em]">{title}</h1>
               <p className="mt-1 text-[15px] text-[#6B6A65]">{SUBTITLE[current](waitingTotal)}</p>
             </div>
-            {data ? children : <Skeleton />}
+            {data ? (
+              // Keyed by page, so arriving on any page plays its entrance again.
+              <div key={pathname} className={current === "home" ? "" : "portal-enter"}>
+                {children}
+              </div>
+            ) : (
+              <Skeleton />
+            )}
           </main>
         </div>
 

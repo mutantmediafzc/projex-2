@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePortal } from "../portalData";
+import Odometer from "../Odometer";
 
 const STATUS: Record<string, string> = { active: "In progress", in_progress: "In progress", completed: "Completed", on_hold: "On hold", planning: "Planning" };
 
@@ -21,10 +22,10 @@ export default function PortalWebsite() {
                 <h2 className="font-semibold leading-snug">{w.name}</h2>
                 <p className="mt-0.5 text-xs text-slate-500">{STATUS[w.status ?? ""] ?? "In progress"}</p>
               </div>
-              <span className="text-2xl font-semibold text-[#111111]">{pct}%</span>
+              <span className="text-2xl font-semibold text-[#111111]"><Odometer value={`${pct}%`} /></span>
             </div>
             <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-[#EFEDE8]">
-              <div className="h-full rounded-full bg-[#A3D65C]" style={{ width: `${pct}%` }} />
+              <div className="portal-grow h-full rounded-full bg-[#A3D65C]" style={{ width: `${pct}%` }} />
             </div>
             <p className="mt-2 text-xs text-slate-500">
               {w.total ? `${w.done} of ${w.total} steps done` : "The plan is being prepared"}

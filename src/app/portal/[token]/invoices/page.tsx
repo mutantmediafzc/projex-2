@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { money, usePortal } from "../portalData";
+import Odometer from "../Odometer";
 
 const PILL: Record<string, { label: string; tone: string }> = {
   active: { label: "To pay", tone: "bg-[#FDF0E3] text-[#B4600F]" },
@@ -26,7 +27,7 @@ export default function PortalInvoices() {
       {due.length > 0 && (
         <div className="rounded-3xl bg-[#111111] p-5 text-white">
           <p className="text-sm text-white/70">Outstanding</p>
-          <p className="mt-1 text-2xl font-semibold">{money(due.reduce((s, i) => s + i.total, 0), due[0].currency)}</p>
+          <p className="mt-1 text-2xl font-semibold"><Odometer value={money(due.reduce((s, i) => s + i.total, 0), due[0].currency)} /></p>
           <p className="mt-0.5 text-sm text-white/70">{due.length} {due.length === 1 ? "invoice" : "invoices"}</p>
         </div>
       )}

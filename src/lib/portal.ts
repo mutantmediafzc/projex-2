@@ -23,7 +23,10 @@ export type PortalNotification = {
 };
 /** Where a piece of content is: being made, waiting for the client, booked in, or live. */
 export type PortalStage = "production" | "waiting" | "scheduled" | "live";
-export type PortalContentItem = { id: string; service: PortalService; title: string; date: string; time: string | null; stage: PortalStage; href: string };
+export type PortalContentItem = { id: string; service: PortalService; title: string; date: string; time: string | null; stage: PortalStage; href: string; thumb: string | null; url: string | null };
+/** Something waiting for the client's approval, with a picture when there is one. */
+export type PortalApproval = { id: string; service: PortalService; noun: string; title: string; date: string | null; calendar: string; thumb: string | null; href: string };
+export type PortalPerson = { name: string; title: string | null; avatar: string | null; email: string | null };
 export type PortalContent = {
   /** The last 12 months, oldest first: items that went live, and everything planned, per month. */
   months: { month: string; live: number; planned: number; social: number; seo: number; email: number }[];
@@ -39,6 +42,8 @@ export type PortalContent = {
 export type PortalOverview = {
   company: PortalCompany;
   content: PortalContent;
+  approvals: PortalApproval[];
+  team: PortalPerson[];
   notifications: PortalNotification[];
   calendars: PortalCalendar[];
   ads: { id: string; name: string }[];
@@ -87,7 +92,7 @@ export async function portalOverview(company: PortalCompany): Promise<PortalOver
   const [{ data: calendars }, { data: projects }] = await Promise.all([
     supabaseAdmin
       .from("social_projects")
-      .select("id, name, calendar_name, service, status, brand_color")
+      .select("id, name, calendar_name, service, status, brand_color, account_manager_ids")
       .eq("company_id", company.id)
       .in("status", ["active", "paused"])
       .order("created_at", { ascending: true }),
@@ -98,17 +103,17 @@ export async function portalOverview(company: PortalCompany): Promise<PortalOver
       .eq("is_archived", false),
   ]);
 
-  const cal = (calendars ?? []) as { id: string; name: string; calendar_name: string | null; service: string | null; status: string; brand_color: string | null }[];
+  const cal = (calendars ?? []) as { id: string; name: string; calendar_name: string | null; service: string | null; status: string; brand_color: string | null; account_manager_ids: string[] | null }[];
   const ids = (service: PortalService) => cal.filter((c) => (c.service ?? "social") === service).map((c) => c.id);
   const [socialWaiting, seoWaiting, emailWaiting] = await Promise.all([
     ids("social").length
-      ? supabaseAdmin.from("social_posts").select("id, project_id, subject, caption, scheduled_date, updated_at").in("project_id", ids("social")).eq("workflow_status", "final_approval")
+      ? supabaseAdmin.from("social_posts").select("id, project_id, subject, caption, scheduled_date, updated_at, image_asset_url, media_urls").in("project_id", ids("social")).eq("workflow_status", "final_approval")
       : { data: [] },
     ids("seo").length
-      ? supabaseAdmin.from("website_blogs").select("id, project_id, title, scheduled_date, updated_at").in("project_id", ids("seo")).eq("status", "client_approval")
+      ? supabaseAdmin.from("website_blogs").select("id, project_id, title, scheduled_date, updated_at, image_url").in("project_id", ids("seo")).eq("status", "client_approval")
       : { data: [] },
     ids("email").length
-      ? supabaseAdmin.from("email_campaigns").select("id, project_id, title, scheduled_date, updated_at").in("project_id", ids("email")).eq("status", "client_approval")
+      ? supabaseAdmin.from("email_campaigns").select("id, project_id, title, scheduled_date, updated_at, image_url").in("project_id", ids("email")).eq("status", "client_approval")
       : { data: [] },
   ]);
   const waiting = new Map<string, number>();
@@ -129,7 +134,19 @@ export async function portalOverview(company: PortalCompany): Promise<PortalOver
     });
   }
 
-  type Waiting = { id: string; project_id: string; subject?: string | null; caption?: string | null; title?: string | null; scheduled_date: string | null; updated_at: string | null };
+  type Waiting = {
+    id: string;
+    project_id: string;
+    subject?: string | null;
+    caption?: string | null;
+    title?: string | null;
+    scheduled_date: string | null;
+    updated_at: string | null;
+    image_asset_url?: string | null;
+    image_url?: string | null;
+    media_urls?: { url: string; type: string }[] | null;
+  };
+  const approvalList: PortalApproval[] = [];
   const calName = (id: string) => calendarList.find((c) => c.id === id)?.name ?? "";
   const shortDate = (d: string | null) => (d ? new Date(`${d}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "No date yet");
   const notifications: PortalNotification[] = [];
@@ -141,6 +158,16 @@ export async function portalOverview(company: PortalCompany): Promise<PortalOver
   for (const [service, noun, rows] of approvals) {
     for (const r of rows) {
       const name = (r.title || r.subject || (r.caption ?? "").split("\n")[0] || noun).trim();
+      approvalList.push({
+        id: r.id,
+        service,
+        noun,
+        title: name.length > 90 ? `${name.slice(0, 87)}…` : name,
+        date: r.scheduled_date,
+        calendar: calName(r.project_id),
+        thumb: r.image_asset_url || r.image_url || (Array.isArray(r.media_urls) ? r.media_urls.find((m) => m?.type === "image")?.url : null) || null,
+        href: `/${service}?calendar=${r.project_id}${r.scheduled_date ? `&month=${r.scheduled_date.slice(0, 7)}` : ""}&open=${r.id}`,
+      });
       notifications.push({
         id: `approval:${r.id}`,
         kind: "approval",
@@ -238,6 +265,16 @@ export async function portalOverview(company: PortalCompany): Promise<PortalOver
       at: r.saved_at ?? `${r.month.slice(0, 7)}-28T00:00:00Z`,
     });
   }
+  // The account managers on the client's calendars, as the client's contacts.
+  const managerIds = [...new Set(cal.flatMap((c) => c.account_manager_ids ?? []))];
+  const { data: managers } = managerIds.length
+    ? await supabaseAdmin.from("users").select("id, full_name, job_title, avatar_url, email, is_active").in("id", managerIds)
+    : { data: [] };
+  const team: PortalPerson[] = ((managers ?? []) as { full_name: string | null; job_title: string | null; avatar_url: string | null; email: string | null; is_active: boolean | null }[])
+    .filter((m) => m.is_active !== false && m.full_name)
+    .map((m) => ({ name: m.full_name as string, title: m.job_title, avatar: m.avatar_url, email: m.email }));
+  approvalList.sort((a, b) => (a.date ?? "9999").localeCompare(b.date ?? "9999"));
+
   const content = await portalContent(cal.map((c) => ({ id: c.id, service: ((c.service as PortalService | null) ?? "social") as PortalService })));
 
   notifications.sort((a, b) => (a.kind === "approval" ? 0 : 1) - (b.kind === "approval" ? 0 : 1) || b.at.localeCompare(a.at));
@@ -245,6 +282,8 @@ export async function portalOverview(company: PortalCompany): Promise<PortalOver
   return {
     company,
     content,
+    approvals: approvalList,
+    team,
     notifications: notifications.slice(0, 40),
     calendars: calendarList,
     ads,
@@ -271,17 +310,32 @@ async function portalContent(calendars: { id: string; service: PortalService }[]
 
   const [social, seo, email] = await Promise.all([
     ids("social").length
-      ? supabaseAdmin.from("social_posts").select("id, project_id, subject, caption, scheduled_date, scheduled_time, workflow_status").in("project_id", ids("social")).gte("scheduled_date", from).lte("scheduled_date", until).limit(3000)
+      ? supabaseAdmin.from("social_posts").select("id, project_id, subject, caption, scheduled_date, scheduled_time, workflow_status, image_asset_url, media_urls, publish_results").in("project_id", ids("social")).gte("scheduled_date", from).lte("scheduled_date", until).limit(3000)
       : { data: [] },
     ids("seo").length
-      ? supabaseAdmin.from("website_blogs").select("id, project_id, title, scheduled_date, status").in("project_id", ids("seo")).gte("scheduled_date", from).lte("scheduled_date", until).limit(3000)
+      ? supabaseAdmin.from("website_blogs").select("id, project_id, title, scheduled_date, status, image_url, live_url").in("project_id", ids("seo")).gte("scheduled_date", from).lte("scheduled_date", until).limit(3000)
       : { data: [] },
     ids("email").length
-      ? supabaseAdmin.from("email_campaigns").select("id, project_id, title, scheduled_date, scheduled_time, status").in("project_id", ids("email")).gte("scheduled_date", from).lte("scheduled_date", until).limit(3000)
+      ? supabaseAdmin.from("email_campaigns").select("id, project_id, title, scheduled_date, scheduled_time, status, image_url").in("project_id", ids("email")).gte("scheduled_date", from).lte("scheduled_date", until).limit(3000)
       : { data: [] },
   ]);
 
-  type Row = { id: string; project_id: string; subject?: string | null; caption?: string | null; title?: string | null; scheduled_date: string; scheduled_time?: string | null; workflow_status?: string | null; status?: string | null };
+  type Row = {
+    id: string;
+    project_id: string;
+    subject?: string | null;
+    caption?: string | null;
+    title?: string | null;
+    scheduled_date: string;
+    scheduled_time?: string | null;
+    workflow_status?: string | null;
+    status?: string | null;
+    image_asset_url?: string | null;
+    image_url?: string | null;
+    media_urls?: { url: string; type: string }[] | null;
+    publish_results?: Record<string, { status?: string; url?: string | null }> | null;
+    live_url?: string | null;
+  };
   const items: PortalContentItem[] = [];
   const add = (service: PortalService, rows: Row[], noun: string, stageOf: (r: Row) => PortalStage) => {
     for (const r of rows) {
@@ -295,6 +349,11 @@ async function portalContent(calendars: { id: string; service: PortalService }[]
         time: r.scheduled_time ? r.scheduled_time.slice(0, 5) : null,
         stage: stageOf(r),
         href: `/${service}?calendar=${r.project_id}&month=${r.scheduled_date.slice(0, 7)}&open=${r.id}`,
+        thumb: r.image_asset_url || r.image_url || (Array.isArray(r.media_urls) ? r.media_urls.find((m) => m?.type === "image")?.url : null) || null,
+        // Where it lives: the published post (Instagram first), or the article on the client's site.
+        url:
+          r.live_url ||
+          (r.publish_results ? (["instagram", "facebook", "linkedin", "tiktok", "youtube"].map((p) => r.publish_results?.[p]).find((x) => x?.status === "published" && x.url)?.url ?? null) : null),
       });
     }
   };

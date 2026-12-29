@@ -205,7 +205,11 @@ function Analytics({ token, calendar }: { token: string; calendar: string }) {
                   <Odometer value={k.key === "net_followers" && (data.now[k.key] ?? 0) > 0 ? `+${compact(data.now[k.key])}` : compact(data.now[k.key])} />
                 </p>
                 <div className="mt-3">
-                  <Delta value={pct(data.now[k.key], data.before[k.key])} />
+                  {k.key === "net_followers" ? (
+                    <span className="text-[12px] text-[#9A9893]">{data.before.net_followers == null ? "No figure last month" : `${data.before.net_followers > 0 ? "+" : ""}${compact(data.before.net_followers)} last month`}</span>
+                  ) : (
+                    <Delta value={pct(data.now[k.key], data.before[k.key])} />
+                  )}
                 </div>
                 <p className="mt-auto pt-3 text-[12px] text-[#8F8D87]">{k.explain}</p>
               </Card>
@@ -244,7 +248,8 @@ function ReachChart({ series, selected }: { series: SocialAnalytics["series"]; s
       <div className="mt-6 flex h-[230px] items-end gap-2 md:gap-4" onMouseLeave={() => setHover(null)}>
         {series.map((s, i) => {
           const v = s[metric] ?? 0;
-          const h = Math.max(4, (v / max) * 100);
+          // A month with no figure gets no column rather than a stub that reads as "almost nothing".
+          const h = s[metric] == null ? 0 : Math.max(3, (v / max) * 100);
           const on = s.month === selected;
           return (
             <div key={s.month} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end" onMouseEnter={() => setHover(i)}>
@@ -564,7 +569,11 @@ function Reports({ token, calendar }: { token: string; calendar: string }) {
               <Odometer value={k.key === "net_followers" && (r.now[k.key] ?? 0) > 0 ? `+${compact(r.now[k.key])}` : compact(r.now[k.key])} />
             </p>
             <div className="mt-3">
-              <Delta value={pct(r.now[k.key], r.before[k.key])} suffix={`vs ${monthName(shift(r.month, -1), false)}`} />
+              {k.key === "net_followers" ? (
+                <span className="text-[12px] text-[#9A9893]">{r.before.net_followers == null ? "" : `${r.before.net_followers > 0 ? "+" : ""}${compact(r.before.net_followers)} in ${monthName(shift(r.month, -1), false)}`}</span>
+              ) : (
+                <Delta value={pct(r.now[k.key], r.before[k.key])} suffix={`vs ${monthName(shift(r.month, -1), false)}`} />
+              )}
             </div>
           </Card>
         ))}

@@ -10,7 +10,6 @@ import AdminLeavePortal from "@/app/profile/AdminLeavePortal";
 import LeaveCalendar from "./LeaveCalendar";
 import EmployeeLeaveTable from "./EmployeeLeaveTable";
 import PublicHolidays from "./PublicHolidays";
-import { hasLeaveCalendarAccess } from "@/lib/leaveCalendarAccess";
 
 type LeaveTab = "overview" | "file" | "workforce" | "calendar" | "holidays" | "employees" | "settings" | "approvals";
 
@@ -211,7 +210,7 @@ function LeavesPageContent() {
     };
   }, [userId, hasHrAccess]);
   const canApproveLeaves = canManageLeaves || isLineManager;
-  const canViewCalendar = role === "admin" || hasHrAccess || hasLeaveCalendarAccess(userId);
+  const canViewCalendar = true; // the team holiday calendar is open to everyone
   const canManageHolidays = role === "admin";
   const visibleTab = (activeTab === "calendar" && !canViewCalendar) || (activeTab === "holidays" && !canManageHolidays) ? "overview" : activeTab;
 

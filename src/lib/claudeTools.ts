@@ -1,7 +1,6 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import type { User } from "@supabase/supabase-js";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
-import { hasLeaveCalendarAccess } from "@/lib/leaveCalendarAccess";
 import { yearBalance, policyFor, isRemoteStaff, leaveYearOf } from "@/lib/leaveYearBalances";
 
 /**
@@ -509,8 +508,8 @@ export async function runTool(name: string, input: Input, access: CreamAccess): 
       const isDate = (v: unknown) => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
       const from = isDate(input.from) ? (input.from as string) : today;
       const to = isDate(input.to) ? (input.to as string) : from;
-      // Same rule as the Holiday Tracker calendar: admins and calendar viewers see the team, others only themselves.
-      const seesTeam = access.isAdmin || hasLeaveCalendarAccess(access.userId);
+      // The Holiday Tracker calendar is open to everyone; balances stay with admins (and your own).
+      const seesTeam = true;
 
       type Staff = { id: string; full_name: string | null; email: string | null };
       let people: Staff[] | null = null;
@@ -559,7 +558,7 @@ export async function runTool(name: string, input: Input, access: CreamAccess): 
       if (people) result.matched_staff = people.map((p) => p.full_name || p.email);
 
       // A single person's balance: admins for anyone, everyone for themselves.
-      const balanceFor = people && people.length === 1 ? people[0].id : !seesTeam ? access.userId : null;
+      const balanceFor = people && people.length === 1 ? people[0].id : null;
       if (balanceFor && (access.isAdmin || balanceFor === access.userId)) {
         const year = leaveYearOf(from);
         const [b, policy, remote] = await Promise.all([yearBalance(supabaseAdmin, balanceFor, year), policyFor(supabaseAdmin, year), isRemoteStaff(supabaseAdmin, balanceFor)]);

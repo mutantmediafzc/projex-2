@@ -118,7 +118,7 @@ const CAPTION_LIMITS: Record<string, number> = { instagram: 2200, facebook: 6320
 
 // The platforms a post can go to: the ones Cream publishes to automatically. Each can only be ticked once its
 // account is connected in the client's Settings tab, so a post never waits on a platform posted by hand.
-const OFFERED_PLATFORMS = ["instagram", "facebook", "tiktok", "youtube"];
+const OFFERED_PLATFORMS = ["instagram", "facebook", "tiktok", "youtube", "linkedin"];
 
 const PLATFORM_LABELS: Record<string, string> = { tiktok: "TikTok", youtube: "YouTube", whatsapp: "WhatsApp", linkedin: "LinkedIn", x: "X" };
 

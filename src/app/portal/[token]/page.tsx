@@ -52,7 +52,7 @@ export default function PortalHome() {
   const now = new Date();
   const hour = now.getHours();
   const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
-  const kicker = now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).replace(/^(\w+) /, "$1 · ");
+  const kicker = now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).replace(/^(\w+),? /, "$1 · ");
 
   // Headline cards: the first four that apply to this client.
   type Kpi = { key: string; label: string; tone: string; value: string; unit?: string; delta?: number | null; deltaSuffix?: string; sub: string; href: string; spark?: number[] };
@@ -229,7 +229,7 @@ function DeliveryCard({ data, base }: { data: PortalOverview; base: string }) {
   const max = Math.max(4, ...c.months.map((m) => Math.max(m.live, m.planned)));
   const step = Math.ceil(max / 4);
   const top = step * 4;
-  const x = (i: number) => padL + (i / 11) * (W - padL - 8);
+  const x = (i: number) => padL + 10 + (i / 11) * (W - padL - 34);
   const y = (v: number) => 8 + (1 - v / top) * (H - padB - 8);
   const livePts = c.months.map((m, i) => [x(i), y(m.live)] as const);
   const planPts = c.months.map((m, i) => [x(i), y(m.planned)] as const);

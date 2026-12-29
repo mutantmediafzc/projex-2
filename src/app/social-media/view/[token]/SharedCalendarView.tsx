@@ -431,7 +431,7 @@ function GridCard({ post, feedback, onOpen }: { post: Post; feedback?: Feedback;
           : { label: status.label, cls: "bg-white text-[#55544F]" };
   return (
     <button type="button" onClick={onOpen} className="group block w-full min-w-0 text-left">
-      <div className="relative flex aspect-[4/5] items-center justify-center overflow-hidden rounded-[20px] bg-[#F4F3EF]">
+      <div className="relative flex aspect-[4/5] items-center justify-center overflow-hidden rounded-[20px] border border-[#ECEAE4] bg-white">
         {thumb ? (
           <img
             src={thumb}
@@ -443,7 +443,7 @@ function GridCard({ post, feedback, onOpen }: { post: Post; feedback?: Feedback;
         ) : (
           <span className="px-3 text-center text-[12px] font-medium text-[#9A9893]">{media.some((item) => item.type === "video") ? "Video" : "Creative in progress"}</span>
         )}
-        <span className={`absolute left-2.5 top-2.5 rounded-full px-2.5 py-1 text-[11px] font-semibold shadow-[0_1px_4px_rgba(17,17,17,0.08)] ${pill.cls}`}>{pill.label}</span>
+        <span className={`absolute left-2.5 top-2.5 rounded-full border border-[#ECEAE4] px-2.5 py-1 text-[11px] font-semibold shadow-[0_1px_4px_rgba(17,17,17,0.08)] ${pill.cls}`}>{pill.label}</span>
         {media.some((item) => item.type === "video") && (
           <span className="absolute right-2.5 top-2.5 flex h-7 w-7 items-center justify-center rounded-full bg-white text-[#111111] shadow-[0_1px_4px_rgba(17,17,17,0.08)]">
             <svg className="ml-0.5 h-3 w-3" viewBox="0 0 24 24" fill="currentColor" aria-hidden>

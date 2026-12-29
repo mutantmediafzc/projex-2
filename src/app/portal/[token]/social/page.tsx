@@ -397,7 +397,7 @@ function TopPosts({ posts, month }: { posts: SocialAnalytics["topPosts"]; month:
         {posts.map((p, i) => {
           const inner = (
             <>
-              <div className="relative aspect-[4/5] overflow-hidden rounded-[18px] bg-[#F4F3EF]">
+              <div className="relative aspect-[4/5] overflow-hidden rounded-[18px] border border-[#ECEAE4] bg-white">
                 {p.image && (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={p.image} alt="" loading="lazy" onError={(e) => (e.currentTarget.style.display = "none")} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]" />

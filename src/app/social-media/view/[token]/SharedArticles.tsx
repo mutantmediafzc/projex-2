@@ -68,6 +68,7 @@ export default function SharedArticles({
   onFeedback,
   noun = "article",
   initialOpenId = null,
+  gridOnly = false,
 }: {
   noun?: "article" | "campaign";
   token: string;
@@ -78,6 +79,8 @@ export default function SharedArticles({
   onFeedback: (item: ArticleFeedback) => void;
   /** Opens this article or campaign on arrival (a link from the client portal's notifications). */
   initialOpenId?: string | null;
+  /** Client portal: articles as a card grid only, five across on wide screens. */
+  gridOnly?: boolean;
 }) {
   const [openId, setOpenId] = useState<string | null>(initialOpenId);
   const articles = useMemo(() => data?.articles ?? [], [data]);
@@ -107,13 +110,29 @@ export default function SharedArticles({
       {loading ? (
         <span className="block h-4 w-72 max-w-full animate-pulse rounded bg-slate-200/70" />
       ) : (
-        <p className="text-sm text-slate-600">
+        <p className={gridOnly ? "text-[14px] text-[#6B6A65]" : "text-sm text-slate-600"}>
           {`${articles.length} ${articles.length === 1 ? noun : `${noun}s`} in ${monthLabel(month)}.`}
           {waiting > 0 && <strong className="text-amber-800"> {waiting} ready for your review.</strong>} Open {noun === "article" ? "an article" : "a campaign"} to read it in full and approve it or ask for changes.
         </p>
       )}
 
-      {loading && view !== "calendar" ? (
+      {gridOnly ? (
+        loading ? (
+          <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+            {[0, 1, 2, 3, 4].map((i) => (
+              <div key={i} className="aspect-[4/3] animate-pulse rounded-[20px] border border-[#ECEAE4] bg-white/60" />
+            ))}
+          </div>
+        ) : articles.length > 0 ? (
+          <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+            {articles.map((article) => (
+              <ArticleGridCard key={article.id} article={article} feedback={latest.get(article.id)} onOpen={() => setOpenId(article.id)} />
+            ))}
+          </div>
+        ) : (
+          <p className="rounded-[24px] border border-[#ECEAE4] bg-white p-8 text-center text-sm text-[#6B6A65]">Nothing planned for {monthLabel(month)}. Use the arrows to see other months.</p>
+        )
+      ) : loading && view !== "calendar" ? (
         // Same pulsing placeholders as the reports while the month loads.
         <div className="grid animate-pulse grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {[0, 1, 2, 3, 4, 5].map((i) => (
@@ -188,6 +207,41 @@ export default function SharedArticles({
         />
       )}
     </>
+  );
+}
+
+/** An article or news release as a card: cover on a white tile, its status on top, title, date and type below. */
+function ArticleGridCard({ article, feedback, onOpen }: { article: SharedArticle; feedback?: ArticleFeedback; onOpen: () => void }) {
+  const status = clientStatus(article.status);
+  const thumb = article.image_url ? assetPreviewSrc(article.image_url, 640) : null;
+  const pill = feedback
+    ? feedback.action === "approved"
+      ? { label: "Approved", cls: "text-[#2F7D32]" }
+      : { label: "Changes asked", cls: "text-[#B3261E]" }
+    : article.status === "client_approval"
+      ? { label: "Needs you", cls: "bg-[#D4F26A] text-[#111111]" }
+      : article.status === "live"
+        ? { label: "Live", cls: "text-[#2F7D32]" }
+        : article.status === "scheduled"
+          ? { label: "Scheduled", cls: "text-[#2F5BD3]" }
+          : { label: status.label, cls: "text-[#55544F]" };
+  const isPr = article.content_type === "press_release";
+  return (
+    <button type="button" onClick={onOpen} className="group block w-full min-w-0 text-left">
+      <div className="relative flex aspect-[4/3] items-center justify-center overflow-hidden rounded-[20px] border border-[#ECEAE4] bg-white">
+        {thumb ? (
+          <img src={thumb} alt="" loading="lazy" draggable={false} onError={(event) => fallBackToFullImage(event.currentTarget, article.image_url)} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]" />
+        ) : (
+          <span className="px-3 text-center text-[12px] font-medium text-[#9A9893]">{isPr ? "News release" : "Article"} in progress</span>
+        )}
+        <span className={`absolute left-2.5 top-2.5 rounded-full border border-[#ECEAE4] px-2.5 py-1 text-[11px] font-semibold shadow-[0_1px_4px_rgba(17,17,17,0.08)] ${pill.cls.includes("bg-") ? pill.cls : `bg-white ${pill.cls}`}`}>{pill.label}</span>
+      </div>
+      <p className="mt-3 line-clamp-2 text-[15px] font-semibold leading-snug text-[#111111]">{article.title || "Untitled"}</p>
+      <p className="mt-1 flex items-center gap-2 text-[12px] text-[#8F8D87]">
+        {article.scheduled_date && new Date(`${article.scheduled_date.slice(0, 10)}T00:00:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}
+        <span className="truncate rounded-md bg-[#F4F3EF] px-1.5 py-0.5 text-[11px] text-[#55544F]">{isPr ? "PR" : "Article"}</span>
+      </p>
+    </button>
   );
 }
 

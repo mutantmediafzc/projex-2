@@ -9,7 +9,7 @@ import { SectionIcon } from "./icons";
 import NotificationCenter from "./NotificationCenter";
 
 // Pages that lay out their own title (with tabs beside it), so the shell doesn't add one.
-const OWN_HEADING: PortalSection[] = ["home", "social"];
+const OWN_HEADING: PortalSection[] = ["home", "social", "seo"];
 
 const NAV_GROUPS: { label: string; keys: PortalSection[] }[] = [
   { label: "Overview", keys: ["home"] },

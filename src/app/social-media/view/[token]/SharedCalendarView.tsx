@@ -93,12 +93,14 @@ export function SharedCalendarView({
   const [chosenView, setView] = useState<"calendar" | "list">("calendar");
   const view = gridOnly ? "list" : chosenView;
   // SEO & GEO links open on a dashboard, with Strategy, Calendar and Reports tabs beside it.
-  const [tab, setTab] = useState<"dashboard" | "strategy" | "calendar" | "reports">(() => {
+  const [chosenTab, setTab] = useState<"dashboard" | "strategy" | "calendar" | "reports">(() => {
     const params = query();
     const t = params.get("tab");
     if (params.get("open")) return "calendar";
     return t === "strategy" || t === "reports" || t === "calendar" ? t : "dashboard";
   });
+  // The portal's Articles & PR tab is only the grid; Dashboard, Strategy and Reports are the portal's own tabs.
+  const tab = gridOnly ? "calendar" : chosenTab;
   const [openId, setOpenId] = useState<string | null>(linkOpen);
 
   useEffect(() => {
@@ -270,7 +272,7 @@ export function SharedCalendarView({
         </div>
       </header>
 
-      {isSeo && !isEmail && (
+      {isSeo && !isEmail && !gridOnly && (
         <nav className={`flex gap-1 overflow-x-auto px-4 pt-4 ${embedded ? "w-full md:px-6 lg:px-8" : "mx-auto max-w-6xl sm:px-6"}`}>
           {(
             [
@@ -315,6 +317,7 @@ export function SharedCalendarView({
             data={data ? { articles: data.articles ?? [], feedback: data.feedback as unknown as ArticleFeedback[] } : null}
             onFeedback={(item) => setData((current) => (current ? { ...current, feedback: [item as unknown as Feedback, ...current.feedback] } : current))}
             initialOpenId={linkOpen}
+            gridOnly={gridOnly}
           />
         ) : (
           <>

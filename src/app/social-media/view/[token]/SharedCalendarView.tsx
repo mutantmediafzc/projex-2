@@ -188,7 +188,9 @@ export function SharedCalendarView({
             </div>
           </div>
         </header>
-        <main className="mx-auto max-w-6xl space-y-4 px-4 py-6 sm:px-6">
+        {/* In the portal the placeholders run the full width, where the content will land. */}
+        <main className={`space-y-4 ${embedded ? "w-full px-4 pt-4 md:px-6 lg:px-8" : "mx-auto max-w-6xl px-4 py-6 sm:px-6"}`}>
+          {embedded && <div className="h-10 w-72 max-w-full animate-pulse rounded-full bg-white/60" />}
           <div className="h-40 animate-pulse rounded-2xl bg-white" />
           <div className="grid gap-4 lg:grid-cols-2">
             <div className="h-56 animate-pulse rounded-2xl bg-white" />

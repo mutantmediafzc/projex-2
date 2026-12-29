@@ -141,3 +141,4 @@
   border-radius: 24px;
 }
 .portal-theme .animate-pulse:is(.rounded, .rounded-lg) { background: #EFEDE8; }
+.portal-theme .animate-pulse.rounded-full.h-10 { background: rgba(255, 255, 255, 0.6); border: 1px solid #ECEAE4; }

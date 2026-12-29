@@ -124,7 +124,7 @@ export default function PortalShell({ token, children }: { token: string; childr
     <PortalContext.Provider value={{ token, data, error, reload: load }}>
       <div className="fixed inset-0 z-10 flex bg-white text-[#111111] md:bg-[#F4F3EF] md:bg-[radial-gradient(ellipse_at_top_right,#EEF4DF_0%,rgba(244,243,239,0)_45%)] print:static print:block print:bg-white">
         {/* Desktop sidebar: a white floating panel; logo, grouped sections, the client at the bottom */}
-        <aside className="m-4 mr-0 hidden w-[17rem] shrink-0 flex-col rounded-[28px] border border-[#ECEAE4] bg-white px-3 pb-3 pt-5 print:!hidden md:flex">
+        <aside className="portal-slide-in m-4 mr-0 hidden w-[17rem] shrink-0 flex-col rounded-[28px] border border-[#ECEAE4] bg-white px-3 pb-3 pt-5 print:!hidden md:flex">
           <div className="flex h-10 items-center px-3">
             <Image src="/logos/cream-logo.png" alt="Cream" width={1200} height={255} className="h-6 w-auto" />
           </div>

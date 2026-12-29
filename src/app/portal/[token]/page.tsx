@@ -22,6 +22,14 @@ const compact = (v: number | null | undefined) =>
   v == null ? "–" : v >= 1_000_000 ? `${(v / 1_000_000).toFixed(1)}M` : v >= 10_000 ? `${Math.round(v / 1000)}K` : v >= 1000 ? `${(v / 1000).toFixed(1)}K` : Math.round(v).toLocaleString("en-GB");
 const pct = (now: number | null | undefined, before: number | null | undefined) => (now == null || !before ? null : Math.round(((now - before) / before) * 100));
 
+// The float-up plays on the first visit to Home only, not every time the client comes back to it.
+let homeAnimated = false;
+const STEP = 110;
+/** Props that make a block float up, the given number of rows after the first. */
+function rise(animate: boolean, row: number) {
+  return animate ? { className: "portal-rise", style: { "--rise-delay": `${180 + row * STEP}ms` } as React.CSSProperties } : { className: "", style: undefined };
+}
+
 /** The client's results, loaded after the page so Home opens straight away. */
 function useResults(token: string) {
   const [state, setState] = useState<{ data: PortalResults | null; loading: boolean }>({ data: null, loading: true });
@@ -46,7 +54,13 @@ export default function PortalHome() {
   const { token, data } = usePortal();
   const base = `/portal/${token}`;
   const results = useResults(token);
+  const [animate] = useState(() => !homeAnimated);
+  useEffect(() => {
+    if (data) homeAnimated = true;
+  }, [data]);
   if (!data) return null;
+  const r = (row: number) => rise(animate, row);
+  const waiting = data.approvals.length > 0;
 
   const approvals = data.approvals;
   const due = data.invoices.filter((i) => i.type === "invoice" && (i.status === "active" || i.status === "overdue"));
@@ -58,7 +72,7 @@ export default function PortalHome() {
 
   return (
     <div className="w-full px-4 pb-4 pt-1 md:px-6 md:pt-6 lg:px-8">
-      <section className="mb-4 md:mb-6">
+      <section className={`mb-4 md:mb-6 ${r(0).className}`} style={r(0).style}>
         <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-[#8F8D87] md:text-xs">{kicker}</p>
         <h1 className="mt-1 hidden text-[40px] font-semibold leading-[1.05] tracking-[-0.04em] md:block">
           {greeting}, {data.company.name}
@@ -95,20 +109,20 @@ export default function PortalHome() {
           approve, the approvals card steps aside and the results take its place next to the account column. */}
       <div className="grid items-start gap-4 lg:grid-cols-3 lg:gap-5">
         {approvals.length > 0 && (
-          <div className="lg:col-span-2 lg:row-start-1">
+          <div className={`lg:col-span-2 lg:row-start-1 ${r(1).className}`} style={r(1).style}>
             <Approvals items={approvals} base={base} />
           </div>
         )}
         <div className={approvals.length ? "lg:col-span-3 lg:row-start-2" : "lg:col-span-2 lg:row-start-1"}>
-          <Results data={data} token={token} base={base} results={results.data} loading={results.loading} wide={approvals.length > 0} />
+          <Results data={data} token={token} base={base} results={results.data} loading={results.loading} wide={approvals.length > 0} animate={animate} firstRow={waiting ? 2 : 1} />
         </div>
-        <div className={`min-w-0 lg:col-span-2 ${approvals.length ? "lg:row-start-3" : "lg:row-start-2"}`}>
+        <div className={`min-w-0 lg:col-span-2 ${approvals.length ? "lg:row-start-3" : "lg:row-start-2"} ${r(waiting ? 5 : 4).className}`} style={r(waiting ? 5 : 4).style}>
           <Published items={data.content.recent} base={base} />
         </div>
-        <div className={`lg:col-start-3 ${approvals.length ? "lg:row-start-3" : "lg:row-start-2"}`}>
+        <div className={`lg:col-start-3 ${approvals.length ? "lg:row-start-3" : "lg:row-start-2"} ${r(waiting ? 5 : 4).className}`} style={r(waiting ? 5 : 4).style}>
           <Reports items={reports} base={base} />
         </div>
-        <div className="lg:col-start-3 lg:row-start-1">
+        <div className={`lg:col-start-3 lg:row-start-1 ${r(1).className}`} style={r(1).style}>
           {!approvals.length && <NothingToApprove />}
           <Account data={data} base={base} />
         </div>
@@ -237,7 +251,25 @@ function Pending({ section, title, text, href, cta }: { section: "social" | "seo
 }
 
 /** 2. Whether it's working: one card per service the client has. */
-function Results({ data, token, base, results, loading, wide }: { data: PortalOverview; token: string; base: string; results: PortalResults | null; loading: boolean; wide: boolean }) {
+function Results({
+  data,
+  token,
+  base,
+  results,
+  loading,
+  wide,
+  animate,
+  firstRow,
+}: {
+  data: PortalOverview;
+  token: string;
+  base: string;
+  results: PortalResults | null;
+  loading: boolean;
+  wide: boolean;
+  animate: boolean;
+  firstRow: number;
+}) {
   const sections = availableSections(data).map((s) => s.key);
   const month = thisMonth();
   const hasAds = sections.includes("ads");
@@ -340,8 +372,21 @@ function Results({ data, token, base, results, loading, wide }: { data: PortalOv
   if (!cards.length) return null;
   return (
     <section>
-      <h2 className="mb-3 px-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#8F8D87]">How it&apos;s going</h2>
-      <div className={`grid gap-4 md:grid-cols-2 ${wide && cards.length === 3 ? "xl:grid-cols-3" : ""}`}>{cards}</div>
+      <h2 className={`mb-3 px-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#8F8D87] ${rise(animate, firstRow).className}`} style={rise(animate, firstRow).style}>
+        How it&apos;s going
+      </h2>
+      <div className={`grid gap-4 md:grid-cols-2 ${wide && cards.length === 3 ? "xl:grid-cols-3" : ""}`}>
+        {/* Each card floats up with its row: two to a row, three when the results run full width. */}
+        {cards.map((card, i) => {
+          const per = wide && cards.length === 3 ? 3 : 2;
+          const a = rise(animate, firstRow + Math.floor(i / per));
+          return (
+            <div key={(card as React.ReactElement).key ?? i} className={`flex ${a.className}`} style={a.style}>
+              <div className="flex min-w-0 flex-1 [&>article]:flex-1">{card}</div>
+            </div>
+          );
+        })}
+      </div>
     </section>
   );
 }

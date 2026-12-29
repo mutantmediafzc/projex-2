@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { leaveYearOf, policyFor, yearBalance } from "@/lib/leaveYearBalances";
 import { createClient } from "@supabase/supabase-js";
 import { canFilePastLeave, getLeaveToday } from "@/lib/leaveDateAccess";
 import { countWorkingDays } from "@/lib/leaveDays";
@@ -197,9 +198,11 @@ export async function POST(request: NextRequest) {
     // Validate against available balance
     const { data: userData, error: userError } = await supabaseAdmin
       .from("users")
-      .select("annual_leave_used, annual_leave_total, sick_leave_used, sick_leave_total, lieu_leave_used, lieu_leave_total, maternity_leave_eligible, maternity_leave_used")
+      .select("annual_leave_total, sick_leave_total, maternity_leave_eligible")
       .eq("id", userId)
       .single();
+    // Leave counts against the balance of the year it starts in.
+    const yb = await yearBalance(supabaseAdmin, userId, leaveYearOf(startDate));
 
     if (userError) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
@@ -207,15 +210,15 @@ export async function POST(request: NextRequest) {
 
     const [{ data: excalibur }, { data: policy }] = await Promise.all([
       supabaseAdmin.from("excalibur_leave_members").select("user_id").eq("user_id", userId).maybeSingle(),
-      supabaseAdmin.from("leave_policy_settings").select("*").eq("id", "default").maybeSingle(),
+      policyFor(supabaseAdmin, leaveYearOf(startDate)).then((data) => ({ data })),
     ]);
 
     const baseAnnualLeaveTotal = policy
       ? (excalibur ? policy.excalibur_annual_total : policy.standard_annual_total)
       : (userData.annual_leave_total ?? 30);
     // Lieu days have their own balance (lieu leave type), separate from annual leave.
-    const annualLeaveTotal = baseAnnualLeaveTotal;
-    const annualLeaveUsed = userData.annual_leave_used || 0;
+    const annualLeaveTotal = baseAnnualLeaveTotal + yb.carry_over;
+    const annualLeaveUsed = yb.annual_used;
     const sickLeaveTotal = policy
       ? (excalibur ? policy.excalibur_sick_total : policy.standard_sick_total)
       : (userData.sick_leave_total ?? 90);
@@ -229,7 +232,7 @@ export async function POST(request: NextRequest) {
         );
       }
     } else if (leaveType === "sick") {
-      const available = sickLeaveTotal - (userData.sick_leave_used || 0);
+      const available = sickLeaveTotal - yb.sick_used;
       if (daysCount > available) {
         return NextResponse.json(
           { error: `Insufficient sick leave balance. Available: ${available} days` },
@@ -237,7 +240,7 @@ export async function POST(request: NextRequest) {
         );
       }
     } else if (leaveType === "lieu") {
-      const available = (userData.lieu_leave_total || 0) - (userData.lieu_leave_used || 0);
+      const available = yb.lieu_total - yb.lieu_used;
       if (daysCount > available) {
         return NextResponse.json(
           { error: `Insufficient lieu leave balance. Available: ${available} days` },
@@ -251,7 +254,7 @@ export async function POST(request: NextRequest) {
           { status: 403 }
         );
       }
-      const available = 90 - (userData.maternity_leave_used || 0);
+      const available = 90 - yb.maternity_used;
       if (daysCount > available) {
         return NextResponse.json(
           { error: `Insufficient maternity leave balance. Available: ${available} days` },

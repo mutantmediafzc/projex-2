@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { currentLeaveYear, yearBalance } from "@/lib/leaveYearBalances";
 import { createClient } from "@supabase/supabase-js";
 import OpenAI from "openai";
 
@@ -30,12 +31,13 @@ export async function GET(request: NextRequest) {
     // Get user's leave balance
     const { data: userData } = await supabaseAdmin
       .from("users")
-      .select("annual_leave_used, annual_leave_total, sick_leave_used, sick_leave_total")
+      .select("annual_leave_total, sick_leave_total")
       .eq("id", userId)
       .single();
+    const yb = await yearBalance(supabaseAdmin, userId, currentLeaveYear());
 
-    const annualLeaveRemaining = (userData?.annual_leave_total || 30) - (userData?.annual_leave_used || 0);
-    const sickLeaveRemaining = (userData?.sick_leave_total || 90) - (userData?.sick_leave_used || 0);
+    const annualLeaveRemaining = (userData?.annual_leave_total || 30) + yb.carry_over - yb.annual_used;
+    const sickLeaveRemaining = (userData?.sick_leave_total || 90) - yb.sick_used;
 
     // Get upcoming team events/deadlines (next 14 days)
     const twoWeeksFromNow = new Date();

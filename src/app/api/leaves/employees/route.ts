@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { isLeaveAdmin } from "@/lib/leaveAdminAccess";
+import { MAX_CARRY_OVER, policyFor, currentLeaveYear, emptyYearBalance, leaveYears, yearBalances, type YearBalance } from "@/lib/leaveYearBalances";
 
 const supabaseAdmin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -22,17 +23,17 @@ export async function GET(request: NextRequest) {
   const hrUser = await authorizeHR(request);
   if (!hrUser) return NextResponse.json({ error: "HR access required." }, { status: 403 });
 
+  const asked = Number(request.nextUrl.searchParams.get("year"));
+  const year = leaveYears().includes(asked) ? asked : currentLeaveYear();
+
   const [
     { data: users, error: usersError },
     { data: members, error: membersError },
     { data: policy, error: policyError },
   ] = await Promise.all([
-    supabaseAdmin
-      .from("users")
-      .select("id, full_name, email, annual_leave_used, sick_leave_used, lieu_leave_used, lieu_leave_total, maternity_leave_eligible, maternity_leave_used, ticket_price, ticket_price_claimed")
-      .order("full_name"),
+    supabaseAdmin.from("users").select("id, full_name, email, is_active, maternity_leave_eligible").order("full_name"),
     supabaseAdmin.from("excalibur_leave_members").select("user_id"),
-    supabaseAdmin.from("leave_policy_settings").select("*").eq("id", "default").single(),
+    policyFor(supabaseAdmin, year).then((data) => ({ data, error: null as { message: string } | null })),
   ]);
 
   if (usersError || membersError || policyError) {
@@ -42,19 +43,45 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const excaliburIds = new Set((members || []).map((member) => member.user_id));
-  const employees = (users || []).map((user) => {
-    const isExcalibur = excaliburIds.has(user.id);
-    return {
-      ...user,
-      is_excalibur: isExcalibur,
-      annual_leave_total: isExcalibur ? policy.excalibur_annual_total : policy.standard_annual_total,
-      sick_leave_total: isExcalibur ? policy.excalibur_sick_total : policy.standard_sick_total,
-      maternity_leave_total: user.maternity_leave_eligible ? 90 : 0,
-    };
-  });
+  let balances: Map<string, YearBalance>;
+  try {
+    balances = await yearBalances(supabaseAdmin, year);
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof Error ? error.message : "Couldn't read the balances." }, { status: 500 });
+  }
 
-  return NextResponse.json({ employees });
+  const excaliburIds = new Set((members || []).map((member) => member.user_id));
+  const hasRecord = (b: YearBalance | undefined) =>
+    Boolean(b && (b.annual_used || b.sick_used || b.lieu_used || b.lieu_total || b.maternity_used || b.ticket_price || b.ticket_price_claimed || b.carry_over));
+  const employees = (users || [])
+    // Staff who have left only show in a year where they have leave recorded.
+    .filter((user) => user.is_active !== false || hasRecord(balances.get(user.id)))
+    .map((user) => {
+      const isExcalibur = excaliburIds.has(user.id);
+      const b = balances.get(user.id) ?? emptyYearBalance(user.id, year);
+      const baseAnnual = isExcalibur ? policy.excalibur_annual_total : policy.standard_annual_total;
+      return {
+        id: user.id,
+        full_name: user.full_name,
+        email: user.email,
+        is_active: user.is_active !== false,
+        is_excalibur: isExcalibur,
+        carry_over: b.carry_over,
+        annual_leave_used: b.annual_used,
+        annual_leave_total: Number(baseAnnual) + b.carry_over,
+        sick_leave_used: b.sick_used,
+        sick_leave_total: isExcalibur ? policy.excalibur_sick_total : policy.standard_sick_total,
+        lieu_leave_used: b.lieu_used,
+        lieu_leave_total: b.lieu_total,
+        maternity_leave_eligible: user.maternity_leave_eligible,
+        maternity_leave_used: b.maternity_used,
+        maternity_leave_total: user.maternity_leave_eligible ? 90 : 0,
+        ticket_price: b.ticket_price,
+        ticket_price_claimed: b.ticket_price_claimed,
+      };
+    });
+
+  return NextResponse.json({ year, years: leaveYears(), maxCarryOver: MAX_CARRY_OVER, employees });
 }
 
 export async function PATCH(request: NextRequest) {
@@ -63,17 +90,23 @@ export async function PATCH(request: NextRequest) {
 
   const body = await request.json() as Record<string, unknown>;
   const userId = String(body.userId || "");
+  const year = Number(body.year ?? currentLeaveYear());
+  if (!leaveYears().includes(year)) return NextResponse.json({ error: "Pick a year." }, { status: 400 });
   const values: Record<string, number> = {
-    annual_leave_used: Number(body.annualLeaveUsed),
-    sick_leave_used: Number(body.sickLeaveUsed),
-    lieu_leave_used: Number(body.lieuLeaveUsed),
-    lieu_leave_total: Number(body.lieuLeaveTotal),
+    annual_used: Number(body.annualLeaveUsed),
+    sick_used: Number(body.sickLeaveUsed),
+    lieu_used: Number(body.lieuLeaveUsed),
+    lieu_total: Number(body.lieuLeaveTotal),
     ticket_price: Number(body.ticketPrice),
     ticket_price_claimed: Number(body.ticketPriceClaimed),
+    carry_over: Number(body.carryOver ?? 0),
   };
 
   if (!userId || Object.values(values).some((value) => !Number.isFinite(value) || value < 0)) {
     return NextResponse.json({ error: "All values must be valid non-negative numbers." }, { status: 400 });
+  }
+  if (values.carry_over > MAX_CARRY_OVER) {
+    return NextResponse.json({ error: `Carry over is ${MAX_CARRY_OVER} days at most.` }, { status: 400 });
   }
 
   const { data: employee, error: employeeError } = await supabaseAdmin
@@ -91,10 +124,12 @@ export async function PATCH(request: NextRequest) {
     if (!Number.isFinite(maternityLeaveUsed) || maternityLeaveUsed < 0) {
       return NextResponse.json({ error: "Maternity leave used must be a valid non-negative number." }, { status: 400 });
     }
-    values.maternity_leave_used = maternityLeaveUsed;
+    values.maternity_used = maternityLeaveUsed;
   }
 
-  const { error } = await supabaseAdmin.from("users").update(values).eq("id", userId);
+  const { error } = await supabaseAdmin
+    .from("leave_year_balances")
+    .upsert({ user_id: userId, year, ...values, updated_at: new Date().toISOString() }, { onConflict: "user_id,year" });
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   return NextResponse.json({ success: true });
 }

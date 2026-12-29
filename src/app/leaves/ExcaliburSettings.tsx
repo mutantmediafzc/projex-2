@@ -15,7 +15,7 @@ async function token() {
   return data.session?.access_token || null;
 }
 
-export default function ExcaliburSettings() {
+export default function ExcaliburSettings({ year }: { year: number }) {
   const [users, setUsers] = useState<Person[]>([]);
   const [members, setMembers] = useState<Member[]>([]);
   const [selectedUserId, setSelectedUserId] = useState("");
@@ -32,7 +32,7 @@ export default function ExcaliburSettings() {
     if (!accessToken) return;
     const [membersResponse, settingsResponse] = await Promise.all([
       fetch("/api/leaves/excalibur", { headers: { Authorization: `Bearer ${accessToken}` } }),
-      fetch("/api/leaves/settings", { headers: { Authorization: `Bearer ${accessToken}` } }),
+      fetch(`/api/leaves/settings?year=${year}`, { headers: { Authorization: `Bearer ${accessToken}` } }),
     ]);
     const [membersData, settingsData] = await Promise.all([membersResponse.json(), settingsResponse.json()]);
     if (!membersResponse.ok || !settingsResponse.ok) {
@@ -46,7 +46,7 @@ export default function ExcaliburSettings() {
       });
     }
     setLoading(false);
-  }, []);
+  }, [year]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -71,8 +71,8 @@ export default function ExcaliburSettings() {
     setBusy("policy");
     setMessage(null);
     try {
-      await api("/api/leaves/settings", { method: "PUT", body: JSON.stringify(policy) });
-      setMessage({ type: "success", text: "Excalibur leave allowance saved for all members." });
+      await api("/api/leaves/settings", { method: "PUT", body: JSON.stringify({ ...policy, year }) });
+      setMessage({ type: "success", text: `Excalibur leave allowance for ${year} saved for all members.` });
     } catch (error) {
       setMessage({ type: "error", text: error instanceof Error ? error.message : "Unable to save policy." });
     } finally { setBusy(null); }
@@ -112,7 +112,7 @@ export default function ExcaliburSettings() {
   return (
     <section className="mt-6 border-t border-slate-200 pt-6">
       <h3 className="text-base font-semibold text-slate-900">Excalibur</h3>
-      <p className="mt-1 text-sm text-slate-500">Every Excalibur member receives the same fixed leave allowance.</p>
+      <p className="mt-1 text-sm text-slate-500">Every Excalibur member receives the same fixed leave allowance. Showing {year}.</p>
 
       <form onSubmit={savePolicy} className="mt-5 grid gap-4 rounded-xl border border-slate-200 bg-slate-50 p-4 lg:grid-cols-[repeat(2,1fr)_auto] lg:items-end">
         {fields.map(([key, label]) => (

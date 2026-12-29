@@ -25,9 +25,13 @@ function LeaveSettings() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  // Allowances are set per year: 2027 can change without touching 2026.
+  const [year, setYear] = useState<number>(() => Number(new Date(Date.now() + 4 * 3_600_000).toISOString().slice(0, 4)));
+  const [years, setYears] = useState<number[]>([]);
 
   useEffect(() => {
     async function loadSettings() {
+      setLoading(true);
       const { data: sessionData } = await supabaseClient.auth.getSession();
       const token = sessionData.session?.access_token;
       if (!token) {
@@ -37,11 +41,12 @@ function LeaveSettings() {
       }
 
       try {
-        const response = await fetch("/api/leaves/settings", {
+        const response = await fetch(`/api/leaves/settings?year=${year}`, {
           headers: { Authorization: `Bearer ${token}` },
         });
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "Failed to load leave settings.");
+        if (Array.isArray(data.years)) setYears(data.years);
         setValues({
           standardAnnualTotal: data.settings.standard_annual_total,
           standardSickTotal: data.settings.standard_sick_total,
@@ -57,7 +62,7 @@ function LeaveSettings() {
     }
 
     void loadSettings();
-  }, []);
+  }, [year]);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -75,11 +80,11 @@ function LeaveSettings() {
           "Content-Type": "application/json",
           Authorization: `Bearer ${accessToken}`,
         },
-        body: JSON.stringify(values),
+        body: JSON.stringify({ ...values, year }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Failed to save leave settings.");
-      setMessage({ type: "success", text: "Leave settings saved successfully." });
+      setMessage({ type: "success", text: `Leave settings for ${year} saved.` });
     } catch (error) {
       setMessage({
         type: "error",
@@ -95,15 +100,29 @@ function LeaveSettings() {
     { key: "standardSickTotal" as const, label: "Sick leave", description: "Yearly sick leave allowance" },
   ];
 
-  if (loading) {
-    return <div className="flex min-h-[30vh] items-center justify-center text-sm text-slate-500">Loading leave settings...</div>;
-  }
-
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-6">
+      {years.length > 1 && (
+        <div className="mb-5 flex flex-wrap items-center gap-1.5">
+          {years.map((y) => (
+            <button
+              key={y}
+              type="button"
+              onClick={() => setYear(y)}
+              className={`rounded-full border px-3.5 py-1.5 text-sm font-medium ${year === y ? "border-brand-olive bg-brand-olive text-white" : "border-slate-300 bg-white text-slate-700 hover:border-slate-400"}`}
+            >
+              {y}
+            </button>
+          ))}
+          <span className="ml-2 text-xs text-slate-500">Allowances apply to leave in that year.</span>
+        </div>
+      )}
+      {loading ? (
+        <div className="flex min-h-[20vh] items-center justify-center text-sm text-slate-500">Loading leave settings...</div>
+      ) : (
       <form onSubmit={handleSubmit}>
       <div>
-        <h2 className="text-base font-semibold text-slate-900">Leave Settings</h2>
+        <h2 className="text-base font-semibold text-slate-900">Leave Settings for {year}</h2>
         <p className="mt-1 text-sm text-slate-500">Default allowance for users who are not in Excalibur.</p>
       </div>
 
@@ -148,8 +167,9 @@ function LeaveSettings() {
         </button>
       </div>
       </form>
+      )}
 
-      {!roleLoading && hasHrAccess && <ExcaliburSettings />}
+      {!roleLoading && hasHrAccess && <ExcaliburSettings year={year} />}
       {!roleLoading && hasHrAccess && <MaternityEligibilitySettings />}
     </div>
   );

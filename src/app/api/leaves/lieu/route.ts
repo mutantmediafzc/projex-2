@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { isLeaveAdmin } from "@/lib/leaveAdminAccess";
+import { currentLeaveYear, yearBalance } from "@/lib/leaveYearBalances";
 
 const supabaseAdmin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -24,10 +25,15 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Choose a staff member and a number of days (half days allowed)." }, { status: 400 });
   }
 
-  const { data: employee, error } = await supabaseAdmin.from("users").select("lieu_leave_total").eq("id", userId).single();
+  const { data: employee, error } = await supabaseAdmin.from("users").select("id").eq("id", userId).single();
   if (error || !employee) return NextResponse.json({ error: "Staff member not found." }, { status: 404 });
-  const lieuLeaveTotal = Number(employee.lieu_leave_total || 0) + days;
-  const { error: updateError } = await supabaseAdmin.from("users").update({ lieu_leave_total: lieuLeaveTotal }).eq("id", userId);
+  // Lieu days go on this year's balance.
+  const year = currentLeaveYear();
+  const current = await yearBalance(supabaseAdmin, userId, year);
+  const lieuLeaveTotal = current.lieu_total + days;
+  const { error: updateError } = await supabaseAdmin
+    .from("leave_year_balances")
+    .upsert({ ...current, lieu_total: lieuLeaveTotal, updated_at: new Date().toISOString() }, { onConflict: "user_id,year" });
   if (updateError) return NextResponse.json({ error: updateError.message }, { status: 500 });
   return NextResponse.json({ lieuLeaveTotal });
 }

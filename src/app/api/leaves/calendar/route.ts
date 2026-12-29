@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { currentLeaveYear, yearBalances } from "@/lib/leaveYearBalances";
 import { createClient } from "@supabase/supabase-js";
 import {
   hasExcaliburCalendarViewerAccess,
@@ -64,7 +65,7 @@ export async function GET(request: NextRequest) {
 
   let usersQuery = supabaseAdmin
     .from("users")
-    .select("id, full_name, email, annual_leave_used, sick_leave_used, lieu_leave_used")
+    .select("id, full_name, email")
     .eq("is_active", true);
 
   if (scopedUserIds) {
@@ -83,5 +84,16 @@ export async function GET(request: NextRequest) {
   if (error || usersError) {
     return NextResponse.json({ error: error?.message || usersError?.message }, { status: 500 });
   }
-  return NextResponse.json({ leaves: data || [], users: users || [] });
+  // The used figures are this year's (per-year balances).
+  let balances: Awaited<ReturnType<typeof yearBalances>>;
+  try {
+    balances = await yearBalances(supabaseAdmin, currentLeaveYear());
+  } catch (balanceError) {
+    return NextResponse.json({ error: balanceError instanceof Error ? balanceError.message : "Couldn't read the balances." }, { status: 500 });
+  }
+  const withUsed = (users || []).map((user) => {
+    const b = balances.get(user.id as string);
+    return { ...user, annual_leave_used: b?.annual_used ?? 0, sick_leave_used: b?.sick_used ?? 0, lieu_leave_used: b?.lieu_used ?? 0 };
+  });
+  return NextResponse.json({ leaves: data || [], users: withUsed });
 }

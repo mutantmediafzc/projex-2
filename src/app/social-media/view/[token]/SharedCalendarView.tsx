@@ -60,7 +60,11 @@ function dateKey(value: string) {
  * header, background and footer and keeps only the month controls and content.
  */
 export function SharedCalendarView({ token, embedded = false }: { token: string; embedded?: boolean }) {
+  // ?month=YYYY-MM&open=<id> (from the client portal's notifications) opens that item straight away.
+  const [linkOpen] = useState<string | null>(() => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("open")));
   const [month, setMonth] = useState(() => {
+    const asked = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("month");
+    if (asked && /^\d{4}-\d{2}$/.test(asked)) return asked;
     const now = new Date();
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
   });
@@ -71,10 +75,12 @@ export function SharedCalendarView({ token, embedded = false }: { token: string;
   // SEO & GEO links open on a dashboard, with Strategy, Calendar and Reports tabs beside it.
   const [tab, setTab] = useState<"dashboard" | "strategy" | "calendar" | "reports">(() => {
     if (typeof window === "undefined") return "dashboard";
-    const t = new URLSearchParams(window.location.search).get("tab");
+    const params = new URLSearchParams(window.location.search);
+    const t = params.get("tab");
+    if (params.get("open")) return "calendar";
     return t === "strategy" || t === "reports" || t === "calendar" ? t : "dashboard";
   });
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(linkOpen);
 
   useEffect(() => {
     let cancelled = false;
@@ -270,6 +276,7 @@ export function SharedCalendarView({ token, embedded = false }: { token: string;
             loading={loading}
             data={data ? { articles: data.articles ?? [], feedback: data.feedback as unknown as ArticleFeedback[] } : null}
             onFeedback={(item) => setData((current) => (current ? { ...current, feedback: [item as unknown as Feedback, ...current.feedback] } : current))}
+            initialOpenId={linkOpen}
           />
         ) : (
           <>

@@ -67,6 +67,7 @@ export default function SharedArticles({
   data,
   onFeedback,
   noun = "article",
+  initialOpenId = null,
 }: {
   noun?: "article" | "campaign";
   token: string;
@@ -75,8 +76,10 @@ export default function SharedArticles({
   loading: boolean;
   data: SharedArticlesData | null;
   onFeedback: (item: ArticleFeedback) => void;
+  /** Opens this article or campaign on arrival (a link from the client portal's notifications). */
+  initialOpenId?: string | null;
 }) {
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(initialOpenId);
   const articles = useMemo(() => data?.articles ?? [], [data]);
   const latest = useMemo(() => {
     const map = new Map<string, ArticleFeedback>();

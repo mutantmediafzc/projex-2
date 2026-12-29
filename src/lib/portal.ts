@@ -12,8 +12,18 @@ export type PortalService = "social" | "seo" | "email";
 export type PortalCalendar = { id: string; service: PortalService; name: string; token: string; waiting: number; brandColor: string | null };
 export type PortalProject = { id: string; name: string; status: string | null; token: string | null; done: number; total: number };
 export type PortalInvoice = { number: string; type: "invoice" | "quote"; status: string; issueDate: string | null; dueDate: string | null; total: number; currency: string; token: string };
+export type PortalNotification = {
+  id: string;
+  kind: "approval" | "invoice" | "report";
+  title: string;
+  detail: string;
+  /** Path inside the portal, after /portal/<token>. */
+  href: string;
+  at: string;
+};
 export type PortalOverview = {
   company: PortalCompany;
+  notifications: PortalNotification[];
   calendars: PortalCalendar[];
   ads: { id: string; name: string }[];
   websites: PortalProject[];
@@ -75,9 +85,15 @@ export async function portalOverview(company: PortalCompany): Promise<PortalOver
   const cal = (calendars ?? []) as { id: string; name: string; calendar_name: string | null; service: string | null; status: string; brand_color: string | null }[];
   const ids = (service: PortalService) => cal.filter((c) => (c.service ?? "social") === service).map((c) => c.id);
   const [socialWaiting, seoWaiting, emailWaiting] = await Promise.all([
-    ids("social").length ? supabaseAdmin.from("social_posts").select("project_id").in("project_id", ids("social")).eq("workflow_status", "final_approval") : { data: [] },
-    ids("seo").length ? supabaseAdmin.from("website_blogs").select("project_id").in("project_id", ids("seo")).eq("status", "client_approval") : { data: [] },
-    ids("email").length ? supabaseAdmin.from("email_campaigns").select("project_id").in("project_id", ids("email")).eq("status", "client_approval") : { data: [] },
+    ids("social").length
+      ? supabaseAdmin.from("social_posts").select("id, project_id, subject, caption, scheduled_date, updated_at").in("project_id", ids("social")).eq("workflow_status", "final_approval")
+      : { data: [] },
+    ids("seo").length
+      ? supabaseAdmin.from("website_blogs").select("id, project_id, title, scheduled_date, updated_at").in("project_id", ids("seo")).eq("status", "client_approval")
+      : { data: [] },
+    ids("email").length
+      ? supabaseAdmin.from("email_campaigns").select("id, project_id, title, scheduled_date, updated_at").in("project_id", ids("email")).eq("status", "client_approval")
+      : { data: [] },
   ]);
   const waiting = new Map<string, number>();
   for (const row of [...(socialWaiting.data ?? []), ...(seoWaiting.data ?? []), ...(emailWaiting.data ?? [])] as { project_id: string }[])
@@ -95,6 +111,29 @@ export async function portalOverview(company: PortalCompany): Promise<PortalOver
       waiting: waiting.get(c.id) ?? 0,
       brandColor: c.brand_color,
     });
+  }
+
+  type Waiting = { id: string; project_id: string; subject?: string | null; caption?: string | null; title?: string | null; scheduled_date: string | null; updated_at: string | null };
+  const calName = (id: string) => calendarList.find((c) => c.id === id)?.name ?? "";
+  const shortDate = (d: string | null) => (d ? new Date(`${d}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "No date yet");
+  const notifications: PortalNotification[] = [];
+  const approvals: [PortalService, string, Waiting[]][] = [
+    ["social", "Post", (socialWaiting.data ?? []) as Waiting[]],
+    ["seo", "Article", (seoWaiting.data ?? []) as Waiting[]],
+    ["email", "Campaign", (emailWaiting.data ?? []) as Waiting[]],
+  ];
+  for (const [service, noun, rows] of approvals) {
+    for (const r of rows) {
+      const name = (r.title || r.subject || (r.caption ?? "").split("\n")[0] || noun).trim();
+      notifications.push({
+        id: `approval:${r.id}`,
+        kind: "approval",
+        title: `${noun} to approve: ${name.length > 70 ? `${name.slice(0, 67)}…` : name}`,
+        detail: `${calName(r.project_id)} · ${shortDate(r.scheduled_date)}`,
+        href: `/${service}?calendar=${r.project_id}${r.scheduled_date ? `&month=${r.scheduled_date.slice(0, 7)}` : ""}&open=${r.id}`,
+        at: r.updated_at ?? new Date().toISOString(),
+      });
+    }
   }
 
   const proj = ((projects ?? []) as { id: string; name: string; calendar_name: string | null; status: string | null; project_type: string | null; project_types: string[] | null }[]).filter(
@@ -121,20 +160,76 @@ export async function portalOverview(company: PortalCompany): Promise<PortalOver
         .order("issue_date", { ascending: false })
     : { data: [] };
 
+  const invoiceList: PortalInvoice[] = ((invoices ?? []) as { invoice_number: string; invoice_type: string; status: string; issue_date: string | null; due_date: string | null; total: number | null; currency: string | null; share_token: string }[]).map((i) => ({
+    number: i.invoice_number,
+    type: i.invoice_type === "quote" ? "quote" : "invoice",
+    status: i.status,
+    issueDate: i.issue_date,
+    dueDate: i.due_date,
+    total: Number(i.total) || 0,
+    currency: i.currency || "AED",
+    token: i.share_token,
+  }));
+  for (const i of invoiceList) {
+    if (i.type !== "invoice" || (i.status !== "active" && i.status !== "overdue")) continue;
+    notifications.push({
+      id: `invoice:${i.token}:${i.status}`,
+      kind: "invoice",
+      title: i.status === "overdue" ? `Invoice ${i.number} is overdue` : `Invoice ${i.number} to pay`,
+      detail: i.dueDate ? `Due ${shortDate(i.dueDate)}` : "Payment due",
+      href: `/invoices/${i.token}`,
+      at: i.status === "overdue" && i.dueDate ? `${i.dueDate}T00:00:00Z` : `${i.issueDate ?? new Date().toISOString().slice(0, 10)}T00:00:00Z`,
+    });
+  }
+
+  // Reports ready: monthly SEO & GEO reports and strategies, and Performance Marketing reports.
+  const seoIds = ids("seo");
+  const [{ data: seoReports }, { data: strategies }, { data: adReports }] = await Promise.all([
+    seoIds.length ? supabaseAdmin.from("social_reports").select("project_id, report_month, kpi_data").in("project_id", seoIds) : { data: [] },
+    seoIds.length ? supabaseAdmin.from("seo_strategies").select("project_id, month, title").in("project_id", seoIds).eq("status", "published") : { data: [] },
+    ads.length ? supabaseAdmin.from("client_ad_reports").select("id, month, title, saved_at").in("project_id", ads.map((a) => a.id)) : { data: [] },
+  ]);
+  const monthName = (m: string) => new Date(`${m.slice(0, 7)}-01T00:00:00`).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+  for (const r of (seoReports ?? []) as { project_id: string; report_month: string; kpi_data: Record<string, unknown> | null }[]) {
+    const kpi = r.kpi_data ?? {};
+    if (!kpi.generated || kpi.draft) continue;
+    notifications.push({
+      id: `report:seo:${r.project_id}:${r.report_month}`,
+      kind: "report",
+      title: `${monthName(r.report_month)} SEO & GEO report is ready`,
+      detail: calName(r.project_id),
+      href: `/seo?calendar=${r.project_id}&tab=reports`,
+      at: (kpi.generated_at as string | undefined) ?? `${r.report_month.slice(0, 7)}-28T00:00:00Z`,
+    });
+  }
+  for (const r of (strategies ?? []) as { project_id: string; month: string; title: string | null }[]) {
+    notifications.push({
+      id: `report:strategy:${r.project_id}:${r.month}`,
+      kind: "report",
+      title: `${monthName(r.month)} SEO & GEO strategy is ready`,
+      detail: r.title || calName(r.project_id),
+      href: `/seo?calendar=${r.project_id}&tab=strategy`,
+      at: `${r.month.slice(0, 7)}-01T00:00:00Z`,
+    });
+  }
+  for (const r of (adReports ?? []) as { id: string; month: string; title: string | null; saved_at: string | null }[]) {
+    notifications.push({
+      id: `report:ads:${r.id}`,
+      kind: "report",
+      title: `${monthName(r.month)} Performance Marketing report is ready`,
+      detail: r.title || "Spend, leads and next steps",
+      href: "/ads",
+      at: r.saved_at ?? `${r.month.slice(0, 7)}-28T00:00:00Z`,
+    });
+  }
+  notifications.sort((a, b) => (a.kind === "approval" ? 0 : 1) - (b.kind === "approval" ? 0 : 1) || b.at.localeCompare(a.at));
+
   return {
     company,
+    notifications: notifications.slice(0, 40),
     calendars: calendarList,
     ads,
     websites,
-    invoices: ((invoices ?? []) as { invoice_number: string; invoice_type: string; status: string; issue_date: string | null; due_date: string | null; total: number | null; currency: string | null; share_token: string }[]).map((i) => ({
-      number: i.invoice_number,
-      type: i.invoice_type === "quote" ? "quote" : "invoice",
-      status: i.status,
-      issueDate: i.issue_date,
-      dueDate: i.due_date,
-      total: Number(i.total) || 0,
-      currency: i.currency || "AED",
-      token: i.share_token,
-    })),
+    invoices: invoiceList,
   };
 }

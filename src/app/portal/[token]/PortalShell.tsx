@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { PortalContext, SHORT, availableSections, waitingFor, type PortalOverview, type PortalSection } from "./portalData";
 import { SectionIcon } from "./icons";
+import NotificationCenter from "./NotificationCenter";
 
 /**
  * The portal's app frame: a top bar with the client's name, a sidebar on desktop and a bottom tab bar on
@@ -52,6 +53,11 @@ export default function PortalShell({ token, children }: { token: string; childr
 
   useEffect(() => {
     load();
+    // Refresh every minute while the portal is on screen, so new approvals, invoices and reports show up (with a chime).
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") load();
+    }, 60_000);
+    return () => window.clearInterval(timer);
   }, [load]);
 
   const base = `/portal/${token}`;
@@ -120,6 +126,7 @@ export default function PortalShell({ token, children }: { token: string; childr
                 <p className="truncate text-xs font-medium text-[#647382] md:hidden">{data?.company.name ?? " "}</p>
                 <h1 className="truncate text-[28px] font-extrabold leading-tight tracking-[-0.02em] md:text-[32px]">{title}</h1>
               </div>
+              <NotificationCenter />
               <span className="md:hidden">{logo}</span>
               {/* Desktop: the client, top right (where Cream shows the signed-in person) */}
               <div className="hidden shrink-0 items-center gap-3 rounded-full bg-[#F3F6F9] py-1.5 pl-1.5 pr-5 md:flex">

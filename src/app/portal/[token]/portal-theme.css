@@ -53,3 +53,8 @@
 @media (prefers-reduced-motion: reduce) {
   .portal-sheet, .portal-sheet-closing, .portal-backdrop, .portal-backdrop-closing { animation: none; }
 }
+
+/* Notification panel on desktop: a quick pop from the bell. */
+@keyframes portal-pop { from { opacity: 0; transform: translateY(-6px) scale(0.98); } to { opacity: 1; transform: none; } }
+@media (min-width: 768px) { .portal-theme .md\:portal-pop { animation: portal-pop 160ms ease-out; } }
+@media (prefers-reduced-motion: reduce) { .portal-theme .md\:portal-pop { animation: none; } }

@@ -39,7 +39,7 @@ export default function CalendarSection({ service }: { service: PortalService })
           ))}
         </div>
       )}
-      <SharedCalendarView key={picked.token} token={picked.token} embedded />
+      <SharedCalendarView key={`${picked.token}:${params.get("open") ?? ""}:${params.get("tab") ?? ""}`} token={picked.token} embedded />
     </div>
   );
 }

@@ -41,6 +41,8 @@ export default function EmployeeLeaveTable() {
   const [maxCarry, setMaxCarry] = useState(5);
   // From 2027 the used days come from approved leave requests and can't be typed in.
   const [usedReadOnly, setUsedReadOnly] = useState(false);
+  // 2026 is closed: no more leave is filed against it, so its figures are view only.
+  const locked = year < 2027;
 
   useEffect(() => {
     async function load() {
@@ -131,7 +133,7 @@ export default function EmployeeLeaveTable() {
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 p-5">
         <div>
           <h2 className="text-base font-semibold text-slate-900">Employee Leave Records</h2>
-          <p className="mt-1 text-sm text-slate-500">{usedReadOnly ? `Days used in ${year} come from approved leave requests. ${year < 2028 ? "Nothing carries over into 2027; carry over starts in 2028." : `Carry over is what was left of ${year - 1}'s annual leave (at most ${maxCarry}).`} Set tickets here.` : "Edit used leave balances and employee ticket amounts. Each year has its own balances."}</p>
+          <p className="mt-1 text-sm text-slate-500">{locked ? `${year} is closed: these are the final figures and can't be edited.` : usedReadOnly ? `Days used in ${year} come from approved leave requests. ${year < 2028 ? "Nothing carries over into 2027; carry over starts in 2028." : `Carry over is what was left of ${year - 1}'s annual leave (at most ${maxCarry}).`} Set tickets here.` : "Edit used leave balances and employee ticket amounts. Each year has its own balances."}</p>
           {years.length > 1 && (
             <div className="mt-3 flex flex-wrap gap-1.5">
               {years.map((y) => (
@@ -184,7 +186,7 @@ export default function EmployeeLeaveTable() {
                   </span>
                 </td>
                 <td className="px-3 py-3">
-                  {usedReadOnly ? (
+                  {usedReadOnly || locked ? (
                     <span className="text-sm font-medium tabular-nums text-slate-900" title={`Annual days left from ${year - 1}, at most ${maxCarry}`}>{employee.carry_over}</span>
                   ) : (
                     <input
@@ -203,8 +205,8 @@ export default function EmployeeLeaveTable() {
                   <td key={column.key} className="px-3 py-3">
                     {(
                       <div className="flex items-center gap-2">
-                        {usedReadOnly ? (
-                          <span className="w-10 text-sm font-medium tabular-nums text-slate-900" title="From approved leave requests">{employee[column.key]}</span>
+                        {usedReadOnly || locked ? (
+                          <span className="w-10 text-sm font-medium tabular-nums text-slate-900" title={locked ? undefined : "From approved leave requests"}>{employee[column.key]}</span>
                         ) : (
                           <input type="number" min="0" step="0.5" value={employee[column.key]} onChange={(event) => updateValue(employee.id, column.key, Number(event.target.value))} className="w-20 rounded-lg border border-slate-200 px-2 py-2 text-sm" />
                         )}
@@ -221,14 +223,18 @@ export default function EmployeeLeaveTable() {
                 <td className="px-3 py-3">
                   {employee.is_excalibur ? (
                     <span className="text-sm tabular-nums text-slate-400" title="Ticket allowance only applies to Main Office staff">0</span>
+                  ) : locked ? (
+                    <span className="text-sm font-medium tabular-nums text-slate-900">{employee.ticket_price}</span>
                   ) : (
                   <input type="number" min="0" step="0.01" value={employee.ticket_price} onChange={(event) => updateValue(employee.id, "ticket_price", Number(event.target.value))} className="w-28 rounded-lg border border-slate-200 px-2 py-2 text-sm" />
                   )}
                 </td>
                 <td className="px-4 py-3 text-right">
+                  {!locked && (
                   <button type="button" onClick={() => void saveEmployee(employee)} disabled={savingId === employee.id} className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-medium text-white hover:bg-slate-700 disabled:opacity-50">
                     {savingId === employee.id ? "Saving..." : "Save"}
                   </button>
+                  )}
                 </td>
               </tr>
             ))}

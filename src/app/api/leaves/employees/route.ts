@@ -91,6 +91,7 @@ export async function PATCH(request: NextRequest) {
   const userId = String(body.userId || "");
   const year = Number(body.year ?? currentLeaveYear());
   if (!leaveYears().includes(year)) return NextResponse.json({ error: "Pick a year." }, { status: 400 });
+  if (year < 2027) return NextResponse.json({ error: `${year} is closed and can't be edited.` }, { status: 400 });
   const values: Record<string, number> = {
     annual_used: Number(body.annualLeaveUsed),
     sick_used: Number(body.sickLeaveUsed),

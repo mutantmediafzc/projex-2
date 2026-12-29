@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { isLeaveAdmin } from "@/lib/leaveAdminAccess";
-import { MAX_CARRY_OVER, policyFor, currentLeaveYear, emptyYearBalance, leaveYears, yearBalances, type YearBalance } from "@/lib/leaveYearBalances";
+import { MAX_CARRY_OVER, policyFor, usedFromRequests, currentLeaveYear, emptyYearBalance, leaveYears, yearBalances, type YearBalance } from "@/lib/leaveYearBalances";
 
 const supabaseAdmin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -81,7 +81,7 @@ export async function GET(request: NextRequest) {
       };
     });
 
-  return NextResponse.json({ year, years: leaveYears(), maxCarryOver: MAX_CARRY_OVER, employees });
+  return NextResponse.json({ year, years: leaveYears(), maxCarryOver: MAX_CARRY_OVER, usedFromRequests: usedFromRequests(year), employees });
 }
 
 export async function PATCH(request: NextRequest) {
@@ -127,6 +127,13 @@ export async function PATCH(request: NextRequest) {
     values.maternity_used = maternityLeaveUsed;
   }
 
+  // From 2027 the used days come from approved requests, so only the other figures are saved.
+  if (usedFromRequests(year)) {
+    delete values.annual_used;
+    delete values.sick_used;
+    delete values.lieu_used;
+    delete values.maternity_used;
+  }
   const { error } = await supabaseAdmin
     .from("leave_year_balances")
     .upsert({ user_id: userId, year, ...values, updated_at: new Date().toISOString() }, { onConflict: "user_id,year" });

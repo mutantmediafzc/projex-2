@@ -79,6 +79,7 @@ type LeadTask = {
   lead_submission_id: string;
   name: string;
   content: string | null;
+  content_saved_at?: string | null;
   status: "not_started" | "in_progress" | "completed";
   priority: "low" | "medium" | "high";
   type: string;
@@ -452,6 +453,19 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
     const note = result.note as DealNote;
     setLeads((items) => items.map((lead) => (lead.id === id ? { ...lead, notes: [note, ...(lead.notes ?? [])] } : lead)));
     setSelected((lead) => (lead?.id === id ? { ...lead, notes: [note, ...(lead.notes ?? [])] } : lead));
+  }
+
+  async function deleteNote(id: string, noteId: string) {
+    const response = await authFetch("/api/lms", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "delete_note", noteId }),
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.error || "Unable to delete the note.");
+    const drop = (lead: Lead) => (lead.id === id ? { ...lead, notes: (lead.notes ?? []).filter((note) => note.id !== noteId) } : lead);
+    setLeads((items) => items.map(drop));
+    setSelected((lead) => (lead ? drop(lead) : lead));
   }
 
   async function changeLostReason(id: string, lostReason: string) {
@@ -1390,6 +1404,7 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
           onMove={(status) => selected && moveLead(selected.id, status)}
           onLostReason={(reason) => selected && changeLostReason(selected.id, reason)}
           onAddNote={(body) => (selected ? addNote(selected.id, body) : Promise.resolve())}
+          onDeleteNote={(noteId) => (selected ? deleteNote(selected.id, noteId) : Promise.resolve())}
           onAssign={(userId) => selected && assignLead(selected, userId)}
           onUpdate={(changes) => selected && updateDealDetails(selected, changes)}
           onCompleteTask={completeTask}
@@ -1550,6 +1565,7 @@ type DealDetailViewProps = {
   onEditContact: (contactId: string) => void;
   onLostReason: (reason: string) => void;
   onAddNote: (body: string) => Promise<void>;
+  onDeleteNote: (noteId: string) => Promise<void>;
 };
 
 function DealDetailView({
@@ -1575,6 +1591,7 @@ function DealDetailView({
   onEditContact,
   onLostReason,
   onAddNote,
+  onDeleteNote,
 }: DealDetailViewProps) {
   if (loading) {
     return <div className="py-20 text-center text-sm text-slate-500">Loading deal…</div>;
@@ -1625,6 +1642,8 @@ function DealDetailView({
       at: task.activity_date ?? task.created_at,
       title: "Task completed",
       text: `${taskLabels[task.type] || task.type}: ${task.name}`,
+      note: task.content?.trim() || null,
+      noteSavedAt: task.content_saved_at ?? null,
       by: task.assigned_user_name,
     })),
     { id: "created", at: deal.created_at, title: "Deal created", text: `Created from ${sourceLabel(deal.form_slug)}`, by: null },
@@ -1850,7 +1869,7 @@ function DealDetailView({
               )}
             </section>
 
-            <DealNotes key={deal.id} notes={deal.notes ?? []} onAdd={onAddNote} />
+            <DealNotes key={deal.id} notes={deal.notes ?? []} onAdd={onAddNote} onDelete={onDeleteNote} />
 
             <section className={card}>
               <div className="flex items-center justify-between gap-3">
@@ -1877,7 +1896,7 @@ function DealDetailView({
                             {taskLabels[task.type] || task.type} · {formatDateTime(task.activity_date)} · {relativeDue(task.activity_date)}
                             {task.assigned_user_name ? ` · ${task.assigned_user_name}` : ""}
                           </p>
-                          {task.content?.trim() && <p className="mt-1 whitespace-pre-line break-words text-sm text-slate-600">{task.content.trim()}</p>}
+                          {task.content?.trim() && <TaskNote text={task.content} savedAt={task.content_saved_at} />}
                         </div>
                         <button type="button" onClick={() => onCompleteTask(task)} className="rounded-full border border-slate-300 px-3 py-1 text-xs font-semibold text-slate-800 hover:bg-slate-50">
                           Done
@@ -1970,7 +1989,17 @@ function DealDetailView({
   );
 }
 
-function Timeline({ items }: { items: { id: string; at: string; title: string; text: string; by: string | null }[] }) {
+/** A task's notes, headed by when they were saved: "29 Dec 2026, 09:33 AM:". */
+function TaskNote({ text, savedAt }: { text: string; savedAt?: string | null }) {
+  return (
+    <p className="mt-1 whitespace-pre-line break-words text-sm text-slate-600">
+      {savedAt && <span className="font-medium text-slate-700">{`${formatDateTime(savedAt)}:`}<br /></span>}
+      {text.trim()}
+    </p>
+  );
+}
+
+function Timeline({ items }: { items: { id: string; at: string; title: string; text: string; note?: string | null; noteSavedAt?: string | null; by: string | null }[] }) {
   return (
     <ol className="mt-4 space-y-4 border-l border-slate-200 pl-5">
       {items.map((item) => (
@@ -1978,6 +2007,7 @@ function Timeline({ items }: { items: { id: string; at: string; title: string; t
           <span className="absolute -left-[25px] top-1.5 h-2.5 w-2.5 rounded-full bg-slate-300" />
           <p className="text-sm font-semibold text-slate-900">{item.title}</p>
           <p className="text-sm text-slate-700">{item.text}</p>
+          {item.note && <TaskNote text={item.note} savedAt={item.noteSavedAt} />}
           <p className="text-xs text-slate-500">
             {new Date(item.at).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", hour12: true, minute: "2-digit" }).replace(/\b(am|pm)\b/i, (x) => x.toUpperCase())}
             {item.by ? ` · ${item.by}` : ""}
@@ -1988,8 +2018,22 @@ function Timeline({ items }: { items: { id: string; at: string; title: string; t
   );
 }
 
-function DealNotes({ notes, onAdd }: { notes: DealNote[]; onAdd: (body: string) => Promise<void> }) {
+function DealNotes({ notes, onAdd, onDelete }: { notes: DealNote[]; onAdd: (body: string) => Promise<void>; onDelete: (noteId: string) => Promise<void> }) {
   const [draft, setDraft] = useState("");
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<string | null>(null);
+
+  async function remove(noteId: string) {
+    setDeleting(noteId);
+    setError(null);
+    try {
+      await onDelete(noteId);
+      setConfirming(null);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Unable to delete the note.");
+    }
+    setDeleting(null);
+  }
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
@@ -2032,9 +2076,26 @@ function DealNotes({ notes, onAdd }: { notes: DealNote[]; onAdd: (body: string) 
           {shown.map((note) => (
             <li key={note.id} className="border-t border-slate-100 pt-3">
               <p className="whitespace-pre-line text-sm text-slate-800">{note.body}</p>
-              <p className="mt-1 text-xs text-slate-500">
-                {[note.author_name, new Date(note.created_at).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", hour12: true, minute: "2-digit" }).replace(/\b(am|pm)\b/i, (x) => x.toUpperCase())].filter(Boolean).join(" · ")}
-              </p>
+              <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <p className="text-slate-500">
+                  {[note.author_name, new Date(note.created_at).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", hour12: true, minute: "2-digit" }).replace(/\b(am|pm)\b/i, (x) => x.toUpperCase())].filter(Boolean).join(" · ")}
+                </p>
+                {confirming === note.id ? (
+                  <span className="flex items-center gap-3">
+                    <span className="text-slate-600">Delete this note?</span>
+                    <button type="button" disabled={deleting === note.id} onClick={() => void remove(note.id)} className="font-semibold text-rose-600 hover:underline disabled:opacity-50">
+                      {deleting === note.id ? "Deleting…" : "Delete"}
+                    </button>
+                    <button type="button" onClick={() => setConfirming(null)} className="font-semibold text-slate-600 hover:underline">
+                      Keep
+                    </button>
+                  </span>
+                ) : (
+                  <button type="button" onClick={() => setConfirming(note.id)} className="font-semibold text-slate-500 hover:text-rose-600">
+                    Delete
+                  </button>
+                )}
+              </div>
             </li>
           ))}
         </ul>

@@ -91,21 +91,25 @@ export default function PortalHome() {
         </p>
       </section>
 
-      {/* Phone order follows the DOM; desktop places each block on a three-column grid. */}
-      <div className="grid gap-4 lg:grid-cols-3 lg:gap-5">
-        <div className="lg:col-span-2 lg:row-start-1">
-          <Approvals items={approvals} base={base} />
+      {/* Phone order follows the DOM; desktop places each block on a three-column grid. With nothing to
+          approve, the approvals card steps aside and the results take its place next to the account column. */}
+      <div className="grid items-start gap-4 lg:grid-cols-3 lg:gap-5">
+        {approvals.length > 0 && (
+          <div className="lg:col-span-2 lg:row-start-1">
+            <Approvals items={approvals} base={base} />
+          </div>
+        )}
+        <div className={approvals.length ? "lg:col-span-3 lg:row-start-2" : "lg:col-span-2 lg:row-start-1"}>
+          <Results data={data} token={token} base={base} results={results.data} loading={results.loading} wide={approvals.length > 0} />
         </div>
-        <div className="lg:col-span-3 lg:row-start-2">
-          <Results data={data} token={token} base={base} results={results.data} loading={results.loading} />
-        </div>
-        <div className="min-w-0 lg:col-span-2 lg:row-start-3">
+        <div className={`min-w-0 lg:col-span-2 ${approvals.length ? "lg:row-start-3" : "lg:row-start-2"}`}>
           <Published items={data.content.recent} base={base} />
         </div>
-        <div className="lg:col-start-3 lg:row-start-3">
+        <div className={`lg:col-start-3 ${approvals.length ? "lg:row-start-3" : "lg:row-start-2"}`}>
           <Reports items={reports} base={base} />
         </div>
         <div className="lg:col-start-3 lg:row-start-1">
+          {!approvals.length && <NothingToApprove />}
           <Account data={data} base={base} />
         </div>
       </div>
@@ -128,22 +132,24 @@ function Thumb({ src, service, className = "h-14 w-14" }: { src: string | null; 
   );
 }
 
+function NothingToApprove() {
+  return (
+    <div className="mb-4 flex items-center gap-3 rounded-[24px] border border-[#E3F0B8] bg-[#F2F9DC] px-4 py-3.5 md:px-5">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-[#3B6212]">
+        <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="m5 12 5 5 9-10" />
+        </svg>
+      </span>
+      <div className="min-w-0">
+        <p className="text-[14px] font-semibold">Nothing to approve</p>
+        <p className="text-[12px] text-[#55544F]">We&apos;ll let you know when something is ready.</p>
+      </div>
+    </div>
+  );
+}
+
 /** 1. What's waiting for the client. */
 function Approvals({ items, base }: { items: PortalApproval[]; base: string }) {
-  if (!items.length)
-    return (
-      <Card className="flex h-full items-center gap-4">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#EEF7D8] text-[#3B6212]">
-          <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-            <path d="m5 12 5 5 9-10" />
-          </svg>
-        </span>
-        <div>
-          <p className="text-[15px] font-semibold">Nothing to approve</p>
-          <p className="text-[13px] text-[#6B6A65]">We&apos;ll let you know when something is ready for you.</p>
-        </div>
-      </Card>
-    );
   return (
     <Card className="h-full">
       <div className="flex items-center justify-between">
@@ -196,14 +202,14 @@ function ResultCard({ section, title, period, metrics, sentence, href, cta }: { 
       <div className="mt-5 grid grid-cols-3 gap-3">
         {metrics.map((m) => (
           <div key={m.label} className="min-w-0">
-            <p className="truncate text-[11px] font-semibold uppercase tracking-[0.1em] text-[#8F8D87]">{m.label}</p>
+            <p className="text-[11px] font-semibold uppercase leading-tight tracking-[0.1em] text-[#8F8D87]">{m.label}</p>
             <p className="mt-1 truncate text-[24px] font-semibold leading-tight tracking-[-0.03em] md:text-[26px]">{m.value}</p>
             {m.delta != null ? (
-              <p className={`truncate text-[12px] font-medium ${(m.lowerIsBetter ? m.delta <= 0 : m.delta >= 0) ? "text-[#2F7D32]" : "text-[#B3261E]"}`}>
+              <p className={`text-[12px] font-medium leading-snug ${(m.lowerIsBetter ? m.delta <= 0 : m.delta >= 0) ? "text-[#2F7D32]" : "text-[#B3261E]"}`}>
                 {m.delta > 0 ? "▲" : m.delta < 0 ? "▼" : ""} {Math.abs(m.delta)}%{m.note ? <span className="font-normal text-[#8F8D87]"> {m.note}</span> : null}
               </p>
             ) : (
-              m.note && <p className="truncate text-[12px] text-[#8F8D87]">{m.note}</p>
+              m.note && <p className="text-[12px] leading-snug text-[#8F8D87]">{m.note}</p>
             )}
           </div>
         ))}
@@ -231,7 +237,7 @@ function Pending({ section, title, text, href, cta }: { section: "social" | "seo
 }
 
 /** 2. Whether it's working: one card per service the client has. */
-function Results({ data, token, base, results, loading }: { data: PortalOverview; token: string; base: string; results: PortalResults | null; loading: boolean }) {
+function Results({ data, token, base, results, loading, wide }: { data: PortalOverview; token: string; base: string; results: PortalResults | null; loading: boolean; wide: boolean }) {
   const sections = availableSections(data).map((s) => s.key);
   const month = thisMonth();
   const hasAds = sections.includes("ads");
@@ -275,8 +281,8 @@ function Results({ data, token, base, results, loading }: { data: PortalOverview
           title="SEO & GEO"
           period={`From your ${monthLong(seo.month)} report`}
           metrics={[
-            { label: "Top 10 on Google", value: seo.tracked ? `${n(seo.trackedTop10[1])}/${seo.tracked}` : n(seo.trackedTop10[1]), delta: pct(seo.trackedTop10[1], seo.trackedTop10[0]), note: seo.tracked ? "key searches" : undefined },
-            { label: "Top 3", value: n(seo.trackedTop3[1]), delta: pct(seo.trackedTop3[1], seo.trackedTop3[0]) },
+            { label: "Google top 10", value: seo.tracked ? `${n(seo.trackedTop10[1])}/${seo.tracked}` : n(seo.trackedTop10[1]), delta: pct(seo.trackedTop10[1], seo.trackedTop10[0]), note: seo.tracked ? "key searches" : undefined },
+            { label: "Google top 3", value: n(seo.trackedTop3[1]), delta: pct(seo.trackedTop3[1], seo.trackedTop3[0]) },
             { label: "Google clicks", value: compact(seo.clicks[1]), delta: pct(seo.clicks[1], seo.clicks[0]) },
           ]}
           sentence={seo.bottomLine}
@@ -335,7 +341,7 @@ function Results({ data, token, base, results, loading }: { data: PortalOverview
   return (
     <section>
       <h2 className="mb-3 px-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#8F8D87]">How it&apos;s going</h2>
-      <div className={`grid gap-4 md:grid-cols-2 ${cards.length >= 3 ? "xl:grid-cols-3" : ""}`}>{cards}</div>
+      <div className={`grid gap-4 md:grid-cols-2 ${wide && cards.length === 3 ? "xl:grid-cols-3" : ""}`}>{cards}</div>
     </section>
   );
 }
@@ -344,7 +350,7 @@ function Results({ data, token, base, results, loading }: { data: PortalOverview
 function Published({ items, base }: { items: PortalContentItem[]; base: string }) {
   if (!items.length) return null;
   return (
-    <Card className="h-full">
+    <Card>
       <h2 className="text-lg font-semibold tracking-[-0.02em]">Recently published</h2>
       <p className="text-[13px] text-[#6B6A65]">Tap one to see it live</p>
       <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -385,7 +391,7 @@ function Published({ items, base }: { items: PortalContentItem[]; base: string }
 function Reports({ items, base }: { items: PortalNotification[]; base: string }) {
   if (!items.length) return null;
   return (
-    <Card className="h-full">
+    <Card>
       <h2 className="text-lg font-semibold tracking-[-0.02em]">Reports &amp; strategy</h2>
       <p className="text-[13px] text-[#6B6A65]">Your latest monthly reports</p>
       <div className="mt-3 divide-y divide-[#F1F0EC]">
@@ -416,7 +422,7 @@ function Account({ data, base }: { data: PortalOverview; base: string }) {
   const due = data.invoices.filter((i) => i.type === "invoice" && (i.status === "active" || i.status === "overdue"));
   const team: PortalPerson[] = data.team.slice(0, 2);
   return (
-    <div className="flex h-full flex-col gap-4">
+    <div className="flex flex-col gap-4">
       {due.length > 0 && (
         <Card>
           <h2 className="text-lg font-semibold tracking-[-0.02em]">To pay</h2>
@@ -436,7 +442,7 @@ function Account({ data, base }: { data: PortalOverview; base: string }) {
         </Card>
       )}
       {team.length > 0 && (
-        <Card className="flex-1">
+        <Card>
           <h2 className="text-lg font-semibold tracking-[-0.02em]">Your team</h2>
           <div className="mt-3 space-y-3">
             {team.map((p) => (

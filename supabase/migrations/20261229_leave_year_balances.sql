@@ -76,3 +76,24 @@ begin
   return old;
 end;
 $function$;
+
+-- Leave allowances per year (standard and Excalibur). 2026 and 2027 start from the current settings;
+-- HR changes 2027 in Settings without touching 2026.
+create table if not exists public.leave_policy_years (
+  year int primary key check (year between 2020 and 2100),
+  standard_annual_total numeric(5,1) not null default 30,
+  standard_sick_total numeric(5,1) not null default 90,
+  standard_lieu_total numeric(5,1) not null default 0,
+  excalibur_annual_total numeric(5,1) not null default 25,
+  excalibur_sick_total numeric(5,1) not null default 0,
+  excalibur_lieu_total numeric(5,1) not null default 0,
+  updated_at timestamptz not null default now(),
+  updated_by uuid references public.users(id) on delete set null
+);
+alter table public.leave_policy_years enable row level security;
+
+insert into public.leave_policy_years (year, standard_annual_total, standard_sick_total, standard_lieu_total, excalibur_annual_total, excalibur_sick_total, excalibur_lieu_total)
+select y, standard_annual_total, standard_sick_total, standard_lieu_total, excalibur_annual_total, excalibur_sick_total, excalibur_lieu_total
+from public.leave_policy_settings, (values (2026), (2027)) as years(y)
+where id = 'default'
+on conflict (year) do nothing;

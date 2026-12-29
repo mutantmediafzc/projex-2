@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { isLeaveAdmin } from "@/lib/leaveAdminAccess";
+import { currentLeaveYear, leaveYears, policyFor } from "@/lib/leaveYearBalances";
 
 const supabaseAdmin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -22,9 +23,11 @@ export async function GET(request: NextRequest) {
   const user = await authorize(request);
   if (!user) return NextResponse.json({ error: "HR access required." }, { status: 403 });
 
-  const { data, error } = await supabaseAdmin.from("leave_policy_settings").select("*").eq("id", "default").single();
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json({ settings: data });
+  // Allowances are per year.
+  const asked = Number(request.nextUrl.searchParams.get("year"));
+  const year = leaveYears().includes(asked) ? asked : currentLeaveYear();
+  const settings = await policyFor(supabaseAdmin, year);
+  return NextResponse.json({ year, years: leaveYears(), settings });
 }
 
 export async function PUT(request: NextRequest) {
@@ -44,6 +47,8 @@ export async function PUT(request: NextRequest) {
     excaliburSickTotal: "excalibur_sick_total",
     excaliburLieuTotal: "excalibur_lieu_total",
   };
+  const year = Number(body.year ?? currentLeaveYear());
+  if (!leaveYears().includes(year)) return NextResponse.json({ error: "Pick a year." }, { status: 400 });
   const update: Record<string, number | string> = {
     updated_at: new Date().toISOString(),
     updated_by: user.id,
@@ -58,7 +63,19 @@ export async function PUT(request: NextRequest) {
     update[columnMap[key]] = value;
   }
 
-  const { error } = await supabaseAdmin.from("leave_policy_settings").update(update).eq("id", "default");
+  // Start from that year's allowances (or the year before) so a partial save keeps the other values.
+  const base = await policyFor(supabaseAdmin, year);
+  const row = {
+    year,
+    standard_annual_total: Number(base.standard_annual_total),
+    standard_sick_total: Number(base.standard_sick_total),
+    standard_lieu_total: Number(base.standard_lieu_total ?? 0),
+    excalibur_annual_total: Number(base.excalibur_annual_total),
+    excalibur_sick_total: Number(base.excalibur_sick_total),
+    excalibur_lieu_total: Number(base.excalibur_lieu_total ?? 0),
+    ...update,
+  };
+  const { error } = await supabaseAdmin.from("leave_policy_years").upsert(row, { onConflict: "year" });
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   return NextResponse.json({ success: true });
 }

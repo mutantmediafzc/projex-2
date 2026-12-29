@@ -64,3 +64,18 @@ export async function yearBalances(admin: SupabaseClient, year: number): Promise
   if (error) throw new Error(error.message);
   return new Map((data ?? []).map((row) => [row.user_id as string, normalise(row as Record<string, unknown>)]));
 }
+
+export type LeavePolicy = {
+  standard_annual_total: number;
+  standard_sick_total: number;
+  excalibur_annual_total: number;
+  excalibur_sick_total: number;
+};
+
+/** The allowances for a year: its own row in leave_policy_years, else the latest earlier year, else the old default. */
+export async function policyFor(admin: SupabaseClient, year: number): Promise<LeavePolicy & Record<string, unknown>> {
+  const { data } = await admin.from("leave_policy_years").select("*").lte("year", year).order("year", { ascending: false }).limit(1).maybeSingle();
+  if (data) return data as LeavePolicy & Record<string, unknown>;
+  const { data: fallback } = await admin.from("leave_policy_settings").select("*").eq("id", "default").maybeSingle();
+  return (fallback ?? { standard_annual_total: 30, standard_sick_total: 90, excalibur_annual_total: 25, excalibur_sick_total: 0 }) as LeavePolicy & Record<string, unknown>;
+}

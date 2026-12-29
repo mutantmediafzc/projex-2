@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { isLeaveAdmin } from "@/lib/leaveAdminAccess";
-import { MAX_CARRY_OVER, currentLeaveYear, emptyYearBalance, leaveYears, yearBalances, type YearBalance } from "@/lib/leaveYearBalances";
+import { MAX_CARRY_OVER, policyFor, currentLeaveYear, emptyYearBalance, leaveYears, yearBalances, type YearBalance } from "@/lib/leaveYearBalances";
 
 const supabaseAdmin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -33,7 +33,7 @@ export async function GET(request: NextRequest) {
   ] = await Promise.all([
     supabaseAdmin.from("users").select("id, full_name, email, is_active, maternity_leave_eligible").order("full_name"),
     supabaseAdmin.from("excalibur_leave_members").select("user_id"),
-    supabaseAdmin.from("leave_policy_settings").select("*").eq("id", "default").single(),
+    policyFor(supabaseAdmin, year).then((data) => ({ data, error: null as { message: string } | null })),
   ]);
 
   if (usersError || membersError || policyError) {

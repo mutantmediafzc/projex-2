@@ -131,7 +131,7 @@ export default function EmployeeLeaveTable() {
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 p-5">
         <div>
           <h2 className="text-base font-semibold text-slate-900">Employee Leave Records</h2>
-          <p className="mt-1 text-sm text-slate-500">{usedReadOnly ? `Days used in ${year} come from approved leave requests. Carry over is what was left of ${year - 1}'s annual leave (at most ${maxCarry}). Set tickets here.` : "Edit used leave balances and employee ticket amounts. Each year has its own balances."}</p>
+          <p className="mt-1 text-sm text-slate-500">{usedReadOnly ? `Days used in ${year} come from approved leave requests. ${year < 2028 ? "Nothing carries over into 2027; carry over starts in 2028." : `Carry over is what was left of ${year - 1}'s annual leave (at most ${maxCarry}).`} Set tickets here.` : "Edit used leave balances and employee ticket amounts. Each year has its own balances."}</p>
           {years.length > 1 && (
             <div className="mt-3 flex flex-wrap gap-1.5">
               {years.map((y) => (

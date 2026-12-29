@@ -120,7 +120,7 @@ function LeaveSettings() {
       ) : (
       <form onSubmit={handleSubmit}>
       <div>
-        <h2 className="text-base font-semibold text-slate-900">Leave Settings for {year}</h2>
+        <h2 className="text-base font-semibold text-slate-900">Main Office Leave Settings for {year}</h2>
         <p className="mt-1 text-sm text-slate-500">Allowance for Main Office staff (Office set to Dubai Office on their user profile).</p>
       </div>
 

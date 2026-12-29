@@ -50,7 +50,7 @@ export async function GET(request: NextRequest) {
 
   const excaliburIds = new Set((users || []).filter((user) => user.office === "remote").map((user) => user.id));
   const hasRecord = (b: YearBalance | undefined) =>
-    Boolean(b && (b.annual_used || b.sick_used || b.lieu_used || b.lieu_total || b.maternity_used || b.ticket_price || b.ticket_price_claimed || b.carry_over));
+    Boolean(b && (b.annual_used || b.sick_used || b.lieu_used || b.lieu_total || b.maternity_used || b.ticket_price || b.ticket_price_claimed || (!usedFromRequests(year) && b.carry_over)));
   const employees = (users || [])
     // Staff who have left only show in a year where they have leave recorded.
     .filter((user) => user.is_active !== false || hasRecord(balances.get(user.id)))

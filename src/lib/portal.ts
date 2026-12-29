@@ -21,8 +21,24 @@ export type PortalNotification = {
   href: string;
   at: string;
 };
+/** Where a piece of content is: being made, waiting for the client, booked in, or live. */
+export type PortalStage = "production" | "waiting" | "scheduled" | "live";
+export type PortalContentItem = { id: string; service: PortalService; title: string; date: string; time: string | null; stage: PortalStage; href: string };
+export type PortalContent = {
+  /** The last 12 months, oldest first: items that went live, and everything planned, per month. */
+  months: { month: string; live: number; planned: number; social: number; seo: number; email: number }[];
+  /** This month and last month, per service: live and planned. */
+  services: Record<PortalService, { live: number; planned: number; lastLive: number }>;
+  /** This month's items by stage. */
+  stages: Record<PortalStage, number>;
+  /** Booked in or waiting for the client, from today, soonest first. */
+  upcoming: PortalContentItem[];
+  /** Most recently live. */
+  recent: PortalContentItem[];
+};
 export type PortalOverview = {
   company: PortalCompany;
+  content: PortalContent;
   notifications: PortalNotification[];
   calendars: PortalCalendar[];
   ads: { id: string; name: string }[];
@@ -222,14 +238,98 @@ export async function portalOverview(company: PortalCompany): Promise<PortalOver
       at: r.saved_at ?? `${r.month.slice(0, 7)}-28T00:00:00Z`,
     });
   }
+  const content = await portalContent(cal.map((c) => ({ id: c.id, service: ((c.service as PortalService | null) ?? "social") as PortalService })));
+
   notifications.sort((a, b) => (a.kind === "approval" ? 0 : 1) - (b.kind === "approval" ? 0 : 1) || b.at.localeCompare(a.at));
 
   return {
     company,
+    content,
     notifications: notifications.slice(0, 40),
     calendars: calendarList,
     ads,
     websites,
     invoices: invoiceList,
   };
+}
+
+const SOCIAL_STAGE: Record<string, PortalStage> = { final_approval: "waiting", for_publishing: "scheduled", published: "live" };
+const ARTICLE_STAGE: Record<string, PortalStage> = { client_approval: "waiting", scheduled: "scheduled", live: "live" };
+
+/** Content across the client's calendars: monthly delivery, this month's stages, what's coming and what went live. */
+async function portalContent(calendars: { id: string; service: PortalService }[]): Promise<PortalContent> {
+  const now = new Date();
+  const ym = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  const iso = (d: Date) => `${ym(d)}-${String(d.getDate()).padStart(2, "0")}`;
+  const months = Array.from({ length: 12 }, (_, i) => ym(new Date(now.getFullYear(), now.getMonth() - 11 + i, 1)));
+  const from = `${months[0]}-01`;
+  const until = iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 60));
+  const today = iso(now);
+  const thisMonth = months[11];
+  const lastMonth = months[10];
+  const ids = (service: PortalService) => calendars.filter((c) => c.service === service).map((c) => c.id);
+
+  const [social, seo, email] = await Promise.all([
+    ids("social").length
+      ? supabaseAdmin.from("social_posts").select("id, project_id, subject, caption, scheduled_date, scheduled_time, workflow_status").in("project_id", ids("social")).gte("scheduled_date", from).lte("scheduled_date", until).limit(3000)
+      : { data: [] },
+    ids("seo").length
+      ? supabaseAdmin.from("website_blogs").select("id, project_id, title, scheduled_date, status").in("project_id", ids("seo")).gte("scheduled_date", from).lte("scheduled_date", until).limit(3000)
+      : { data: [] },
+    ids("email").length
+      ? supabaseAdmin.from("email_campaigns").select("id, project_id, title, scheduled_date, scheduled_time, status").in("project_id", ids("email")).gte("scheduled_date", from).lte("scheduled_date", until).limit(3000)
+      : { data: [] },
+  ]);
+
+  type Row = { id: string; project_id: string; subject?: string | null; caption?: string | null; title?: string | null; scheduled_date: string; scheduled_time?: string | null; workflow_status?: string | null; status?: string | null };
+  const items: PortalContentItem[] = [];
+  const add = (service: PortalService, rows: Row[], noun: string, stageOf: (r: Row) => PortalStage) => {
+    for (const r of rows) {
+      if (!r.scheduled_date) continue;
+      const name = (r.title || r.subject || (r.caption ?? "").split("\n")[0] || noun).trim();
+      items.push({
+        id: r.id,
+        service,
+        title: name.length > 80 ? `${name.slice(0, 77)}…` : name,
+        date: r.scheduled_date.slice(0, 10),
+        time: r.scheduled_time ? r.scheduled_time.slice(0, 5) : null,
+        stage: stageOf(r),
+        href: `/${service}?calendar=${r.project_id}&month=${r.scheduled_date.slice(0, 7)}&open=${r.id}`,
+      });
+    }
+  };
+  add("social", (social.data ?? []) as Row[], "Post", (r) => SOCIAL_STAGE[r.workflow_status ?? ""] ?? "production");
+  add("seo", (seo.data ?? []) as Row[], "Article", (r) => ARTICLE_STAGE[r.status ?? ""] ?? "production");
+  add("email", (email.data ?? []) as Row[], "Campaign", (r) => ARTICLE_STAGE[r.status ?? ""] ?? "production");
+
+  const blank = () => ({ live: 0, planned: 0, lastLive: 0 });
+  const services: PortalContent["services"] = { social: blank(), seo: blank(), email: blank() };
+  const stages: PortalContent["stages"] = { production: 0, waiting: 0, scheduled: 0, live: 0 };
+  const monthRows = months.map((month) => ({ month, live: 0, planned: 0, social: 0, seo: 0, email: 0 }));
+  for (const it of items) {
+    const m = it.date.slice(0, 7);
+    const row = monthRows.find((r) => r.month === m);
+    if (row) {
+      row.planned += 1;
+      if (it.stage === "live") {
+        row.live += 1;
+        row[it.service] += 1;
+      }
+    }
+    if (m === thisMonth) {
+      services[it.service].planned += 1;
+      if (it.stage === "live") services[it.service].live += 1;
+      stages[it.stage] += 1;
+    }
+    if (m === lastMonth && it.stage === "live") services[it.service].lastLive += 1;
+  }
+  const upcoming = items
+    .filter((it) => it.date >= today && (it.stage === "scheduled" || it.stage === "waiting"))
+    .sort((a, b) => a.date.localeCompare(b.date) || (a.time ?? "").localeCompare(b.time ?? ""))
+    .slice(0, 6);
+  const recent = items
+    .filter((it) => it.stage === "live" && it.date <= today)
+    .sort((a, b) => b.date.localeCompare(a.date) || (b.time ?? "").localeCompare(a.time ?? ""))
+    .slice(0, 8);
+  return { months: monthRows, services, stages, upcoming, recent };
 }

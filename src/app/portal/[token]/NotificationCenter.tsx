@@ -157,13 +157,15 @@ export default function NotificationCenter() {
         onClick={toggle}
         aria-label={unseen ? `Notifications, ${unseen} new` : "Notifications"}
         aria-expanded={open}
-        className="relative flex h-11 w-11 items-center justify-center rounded-full border border-[#E8E6E0] bg-white text-[#111111] md:border-transparent md:bg-[#F3F2EE]"
+        className="relative flex h-11 w-11 items-center justify-center gap-2 rounded-full border border-[#E8E6E0] bg-white text-[#111111] md:w-auto md:px-4 md:hover:bg-[#F7F6F3]"
       >
         <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z" />
           <path d="M10 20.5a2 2 0 0 0 4 0" />
         </svg>
-        {unseen > 0 && <span className="absolute -right-0.5 -top-0.5 min-w-[20px] rounded-full bg-[#A3D65C] px-1 text-center text-[11px] font-bold leading-5 text-[#111111]">{unseen > 9 ? "9+" : unseen}</span>}
+        <span className="hidden text-sm font-medium md:inline">Alerts</span>
+        <span className="hidden text-xs text-[#8F8D87] md:inline">{items.length}</span>
+        {unseen > 0 && <span className="absolute -right-0.5 -top-0.5 min-w-[20px] rounded-full bg-[#D4F26A] px-1 text-center text-[11px] font-bold leading-5 text-[#111111] md:-right-1">{unseen > 9 ? "9+" : unseen}</span>}
       </button>
 
       {open && (

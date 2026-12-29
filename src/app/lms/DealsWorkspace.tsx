@@ -80,6 +80,9 @@ type LeadTask = {
   name: string;
   content: string | null;
   content_saved_at?: string | null;
+  completed_at?: string | null;
+  updated_at?: string | null;
+  updated_by_name?: string | null;
   status: "not_started" | "in_progress" | "completed";
   priority: "low" | "medium" | "high";
   type: string;
@@ -596,10 +599,20 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
   }
 
   async function completeTask(task: LeadTask) {
+    // Record when it was marked done and by whom: the deal history shows that, not the due date.
+    const now = new Date().toISOString();
+    const { data: authData } = await supabaseClient.auth.getUser();
+    const authUser = authData.user;
+    const meta = (authUser?.user_metadata ?? {}) as Record<string, unknown>;
+    const doneBy =
+      [meta.first_name, meta.last_name].filter((value): value is string => typeof value === "string" && Boolean(value)).join(" ") ||
+      (typeof meta.full_name === "string" ? meta.full_name : "") ||
+      authUser?.email ||
+      null;
     const updateTask = (lead: Lead) => ({
       ...lead,
       tasks: lead.tasks.map((item) =>
-        item.id === task.id ? { ...item, status: "completed" as const } : item,
+        item.id === task.id ? { ...item, status: "completed" as const, completed_at: now, updated_at: now, updated_by_name: doneBy } : item,
       ),
     });
     setLeads((items) => items.map((lead) => updateTask(lead)));
@@ -607,7 +620,7 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
 
     const { error: completeError } = await supabaseClient
       .from("tasks")
-      .update({ status: "completed", updated_at: new Date().toISOString() })
+      .update({ status: "completed", completed_at: now, updated_at: now, updated_by_user_id: authUser?.id ?? null, updated_by_name: doneBy })
       .eq("id", task.id);
 
     if (completeError) {
@@ -1639,12 +1652,14 @@ function DealDetailView({
     })),
     ...doneTasks.map((task) => ({
       id: `task-${task.id}`,
-      at: task.activity_date ?? task.created_at,
+      // When it was marked done (older tasks only have their last save), not the due date.
+      at: task.completed_at ?? task.updated_at ?? task.activity_date ?? task.created_at,
       title: "Task completed",
       text: `${taskLabels[task.type] || task.type}: ${task.name}`,
       note: task.content?.trim() || null,
       noteSavedAt: task.content_saved_at ?? null,
-      by: task.assigned_user_name,
+      inlineNote: true,
+      by: (task.completed_at && task.updated_by_name) || task.assigned_user_name,
     })),
     { id: "created", at: deal.created_at, title: "Deal created", text: `Created from ${sourceLabel(deal.form_slug)}`, by: null },
   ].sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
@@ -1999,7 +2014,7 @@ function TaskNote({ text, savedAt, overdue = false }: { text: string; savedAt?: 
   );
 }
 
-function Timeline({ items }: { items: { id: string; at: string; title: string; text: string; note?: string | null; noteSavedAt?: string | null; by: string | null }[] }) {
+function Timeline({ items }: { items: { id: string; at: string; title: string; text: string; note?: string | null; noteSavedAt?: string | null; inlineNote?: boolean; by: string | null }[] }) {
   return (
     <ol className="mt-4 space-y-4 border-l border-slate-200 pl-5">
       {items.map((item) => (
@@ -2007,7 +2022,15 @@ function Timeline({ items }: { items: { id: string; at: string; title: string; t
           <span className="absolute -left-[25px] top-1.5 h-2.5 w-2.5 rounded-full bg-slate-300" />
           <p className="text-sm font-semibold text-slate-900">{item.title}</p>
           <p className="text-sm text-slate-700">{item.text}</p>
-          {item.note && <TaskNote text={item.note} savedAt={item.noteSavedAt} />}
+          {item.note &&
+            (item.inlineNote ? (
+              <p className="whitespace-pre-line break-words text-sm text-slate-600">
+                <span className="text-slate-500">{item.noteSavedAt ? `Notes on ${formatDateTime(item.noteSavedAt)}: ` : "Notes: "}</span>
+                {item.note}
+              </p>
+            ) : (
+              <TaskNote text={item.note} savedAt={item.noteSavedAt} />
+            ))}
           <p className="text-xs text-slate-500">
             {new Date(item.at).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", hour12: true, minute: "2-digit" }).replace(/\b(am|pm)\b/i, (x) => x.toUpperCase())}
             {item.by ? ` · ${item.by}` : ""}

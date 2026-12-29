@@ -44,6 +44,13 @@ const CLICK_GROUPS: { key: keyof Clicks; label: string }[] = [
 const totalClicks = (c?: Clicks | null) => (c ? CLICK_GROUPS.reduce((s, g) => s + (c[g.key] ?? 0), 0) + (c.unsorted ?? 0) : undefined);
 const n = (v: number | undefined | null) => (v == null ? "–" : Math.round(v).toLocaleString("en-GB"));
 const ctrOf = (c: number, i: number) => (i ? (c / i) * 100 : 0);
+// The portal's colours for each figure: the tile when it's switched on, and its line on the chart.
+const TONE: Record<GscMetric, { bg: string; text: "light" | "dark"; line: string }> = {
+  c: { bg: "#141413", text: "light", line: "#141413" },
+  i: { bg: "#D4F26A", text: "dark", line: "#8DB33A" },
+  ctr: { bg: "#6B6A65", text: "light", line: "#8F8D87" },
+  p: { bg: "#D9D7D0", text: "dark", line: "#B8B5AD" },
+};
 const shortDay = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 const DEVICE: Record<string, string> = { DESKTOP: "Desktop", MOBILE: "Mobile", TABLET: "Tablet" };
 const path = (url: string) => {
@@ -201,6 +208,8 @@ function ToggleTiles({ tiles, extra, active, onToggle, days, prev }: { tiles: Ti
         {tiles.map((t) => {
           const m = GSC_METRICS.find((x) => x.key === t.key)!;
           const on = active.includes(t.key);
+          const tone = TONE[t.key];
+          const light = on && tone.text === "light";
           const diff = t.now != null && t.was != null ? t.now - t.was : null;
           const good = diff !== null && (t.key === "p" ? diff < 0 : diff > 0);
           return (
@@ -209,11 +218,11 @@ function ToggleTiles({ tiles, extra, active, onToggle, days, prev }: { tiles: Ti
               type="button"
               onClick={() => onToggle(t.key)}
               aria-pressed={on}
-              className={`rounded-[18px] px-4 py-3.5 text-left transition-colors ${on ? "text-white" : "bg-[#F7F6F3] text-[#111111] hover:bg-[#F1F0EC]"}`}
-              style={on ? { background: m.color } : undefined}
+              className={`rounded-[18px] px-4 py-3.5 text-left transition-colors ${light ? "text-white" : "text-[#111111]"} ${on ? "" : "bg-[#F7F6F3] hover:bg-[#F1F0EC]"}`}
+              style={on ? { background: tone.bg } : undefined}
             >
               <span className="flex items-center gap-2 text-[13px] font-medium">
-                <span className={`flex h-4 w-4 items-center justify-center rounded-[5px] border-2 text-[10px] leading-none ${on ? "border-white bg-white" : "border-[#B8B5AD]"}`} style={on ? { color: m.color } : undefined}>
+                <span className={`flex h-4 w-4 items-center justify-center rounded-[5px] border-2 text-[10px] leading-none ${on ? (light ? "border-white bg-white" : "border-[#111111] bg-[#111111]") : "border-[#B8B5AD]"}`} style={on ? { color: light ? tone.bg : "#FFFFFF" } : undefined}>
                   {on ? "✓" : ""}
                 </span>
                 {t.label ?? m.total}
@@ -221,7 +230,7 @@ function ToggleTiles({ tiles, extra, active, onToggle, days, prev }: { tiles: Ti
               <span className="mt-2 block text-[28px] font-semibold leading-none tracking-[-0.035em]">
                 {t.now == null ? "–" : t.key === "ctr" ? `${t.now.toFixed(1)}%` : t.key === "p" ? t.now.toFixed(1) : formatMetric(t.key, t.now)}
               </span>
-              <span className={`mt-2 block text-[12px] ${on ? "text-white/85" : "text-[#8F8D87]"}`}>
+              <span className={`mt-2 block text-[12px] ${light ? "text-white/75" : on ? "text-[#3A3A36]" : "text-[#8F8D87]"}`}>
                 {diff === null
                   ? " "
                   : Math.abs(diff) < 0.05
@@ -250,7 +259,7 @@ function ToggleTiles({ tiles, extra, active, onToggle, days, prev }: { tiles: Ti
             series={GSC_METRICS.filter((m) => active.includes(m.key)).map((m) => ({
               key: m.key,
               label: m.label,
-              color: m.color,
+              color: TONE[m.key].line,
               invert: m.key === "p",
               format: (v: number) => formatMetric(m.key, v),
               values: [...days].sort((a, b) => a.d.localeCompare(b.d)).map((d) => (m.key === "p" && !d.p ? null : d[m.key])),

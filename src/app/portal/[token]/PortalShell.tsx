@@ -18,7 +18,7 @@ export default function PortalShell({ token, children }: { token: string; childr
   const [error, setError] = useState<string | null>(null);
   const [moreOpen, setMoreOpenState] = useState(false);
   const [moreClosing, setMoreClosing] = useState(false);
-  // The phone dock shrinks to 80% while scrolling down and comes back on scrolling up.
+  // The phone dock sits at 90% and shrinks another 10% while scrolling down; scrolling up brings it back.
   const [dockSmall, setDockSmall] = useState(false);
   const lastScroll = useRef(0);
   const onMainScroll = (event: React.UIEvent<HTMLElement>) => {
@@ -162,7 +162,7 @@ export default function PortalShell({ token, children }: { token: string; childr
 
         {/* Phone tab bar: a floating pill; the open section grows into a navy pill with its name */}
         <nav
-          className={`fixed inset-x-4 z-30 flex origin-bottom items-center justify-between rounded-full bg-white p-2 shadow-[0_8px_28px_rgba(14,35,56,0.14)] transition-transform duration-300 ease-out motion-reduce:transition-none print:hidden md:hidden ${dockSmall && !moreOpen ? "scale-[0.8]" : "scale-100"}`}
+          className={`fixed inset-x-4 z-30 flex origin-bottom items-center justify-between rounded-full bg-white p-2 shadow-[0_8px_28px_rgba(14,35,56,0.14)] transition-transform duration-300 ease-out motion-reduce:transition-none print:hidden md:hidden ${dockSmall && !moreOpen ? "scale-[0.81]" : "scale-[0.9]"}`}
           style={{ bottom: "calc(env(safe-area-inset-bottom) + 12px)" }}
           aria-label="Sections"
         >

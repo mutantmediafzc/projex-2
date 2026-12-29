@@ -7,7 +7,8 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
  */
 
 // Google Ads (adwords) is for Performance Marketing reporting; Cream only reads campaigns and their figures.
-const SCOPES = ["openid", "email", "https://www.googleapis.com/auth/webmasters.readonly", "https://www.googleapis.com/auth/analytics.readonly", "https://www.googleapis.com/auth/adwords"];
+// Business Profile (business.manage) is for posting SEO & GEO articles to clients' Google Business Profiles.
+const SCOPES = ["openid", "email", "https://www.googleapis.com/auth/webmasters.readonly", "https://www.googleapis.com/auth/analytics.readonly", "https://www.googleapis.com/auth/adwords", "https://www.googleapis.com/auth/business.manage"];
 const clientId = () => process.env.GOOGLE_CALENDAR_CLIENT_ID ?? "";
 const clientSecret = () => process.env.GOOGLE_CALENDAR_CLIENT_SECRET ?? "";
 const sign = (v: string) => createHmac("sha256", clientSecret()).update(`seo:${v}`).digest("base64url");

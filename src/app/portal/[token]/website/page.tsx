@@ -10,7 +10,7 @@ export default function PortalWebsite() {
   const { token, data } = usePortal();
   const websites = data?.websites ?? [];
   return (
-    <div className="mx-auto max-w-5xl space-y-3 p-4 md:p-8">
+    <div className="w-full space-y-3 px-4 py-4 md:px-6 lg:px-8">
       {websites.length === 0 && <p className="rounded-[28px] bg-[#F3F6F9] p-8 text-center text-sm text-slate-500">No website projects yet.</p>}
       {websites.map((w) => {
         const pct = w.total ? Math.round((w.done / w.total) * 100) : 0;

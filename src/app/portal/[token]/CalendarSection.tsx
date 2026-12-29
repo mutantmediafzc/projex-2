@@ -20,12 +20,12 @@ export default function CalendarSection({ service }: { service: PortalService })
   const calendars = (data?.calendars ?? []).filter((c) => c.service === service);
   const picked = calendars.find((c) => c.id === params.get("calendar")) ?? calendars[0];
 
-  if (!picked) return <p className="m-4 rounded-[28px] bg-[#F3F6F9] p-8 text-center text-sm text-slate-500 md:m-8">{EMPTY[service]}</p>;
+  if (!picked) return <p className="m-4 rounded-[28px] bg-[#F3F6F9] p-8 text-center text-sm text-slate-500 md:mx-6 lg:mx-8">{EMPTY[service]}</p>;
 
   return (
     <div>
       {calendars.length > 1 && (
-        <div className="flex gap-2 overflow-x-auto px-4 pt-4 md:px-8 [scrollbar-width:none]">
+        <div className="flex gap-2 overflow-x-auto px-4 pt-4 md:px-6 lg:px-8 [scrollbar-width:none]">
           {calendars.map((c) => (
             <button
               key={c.id}

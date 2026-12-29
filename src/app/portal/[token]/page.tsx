@@ -24,7 +24,7 @@ export default function PortalHome() {
   const monthName = new Date(`${month}-01T00:00:00`).toLocaleDateString("en-GB", { month: "long" });
 
   return (
-    <div className="mx-auto max-w-5xl space-y-5 p-4 md:p-8">
+    <div className="w-full space-y-5 px-4 py-4 md:px-6 lg:px-8">
       {/* Approvals */}
       <section className="rounded-3xl bg-[#0E2338] p-5 text-white md:p-7">
         <p className="text-sm text-white/70">Welcome, {data.company.name}</p>

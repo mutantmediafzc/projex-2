@@ -22,7 +22,7 @@ export default function PortalInvoices() {
   const due = all.filter((i) => i.type === "invoice" && (i.status === "active" || i.status === "overdue"));
 
   return (
-    <div className="mx-auto max-w-5xl space-y-4 p-4 md:p-8">
+    <div className="w-full space-y-4 px-4 py-4 md:px-6 lg:px-8">
       {due.length > 0 && (
         <div className="rounded-3xl bg-[#0E2338] p-5 text-white">
           <p className="text-sm text-white/70">Outstanding</p>

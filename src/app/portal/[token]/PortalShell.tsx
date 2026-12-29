@@ -66,16 +66,19 @@ export default function PortalShell({ token, children }: { token: string; childr
   return (
     <PortalContext.Provider value={{ token, data, error, reload: load }}>
       <div className="fixed inset-0 z-10 flex bg-white text-[#0E2338] print:static print:block">
-        {/* Desktop sidebar: a soft floating panel */}
-        <aside className="m-4 mr-0 hidden w-72 shrink-0 flex-col rounded-[28px] bg-[#F3F6F9] print:!hidden md:flex">
-          <div className="flex items-center gap-3 px-5 pb-5 pt-6">
+        {/* Desktop sidebar: laid out like Cream's own (logo top left, full height), in the portal colours */}
+        <aside className="hidden w-64 shrink-0 flex-col bg-[#F3F6F9] px-3 py-3 print:!hidden md:flex">
+          <div className="mb-3 flex h-10 items-center px-2">
+            <Image src="/logos/cream-logo.png" alt="Cream" width={1200} height={255} className="h-6 w-auto" />
+          </div>
+          <div className="mb-3 flex items-center gap-3 rounded-2xl bg-white px-3 py-3">
             {logo}
             <div className="min-w-0">
               <p className="truncate text-sm font-bold">{data?.company.name ?? " "}</p>
               <p className="text-xs text-[#647382]">Client portal</p>
             </div>
           </div>
-          <nav className="flex-1 space-y-1 overflow-y-auto px-3">
+          <nav className="flex-1 space-y-1 overflow-y-auto">
             {sections.map((s) => {
               const count = waitingFor(data, s.key);
               const active = s.key === current;
@@ -92,15 +95,12 @@ export default function PortalShell({ token, children }: { token: string; childr
               );
             })}
           </nav>
-          <div className="px-6 py-6">
-            <Image src="/logos/cream-logo.png" alt="Cream" width={1200} height={255} className="h-4 w-auto" />
-            <p className="mt-2 text-[11px] text-[#647382]">Created by Mutant Media</p>
-          </div>
+          <p className="px-3 pb-1 pt-4 text-[11px] text-[#647382]">Created by Mutant Media</p>
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col">
           {/* Top bar */}
-          <header className="shrink-0 bg-white px-5 pb-3 print:hidden md:px-10 md:pb-2 md:pt-8" style={{ paddingTop: "max(1rem, env(safe-area-inset-top))" }}>
+          <header className="shrink-0 bg-white px-4 pb-3 print:hidden md:px-6 md:pb-1 md:pt-6 lg:px-8" style={{ paddingTop: "max(1rem, env(safe-area-inset-top))" }}>
             <div className="flex items-center gap-3">
               <div className="min-w-0 flex-1">
                 <p className="truncate text-xs font-medium text-[#647382]">{data?.company.name ?? " "}</p>
@@ -110,7 +110,7 @@ export default function PortalShell({ token, children }: { token: string; childr
             </div>
           </header>
 
-          <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain print:overflow-visible md:px-2" style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 7rem)" }}>
+          <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain print:overflow-visible" style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 7rem)" }}>
             {data ? children : <Skeleton />}
           </main>
         </div>
@@ -182,7 +182,7 @@ export default function PortalShell({ token, children }: { token: string; childr
 
 function Skeleton() {
   return (
-    <div className="mx-auto max-w-5xl space-y-4 p-4 md:p-8">
+    <div className="w-full space-y-4 px-4 py-4 md:px-6 lg:px-8">
       <div className="h-32 animate-pulse rounded-[28px] bg-[#F3F6F9]" />
       <div className="grid grid-cols-2 gap-3">
         <div className="h-24 animate-pulse rounded-[28px] bg-[#F3F6F9]" />

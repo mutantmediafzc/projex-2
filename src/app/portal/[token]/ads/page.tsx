@@ -25,7 +25,7 @@ export default function PortalAds() {
   const currency = data?.campaigns[0]?.currency ?? "AED";
 
   return (
-    <div className="mx-auto max-w-5xl space-y-5 p-4 md:p-8">
+    <div className="w-full space-y-5 px-4 py-4 md:px-6 lg:px-8">
       <div className="flex items-center justify-between rounded-full bg-[#F3F6F9] p-1.5">
         <button type="button" onClick={() => setMonth((m) => shiftMonth(m, -1))} aria-label="Previous month" className="flex h-10 w-10 items-center justify-center rounded-full text-lg text-slate-600 active:bg-slate-100">‹</button>
         <span className="text-sm font-semibold">{monthLabel(month)}</span>

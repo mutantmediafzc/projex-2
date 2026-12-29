@@ -183,7 +183,7 @@ export function SharedCalendarView({ token, embedded = false }: { token: string;
   return (
     <div className={embedded ? "" : "min-h-screen bg-brand-cream"}>
       <header className={embedded ? (isSeo && !isEmail && tab !== "calendar" ? "hidden" : "") : "border-b border-slate-200 bg-white"}>
-        <div className={`mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 ${embedded ? "px-4 pt-4 sm:px-6" : "px-4 py-4 sm:px-6"}`}>
+        <div className={`flex flex-wrap items-center justify-between gap-4 ${embedded ? "w-full px-4 pt-4 md:px-6 lg:px-8" : "mx-auto max-w-6xl px-4 py-4 sm:px-6"}`}>
           <div className={`flex items-center gap-3 ${embedded ? "hidden" : ""}`}>
             {data?.project.logoUrl ? (
               <img src={data.project.logoUrl} alt="" className="h-11 w-11 rounded-xl border border-slate-200 object-contain p-0.5" />
@@ -227,7 +227,7 @@ export function SharedCalendarView({ token, embedded = false }: { token: string;
       </header>
 
       {isSeo && !isEmail && (
-        <nav className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-4 pt-4 sm:px-6">
+        <nav className={`flex gap-1 overflow-x-auto px-4 pt-4 ${embedded ? "w-full md:px-6 lg:px-8" : "mx-auto max-w-6xl sm:px-6"}`}>
           {(
             [
               ["dashboard", "Dashboard"],
@@ -248,7 +248,7 @@ export function SharedCalendarView({ token, embedded = false }: { token: string;
         </nav>
       )}
 
-      <main className="mx-auto max-w-6xl space-y-4 px-4 py-6 sm:px-6">
+      <main className={`space-y-4 px-4 py-6 ${embedded ? "w-full md:px-6 lg:px-8" : "mx-auto max-w-6xl sm:px-6"}`}>
         {isSeo && !isEmail && tab === "dashboard" ? (
           <DashboardTab
             token={token}

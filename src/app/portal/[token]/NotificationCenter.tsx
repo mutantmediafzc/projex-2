@@ -229,8 +229,8 @@ export default function NotificationCenter() {
                           <span className="mt-1.5 flex items-center gap-2">
                             <span className={`shrink-0 rounded-md px-2 py-0.5 text-[11px] font-medium ${KIND[n.kind].tone}`}>{KIND[n.kind].label}</span>
                             <span className="min-w-0 truncate text-[11px] uppercase tracking-[0.08em] text-[#9A9893]">
-                              {ago(n.at)}
-                              {n.detail && !/^(Due |Invoice)/.test(n.detail) ? ` · ${n.detail}` : n.detail.startsWith("Due ") ? ` · ${n.detail}` : ""}
+                              {/* An invoice's date is its due date, already in the detail. */}
+                              {n.kind === "invoice" ? n.detail : [ago(n.at), n.detail].filter(Boolean).join(" · ")}
                             </span>
                           </span>
                         </span>

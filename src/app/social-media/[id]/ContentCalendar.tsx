@@ -2,6 +2,7 @@
 
 import { formatTime12 } from "@/lib/social/time";
 import { useState, useEffect } from "react";
+import { useSearchParams } from "next/navigation";
 import OverdueBadge, { OVERDUE_CARD, isOverdue } from "@/components/OverdueBadge";
 import { supabaseClient } from "@/lib/supabaseClient";
 import PostModal from "./PostModal";
@@ -136,6 +137,29 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
     loadPosts();
   }, [projectId]);
 
+  // ?open=<id> (from a notification) opens that post. Watching the address means it also works when the
+  // notification is clicked while this calendar is already open, not only on a fresh page load.
+  const openParam = useSearchParams().get("open");
+  useEffect(() => {
+    if (!openParam) return;
+    let alive = true;
+    void (async () => {
+      const { data } = await supabaseClient.from("social_posts").select("*").eq("id", openParam).eq("project_id", projectId).maybeSingle();
+      if (!alive) return;
+      if (data) {
+        setEditingPost(data as Post);
+        setShowPostModal(true);
+      }
+      // Opened once: take ?open off the address so the same notification can open it again later.
+      const url = new URL(window.location.href);
+      url.searchParams.delete("open");
+      window.history.replaceState(window.history.state, "", url.toString());
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [openParam, projectId]);
+
   // While a post set to publish automatically is due (from 10 minutes before its time), refresh quietly every
   // 20 seconds so it turns Live on the calendar the moment Cream posts it, without reloading the page.
   useEffect(() => {
@@ -165,19 +189,6 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
       .order("scheduled_date", { ascending: true });
     if (data) {
       setPosts(data as Post[]);
-      // ?open=<id> (from a notification) opens that post straight away.
-      const openId = new URLSearchParams(window.location.search).get("open");
-      const target = openId ? (data as Post[]).find((row) => row.id === openId) : null;
-      if (target) {
-        setEditingPost(target);
-        setShowPostModal(true);
-      }
-      // Opened once: take ?open off the address so saving (which reloads the posts) doesn't open it again.
-      if (openId) {
-        const url = new URL(window.location.href);
-        url.searchParams.delete("open");
-        window.history.replaceState(window.history.state, "", url.toString());
-      }
     }
     setLoading(false);
   }

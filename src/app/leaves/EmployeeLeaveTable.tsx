@@ -179,7 +179,7 @@ export default function EmployeeLeaveTable() {
                   </p>
                 </td>
                 <td className="px-3 py-3">
-                  <span className={`rounded-full px-2 py-1 text-[10px] font-medium ${employee.is_excalibur ? "bg-violet-100 text-violet-700" : "bg-slate-100 text-slate-600"}`}>
+                  <span className={`inline-block whitespace-nowrap rounded-full px-2 py-1 text-[10px] font-medium ${employee.is_excalibur ? "bg-violet-100 text-violet-700" : "bg-slate-100 text-slate-600"}`}>
                     {employee.is_excalibur ? "Remote" : "Main Office"}
                   </span>
                 </td>

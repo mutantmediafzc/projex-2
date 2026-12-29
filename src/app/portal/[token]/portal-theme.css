@@ -73,8 +73,8 @@
   from { opacity: 0; transform: translateY(26px); }
   to { opacity: 1; transform: none; }
 }
-.portal-slide-in { animation: portal-slide-in 560ms cubic-bezier(0.22, 1, 0.36, 1) both; }
-.portal-rise { animation: portal-rise 620ms cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: var(--rise-delay, 0ms); }
+.portal-slide-in { animation: portal-slide-in 560ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+.portal-rise { animation: portal-rise 620ms cubic-bezier(0.22, 1, 0.36, 1) backwards; animation-delay: var(--rise-delay, 0ms); }
 @media (prefers-reduced-motion: reduce) {
   .portal-slide-in, .portal-rise { animation: none; }
 }
@@ -88,7 +88,7 @@
 .portal-grow { transform-origin: left center; animation: portal-grow 1100ms cubic-bezier(0.16, 1, 0.3, 1) 250ms both; }
 
 /* Every other page: its blocks float up one after another when you arrive. */
-.portal-enter > * > * { animation: portal-rise 560ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.portal-enter > * > * { animation: portal-rise 560ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
 .portal-enter > * > *:nth-child(1) { animation-delay: 60ms; }
 .portal-enter > * > *:nth-child(2) { animation-delay: 150ms; }
 .portal-enter > * > *:nth-child(3) { animation-delay: 240ms; }

@@ -18,7 +18,7 @@ export function postMedia(post: { media_urls?: MediaItem[] | null; video_url?: s
  * Shows a post's creative: one image, a playable video, or swipeable carousel slides.
  * Takes the file's own shape (up to 60% of the screen height) and has a full-screen button.
  */
-export default function MediaCarousel({ items, poster, className = "", downloadable = false }: { items: MediaItem[]; poster?: string | null; className?: string; downloadable?: boolean }) {
+export default function MediaCarousel({ items, poster, className = "", downloadable = false, fullscreen = true }: { items: MediaItem[]; poster?: string | null; className?: string; downloadable?: boolean; fullscreen?: boolean }) {
   const trackRef = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
   const count = items.length;
@@ -72,7 +72,7 @@ export default function MediaCarousel({ items, poster, className = "", downloada
                 poster={i === 0 && poster ? assetPreviewSrc(poster, 640) : undefined}
                 controls
                 // Without the download button, the player's own menu doesn't offer a download either.
-                controlsList={downloadable ? undefined : "nodownload"}
+                controlsList={[downloadable ? "" : "nodownload", fullscreen ? "" : "nofullscreen"].filter(Boolean).join(" ") || undefined}
                 onContextMenu={downloadable ? undefined : (event) => event.preventDefault()}
                 playsInline
                 preload="metadata"
@@ -85,15 +85,16 @@ export default function MediaCarousel({ items, poster, className = "", downloada
                 alt={count > 1 ? `Slide ${i + 1} of ${count}` : "Post creative"}
                 loading={i === 0 ? "eager" : "lazy"}
                 draggable={false}
-                onClick={(event) => void event.currentTarget.requestFullscreen?.()}
-                title="Click to view full screen"
-                className="block h-auto max-h-[60vh] w-auto max-w-full cursor-zoom-in rounded-xl border border-slate-200"
+                onClick={fullscreen ? (event) => void event.currentTarget.requestFullscreen?.() : undefined}
+                title={fullscreen ? "Click to view full screen" : undefined}
+                className={`block h-auto max-h-[60vh] w-auto max-w-full rounded-xl border border-slate-200 ${fullscreen ? "cursor-zoom-in" : ""}`}
               />
             )}
           </div>
         ))}
       </div>
 
+      {fullscreen && (
       <button
         type="button"
         onClick={fullScreen}
@@ -105,6 +106,7 @@ export default function MediaCarousel({ items, poster, className = "", downloada
           <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
         </svg>
       </button>
+      )}
 
       {count > 1 && (
         <>

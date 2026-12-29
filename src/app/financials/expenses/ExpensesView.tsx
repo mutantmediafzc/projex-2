@@ -21,7 +21,7 @@ type Tab = "all" | "mine";
 const TAB = "-mb-px border-b-2 px-3 py-2.5 text-sm font-medium transition-colors";
 const TAB_ON = "border-brand-olive text-brand-olive";
 const TAB_OFF = "border-transparent text-slate-500 hover:text-slate-800";
-const LABEL = "mb-1.5 block text-sm font-semibold text-slate-900";
+const LABEL = "mb-1 block text-sm font-medium text-slate-700";
 const FIELD = "h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none";
 const FILTER = "h-9 rounded-full border border-slate-300 bg-white px-3 text-sm text-slate-800 focus:border-brand-olive focus:outline-none";
 const PILL = "rounded-full px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-50";
@@ -157,12 +157,12 @@ function ExpenseModal({ expense, copyOf, isManager, onClose, onSaved }: { expens
     <div className="fixed inset-0 z-[99999] flex items-center justify-center px-4 py-6">
       <button type="button" aria-label="Close" className="absolute inset-0 bg-black/30" onClick={onClose} />
       <form onSubmit={submit} className="relative z-10 flex max-h-[calc(100vh-3rem)] w-full max-w-lg flex-col rounded-2xl bg-white shadow-xl">
-        <div className="flex items-center justify-between rounded-t-2xl bg-brand-olive-tint px-6 py-5">
+        <div className="flex items-center justify-between rounded-t-2xl bg-white px-6 pb-2 pt-6">
           <div>
-            <h3 className="text-xl font-semibold text-slate-900">{expense ? "Edit expense" : copyOf ? "Duplicate expense" : isManager ? "New expense" : "New expense request"}</h3>
+            <h3 className="text-lg font-semibold text-slate-900">{expense ? "Edit expense" : copyOf ? "Duplicate expense" : isManager ? "New expense" : "New expense request"}</h3>
             <p className="text-xs text-slate-500">{isManager ? "Approved and Paid expenses count as Operation costs in the Revenue Tracker." : "Accounts are told when you submit it, and you're told once it's approved, rejected or paid."}</p>
           </div>
-          <button type="button" onClick={onClose} aria-label="Close" className="flex h-8 w-8 items-center justify-center rounded-full text-slate-600 hover:bg-white/60">×</button>
+          <button type="button" onClick={onClose} aria-label="Close" className="flex h-8 w-8 items-center justify-center rounded-full text-slate-600 hover:bg-slate-100">×</button>
         </div>
         <div className="space-y-4 overflow-y-auto p-6">
           {error && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
@@ -269,7 +269,7 @@ function DecisionModal({ expense, status, onClose, onDone }: { expense: Expense;
   }
   return (
     <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4">
-      <button type="button" aria-label="Close" className="absolute inset-0 bg-black/40" onClick={onClose} />
+      <button type="button" aria-label="Close" className="absolute inset-0 bg-black/30" onClick={onClose} />
       <div role="dialog" aria-modal="true" className="relative z-10 max-h-[calc(100vh-3rem)] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
         <h3 className="text-xl font-semibold text-slate-900">Mark as {expenseStatusLabel(status)}?</h3>
         <p className="mt-2 text-sm text-slate-600">{expense.title}, {money(Number(expense.total) || 0)}. {who === "the person who asked" ? "The person who asked" : who} will be notified.</p>
@@ -575,7 +575,7 @@ export default function ExpensesView() {
 
       {deleting && (
         <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4">
-          <button type="button" aria-label="Close" className="absolute inset-0 bg-black/40" onClick={() => !deleteBusy && setDeleting(null)} />
+          <button type="button" aria-label="Close" className="absolute inset-0 bg-black/30" onClick={() => !deleteBusy && setDeleting(null)} />
           <div role="alertdialog" aria-modal="true" className="relative z-10 w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
             <h3 className="text-xl font-semibold text-slate-900">Delete this expense?</h3>
             <p className="mt-2 text-sm text-slate-600">

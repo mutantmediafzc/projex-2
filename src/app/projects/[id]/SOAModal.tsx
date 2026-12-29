@@ -34,10 +34,10 @@ export default function SOAModal({ invoices, clientName, settings, onClose }: Pr
 
   return (
     <div className="fixed inset-0 z-[99999] flex items-center justify-center px-4 py-6">
-      <button type="button" className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onClick={onClose} />
+      <button type="button" className="absolute inset-0 bg-black/30" onClick={onClose} />
       <div className="relative z-10 w-full max-w-4xl rounded-2xl bg-white shadow-2xl flex flex-col max-h-[92vh]">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4 shrink-0">
+        <div className="flex items-center justify-between px-6 pb-2 pt-6 shrink-0">
           <div>
             <h3 className="text-base font-bold text-slate-900">Statement of Accounts</h3>
             <p className="text-[12px] text-slate-500">{clientName}</p>
@@ -125,12 +125,12 @@ export default function SOAModal({ invoices, clientName, settings, onClose }: Pr
             </div>
 
             <div className="flex justify-end gap-3">
-              <button type="button" onClick={onClose} className="rounded-xl border border-slate-200 px-4 py-2 text-[12px] font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
+              <button type="button" onClick={onClose} className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50 disabled:opacity-50">Cancel</button>
               <button
                 type="button"
                 disabled={filtered.length === 0}
                 onClick={() => setShowPdf(true)}
-                className="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-5 py-2 text-[12px] font-semibold text-white shadow-lg hover:bg-violet-700 disabled:opacity-40"
+                className="inline-flex items-center gap-2 rounded-full bg-brand-brown px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
               >
                 <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
                 Generate PDF

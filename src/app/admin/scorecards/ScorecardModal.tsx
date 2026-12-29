@@ -146,12 +146,12 @@ export default function ScorecardModal({ user, scorecard, quarterKey, quarterSta
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/30">
       <div className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white shadow-2xl">
         {/* Header */}
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-100 bg-white px-6 py-4">
+        <div className="sticky top-0 z-10 flex items-center justify-between bg-white px-6 pb-2 pt-6">
           <div>
-            <h2 className="text-base font-bold text-slate-900">Scorecard — {quarterKey}</h2>
+            <h2 className="text-lg font-semibold text-slate-900">Scorecard — {quarterKey}</h2>
             <p className="text-[12px] text-slate-500">{user.full_name || user.email} · {user.designation || "Team Member"}</p>
           </div>
           <button onClick={onClose} className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition-colors">
@@ -326,14 +326,14 @@ export default function ScorecardModal({ user, scorecard, quarterKey, quarterSta
             <button
               onClick={() => save(false)}
               disabled={saving}
-              className="rounded-xl border border-slate-200 px-4 py-2 text-[12px] font-medium text-slate-700 hover:bg-slate-50 transition-colors disabled:opacity-50"
+              className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50 disabled:opacity-50"
             >
               {saving ? "Saving…" : "Save Draft"}
             </button>
             <button
               onClick={() => save(true)}
               disabled={saving}
-              className="rounded-xl bg-violet-600 px-5 py-2 text-[12px] font-semibold text-white hover:bg-violet-700 transition-colors disabled:opacity-50 shadow-sm"
+              className="rounded-full bg-brand-brown px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
             >
               {saving ? "Finalizing…" : "Finalize & Save"}
             </button>

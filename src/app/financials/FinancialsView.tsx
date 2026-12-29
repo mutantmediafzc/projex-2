@@ -228,9 +228,9 @@ function InvoiceImportModal({ onClose, onImported }: { onClose: () => void; onIm
     <div className="fixed inset-0 z-[99999] flex items-center justify-center px-4 py-6">
       <button type="button" className="absolute inset-0 bg-black/30" onClick={onClose} />
       <div className="relative z-10 max-h-[90vh] w-full max-w-5xl overflow-y-auto rounded-2xl bg-white shadow-xl">
-        <div className="flex items-center justify-between rounded-t-2xl bg-brand-olive-tint px-6 py-5">
+        <div className="flex items-center justify-between rounded-t-2xl bg-white px-6 pb-2 pt-6">
           <div>
-            <h3 className="text-xl font-semibold text-slate-900">Import invoices</h3>
+            <h3 className="text-lg font-semibold text-slate-900">Import invoices</h3>
             <p className="text-xs text-slate-500">Upload invoices, invoice items, payments, and optionally Wix projects for better matching.</p>
           </div>
           <button type="button" onClick={onClose} className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600">x</button>
@@ -274,7 +274,7 @@ function InvoiceImportModal({ onClose, onImported }: { onClose: () => void; onIm
         </div>
         <div className="flex items-center justify-end gap-3 border-t border-slate-100 px-6 py-4">
           <button type="button" onClick={onClose} className="rounded-full border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50">Close</button>
-          <button type="button" disabled={!canSubmit} onClick={() => void runImport("dry-run")} className="rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{running ? "Checking..." : "Dry Run"}</button>
+          <button type="button" disabled={!canSubmit} onClick={() => void runImport("dry-run")} className="rounded-full border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50">{running ? "Checking..." : "Dry Run"}</button>
           <button type="button" disabled={!canSubmit || !stats} onClick={() => void runImport("import")} className="rounded-full bg-brand-brown px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50">{running ? "Importing..." : "Import"}</button>
         </div>
       </div>
@@ -358,9 +358,9 @@ function ExpenseCreateModal({
     <div className="fixed inset-0 z-[99999] flex items-center justify-center px-4 py-6">
       <button type="button" className="absolute inset-0 bg-black/30" onClick={onClose} />
       <form onSubmit={handleSubmit} className="relative z-10 w-full max-w-lg rounded-2xl bg-white shadow-xl">
-        <div className="flex items-center justify-between rounded-t-2xl bg-brand-olive-tint px-6 py-5">
+        <div className="flex items-center justify-between rounded-t-2xl bg-white px-6 pb-2 pt-6">
           <div>
-            <h3 className="text-xl font-semibold text-slate-900">{isEditing ? "Edit expense" : "New expense"}</h3>
+            <h3 className="text-lg font-semibold text-slate-900">{isEditing ? "Edit expense" : "New expense"}</h3>
             <p className="text-xs text-slate-500">{isEditing ? "Update this company expense." : "Log a company expense."}</p>
           </div>
           <button type="button" onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-full text-slate-600 hover:bg-white/60" aria-label="Close"><svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><path d="M18 6 6 18M6 6l12 12" /></svg></button>
@@ -370,19 +370,19 @@ function ExpenseCreateModal({
           {error && <div className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</div>}
 
           <div>
-            <label className="mb-1.5 block text-sm font-semibold text-slate-900">Title</label>
+            <label className="mb-1 block text-sm font-medium text-slate-700">Title</label>
             <input value={title} onChange={e => setTitle(e.target.value)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1.5 block text-sm font-semibold text-slate-900">Type</label>
+              <label className="mb-1 block text-sm font-medium text-slate-700">Type</label>
               <select value={type} onChange={e => setType(e.target.value as (typeof expenseTypes)[number])} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none">
                 {expenseTypes.map(option => <option key={option} value={option}>{option}</option>)}
               </select>
             </div>
             <div>
-              <label className="mb-1.5 block text-sm font-semibold text-slate-900">Status</label>
+              <label className="mb-1 block text-sm font-medium text-slate-700">Status</label>
               <select value={status} onChange={e => setStatus(e.target.value as FinancialExpenseStatus)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none">
                 {expenseStatuses.map(option => <option key={option} value={option}>{option.charAt(0).toUpperCase() + option.slice(1)}</option>)}
               </select>
@@ -391,18 +391,18 @@ function ExpenseCreateModal({
 
           {type === "Others" && (
             <div>
-              <label className="mb-1.5 block text-sm font-semibold text-slate-900">What type?</label>
+              <label className="mb-1 block text-sm font-medium text-slate-700">What type?</label>
               <input value={otherType} onChange={e => setOtherType(e.target.value)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
             </div>
           )}
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1.5 block text-sm font-semibold text-slate-900">Price</label>
+              <label className="mb-1 block text-sm font-medium text-slate-700">Price</label>
               <input type="number" min="0" step="0.01" value={price} onChange={e => setPrice(e.target.value)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
             </div>
             <div>
-              <label className="mb-1.5 block text-sm font-semibold text-slate-900">Date</label>
+              <label className="mb-1 block text-sm font-medium text-slate-700">Date</label>
               <input type="date" value={date} onChange={e => setDate(e.target.value)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
             </div>
           </div>
@@ -650,9 +650,9 @@ function ProjectPickerModal({
     <div className="fixed inset-0 z-[99999] flex items-center justify-center px-4 py-6">
       <button type="button" className="absolute inset-0 bg-black/30" onClick={onClose} />
       <div className="relative z-10 w-full max-w-lg rounded-2xl bg-white shadow-xl">
-        <div className="flex items-center justify-between rounded-t-2xl bg-brand-olive-tint px-6 py-5">
+        <div className="flex items-center justify-between rounded-t-2xl bg-white px-6 pb-2 pt-6">
           <div>
-            <h3 className="text-xl font-semibold text-slate-900">
+            <h3 className="text-lg font-semibold text-slate-900">
               New {type === "quote" ? "quote" : "invoice"}
             </h3>
             <p className="text-xs text-slate-500">Choose the project it belongs to.</p>
@@ -1616,7 +1616,7 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
       />
     )}
     {convertId && !loading && (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4">
         <div role="dialog" aria-modal="true" aria-labelledby="convert-quote-title" className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
           {!convertTarget ? (
             <>
@@ -1654,7 +1654,7 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
     )}
 
     {duplicateTarget && (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4">
         <div role="dialog" aria-modal="true" aria-labelledby="duplicate-invoice-title" className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
           <h3 id="duplicate-invoice-title" className="text-xl font-semibold text-slate-900">Duplicate this {duplicateTarget.invoice_type === "quote" ? "quote" : "invoice"}?</h3>
           <p className="mt-2 text-sm text-slate-600">
@@ -1672,7 +1672,7 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
       </div>
     )}
     {deleteTarget && (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4">
         <div role="dialog" aria-modal="true" aria-labelledby="delete-invoice-title" className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
           <h3 id="delete-invoice-title" className="text-xl font-semibold text-slate-900">Delete this {deleteTarget.invoice_type === "quote" ? "quote" : "invoice"}?</h3>
           <p className="mt-2 text-sm text-slate-600">
@@ -1709,7 +1709,7 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
       </div>
     )}
     {cancelTarget && (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4">
         <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-red-100">
             <svg className="h-6 w-6 text-red-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
@@ -1722,7 +1722,7 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
             <button
               type="button"
               onClick={() => setCancelTarget(null)}
-              className="flex-1 rounded-xl border border-slate-200 bg-white py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+              className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50 disabled:opacity-50"
             >
               Keep
             </button>
@@ -1732,7 +1732,7 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
                 await handleUpdateStatus(cancelTarget, "cancelled");
                 setCancelTarget(null);
               }}
-              className="flex-1 rounded-xl bg-red-600 py-2.5 text-sm font-semibold text-white hover:bg-red-700"
+              className="rounded-full bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
             >
               Yes, Cancel
             </button>

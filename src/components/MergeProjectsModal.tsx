@@ -102,24 +102,24 @@ export default function MergeProjectsModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg mx-4 overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4">
+      <div className="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl">
         {/* Header */}
-        <div className="px-6 py-4 border-b border-slate-200 bg-gradient-to-r from-blue-500 to-cyan-600">
-          <h2 className="text-lg font-bold text-white flex items-center gap-2">
-            <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <div className="px-6 pt-6">
+          <h2 className="flex items-center gap-2 font-semibold text-slate-900">
+            <svg className="h-5 w-5 text-brand-olive" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />
             </svg>
             Merge Projects
           </h2>
-          <p className="text-sm text-white/80 mt-1">
+          <p className="mt-0.5 text-sm text-slate-500">
             {step === "select" && "Select which project will be the main record"}
             {step === "confirm" && "Review and confirm the merge"}
             {step === "success" && "Merge completed successfully!"}
           </p>
         </div>
 
-        <div className="p-6">
+        <div className="p-6 pt-5">
           {step === "select" && (
             <>
               <p className="text-sm text-slate-600 mb-4">
@@ -134,14 +134,14 @@ export default function MergeProjectsModal({
                     onClick={() => setMainProjectId(project.id)}
                     className={`w-full text-left p-3 rounded-xl border-2 transition-all flex items-center gap-3 ${
                       mainProjectId === project.id
-                        ? "border-blue-500 bg-blue-50"
+                        ? "border-brand-olive bg-brand-olive-tint"
                         : "border-slate-200 hover:border-slate-300"
                     }`}
                   >
                     {project.company?.logo_url ? (
                       <img src={project.company.logo_url} alt="" className="w-10 h-10 rounded-lg object-cover" />
                     ) : (
-                      <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-blue-500 to-cyan-600 flex items-center justify-center text-white font-bold">
+                      <div className="w-10 h-10 rounded-lg bg-brand-olive flex items-center justify-center text-white font-bold">
                         {project.name[0]}
                       </div>
                     )}
@@ -156,7 +156,7 @@ export default function MergeProjectsModal({
                       </p>
                     </div>
                     {mainProjectId === project.id && (
-                      <span className="px-2 py-1 text-xs font-medium bg-blue-500 text-white rounded-full">
+                      <span className="px-2 py-1 text-xs font-medium bg-brand-olive text-white rounded-full">
                         Main
                       </span>
                     )}
@@ -164,16 +164,16 @@ export default function MergeProjectsModal({
                 ))}
               </div>
 
-              <div className="flex gap-3">
+              <div className="flex justify-end gap-2">
                 <button
                   onClick={onClose}
-                  className="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-medium hover:bg-slate-50 transition-colors"
+                  className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50 disabled:opacity-50"
                 >
                   Cancel
                 </button>
                 <button
                   onClick={loadMergePreview}
-                  className="flex-1 px-4 py-2.5 rounded-xl bg-gradient-to-r from-blue-500 to-cyan-600 text-white font-medium hover:from-blue-600 hover:to-cyan-700 transition-colors"
+                  className="rounded-full bg-brand-brown px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
                 >
                   Continue
                 </button>
@@ -184,17 +184,17 @@ export default function MergeProjectsModal({
           {step === "confirm" && (
             <>
               <div className="mb-6">
-                <div className="flex items-center gap-3 p-3 rounded-xl bg-blue-50 border border-blue-200 mb-4">
+                <div className="flex items-center gap-3 p-3 rounded-xl bg-brand-olive-tint border border-brand-olive/30 mb-4">
                   {mainProject?.company?.logo_url ? (
                     <img src={mainProject.company.logo_url} alt="" className="w-12 h-12 rounded-lg object-cover" />
                   ) : (
-                    <div className="w-12 h-12 rounded-lg bg-gradient-to-br from-blue-500 to-cyan-600 flex items-center justify-center text-white font-bold text-lg">
+                    <div className="w-12 h-12 rounded-lg bg-brand-olive flex items-center justify-center text-white font-bold text-lg">
                       {mainProject?.name[0]}
                     </div>
                   )}
                   <div>
                     <p className="font-semibold text-slate-900">{mainProject?.name}</p>
-                    <p className="text-xs text-blue-600 font-medium">Main Record (will be kept)</p>
+                    <p className="text-xs text-brand-olive font-medium">Main Record (will be kept)</p>
                   </div>
                 </div>
 
@@ -242,18 +242,18 @@ export default function MergeProjectsModal({
                 </div>
               )}
 
-              <div className="flex gap-3">
+              <div className="flex justify-end gap-2">
                 <button
                   onClick={() => setStep("select")}
                   disabled={merging}
-                  className="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-medium hover:bg-slate-50 transition-colors disabled:opacity-50"
+                  className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50 disabled:opacity-50"
                 >
                   Back
                 </button>
                 <button
                   onClick={handleMerge}
                   disabled={merging}
-                  className="flex-1 px-4 py-2.5 rounded-xl bg-gradient-to-r from-red-500 to-rose-600 text-white font-medium hover:from-red-600 hover:to-rose-700 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+                  className="flex items-center justify-center gap-2 rounded-full bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
                 >
                   {merging ? (
                     <>

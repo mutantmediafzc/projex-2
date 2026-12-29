@@ -294,12 +294,12 @@ export default function InvoiceCreateModal({ projectId, projectName, clientName,
     <div className="fixed inset-0 z-[99999] flex items-center justify-center px-4 py-6">
       <button type="button" className="absolute inset-0 bg-black/30" onClick={onClose} />
       <div className="relative z-10 w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white shadow-xl">
-        <div className="sticky top-0 z-10 flex items-center justify-between bg-brand-olive-tint px-6 py-5">
+        <div className="sticky top-0 z-10 flex items-center justify-between bg-white px-6 pb-2 pt-6">
           <div>
-            <h3 className="text-xl font-semibold text-slate-900">New {type === "quote" ? "quote" : "invoice"}</h3>
+            <h3 className="text-lg font-semibold text-slate-900">New {type === "quote" ? "quote" : "invoice"}</h3>
             <p className="text-xs text-slate-500">Project: {projectName}</p>
           </div>
-          <button type="button" onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-full text-slate-600 hover:bg-white/60">×</button>
+          <button type="button" onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-full text-slate-600 hover:bg-slate-100">×</button>
         </div>
 
         <div className="p-6 space-y-6">
@@ -308,7 +308,7 @@ export default function InvoiceCreateModal({ projectId, projectName, clientName,
             <div className="space-y-4">
               {/* Company Search Dropdown */}
               <div ref={companyRef} className="relative">
-                <label className="mb-1.5 block text-sm font-semibold text-slate-900">Company <span className="font-normal text-slate-500">(required)</span></label>
+                <label className="mb-1 block text-sm font-medium text-slate-700">Company <span className="font-normal text-slate-500">(required)</span></label>
                 <input
                   type="text"
                   value={companySearch}
@@ -341,7 +341,7 @@ export default function InvoiceCreateModal({ projectId, projectName, clientName,
 
 <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="mb-1.5 block text-sm font-semibold text-slate-900">Legal name</label>
+                  <label className="mb-1 block text-sm font-medium text-slate-700">Legal name</label>
                   <input type="text" value={formClientName} readOnly tabIndex={-1} title="Comes from the company you choose above" className="h-11 w-full cursor-not-allowed rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm text-slate-500 focus:outline-none" />
                   {legalNameMissing ? (
                     <p className="mt-1 text-xs text-amber-700">No legal name saved for this company, so its name is used. Add the legal name in Companies.</p>
@@ -350,7 +350,7 @@ export default function InvoiceCreateModal({ projectId, projectName, clientName,
                   )}
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-sm font-semibold text-slate-900">Contact name</label>
+                  <label className="mb-1 block text-sm font-medium text-slate-700">Contact name</label>
                   <select
                     value={formContactName}
                     onChange={(e) => handleContactNameChange(e.target.value)}
@@ -364,15 +364,15 @@ export default function InvoiceCreateModal({ projectId, projectName, clientName,
                   {companyContacts.length === 0 && formClientName && <p className="mt-1 text-xs text-slate-500">Add contacts to the company in Companies.</p>}
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-sm font-semibold text-slate-900">Email</label>
+                  <label className="mb-1 block text-sm font-medium text-slate-700">Email</label>
                   <input type="email" value={formClientEmail} onChange={(e) => setFormClientEmail(e.target.value)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-sm font-semibold text-slate-900">Phone</label>
+                  <label className="mb-1 block text-sm font-medium text-slate-700">Phone</label>
                   <input type="text" value={formClientPhone} onChange={(e) => setFormClientPhone(e.target.value)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
                 </div>
                 <div className="col-span-2">
-                  <label className="mb-1.5 block text-sm font-semibold text-slate-900">Address</label>
+                  <label className="mb-1 block text-sm font-medium text-slate-700">Address</label>
                   <input type="text" value={formClientAddress} onChange={(e) => setFormClientAddress(e.target.value)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
                 </div>
               </div>
@@ -383,11 +383,11 @@ export default function InvoiceCreateModal({ projectId, projectName, clientName,
             <h4 className="mb-3 text-base font-semibold text-slate-900">Dates</h4>
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="mb-1.5 block text-sm font-semibold text-slate-900">Issue date</label>
+                <label className="mb-1 block text-sm font-medium text-slate-700">Issue date</label>
                 <input type="date" value={formIssueDate} onChange={(e) => setFormIssueDate(e.target.value)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
               </div>
               <div>
-                <label className="mb-1.5 block text-sm font-semibold text-slate-900">{type === "quote" ? "Valid until" : "Due date"}</label>
+                <label className="mb-1 block text-sm font-medium text-slate-700">{type === "quote" ? "Valid until" : "Due date"}</label>
                 <input type="date" value={formDueDate} onChange={(e) => setFormDueDate(e.target.value)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
               </div>
             </div>
@@ -449,7 +449,7 @@ export default function InvoiceCreateModal({ projectId, projectName, clientName,
           <div className="grid grid-cols-2 gap-4">
             <p className="text-xs text-slate-500">5% VAT is added to the total. Discounts are shared across the items.</p>
             <div>
-              <label className="mb-1.5 block text-sm font-semibold text-slate-900">Discount</label>
+              <label className="mb-1 block text-sm font-medium text-slate-700">Discount</label>
               <input type="number" value={formDiscount} onChange={(e) => setFormDiscount(parseFloat(e.target.value) || 0)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
             </div>
           </div>
@@ -519,7 +519,7 @@ export default function InvoiceCreateModal({ projectId, projectName, clientName,
           </div>
 
           <div>
-            <label className="mb-1.5 block text-sm font-semibold text-slate-900">Notes</label>
+            <label className="mb-1 block text-sm font-medium text-slate-700">Notes</label>
             <textarea value={formNotes} onChange={(e) => setFormNotes(e.target.value)} rows={3} className="w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none py-2" />
           </div>
         </div>

@@ -536,7 +536,7 @@ export default function ArticleModal({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/40 p-2 sm:p-6"
+      className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/30 p-2 sm:p-6"
       onClick={(event) => event.target === event.currentTarget && close()}
     >
       <div className="flex h-full max-h-[920px] w-full max-w-6xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
@@ -1280,7 +1280,7 @@ export default function ArticleModal({
 
       {indexCheck && (
         <div
-          className="fixed inset-0 z-[100000] flex items-center justify-center bg-black/40 p-4"
+          className="fixed inset-0 z-[100000] flex items-center justify-center bg-black/30 p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="indexing-check-title"

@@ -110,12 +110,12 @@ export default function PaymentModal({ invoice, payments, onClose, onSaved }: Pr
       <button type="button" className="absolute inset-0 bg-black/30" onClick={onClose} />
       <div className="relative z-10 w-full max-w-lg rounded-2xl bg-white shadow-xl">
         {/* Header */}
-        <div className="flex items-center justify-between rounded-t-2xl bg-brand-olive-tint px-6 py-5">
+        <div className="flex items-center justify-between rounded-t-2xl bg-white px-6 pb-2 pt-6">
           <div>
-            <h3 className="text-xl font-semibold text-slate-900">Record payment</h3>
+            <h3 className="text-lg font-semibold text-slate-900">Record payment</h3>
             <p className="text-xs text-slate-500">{invoice.invoice_number} · {invoice.client_name}</p>
           </div>
-          <button type="button" onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-full text-slate-600 hover:bg-white/60">×</button>
+          <button type="button" onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-full text-slate-600 hover:bg-slate-100">×</button>
         </div>
 
         <div className="p-6 space-y-5">
@@ -156,7 +156,7 @@ export default function PaymentModal({ invoice, payments, onClose, onSaved }: Pr
             <>
               {/* Amount */}
               <div>
-                <label className="mb-1.5 block text-sm font-semibold text-slate-900">Payment amount ({invoice.currency})</label>
+                <label className="mb-1 block text-sm font-medium text-slate-700">Payment amount ({invoice.currency})</label>
                 <input
                   type="number"
                   min="0.01"
@@ -169,7 +169,7 @@ export default function PaymentModal({ invoice, payments, onClose, onSaved }: Pr
 
               {/* Date */}
               <div>
-                <label className="mb-1.5 block text-sm font-semibold text-slate-900">Payment date</label>
+                <label className="mb-1 block text-sm font-medium text-slate-700">Payment date</label>
                 <input
                   type="date"
                   value={date}
@@ -180,7 +180,7 @@ export default function PaymentModal({ invoice, payments, onClose, onSaved }: Pr
 
               {/* Method */}
               <div>
-                <label className="mb-1.5 block text-sm font-semibold text-slate-900">Payment method</label>
+                <label className="mb-1 block text-sm font-medium text-slate-700">Payment method</label>
                 <select
                   value={method}
                   onChange={e => setMethod(e.target.value)}
@@ -197,7 +197,7 @@ export default function PaymentModal({ invoice, payments, onClose, onSaved }: Pr
 
               {/* Reference */}
               <div>
-                <label className="mb-1.5 block text-sm font-semibold text-slate-900">Reference / transaction ID <span className="font-normal text-slate-400">(optional)</span></label>
+                <label className="mb-1 block text-sm font-medium text-slate-700">Reference / transaction ID <span className="font-normal text-slate-400">(optional)</span></label>
                 <input
                   type="text"
                   value={reference}
@@ -209,7 +209,7 @@ export default function PaymentModal({ invoice, payments, onClose, onSaved }: Pr
 
               {/* Notes */}
               <div>
-                <label className="mb-1.5 block text-sm font-semibold text-slate-900">Notes <span className="font-normal text-slate-400">(optional)</span></label>
+                <label className="mb-1 block text-sm font-medium text-slate-700">Notes <span className="font-normal text-slate-400">(optional)</span></label>
                 <textarea
                   value={notes}
                   onChange={e => setNotes(e.target.value)}

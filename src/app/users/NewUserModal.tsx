@@ -80,38 +80,25 @@ export default function NewUserModal({ onClose }: Props) {
   }
 
   return (
-    <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
-      <div className="w-full max-w-lg rounded-2xl border border-slate-200/50 bg-white shadow-2xl">
-        {/* Header */}
-        <div className="relative overflow-hidden rounded-t-2xl bg-gradient-to-r from-violet-500 via-purple-500 to-fuchsia-500 px-6 py-5">
-          <div className="absolute -right-10 -top-10 h-32 w-32 rounded-full bg-white/10 blur-2xl" />
-          <div className="relative flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/20 backdrop-blur-sm">
-                <svg className="h-5 w-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-                  <circle cx="9" cy="7" r="4" />
-                  <path d="M20 8v6M23 11h-6" />
-                </svg>
-              </div>
-              <div>
-                <h2 className="text-lg font-bold text-white">Invite Team Member</h2>
-                <p className="text-sm text-white/80">Add a new user to the system</p>
-              </div>
-            </div>
-            <button onClick={onClose} className="rounded-lg bg-white/20 p-2 text-white hover:bg-white/30">
-              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                <path d="M18 6 6 18M6 6l12 12" />
-              </svg>
-            </button>
+    <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/30 p-4">
+      <div className="w-full max-w-lg rounded-2xl bg-white shadow-2xl">
+        <div className="flex items-start gap-3 px-6 pt-6">
+          <div className="min-w-0 flex-1">
+            <h2 className="font-semibold text-slate-900">Invite team member</h2>
+            <p className="mt-0.5 text-sm text-slate-500">Add a new user to Cream</p>
           </div>
+          <button type="button" onClick={onClose} aria-label="Close" className="-mr-2 -mt-1 rounded-full p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700">
+            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
+          </button>
         </div>
 
         {/* Form */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-4 p-6 pt-5">
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <label htmlFor="first_name" className="block text-[11px] font-semibold text-slate-700 uppercase tracking-wide">
+              <label htmlFor="first_name" className="block text-sm font-medium text-slate-700">
                 First Name *
               </label>
               <input
@@ -120,11 +107,11 @@ export default function NewUserModal({ onClose }: Props) {
                 type="text"
                 required
                 placeholder="John"
-                className="block w-full rounded-xl border border-slate-200 bg-slate-50/50 px-4 py-2.5 text-sm text-black placeholder:text-slate-400 shadow-sm transition-all focus:border-violet-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-violet-500/20"
+                className="block h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none"
               />
             </div>
             <div className="space-y-1.5">
-              <label htmlFor="last_name" className="block text-[11px] font-semibold text-slate-700 uppercase tracking-wide">
+              <label htmlFor="last_name" className="block text-sm font-medium text-slate-700">
                 Last Name *
               </label>
               <input
@@ -133,14 +120,14 @@ export default function NewUserModal({ onClose }: Props) {
                 type="text"
                 required
                 placeholder="Doe"
-                className="block w-full rounded-xl border border-slate-200 bg-slate-50/50 px-4 py-2.5 text-sm text-black placeholder:text-slate-400 shadow-sm transition-all focus:border-violet-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-violet-500/20"
+                className="block h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none"
               />
             </div>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <label htmlFor="email" className="block text-[11px] font-semibold text-slate-700 uppercase tracking-wide">
+              <label htmlFor="email" className="block text-sm font-medium text-slate-700">
                 Email *
               </label>
               <input
@@ -149,11 +136,11 @@ export default function NewUserModal({ onClose }: Props) {
                 type="email"
                 required
                 placeholder="john@company.com"
-                className="block w-full rounded-xl border border-slate-200 bg-slate-50/50 px-4 py-2.5 text-sm text-black placeholder:text-slate-400 shadow-sm transition-all focus:border-violet-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-violet-500/20"
+                className="block h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none"
               />
             </div>
             <div className="space-y-1.5">
-              <label htmlFor="password" className="block text-[11px] font-semibold text-slate-700 uppercase tracking-wide">
+              <label htmlFor="password" className="block text-sm font-medium text-slate-700">
                 Temporary Password *
               </label>
               <div className="relative">
@@ -163,7 +150,7 @@ export default function NewUserModal({ onClose }: Props) {
                   type={showPassword ? "text" : "password"}
                   required
                   placeholder="••••••••"
-                  className="block w-full rounded-xl border border-slate-200 bg-slate-50/50 px-4 py-2.5 pr-10 text-sm text-black placeholder:text-slate-400 shadow-sm transition-all focus:border-violet-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-violet-500/20"
+                  className="block h-10 w-full rounded-lg border border-slate-300 bg-white px-3 pr-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none"
                 />
                 <button
                   type="button"
@@ -190,7 +177,7 @@ export default function NewUserModal({ onClose }: Props) {
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <label htmlFor="role" className="block text-[11px] font-semibold text-slate-700 uppercase tracking-wide">
+              <label htmlFor="role" className="block text-sm font-medium text-slate-700">
                 Role *
               </label>
               <select
@@ -198,7 +185,7 @@ export default function NewUserModal({ onClose }: Props) {
                 name="role"
                 defaultValue="staff"
                 required
-                className="block w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-black shadow-sm transition-all focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-500/20"
+                className="block h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-brand-olive focus:outline-none"
               >
                 <option value="staff">Staff</option>
                 <option value="admin">Admin</option>
@@ -207,7 +194,7 @@ export default function NewUserModal({ onClose }: Props) {
               </select>
             </div>
             <div className="space-y-1.5">
-              <label htmlFor="designation" className="block text-[11px] font-semibold text-slate-700 uppercase tracking-wide">
+              <label htmlFor="designation" className="block text-sm font-medium text-slate-700">
                 Job Title *
               </label>
               <input
@@ -216,7 +203,7 @@ export default function NewUserModal({ onClose }: Props) {
                 type="text"
                 required
                 placeholder="e.g. Social Media Specialist"
-                className="block w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-black placeholder:text-slate-400 shadow-sm transition-all focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-500/20"
+                className="block h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none"
               />
             </div>
           </div>
@@ -237,18 +224,18 @@ export default function NewUserModal({ onClose }: Props) {
           )}
 
           {/* Footer */}
-          <div className="flex items-center justify-end gap-3 pt-2">
+          <div className="flex items-center justify-end gap-2 pt-2">
             <button
               type="button"
               onClick={onClose}
-              className="rounded-full border border-slate-200 bg-white px-5 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50 transition-all"
+              className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={loading || !!success}
-              className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-violet-500 to-purple-500 px-6 py-2 text-sm font-medium text-white shadow-lg shadow-violet-500/25 transition-all hover:shadow-xl hover:shadow-violet-500/30 disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex items-center gap-2 rounded-full bg-brand-brown px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {loading ? (
                 <>

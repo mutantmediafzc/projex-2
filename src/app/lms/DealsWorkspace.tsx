@@ -1128,7 +1128,7 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
       )}
       {createLeadOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4"
           onMouseDown={(event) =>
             event.target === event.currentTarget && setCreateLeadOpen(false)
           }
@@ -1364,7 +1364,7 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
                 </button>
                 <button
                   disabled={createLeadSaving}
-                  className="rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60"
+                  className="rounded-full bg-brand-brown px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
                 >
                   {createLeadSaving ? "Creating…" : "Create"}
                 </button>
@@ -1430,7 +1430,7 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
       )}
 
       {lostPrompt && (
-        <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/40 p-4" onClick={(event) => event.target === event.currentTarget && setLostPrompt(null)}>
+        <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/30 p-4" onClick={(event) => event.target === event.currentTarget && setLostPrompt(null)}>
           <div role="dialog" aria-label="Why was this deal lost?" className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl">
             <h2 className="text-lg font-semibold text-slate-900">Why was this deal lost?</h2>
             <div className="mt-4 space-y-2">

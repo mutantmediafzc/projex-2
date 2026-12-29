@@ -56,7 +56,7 @@ export default function ProfilePrompt() {
   if (!open || pathname.startsWith("/profile") || typeof document === "undefined") return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-labelledby="profile-prompt-title">
+    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/30 p-4" role="dialog" aria-modal="true" aria-labelledby="profile-prompt-title">
       <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
         <h2 id="profile-prompt-title" className="text-lg font-semibold text-slate-900">Complete your profile</h2>
         <p className="mt-1 text-sm text-slate-600">

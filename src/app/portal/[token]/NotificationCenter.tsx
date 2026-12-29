@@ -6,9 +6,9 @@ import type { PortalNotification } from "@/lib/portal";
 import { usePortal } from "./portalData";
 
 const KIND: Record<PortalNotification["kind"], { label: string; tone: string; icon: React.ReactNode }> = {
-  approval: { label: "To approve", tone: "bg-[#E6F7FB] text-[#0A7D9A]", icon: <path d="m5 12 5 5 9-10" /> },
-  invoice: { label: "Invoice", tone: "bg-[#FDF3E1] text-[#8A5A00]", icon: <><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" /><path d="M9 8h6M9 12h6" /></> },
-  report: { label: "Report", tone: "bg-[#E3F6EC] text-[#187A4F]", icon: <path d="M5 20V11M12 20V5M19 20v-6" /> },
+  approval: { label: "Approval", tone: "bg-[#EEF7D8] text-[#3B6212]", icon: <path d="m5 12 5 5 9-10" /> },
+  invoice: { label: "Invoice", tone: "bg-[#FDF0E3] text-[#B4600F]", icon: <><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" /><path d="M9 8h6M9 12h6" /></> },
+  report: { label: "Report", tone: "bg-[#F3E8FB] text-[#7A3DB8]", icon: <path d="M5 20V11M12 20V5M19 20v-6" /> },
 };
 
 const seenKey = (token: string) => `cream-portal-seen:${token}`;
@@ -157,75 +157,90 @@ export default function NotificationCenter() {
         onClick={toggle}
         aria-label={unseen ? `Notifications, ${unseen} new` : "Notifications"}
         aria-expanded={open}
-        className="relative flex h-11 w-11 items-center justify-center rounded-full border border-[#E2E8EE] bg-white text-[#0E2338] md:border-transparent md:bg-[#F3F6F9]"
+        className="relative flex h-11 w-11 items-center justify-center gap-2 rounded-full border border-[#E8E6E0] bg-white text-[#111111] md:w-auto md:px-4 md:hover:bg-[#F7F6F3]"
       >
         <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z" />
           <path d="M10 20.5a2 2 0 0 0 4 0" />
         </svg>
-        {unseen > 0 && <span className="absolute -right-0.5 -top-0.5 min-w-[20px] rounded-full bg-[#22C1E1] px-1 text-center text-[11px] font-bold leading-5 text-[#0E2338]">{unseen > 9 ? "9+" : unseen}</span>}
+        <span className="hidden text-sm font-medium md:inline">Alerts</span>
+        {/* Desktop: the count sits in the pill, lime while some are unseen. Phone: a badge on the bell. */}
+        <span className={`hidden text-xs md:inline ${unseen > 0 ? "min-w-[20px] rounded-full bg-[#D4F26A] px-1.5 text-center font-semibold leading-5 text-[#111111]" : "text-[#8F8D87]"}`}>{items.length}</span>
+        {unseen > 0 && <span className="absolute -right-0.5 -top-0.5 min-w-[20px] rounded-full bg-[#D4F26A] px-1 text-center text-[11px] font-bold leading-5 text-[#111111] md:hidden">{unseen > 9 ? "9+" : unseen}</span>}
       </button>
 
       {open && (
         <>
           <button type="button" aria-label="Close notifications" className="portal-backdrop fixed inset-0 z-40 hidden md:block md:bg-transparent" onClick={() => setOpen(false)} />
-          {/* Phone: a full page that slides in. Desktop: a panel under the bell. */}
+          {/* Phone: a full white page that slides in. Desktop: a white panel under the Alerts pill. */}
           <div
             role="dialog"
             aria-label="Notifications"
-            className="portal-page fixed inset-0 z-50 flex flex-col bg-white md:portal-pop md:absolute md:inset-auto md:right-0 md:top-14 md:max-h-[70vh] md:w-[420px] md:rounded-[24px] md:shadow-[0_16px_40px_rgba(14,35,56,0.16)]"
+            className="portal-page fixed inset-0 z-50 flex flex-col bg-white md:portal-pop md:absolute md:inset-auto md:right-0 md:top-14 md:max-h-[72vh] md:w-[440px] md:rounded-[24px] md:border md:border-[#ECEAE4] md:shadow-[0_18px_48px_rgba(17,17,17,0.12)]"
           >
-            <div className="grid shrink-0 grid-cols-[1fr_auto_1fr] items-center px-4 pb-3 md:px-5 md:pt-4" style={{ paddingTop: "max(1rem, env(safe-area-inset-top))" }}>
-              <div>
-                <button type="button" onClick={() => setOpen(false)} aria-label="Back" className="flex h-11 w-11 items-center justify-center rounded-full border border-[#E2E8EE] bg-white md:hidden">
+            <div className="grid shrink-0 grid-cols-[1fr_auto_1fr] items-center border-b border-[#F1F0EC] px-4 pb-3 md:grid-cols-[1fr_auto] md:px-5 md:pb-4 md:pt-5" style={{ paddingTop: "max(1rem, env(safe-area-inset-top))" }}>
+              <div className="md:hidden">
+                <button type="button" onClick={() => setOpen(false)} aria-label="Back" className="flex h-11 w-11 items-center justify-center rounded-full bg-[#F4F3EF] active:bg-[#ECEAE4]">
                   <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                     <path d="m15 5-7 7 7 7" />
                   </svg>
                 </button>
               </div>
-              <h2 className="text-lg font-extrabold">Notifications</h2>
+              <div className="text-center md:text-left">
+                <h2 className="text-[17px] font-semibold tracking-[-0.01em] md:text-lg">Notifications</h2>
+                <p className="hidden text-[12px] text-[#8F8D87] md:block">{items.length ? `${items.length} ${items.length === 1 ? "update" : "updates"}` : "You're all caught up"}</p>
+              </div>
               <div className="flex justify-end">
-                <button type="button" onClick={clearAll} disabled={!items.length} className="rounded-full px-3 py-2 text-sm font-semibold text-[#0A7D9A] disabled:text-[#8A97A4]">
+                <button
+                  type="button"
+                  onClick={clearAll}
+                  disabled={!items.length}
+                  className="h-9 rounded-full border border-[#ECEAE4] bg-white px-3.5 text-[13px] font-medium text-[#111111] hover:bg-[#F7F6F3] disabled:border-transparent disabled:text-[#B8B5AD]"
+                >
                   Clear all
                 </button>
               </div>
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-8 md:px-5 md:pb-4">
+            <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-8 md:px-3 md:pb-3">
               {groups.length === 0 && (
                 <div className="flex flex-col items-center gap-3 px-6 py-16 text-center">
-                  <span className="flex h-14 w-14 items-center justify-center rounded-full bg-[#F3F6F9]">
-                    <svg className="h-6 w-6 text-[#647382]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                      <path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z" />
-                      <path d="M10 20.5a2 2 0 0 0 4 0" />
+                  <span className="flex h-14 w-14 items-center justify-center rounded-full bg-[#EEF7D8] text-[#3B6212]">
+                    <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                      <path d="m5 12 5 5 9-10" />
                     </svg>
                   </span>
-                  <p className="font-bold">You&apos;re all caught up</p>
-                  <p className="text-sm text-[#647382]">Posts to approve, invoices and reports will show here.</p>
+                  <p className="font-semibold">You&apos;re all caught up</p>
+                  <p className="text-sm text-[#6B6A65]">Posts to approve, invoices and reports will show here.</p>
                 </div>
               )}
               {groups.map((g) => (
-                <div key={g.label} className="mb-4">
-                  <p className="pb-2 pt-1 text-sm font-semibold text-[#647382]">{g.label}</p>
-                  <div className="space-y-2">
+                <div key={g.label} className="pt-4">
+                  <p className="px-1 pb-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#8F8D87] md:px-2">{g.label}</p>
+                  <div className="divide-y divide-[#F1F0EC]">
                     {g.list.map((n) => (
-                      <button key={n.id} type="button" onClick={() => go(n)} className="flex w-full items-start gap-3 rounded-[20px] bg-[#F3F6F9] p-3.5 text-left active:scale-[0.99]">
-                        <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${KIND[n.kind].tone}`}>
-                          <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                      <button key={n.id} type="button" onClick={() => go(n)} className="flex w-full items-center gap-3.5 px-1 py-3.5 text-left active:bg-[#FAFAF8] md:rounded-xl md:px-2 md:hover:bg-[#FAFAF8]">
+                        <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${KIND[n.kind].tone}`}>
+                          <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                             {KIND[n.kind].icon}
                           </svg>
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className="flex items-start gap-2">
-                            <span className="min-w-0 flex-1 text-sm font-semibold leading-snug text-[#0E2338]">{n.title}</span>
-                            <span className="shrink-0 pt-0.5 text-xs text-[#647382]">{ago(n.at)}</span>
-                          </span>
-                          <span className="mt-0.5 flex items-center gap-2">
-                            <span className="min-w-0 flex-1 truncate text-xs text-[#647382]">
-                              {KIND[n.kind].label} · {n.detail}
+                          <span className="block text-[14px] font-medium leading-snug text-[#111111]">{n.title}</span>
+                          <span className="mt-1.5 flex items-center gap-2">
+                            <span className={`shrink-0 rounded-md px-2 py-0.5 text-[11px] font-medium ${KIND[n.kind].tone}`}>{KIND[n.kind].label}</span>
+                            <span className="min-w-0 truncate text-[11px] uppercase tracking-[0.08em] text-[#9A9893]">
+                              {/* An invoice's date is its due date, already in the detail. */}
+                              {n.kind === "invoice" ? n.detail : [ago(n.at), n.detail].filter(Boolean).join(" · ")}
                             </span>
-                            {freshAtOpen.has(n.id) && <span className="h-2 w-2 shrink-0 rounded-full bg-[#22C1E1]" aria-label="New" />}
                           </span>
                         </span>
+                        {freshAtOpen.has(n.id) ? (
+                          <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#9BCB3C] ring-4 ring-[#EEF7D8]" aria-label="New" />
+                        ) : (
+                          <svg className="h-4 w-4 shrink-0 text-[#B8B5AD]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                            <path d="m9 6 6 6-6 6" />
+                          </svg>
+                        )}
                       </button>
                     ))}
                   </div>

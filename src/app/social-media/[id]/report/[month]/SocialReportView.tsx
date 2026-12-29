@@ -152,8 +152,13 @@ function Pill({ d }: { d: string }) {
   return <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold tracking-wide ${map[d] ?? "bg-slate-100 text-slate-600"}`}>{d}</span>;
 }
 
-/** One month's social media report: figures per platform, targets, deliverables, top posts and the write-up. */
-export default function SocialReportView({ id, month }: { id: string; month: string }) {
+/**
+ * One month's social media report: figures per platform, targets, deliverables, top posts and the write-up.
+ * In Cream (id) the team pulls figures, writes and publishes it; on the client's link (shareToken) the same
+ * report is read-only, with Download PDF.
+ */
+export default function SocialReportView({ id = "", month, shareToken, onBack }: { id?: string; month: string; shareToken?: string; onBack?: () => void }) {
+  const readOnly = Boolean(shareToken);
   const router = useRouter();
   const [data, setData] = useState<Loaded | null>(null);
   const [narrative, setNarrative] = useState<SocialNarrative | null>(null);
@@ -163,18 +168,24 @@ export default function SocialReportView({ id, month }: { id: string; month: str
   const [editingTitle, setEditingTitle] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const loaded = await api<Loaded>(`/api/social-media/${id}/report?month=${month}`);
+    const loaded = shareToken
+      ? await fetch(`/api/share/calendar/${encodeURIComponent(shareToken)}/social-report?month=${month}`).then(async (res) => {
+          const body = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error((body as { error?: string }).error ?? "This report isn't available.");
+          return body as Loaded;
+        })
+      : await api<Loaded>(`/api/social-media/${id}/report?month=${month}`);
     setData(loaded);
     setNarrative(loaded.report?.narrative ?? null);
     return loaded;
-  }, [id, month]);
+  }, [id, month, shareToken]);
 
   useEffect(() => {
     void (async () => {
       try {
         const loaded = await load();
-        // First visit with connected accounts and nothing pulled: pull the figures now.
-        if (loaded.platforms.length && !loaded.current.length) {
+        // First visit with connected accounts and nothing pulled: pull the figures now (the team's view only).
+        if (!shareToken && loaded.platforms.length && !loaded.current.length) {
           setBusy("pull");
           await api(`/api/social-media/${id}/metrics`, { method: "POST", body: JSON.stringify({ month }) });
           await load();
@@ -185,7 +196,7 @@ export default function SocialReportView({ id, month }: { id: string; month: str
         setBusy(null);
       }
     })();
-  }, [id, month, load]);
+  }, [id, month, load, shareToken]);
 
   async function run(kind: string, fn: () => Promise<unknown>, done: string) {
     setBusy(kind);
@@ -242,6 +253,7 @@ export default function SocialReportView({ id, month }: { id: string; month: str
       "Strategy drafted.",
     );
 
+  if (!data && readOnly && note) return <p className="m-4 rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">{note}</p>;
   if (!data) return <LoadingBlock className="mx-auto mt-8 h-64 max-w-5xl" label="Loading report" />;
   const n = narrative;
   const setN = (patch: Partial<SocialNarrative>) => setNarrative((x) => ({ summary: "", bottomLine: "", findings: [], priorities: [], focus: "", notes: {}, ...(x ?? {}), ...patch }));
@@ -260,7 +272,35 @@ export default function SocialReportView({ id, month }: { id: string; month: str
   const button = "rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50 disabled:opacity-50";
 
   return (
-    <div className="px-4 pb-10 pt-4 sm:px-6 lg:px-8">
+    <div className={readOnly ? "pb-10" : "px-4 pb-10 pt-4 sm:px-6 lg:px-8"}>
+      {readOnly && (
+        <div className="mb-4 flex flex-wrap items-center gap-3 print:hidden">
+          {onBack && (
+            <button type="button" onClick={onBack} className="flex h-10 items-center gap-2 rounded-full border border-slate-200 bg-white pl-3 pr-4 text-sm font-medium text-slate-900 hover:bg-slate-50">
+              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="m15 5-7 7 7 7" />
+              </svg>
+              All reports
+            </button>
+          )}
+          <div className="flex-1" />
+          <button type="button" onClick={() => window.print()} className="flex h-10 items-center gap-2 rounded-full bg-brand-brown px-5 text-sm font-medium text-white hover:opacity-90">
+            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14" />
+            </svg>
+            Download PDF
+          </button>
+        </div>
+      )}
+      {readOnly ? (
+        <div className="mb-4 rounded-2xl border border-slate-200 bg-white p-5">
+          <h1 className="text-xl font-semibold text-slate-900">{reportTitle}</h1>
+          <p className="text-sm text-slate-500">
+            Period {periodLabel(month, through)} · compared with {monthLabel(shiftMonth(month, -1))}
+          </p>
+        </div>
+      ) : (
+      <>
       <div className="mb-3 flex items-center gap-2 text-sm">
         <Link href="/social-media" className="text-slate-500 hover:text-brand-olive">
           Social Media
@@ -336,8 +376,10 @@ export default function SocialReportView({ id, month }: { id: string; month: str
         {!data.platforms.length && <p className="mt-4 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600">None of this calendar&apos;s platforms are connected yet. Connect them in the Settings tab.</p>}
         {note && <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{note}</p>}
       </div>
+      </>
+      )}
 
-      <nav className="sticky top-0 z-10 -mx-1 mb-4 hidden gap-1.5 overflow-x-auto bg-[#F4EEE4]/95 px-1 py-2 backdrop-blur md:flex">
+      <nav className={`sticky top-0 z-10 -mx-1 mb-4 hidden gap-1.5 overflow-x-auto px-1 py-2 backdrop-blur print:hidden md:flex ${readOnly ? "bg-[#F4F3EF]/90" : "bg-[#F4EEE4]/95"}`}>
         {[
           ["overview", "Overview"],
           ["platforms", "By platform"],
@@ -378,7 +420,7 @@ export default function SocialReportView({ id, month }: { id: string; month: str
                   return <Kpi key={k.key} icon={k.icon} tile={tone.tile} circle={tone.circle} label={k.label} now={value} before={k.key === "followers_total" ? undefined : prev} percent={k.key === "engagement_rate"} signed={k.key === "net_followers"} prev={prevShort} note={k.key === "followers_total" ? "Across the connected accounts today" : undefined} />;
                 })}
               </div>
-              {(errors.length > 0 || missing.length > 0) && (
+              {!readOnly && (errors.length > 0 || missing.length > 0) && (
                 <ul className="mt-3 space-y-1 text-sm text-amber-700">
                   {errors.map((r) => (
                     <li key={r.platform}>
@@ -669,9 +711,11 @@ export default function SocialReportView({ id, month }: { id: string; month: str
             kicker="Next Steps"
             title={`Priorities for ${monthLabel(shiftMonth(month, 1)).split(" ")[0]}`}
             aside={
-              <button type="button" disabled={!!busy} onClick={() => void draftStrategy()} className={button}>
-                {busy === "strategy" ? "Drafting…" : "Draft next month's strategy"}
-              </button>
+              readOnly ? undefined : (
+                <button type="button" disabled={!!busy} onClick={() => void draftStrategy()} className={button}>
+                  {busy === "strategy" ? "Drafting…" : "Draft next month's strategy"}
+                </button>
+              )
             }
           >
             <div className="space-y-2">

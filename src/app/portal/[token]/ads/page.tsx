@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { money, usePortal } from "../portalData";
 import { thisMonth, useAds, type PortalAdReport } from "../useAds";
+import Odometer from "../Odometer";
 
 const OBJECTIVE: Record<string, string> = { brand_awareness: "Brand awareness", lead_generation: "Lead generation", messaging: "Messaging", website_traffic: "Website traffic" };
 const PLATFORM: Record<string, string> = { meta: "Meta", google: "Google", tiktok: "TikTok", linkedin: "LinkedIn", snapchat: "Snapchat", youtube: "YouTube", chatgpt: "ChatGPT", x: "X" };
@@ -26,13 +27,13 @@ export default function PortalAds() {
 
   return (
     <div className="w-full space-y-5 px-4 py-4 md:px-6 lg:px-8">
-      <div className="flex items-center justify-between rounded-full bg-[#F3F6F9] p-1.5">
+      <div className="flex items-center justify-between rounded-full bg-[#F3F2EE] p-1.5">
         <button type="button" onClick={() => setMonth((m) => shiftMonth(m, -1))} aria-label="Previous month" className="flex h-10 w-10 items-center justify-center rounded-full text-lg text-slate-600 active:bg-slate-100">‹</button>
         <span className="text-sm font-semibold">{monthLabel(month)}</span>
         <button type="button" onClick={() => setMonth((m) => shiftMonth(m, 1))} disabled={month >= thisMonth()} aria-label="Next month" className="flex h-10 w-10 items-center justify-center rounded-full text-lg text-slate-600 active:bg-slate-100 disabled:opacity-30">›</button>
       </div>
 
-      {error && <p className="rounded-[28px] bg-[#F3F6F9] p-5 text-sm text-rose-600">{error}</p>}
+      {error && <p className="rounded-[20px] border border-[#ECEAE4] bg-white p-5 text-sm text-rose-600">{error}</p>}
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label="Spend" value={t ? money(t.spend, currency) : null} loading={loading} />
@@ -48,14 +49,14 @@ export default function PortalAds() {
       <section>
         <h3 className="mb-2 px-1 text-sm font-semibold text-slate-500">Campaigns</h3>
         {loading ? (
-          <div className="h-32 animate-pulse rounded-[28px] bg-[#F3F6F9]" />
+          <div className="h-32 animate-pulse rounded-[20px] border border-[#ECEAE4] bg-white" />
         ) : data?.campaigns.length ? (
           <div className="space-y-3">
             {data.campaigns.map((c) => {
               const spent = c.totals?.spend ?? 0;
               const pct = c.budget ? Math.min(100, Math.round((spent / c.budget) * 100)) : 0;
               return (
-                <article key={c.id} className="rounded-[28px] bg-[#F3F6F9] p-4 md:p-5">
+                <article key={c.id} className="rounded-[20px] border border-[#ECEAE4] bg-white p-4 md:p-5">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <h4 className="font-semibold leading-snug">{c.name}</h4>
@@ -65,7 +66,7 @@ export default function PortalAds() {
                     </div>
                     <div className="flex shrink-0 flex-wrap justify-end gap-1">
                       {c.platforms.map((p) => (
-                        <span key={p} className="rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-[#0E2338]">{PLATFORM[p] ?? p}</span>
+                        <span key={p} className="rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-[#111111]">{PLATFORM[p] ?? p}</span>
                       ))}
                     </div>
                   </div>
@@ -75,8 +76,8 @@ export default function PortalAds() {
                         <span>{money(spent, c.currency)} spent</span>
                         <span>{money(c.budget, c.currency)} monthly budget</span>
                       </div>
-                      <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-white">
-                        <div className="h-full rounded-full bg-[#22C1E1]" style={{ width: `${pct}%` }} />
+                      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[#EFEDE8]">
+                        <div className="portal-grow h-full rounded-full bg-[#A3D65C]" style={{ width: `${pct}%` }} />
                       </div>
                     </div>
                   )}
@@ -94,7 +95,7 @@ export default function PortalAds() {
             })}
           </div>
         ) : (
-          <p className="rounded-[28px] bg-[#F3F6F9] p-6 text-center text-sm text-slate-500">No campaigns ran in {monthLabel(month)}.</p>
+          <p className="rounded-[20px] border border-[#ECEAE4] bg-white p-6 text-center text-sm text-slate-500">No campaigns ran in {monthLabel(month)}.</p>
         )}
       </section>
 
@@ -114,9 +115,9 @@ export default function PortalAds() {
 
 function Stat({ label, value, loading }: { label: string; value: string | null; loading: boolean }) {
   return (
-    <div className="rounded-[28px] bg-[#F3F6F9] p-4">
+    <div className="rounded-[20px] border border-[#ECEAE4] bg-white p-4">
       <p className="text-xs font-medium text-slate-500">{label}</p>
-      {loading ? <span className="mt-2 block h-6 w-20 animate-pulse rounded bg-slate-100" /> : <p className="mt-1 truncate text-2xl font-extrabold tracking-[-0.02em]">{value ?? "–"}</p>}
+      {loading ? <span className="mt-2 block h-6 w-20 animate-pulse rounded bg-slate-100" /> : <p className="mt-1 truncate text-2xl font-semibold tracking-[-0.02em]">{value ? <Odometer value={value} /> : "–"}</p>}
     </div>
   );
 }
@@ -134,7 +135,7 @@ function Report({ report, currency }: { report: PortalAdReport; currency: string
   const [open, setOpen] = useState(false);
   const t = report.totals;
   return (
-    <article className="rounded-[28px] bg-[#F3F6F9]">
+    <article className="rounded-[20px] border border-[#ECEAE4] bg-white">
       <button type="button" onClick={() => setOpen((v) => !v)} className="flex w-full items-center gap-3 p-4 text-left md:p-5">
         <div className="min-w-0 flex-1">
           <p className="font-semibold">{report.title || monthLabel(report.month)}</p>

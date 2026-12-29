@@ -1,45 +1,45 @@
 /*
- * Client portal look (Cream app v2): white screens, soft grey cards, navy for weight, cyan for action,
- * Plus Jakarta Sans. The brand colours are inlined by Tailwind (@theme inline), so the portal re-maps the
- * classes it uses (its own and the embedded client calendar, timeline and invoice views) inside .portal-theme.
+ * Client portal look ("Bond" style): warm off-white page, white cards with hairlines, black for weight and
+ * primary actions, lime-green progress, soft pastel status pills, Geist. Tailwind inlines the brand colours
+ * (@theme inline), so the portal re-maps the classes it uses (its own and the embedded client calendar,
+ * timeline and invoice views) inside .portal-theme.
  */
-.portal-theme, .portal-theme * { font-family: var(--font-jakarta), "Dirham-Sans", Arial, sans-serif; }
+.portal-theme, .portal-theme * { font-family: var(--font-geist), "Dirham-Sans", Arial, sans-serif; }
 
-.portal-theme .bg-brand-brown { background-color: #0E2338; }
-.portal-theme .text-brand-brown { color: #0E2338; }
-.portal-theme .bg-brand-olive { background-color: #22C1E1; }
-.portal-theme .bg-brand-olive.text-white, .portal-theme .bg-brand-olive .text-white { color: #0E2338; }
-.portal-theme .text-brand-olive, .portal-theme .hover\:text-brand-olive:hover { color: #0A7D9A; }
-.portal-theme .border-brand-olive, .portal-theme .hover\:border-brand-olive:hover, .portal-theme .focus\:border-brand-olive:focus { border-color: #22C1E1; }
-.portal-theme .border-brand-olive\/30 { border-color: rgba(34, 193, 225, 0.3); }
-.portal-theme .bg-brand-olive-tint, .portal-theme .hover\:bg-brand-olive-tint:hover { background-color: #E6F7FB; }
-.portal-theme .bg-brand-olive-tint\/40 { background-color: rgba(230, 247, 251, 0.6); }
-.portal-theme .bg-brand-cream { background-color: #F3F6F9; }
-.portal-theme .bg-brand-cream\/95 { background-color: rgba(255, 255, 255, 0.95); }
-.portal-theme .bg-brand-cream\/40 { background-color: rgba(243, 246, 249, 0.4); }
-.portal-theme .text-brand-gold { color: #22C1E1; }
+.portal-theme .bg-brand-brown { background-color: #111111; }
+.portal-theme .text-brand-brown { color: #111111; }
+.portal-theme .bg-brand-olive { background-color: #111111; }
+.portal-theme .text-brand-olive, .portal-theme .hover\:text-brand-olive:hover { color: #2F5BD3; }
+.portal-theme .border-brand-olive, .portal-theme .hover\:border-brand-olive:hover, .portal-theme .focus\:border-brand-olive:focus { border-color: #111111; }
+.portal-theme .border-brand-olive\/30 { border-color: rgba(17, 17, 17, 0.2); }
+.portal-theme .bg-brand-olive-tint, .portal-theme .hover\:bg-brand-olive-tint:hover { background-color: #EEF6E2; }
+.portal-theme .bg-brand-olive-tint\/40 { background-color: rgba(238, 246, 226, 0.7); }
+.portal-theme .bg-brand-cream { background-color: #F4F3EF; }
+.portal-theme .bg-brand-cream\/95 { background-color: rgba(244, 243, 239, 0.95); }
+.portal-theme .bg-brand-cream\/40 { background-color: rgba(244, 243, 239, 0.5); }
+.portal-theme .text-brand-gold { color: #7CB342; }
 
-.portal-theme .bg-slate-50, .portal-theme .hover\:bg-slate-50:hover, .portal-theme .active\:bg-slate-50:active, .portal-theme .disabled\:bg-slate-50:disabled { background-color: #F3F6F9; }
-.portal-theme .bg-slate-50\/50, .portal-theme .bg-slate-50\/60 { background-color: rgba(243, 246, 249, 0.6); }
-.portal-theme .bg-slate-100, .portal-theme .hover\:bg-slate-100:hover, .portal-theme .active\:bg-slate-100:active { background-color: #EEF2F6; }
-.portal-theme .bg-slate-200 { background-color: #E2E8EE; }
-.portal-theme .bg-slate-200\/70 { background-color: rgba(226, 232, 238, 0.7); }
-.portal-theme .bg-slate-400 { background-color: #8A97A4; }
-.portal-theme .border-slate-100, .portal-theme .divide-slate-100 > * + * { border-color: #EEF2F6; }
-.portal-theme .border-slate-200, .portal-theme .ring-slate-200 { border-color: #E2E8EE; --tw-ring-color: #E2E8EE; }
-.portal-theme .border-slate-300, .portal-theme .hover\:border-slate-400:hover { border-color: #CBD5DF; }
-.portal-theme .text-slate-300 { color: #CBD5DF; }
-.portal-theme .text-slate-400, .portal-theme .placeholder\:text-slate-400::placeholder { color: #8A97A4; }
-.portal-theme .text-slate-500, .portal-theme .disabled\:text-slate-500:disabled { color: #647382; }
-.portal-theme .text-slate-600 { color: #5B6B7A; }
-.portal-theme .text-slate-700 { color: #3F5163; }
-.portal-theme .text-slate-800, .portal-theme .hover\:text-slate-800:hover { color: #22364A; }
-.portal-theme .text-slate-900 { color: #0E2338; }
+.portal-theme .bg-slate-50, .portal-theme .hover\:bg-slate-50:hover, .portal-theme .active\:bg-slate-50:active, .portal-theme .disabled\:bg-slate-50:disabled { background-color: #F7F6F3; }
+.portal-theme .bg-slate-50\/50, .portal-theme .bg-slate-50\/60 { background-color: rgba(247, 246, 243, 0.7); }
+.portal-theme .bg-slate-100, .portal-theme .hover\:bg-slate-100:hover, .portal-theme .active\:bg-slate-100:active { background-color: #F1F0EC; }
+.portal-theme .bg-slate-200 { background-color: #E8E6E0; }
+.portal-theme .bg-slate-200\/70 { background-color: rgba(232, 230, 224, 0.7); }
+.portal-theme .bg-slate-400 { background-color: #9A9893; }
+.portal-theme .border-slate-100, .portal-theme .divide-slate-100 > * + * { border-color: #F1F0EC; }
+.portal-theme .border-slate-200, .portal-theme .ring-slate-200 { border-color: #ECEAE4; --tw-ring-color: #ECEAE4; }
+.portal-theme .border-slate-300, .portal-theme .hover\:border-slate-400:hover { border-color: #DCD9D2; }
+.portal-theme .text-slate-300 { color: #CFCCC5; }
+.portal-theme .text-slate-400, .portal-theme .placeholder\:text-slate-400::placeholder { color: #9A9893; }
+.portal-theme .text-slate-500, .portal-theme .disabled\:text-slate-500:disabled { color: #6B6A65; }
+.portal-theme .text-slate-600 { color: #55544F; }
+.portal-theme .text-slate-700 { color: #3A3A36; }
+.portal-theme .text-slate-800, .portal-theme .hover\:text-slate-800:hover { color: #2A2A27; }
+.portal-theme .text-slate-900 { color: #111111; }
 
-.portal-theme .bg-emerald-50 { background-color: #E3F6EC; }
-.portal-theme .bg-emerald-500 { background-color: #22A06B; }
-.portal-theme .text-emerald-700 { color: #187A4F; }
-.portal-theme .ring-emerald-100, .portal-theme .ring-emerald-200 { --tw-ring-color: #B6E6CE; }
+.portal-theme .bg-emerald-50 { background-color: #E8F5E5; }
+.portal-theme .bg-emerald-500 { background-color: #7CB342; }
+.portal-theme .text-emerald-700 { color: #2F7D32; }
+.portal-theme .ring-emerald-100, .portal-theme .ring-emerald-200 { --tw-ring-color: #CFE8C8; }
 
 /* Phone "More" sheet: slides up from the tab bar, the backdrop fades in; reversed on close. */
 @keyframes portal-sheet-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
@@ -63,3 +63,58 @@
 @keyframes portal-page-in { from { transform: translateX(100%); } to { transform: none; } }
 @media (max-width: 767px) { .portal-theme .portal-page { animation: portal-page-in 260ms cubic-bezier(0.22, 1, 0.36, 1); } }
 @media (prefers-reduced-motion: reduce) { .portal-theme .portal-page { animation: none; } }
+
+/* First load: the sidebar slides in from the left, then the Home cards float up row by row. */
+@keyframes portal-slide-in {
+  from { opacity: 0; transform: translateX(-28px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes portal-rise {
+  from { opacity: 0; transform: translateY(26px); }
+  to { opacity: 1; transform: none; }
+}
+.portal-slide-in { animation: portal-slide-in 560ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.portal-rise { animation: portal-rise 620ms cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: var(--rise-delay, 0ms); }
+@media (prefers-reduced-motion: reduce) {
+  .portal-slide-in, .portal-rise { animation: none; }
+}
+
+/* Figures roll into place; bars grow from the left. */
+.portal-odo { transition: transform 1100ms cubic-bezier(0.16, 1, 0.3, 1); }
+@keyframes portal-grow {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+.portal-grow { transform-origin: left center; animation: portal-grow 1100ms cubic-bezier(0.16, 1, 0.3, 1) 250ms both; }
+
+/* Every other page: its blocks float up one after another when you arrive. */
+.portal-enter > * > * { animation: portal-rise 560ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.portal-enter > * > *:nth-child(1) { animation-delay: 60ms; }
+.portal-enter > * > *:nth-child(2) { animation-delay: 150ms; }
+.portal-enter > * > *:nth-child(3) { animation-delay: 240ms; }
+.portal-enter > * > *:nth-child(4) { animation-delay: 330ms; }
+.portal-enter > * > *:nth-child(5) { animation-delay: 420ms; }
+.portal-enter > * > *:nth-child(n + 6) { animation-delay: 500ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  .portal-odo { transition: none; }
+  .portal-grow, .portal-enter > * > * { animation: none; }
+}
+
+/* Charts draw in: columns rise from the baseline, doughnut arcs sweep round. */
+@keyframes portal-grow-y { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes portal-arc { from { stroke-dasharray: 0 100; } }
+.portal-bar { transform-origin: bottom center; animation: portal-grow-y 900ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.portal-arc { animation: portal-arc 1100ms cubic-bezier(0.16, 1, 0.3, 1) 150ms both; }
+@media (prefers-reduced-motion: reduce) {
+  .portal-bar, .portal-arc { animation: none; }
+}
+
+/* Sparklines draw from the left, their wash fades in behind. */
+@keyframes portal-draw { from { stroke-dasharray: 0 100; } to { stroke-dasharray: 100 100; } }
+@keyframes portal-fade { from { opacity: 0; } to { opacity: 1; } }
+.portal-draw { stroke-dasharray: 100 100; animation: portal-draw 1200ms cubic-bezier(0.16, 1, 0.3, 1) 200ms both; }
+.portal-fade { animation: portal-fade 700ms ease-out 500ms both; }
+@media (prefers-reduced-motion: reduce) {
+  .portal-draw, .portal-fade { animation: none; }
+}

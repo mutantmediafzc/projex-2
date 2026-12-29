@@ -100,3 +100,12 @@
   .portal-odo { transition: none; }
   .portal-grow, .portal-enter > * > * { animation: none; }
 }
+
+/* Charts draw in: columns rise from the baseline, doughnut arcs sweep round. */
+@keyframes portal-grow-y { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes portal-arc { from { stroke-dasharray: 0 100; } }
+.portal-bar { transform-origin: bottom center; animation: portal-grow-y 900ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.portal-arc { animation: portal-arc 1100ms cubic-bezier(0.16, 1, 0.3, 1) 150ms both; }
+@media (prefers-reduced-motion: reduce) {
+  .portal-bar, .portal-arc { animation: none; }
+}

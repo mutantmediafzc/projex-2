@@ -63,9 +63,12 @@ export function SharedCalendarView({
   token,
   embedded = false,
   link,
+  gridOnly = false,
 }: {
   token: string;
   embedded?: boolean;
+  /** Client portal Social Media: posts as a card grid only (no month grid), five across on wide screens. */
+  gridOnly?: boolean;
   /** The address's search part, when the caller knows it before the browser's does (client-side navigation in the portal). */
   link?: string;
 }) {
@@ -81,7 +84,8 @@ export function SharedCalendarView({
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [view, setView] = useState<"calendar" | "list">("calendar");
+  const [chosenView, setView] = useState<"calendar" | "list">("calendar");
+  const view = gridOnly ? "list" : chosenView;
   // SEO & GEO links open on a dashboard, with Strategy, Calendar and Reports tabs beside it.
   const [tab, setTab] = useState<"dashboard" | "strategy" | "calendar" | "reports">(() => {
     const params = query();
@@ -213,17 +217,33 @@ export function SharedCalendarView({
             </div>
           </div>
           <div className={`flex flex-wrap items-center gap-2 ${isSeo && !isEmail && tab !== "calendar" ? "hidden" : ""}`}>
-            <button type="button" onClick={() => shift(-1)} aria-label="Previous month" className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-600 hover:bg-slate-50">
-              ←
-            </button>
-            <span className="min-w-[140px] text-center text-base font-semibold text-slate-900">
-              {MONTHS[monthIndex - 1]} {year}
-            </span>
-            <button type="button" onClick={() => shift(1)} aria-label="Next month" className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-600 hover:bg-slate-50">
-              →
-            </button>
+            {gridOnly ? (
+              <div className="flex h-11 items-center gap-1 rounded-full border border-[#ECEAE4] bg-white p-1">
+                <button type="button" onClick={() => shift(-1)} aria-label="Previous month" className="flex h-9 w-9 items-center justify-center rounded-full text-[#55544F] hover:bg-[#F4F3EF]">
+                  ‹
+                </button>
+                <span className="min-w-[130px] text-center text-sm font-semibold text-[#111111]">
+                  {MONTHS[monthIndex - 1]} {year}
+                </span>
+                <button type="button" onClick={() => shift(1)} aria-label="Next month" className="flex h-9 w-9 items-center justify-center rounded-full text-[#55544F] hover:bg-[#F4F3EF]">
+                  ›
+                </button>
+              </div>
+            ) : (
+              <>
+                <button type="button" onClick={() => shift(-1)} aria-label="Previous month" className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-600 hover:bg-slate-50">
+                  ←
+                </button>
+                <span className="min-w-[140px] text-center text-base font-semibold text-slate-900">
+                  {MONTHS[monthIndex - 1]} {year}
+                </span>
+                <button type="button" onClick={() => shift(1)} aria-label="Next month" className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-600 hover:bg-slate-50">
+                  →
+                </button>
+              </>
+            )}
             {/* Phones always get the list: the month grid is too wide for them. */}
-            <div className="ml-1 hidden overflow-hidden rounded-lg border border-slate-300 md:flex">
+            <div className={`ml-1 hidden overflow-hidden rounded-lg border border-slate-300 ${gridOnly ? "" : "md:flex"}`}>
               {(["calendar", "list"] as const).map((mode) => (
                 <button
                   key={mode}
@@ -289,7 +309,7 @@ export function SharedCalendarView({
           />
         ) : (
           <>
-        <p className="text-sm text-slate-600">
+        <p className={gridOnly ? "text-[14px] text-[#6B6A65]" : "text-sm text-slate-600"}>
           {loading ? "Loading" : `${data?.posts?.length ?? 0} ${(data?.posts?.length ?? 0) === 1 ? "post" : "posts"} in ${MONTHS[monthIndex - 1]} ${year}.`}
           {!loading && waiting > 0 && <strong className="text-amber-800"> {waiting} ready for your review.</strong>} Open a post to see it in full and approve it or ask for changes.
         </p>
@@ -330,10 +350,14 @@ export function SharedCalendarView({
         ) : (
           <div>
             {(data?.posts?.length ?? 0) > 0 && (
-              <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
-                {(data?.posts ?? []).map((post) => (
-                  <PostCard key={post.id} post={post} feedback={latestFeedback.get(post.id)} onOpen={() => setOpenId(post.id)} />
-                ))}
+              <div className={gridOnly ? "grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" : "grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4"}>
+                {(data?.posts ?? []).map((post) =>
+                  gridOnly ? (
+                    <GridCard key={post.id} post={post} feedback={latestFeedback.get(post.id)} onOpen={() => setOpenId(post.id)} />
+                  ) : (
+                    <PostCard key={post.id} post={post} feedback={latestFeedback.get(post.id)} onOpen={() => setOpenId(post.id)} />
+                  ),
+                )}
               </div>
             )}
             {!loading && (data?.posts?.length ?? 0) === 0 && (
@@ -385,6 +409,58 @@ export function SharedCalendarView({
         />
       )}
     </div>
+  );
+}
+
+/** A post as a product-style card: the creative on a soft tile, its status on top, the title and date below. */
+function GridCard({ post, feedback, onOpen }: { post: Post; feedback?: Feedback; onOpen: () => void }) {
+  const status = clientStatus(post.workflow_status);
+  const media = postMedia(post);
+  const cover = post.image_asset_url || media.find((item) => item.type === "image")?.url || null;
+  const thumb = cover ? assetPreviewSrc(cover, 640) : null;
+  const pill = feedback
+    ? feedback.action === "approved"
+      ? { label: "Approved", cls: "bg-[#E6F4DF] text-[#2F7D32]" }
+      : { label: "Changes asked", cls: "bg-[#FDE8E4] text-[#B3261E]" }
+    : post.workflow_status === "final_approval"
+      ? { label: "Needs you", cls: "bg-[#D4F26A] text-[#111111]" }
+      : post.workflow_status === "published"
+        ? { label: "Live", cls: "bg-white text-[#2F7D32]" }
+        : post.workflow_status === "for_publishing"
+          ? { label: "Scheduled", cls: "bg-white text-[#2F5BD3]" }
+          : { label: status.label, cls: "bg-white text-[#55544F]" };
+  return (
+    <button type="button" onClick={onOpen} className="group block w-full min-w-0 text-left">
+      <div className="relative flex aspect-[4/5] items-center justify-center overflow-hidden rounded-[20px] bg-[#F4F3EF]">
+        {thumb ? (
+          <img
+            src={thumb}
+            alt=""
+            loading="lazy"
+            onError={(e) => fallBackToFullImage(e.currentTarget, cover)}
+            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
+          />
+        ) : (
+          <span className="px-3 text-center text-[12px] font-medium text-[#9A9893]">{media.some((item) => item.type === "video") ? "Video" : "Creative in progress"}</span>
+        )}
+        <span className={`absolute left-2.5 top-2.5 rounded-full px-2.5 py-1 text-[11px] font-semibold shadow-[0_1px_4px_rgba(17,17,17,0.08)] ${pill.cls}`}>{pill.label}</span>
+        {media.some((item) => item.type === "video") && (
+          <span className="absolute right-2.5 top-2.5 flex h-7 w-7 items-center justify-center rounded-full bg-white text-[#111111] shadow-[0_1px_4px_rgba(17,17,17,0.08)]">
+            <svg className="ml-0.5 h-3 w-3" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+              <path d="M6 4l15 8-15 8z" />
+            </svg>
+          </span>
+        )}
+        {media.length > 1 && !media.some((item) => item.type === "video") && (
+          <span className="absolute right-2.5 top-2.5 rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-[#111111] shadow-[0_1px_4px_rgba(17,17,17,0.08)]">1/{media.length}</span>
+        )}
+      </div>
+      <p className="mt-3 line-clamp-2 text-[15px] font-semibold leading-snug text-[#111111]">{post.subject || "Untitled post"}</p>
+      <p className="mt-1 flex items-center gap-2 text-[12px] text-[#8F8D87]">
+        {post.scheduled_date && new Date(post.scheduled_date).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}
+        {post.content_type && <span className="truncate rounded-md bg-[#F4F3EF] px-1.5 py-0.5 text-[11px] text-[#55544F]">{post.content_type.replace(/\s*\(.*?\)/g, "")}</span>}
+      </p>
+    </button>
   );
 }
 

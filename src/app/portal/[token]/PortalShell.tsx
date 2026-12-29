@@ -8,6 +8,9 @@ import { PortalContext, SHORT, availableSections, waitingFor, type PortalOvervie
 import { SectionIcon } from "./icons";
 import NotificationCenter from "./NotificationCenter";
 
+// Pages that lay out their own title (with tabs beside it), so the shell doesn't add one.
+const OWN_HEADING: PortalSection[] = ["home", "social"];
+
 const NAV_GROUPS: { label: string; keys: PortalSection[] }[] = [
   { label: "Overview", keys: ["home"] },
   { label: "Services", keys: ["social", "seo", "email", "ads", "website"] },
@@ -200,7 +203,7 @@ export default function PortalShell({ token, children }: { token: string; childr
 
           <main onScroll={onMainScroll} className="min-h-0 flex-1 overflow-y-auto overscroll-contain print:overflow-visible" style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 7rem)" }}>
             {/* Desktop page heading */}
-            <div className={`hidden px-6 pb-2 pt-7 lg:px-8 ${data && current !== "home" ? "md:block" : ""}`}>
+            <div className={`hidden px-6 pb-2 pt-7 lg:px-8 ${data && !OWN_HEADING.includes(current) ? "md:block" : ""}`}>
               <h1 className="text-[40px] font-semibold leading-[1.05] tracking-[-0.04em]">{title}</h1>
               <p className="mt-1 text-[15px] text-[#6B6A65]">{SUBTITLE[current](waitingTotal)}</p>
             </div>

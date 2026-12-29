@@ -524,6 +524,7 @@ export default function ArticleModal({
     return html;
   }
 
+  const [linkCopied, setLinkCopied] = useState(false);
   async function copyRich(html: string) {
     const plain = new DOMParser().parseFromString(html, "text/html").body.innerText;
     if (typeof ClipboardItem !== "undefined") {
@@ -1130,10 +1131,21 @@ export default function ArticleModal({
                   </div>
                 </div>
                 <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
-                  <p>
-                    <span className="font-semibold text-slate-800">Button link: </span>
-                    {current?.live_url || (site ? `${site.site_url}/insights/${siteSlug || "(from the title)"}` : "the article's link once it is live")}
-                  </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="min-w-0 break-all">
+                      <span className="font-semibold text-slate-800">Button link: </span>
+                      {current?.live_url || (site ? `${site.site_url}/insights/${siteSlug || "(from the title)"}` : "the article's link once it is live")}
+                    </p>
+                    {current?.live_url && (
+                      <button
+                        type="button"
+                        onClick={() => void navigator.clipboard.writeText(current.live_url!).then(() => { setLinkCopied(true); setTimeout(() => setLinkCopied(false), 2000); })}
+                        className="shrink-0 rounded-full border border-slate-300 bg-white px-3 py-1 font-semibold text-slate-800 hover:bg-slate-50"
+                      >
+                        {linkCopied ? "Copied" : "Copy link"}
+                      </button>
+                    )}
+                  </div>
                   <p className="mt-1">Post it on the client&apos;s Google Business Profile with the cover image and a Learn more button, then tick Google Business Profile in Publishing. Cream will post it by itself once Google approves Cream for its Business Profile API.</p>
                 </div>
               </div>

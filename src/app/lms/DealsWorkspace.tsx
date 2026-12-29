@@ -1867,8 +1867,8 @@ function DealDetailView({
                   {openTasks.map((task) => {
                     const overdue = isOverdue(task.activity_date);
                     return (
-                      <li key={task.id} className="flex items-center gap-3 py-3">
-                        <span className={overdue ? "text-orange-500" : "text-slate-500"}>
+                      <li key={task.id} className="flex items-start gap-3 py-3">
+                        <span className={`mt-0.5 ${overdue ? "text-orange-500" : "text-slate-500"}`}>
                           <TaskIcon type={task.type} />
                         </span>
                         <div className="min-w-0 flex-1">
@@ -1877,6 +1877,7 @@ function DealDetailView({
                             {taskLabels[task.type] || task.type} · {formatDateTime(task.activity_date)} · {relativeDue(task.activity_date)}
                             {task.assigned_user_name ? ` · ${task.assigned_user_name}` : ""}
                           </p>
+                          {task.content?.trim() && <p className="mt-1 whitespace-pre-line break-words text-sm text-slate-600">{task.content.trim()}</p>}
                         </div>
                         <button type="button" onClick={() => onCompleteTask(task)} className="rounded-full border border-slate-300 px-3 py-1 text-xs font-semibold text-slate-800 hover:bg-slate-50">
                           Done

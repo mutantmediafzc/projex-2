@@ -170,9 +170,9 @@ function Platform({ row, before, buckets, views, detail, rangeLabel }: { row: Ro
         ) : (
           <>
             <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-              {tiles.map((t, i) => (
-                <div key={t.label} title={t.hint} className={`rounded-[18px] px-4 py-3.5 ${i === 0 ? "bg-[#141413] text-white" : "bg-[#F7F6F3]"}`}>
-                  <p className={`text-[13px] font-medium ${i === 0 ? "text-white/75" : "text-[#55544F]"}`}>{t.label}</p>
+              {tiles.map((t) => (
+                <div key={t.label} title={t.hint} className="rounded-[18px] bg-[#F7F6F3] px-4 py-3.5">
+                  <p className="text-[13px] font-medium text-[#55544F]">{t.label}</p>
                   <p className="mt-2 flex flex-wrap items-baseline gap-x-2">
                     <span className="text-[28px] font-semibold leading-none tracking-[-0.035em]">{t.show(t.now)}</span>
                     <Change now={t.now} was={t.was} />

@@ -118,3 +118,26 @@
 @media (prefers-reduced-motion: reduce) {
   .portal-draw, .portal-fade { animation: none; }
 }
+
+/*
+ * One loading look across the portal, the Home one: soft white blocks with a hairline that pulse. The
+ * shared calendar, SEO hub, report and timeline views bring their own loaders (a beige shimmer with a
+ * "Loading…" pill, plain white boxes); inside the portal they take this look instead.
+ */
+.portal-theme .cream-shimmer:not(.block) {
+  background: rgba(255, 255, 255, 0.6);
+  border: 1px solid #ECEAE4;
+  border-radius: 24px;
+  animation: var(--animate-pulse, pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite);
+}
+.portal-theme .cream-shimmer::after { display: none; }
+.portal-theme .cream-shimmer:not(.block) > span {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+}
+.portal-theme .cream-shimmer.block { background: #EFEDE8; border-radius: 8px; animation: var(--animate-pulse, pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite); }
+.portal-theme .animate-pulse:is(.rounded-2xl, .rounded-xl, .rounded-\[20px\], .rounded-\[22px\]):not(.h-11, .w-11) {
+  background: rgba(255, 255, 255, 0.6);
+  border: 1px solid #ECEAE4;
+  border-radius: 24px;
+}
+.portal-theme .animate-pulse:is(.rounded, .rounded-lg) { background: #EFEDE8; }

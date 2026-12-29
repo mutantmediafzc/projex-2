@@ -203,7 +203,7 @@ export default function SocialReport({ shareToken, month, series, onBack }: { sh
         <div className="h-[220px] animate-pulse rounded-[24px] border border-[#ECEAE4] bg-white/60" />
         <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
           {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="h-[140px] animate-pulse rounded-[22px] border border-[#ECEAE4] bg-white/60" />
+            <div key={i} className="h-[140px] animate-pulse rounded-[24px] border border-[#ECEAE4] bg-white/60" />
           ))}
         </div>
       </div>

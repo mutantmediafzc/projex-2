@@ -285,12 +285,12 @@ export default function PortalShell({ token, children }: { token: string; childr
 function Skeleton() {
   return (
     <div className="w-full space-y-4 px-4 py-4 md:px-6 lg:px-8">
-      <div className="h-32 animate-pulse rounded-[20px] border border-[#ECEAE4] bg-white" />
+      <div className="h-32 animate-pulse rounded-[24px] border border-[#ECEAE4] bg-white/60" />
       <div className="grid grid-cols-2 gap-3">
-        <div className="h-24 animate-pulse rounded-[20px] border border-[#ECEAE4] bg-white" />
-        <div className="h-24 animate-pulse rounded-[20px] border border-[#ECEAE4] bg-white" />
+        <div className="h-24 animate-pulse rounded-[24px] border border-[#ECEAE4] bg-white/60" />
+        <div className="h-24 animate-pulse rounded-[24px] border border-[#ECEAE4] bg-white/60" />
       </div>
-      <div className="h-48 animate-pulse rounded-[20px] border border-[#ECEAE4] bg-white" />
+      <div className="h-48 animate-pulse rounded-[24px] border border-[#ECEAE4] bg-white/60" />
     </div>
   );
 }

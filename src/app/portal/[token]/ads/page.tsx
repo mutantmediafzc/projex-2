@@ -49,7 +49,7 @@ export default function PortalAds() {
       <section>
         <h3 className="mb-2 px-1 text-sm font-semibold text-slate-500">Campaigns</h3>
         {loading ? (
-          <div className="h-32 animate-pulse rounded-[20px] border border-[#ECEAE4] bg-white" />
+          <div className="h-32 animate-pulse rounded-[24px] border border-[#ECEAE4] bg-white/60" />
         ) : data?.campaigns.length ? (
           <div className="space-y-3">
             {data.campaigns.map((c) => {

@@ -180,7 +180,7 @@ export default function EmployeeLeaveTable() {
                 </td>
                 <td className="px-3 py-3">
                   <span className={`rounded-full px-2 py-1 text-[10px] font-medium ${employee.is_excalibur ? "bg-violet-100 text-violet-700" : "bg-slate-100 text-slate-600"}`}>
-                    {employee.is_excalibur ? "Excalibur" : "Standard"}
+                    {employee.is_excalibur ? "Remote" : "Main Office"}
                   </span>
                 </td>
                 <td className="px-3 py-3">
@@ -220,7 +220,7 @@ export default function EmployeeLeaveTable() {
                 ))}
                 <td className="px-3 py-3">
                   {employee.is_excalibur ? (
-                    <span className="text-sm tabular-nums text-slate-400" title="Ticket allowance only applies to Standard employees">0</span>
+                    <span className="text-sm tabular-nums text-slate-400" title="Ticket allowance only applies to Main Office staff">0</span>
                   ) : (
                   <input type="number" min="0" step="0.01" value={employee.ticket_price} onChange={(event) => updateValue(employee.id, "ticket_price", Number(event.target.value))} className="w-28 rounded-lg border border-slate-200 px-2 py-2 text-sm" />
                   )}

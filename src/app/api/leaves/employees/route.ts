@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { isLeaveAdmin } from "@/lib/leaveAdminAccess";
-import { MAX_CARRY_OVER, policyFor, usedFromRequests, currentLeaveYear, emptyYearBalance, leaveYears, yearBalances, type YearBalance } from "@/lib/leaveYearBalances";
+import { MAX_CARRY_OVER, isRemoteStaff, policyFor, usedFromRequests, currentLeaveYear, emptyYearBalance, leaveYears, yearBalances, type YearBalance } from "@/lib/leaveYearBalances";
 
 const supabaseAdmin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -28,17 +28,15 @@ export async function GET(request: NextRequest) {
 
   const [
     { data: users, error: usersError },
-    { data: members, error: membersError },
     { data: policy, error: policyError },
   ] = await Promise.all([
-    supabaseAdmin.from("users").select("id, full_name, email, is_active, maternity_leave_eligible").order("full_name"),
-    supabaseAdmin.from("excalibur_leave_members").select("user_id"),
+    supabaseAdmin.from("users").select("id, full_name, email, is_active, maternity_leave_eligible, office").order("full_name"),
     policyFor(supabaseAdmin, year).then((data) => ({ data, error: null as { message: string } | null })),
   ]);
 
-  if (usersError || membersError || policyError) {
+  if (usersError || policyError) {
     return NextResponse.json(
-      { error: usersError?.message || membersError?.message || policyError?.message },
+      { error: usersError?.message || policyError?.message },
       { status: 500 },
     );
   }
@@ -50,7 +48,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Couldn't read the balances." }, { status: 500 });
   }
 
-  const excaliburIds = new Set((members || []).map((member) => member.user_id));
+  const excaliburIds = new Set((users || []).filter((user) => user.office === "remote").map((user) => user.id));
   const hasRecord = (b: YearBalance | undefined) =>
     Boolean(b && (b.annual_used || b.sick_used || b.lieu_used || b.lieu_total || b.maternity_used || b.ticket_price || b.ticket_price_claimed || b.carry_over));
   const employees = (users || [])
@@ -127,8 +125,7 @@ export async function PATCH(request: NextRequest) {
   }
 
   // Ticket allowance only applies to Standard employees.
-  const { data: excaliburMember } = await supabaseAdmin.from("excalibur_leave_members").select("user_id").eq("user_id", userId).maybeSingle();
-  if (excaliburMember) values.ticket_price = 0;
+  if (await isRemoteStaff(supabaseAdmin, userId)) values.ticket_price = 0;
 
   // From 2027 the used days come from approved requests, so only the other figures are saved.
   if (usedFromRequests(year)) {

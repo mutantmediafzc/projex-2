@@ -9,7 +9,6 @@ import { useUserRole } from "@/app/profile/hooks/useUserRole";
 import AdminLeavePortal from "@/app/profile/AdminLeavePortal";
 import LeaveCalendar from "./LeaveCalendar";
 import EmployeeLeaveTable from "./EmployeeLeaveTable";
-import MaternityEligibilitySettings from "./MaternityEligibilitySettings";
 import PublicHolidays from "./PublicHolidays";
 import { hasLeaveCalendarAccess } from "@/lib/leaveCalendarAccess";
 
@@ -122,7 +121,7 @@ function LeaveSettings() {
       <form onSubmit={handleSubmit}>
       <div>
         <h2 className="text-base font-semibold text-slate-900">Leave Settings for {year}</h2>
-        <p className="mt-1 text-sm text-slate-500">Default allowance for users who are not in Excalibur.</p>
+        <p className="mt-1 text-sm text-slate-500">Allowance for Main Office staff (Office set to Dubai Office on their user profile).</p>
       </div>
 
       <div className="mt-6 grid gap-4 lg:grid-cols-2">
@@ -169,7 +168,6 @@ function LeaveSettings() {
       )}
 
       {!roleLoading && hasHrAccess && <ExcaliburSettings year={year} />}
-      {!roleLoading && hasHrAccess && <MaternityEligibilitySettings />}
     </div>
   );
 }

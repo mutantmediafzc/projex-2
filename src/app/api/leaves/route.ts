@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { leaveYearOf, policyFor, yearBalance } from "@/lib/leaveYearBalances";
+import { isRemoteStaff, leaveYearOf, policyFor, yearBalance } from "@/lib/leaveYearBalances";
 import { createClient } from "@supabase/supabase-js";
 import { canFilePastLeave, getLeaveToday } from "@/lib/leaveDateAccess";
 import { countWorkingDays } from "@/lib/leaveDays";
@@ -209,7 +209,7 @@ export async function POST(request: NextRequest) {
     }
 
     const [{ data: excalibur }, { data: policy }] = await Promise.all([
-      supabaseAdmin.from("excalibur_leave_members").select("user_id").eq("user_id", userId).maybeSingle(),
+      isRemoteStaff(supabaseAdmin, userId).then((data) => ({ data })),
       policyFor(supabaseAdmin, leaveYearOf(startDate)).then((data) => ({ data })),
     ]);
 

@@ -109,9 +109,9 @@ export async function carryOvers(admin: SupabaseClient, year: number): Promise<M
   const [previous, policy, { data: members }] = await Promise.all([
     yearBalances(admin, year - 1),
     policyFor(admin, year - 1),
-    admin.from("excalibur_leave_members").select("user_id"),
+    admin.from("users").select("id").eq("office", "remote"),
   ]);
-  const excalibur = new Set((members ?? []).map((m) => m.user_id as string));
+  const excalibur = new Set((members ?? []).map((m) => m.id as string));
   for (const [userId, b] of previous) {
     const allowance = Number(excalibur.has(userId) ? policy.excalibur_annual_total : policy.standard_annual_total) + b.carry_over;
     out.set(userId, Math.min(MAX_CARRY_OVER, Math.max(0, allowance - b.annual_used)));
@@ -144,4 +144,10 @@ export async function policyFor(admin: SupabaseClient, year: number): Promise<Le
   if (data) return data as LeavePolicy & Record<string, unknown>;
   const { data: fallback } = await admin.from("leave_policy_settings").select("*").eq("id", "default").maybeSingle();
   return (fallback ?? { standard_annual_total: 30, standard_sick_total: 90, excalibur_annual_total: 25, excalibur_sick_total: 0 }) as LeavePolicy & Record<string, unknown>;
+}
+
+/** Remote staff (users.office = 'remote') get the Remote allowance; everyone else is Main Office. */
+export async function isRemoteStaff(admin: SupabaseClient, userId: string): Promise<boolean> {
+  const { data } = await admin.from("users").select("office").eq("id", userId).maybeSingle();
+  return data?.office === "remote";
 }

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
-import { currentLeaveYear, leaveYears, policyFor, yearBalance } from "@/lib/leaveYearBalances";
+import { currentLeaveYear, isRemoteStaff, leaveYears, policyFor, yearBalance } from "@/lib/leaveYearBalances";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
@@ -61,11 +61,7 @@ export async function GET(request: NextRequest) {
     let baseAnnualLeaveTotal = data.annual_leave_total || 30;
 
     const [{ data: excalibur }, { data: policy }] = await Promise.all([
-      supabaseAdmin
-      .from("excalibur_leave_members")
-      .select("user_id")
-      .eq("user_id", userId)
-      .maybeSingle(),
+      isRemoteStaff(supabaseAdmin, userId).then((data) => ({ data })),
       policyFor(supabaseAdmin, year).then((data) => ({ data })),
     ]);
 

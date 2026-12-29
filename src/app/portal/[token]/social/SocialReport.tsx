@@ -96,8 +96,8 @@ function Head({ kicker, title, sub }: { kicker?: string; title: string; sub?: st
 function Spark({ values, ink }: { values: (number | null)[]; ink: string }) {
   const pts = values.map((v, i) => [i, v] as const).filter((p): p is readonly [number, number] => p[1] != null);
   if (pts.length < 2) return null;
-  const w = 96;
-  const h = 36;
+  const w = 112;
+  const h = 30;
   const lo = Math.min(...pts.map((p) => p[1]));
   const span = Math.max(...pts.map((p) => p[1])) - lo || 1;
   const xy = pts.map(([i, v]) => [(i / (values.length - 1)) * w, h - 3 - ((v - lo) / span) * (h - 8)] as const);
@@ -295,11 +295,11 @@ export default function SocialReport({ shareToken, month, series, onBack }: { sh
             return (
               <div key={k.key} className="flex min-w-0 flex-col rounded-[22px] border border-[#ECEAE4] bg-white p-5 break-inside-avoid">
                 <p className={`truncate text-[11px] font-semibold uppercase tracking-[0.14em] ${k.tone}`}>{k.label}</p>
-                <div className="mt-2.5 flex flex-wrap items-baseline gap-x-2">
+                <div className="mt-2 flex flex-wrap items-baseline gap-x-2">
                   <span className="text-[28px] font-semibold leading-none tracking-[-0.035em] md:text-[32px]">{v == null ? "–" : <Odometer value={exact(v, k.percent, k.signed)} />}</span>
                   {rel != null && <span className={`text-[12px] font-semibold ${rel >= 0 ? "text-[#2F7D32]" : "text-[#B3261E]"}`}>{`${rel > 0 ? "+" : ""}${rel}%`}</span>}
                 </div>
-                <div className="mt-auto flex items-end justify-between gap-3 pt-4">
+                <div className="mt-1.5 flex items-end justify-between gap-3">
                   <p className="min-w-0 text-[12px] leading-snug text-[#8F8D87]">
                     {k.key === "followers_total"
                       ? "Across the connected accounts today"

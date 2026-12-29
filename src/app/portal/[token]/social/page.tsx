@@ -169,8 +169,8 @@ const KPIS: { key: "views" | "reach" | "engagement" | "net_followers"; label: st
 function Spark({ values, ink }: { values: (number | null)[]; ink: string }) {
   const pts = values.map((v, i) => [i, v] as const).filter((p): p is readonly [number, number] => p[1] != null);
   if (pts.length < 2) return null;
-  const w = 104;
-  const h = 40;
+  const w = 112;
+  const h = 30;
   const lo = Math.min(...pts.map((p) => p[1]));
   const hi = Math.max(...pts.map((p) => p[1]));
   const span = hi - lo || 1;
@@ -198,15 +198,15 @@ function KpiCard({ k, now, before, series, note, compare, small = false }: { k: 
   const followers = k.key === "net_followers";
   const d = followers ? null : pct(v, before[k.key]);
   return (
-    <div className={`flex min-w-0 flex-col rounded-[22px] border border-[#ECEAE4] bg-white ${small ? "p-4" : "p-5 md:p-6"}`}>
+    <div className={`flex min-w-0 flex-col rounded-[22px] border border-[#ECEAE4] bg-white ${small ? "px-4 py-3.5" : "p-5"}`}>
       <p className={`truncate text-[11px] font-semibold uppercase tracking-[0.14em] ${k.tone}`}>{k.label}</p>
-      <div className="mt-2.5 flex flex-wrap items-baseline gap-x-2">
+      <div className="mt-2 flex flex-wrap items-baseline gap-x-2">
         <span className={`font-semibold leading-none tracking-[-0.035em] ${small ? "text-[26px]" : "text-[32px] md:text-[38px]"}`}>
           <Odometer value={followers && (v ?? 0) > 0 ? `+${compact(v)}` : compact(v)} />
         </span>
         {d != null && <span className={`text-[12px] font-semibold ${d >= 0 ? "text-[#2F7D32]" : "text-[#B3261E]"}`}>{`${d > 0 ? "+" : ""}${d}%`}</span>}
       </div>
-      <div className="mt-auto flex items-end justify-between gap-3 pt-4">
+      <div className="mt-1.5 flex items-end justify-between gap-3">
         <p className="min-w-0 text-[12px] leading-snug text-[#8F8D87]">
           {followers ? (before.net_followers == null ? note : `${before.net_followers > 0 ? "+" : ""}${compact(before.net_followers)} ${compare}`) : d == null ? note : `vs ${compare.replace(/^in /, "")}`}
         </p>

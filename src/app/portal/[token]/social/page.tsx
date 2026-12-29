@@ -7,7 +7,7 @@ import type { SocialAnalytics, SocialPoint, SocialReportItem, SocialStrategyItem
 import { SOCIAL_DELIVERABLES } from "@/lib/socialStrategy";
 import { usePortal } from "../portalData";
 import Odometer from "../Odometer";
-import SocialReportView from "@/app/social-media/[id]/report/[month]/SocialReportView";
+import SocialReport from "./SocialReport";
 
 type Tab = "content" | "analytics" | "strategy" | "reports";
 const TABS: { key: Tab; label: string }[] = [
@@ -631,8 +631,8 @@ function Reports({ token, calendar, shareToken }: { token: string; calendar: str
   if (error) return <Empty text={error} />;
   if (loading) return <div className="h-[260px] animate-pulse rounded-[24px] border border-[#ECEAE4] bg-white/60" />;
   if (!items.length) return <Empty text="Your monthly social media reports will appear here once the first one is ready." />;
-  // The full report is the one the team generates in Cream, shown read-only with exact figures and Download PDF.
-  if (open) return <SocialReportView month={open} shareToken={shareToken} onBack={() => setOpen(null)} />;
+  // The full report: every section and exact figure of the one the team generates in Cream, in the portal design.
+  if (open) return <SocialReport month={open} shareToken={shareToken} series={items.find((i) => i.month === open)?.series ?? []} onBack={() => setOpen(null)} />;
   return (
     <div className="space-y-4">
       {items.map((it, i) => (

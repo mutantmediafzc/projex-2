@@ -40,7 +40,7 @@ export async function GET(_request: Request, context: { params: Promise<{ token:
   const { data: monthly } = needed.length
     ? await supabaseAdmin.from("seo_monthly_data").select("month, source, data, error").eq("client_id", link.project_id).in("month", needed.map((m) => `${m}-01`)).in("source", ["gsc", "ai_citations", "ga4"])
     : { data: [] };
-  const figures = new Map<string, { clicks: number | null; impressions: number | null; citations: number | null; leads: number | null }>();
+  const figures = new Map<string, { clicks: number | null; impressions: number | null; citations: number | null; leads: number | null; property?: string | null }>();
   for (const row of (monthly ?? []) as { month: string; source: string; data: Record<string, unknown> | null; error: string | null }[]) {
     if (row.error || !row.data) continue;
     const m = row.month.slice(0, 7);
@@ -50,15 +50,30 @@ export async function GET(_request: Request, context: { params: Promise<{ token:
       f.clicks = t?.clicks ?? null;
       f.impressions = t?.impressions ?? null;
     } else if (row.source === "ai_citations") f.citations = (row.data.total as number | undefined) ?? null;
-    else if (row.source === "ga4") f.leads = (row.data.leads as number | undefined) ?? null;
+    else if (row.source === "ga4") {
+      const totals = row.data.totals as { sessions?: number } | undefined;
+      // An empty GA4 month (tracking not set up yet) has no figure rather than zero.
+      f.leads = totals?.sessions || row.data.leads ? ((row.data.leads as number | undefined) ?? null) : null;
+      f.property = (row.data.propertyId as string | undefined) ?? null;
+    }
     figures.set(m, f);
   }
-  const point = (m: string) => ({ month: m, ...(figures.get(m) ?? { clicks: null, impressions: null, citations: null, leads: null }) });
+  const point = (m: string) => {
+    const f = figures.get(m) ?? { clicks: null, impressions: null, citations: null, leads: null };
+    return { month: m, clicks: f.clicks, impressions: f.impressions, citations: f.citations, leads: f.leads };
+  };
+  // As in the report: leads from a different GA4 property than the report month's aren't compared.
+  const comparable = (m: string, base: string) => {
+    const p = point(m);
+    const a = figures.get(m)?.property;
+    const b = figures.get(base)?.property;
+    return a && b && a !== b ? { ...p, leads: null } : p;
+  };
   const withSeries = shared.map((r) => ({
     ...r,
     citations: figures.get(r.month)?.citations ?? null,
-    before: point(shift(r.month, -1)),
-    series: Array.from({ length: 6 }, (_, i) => point(shift(r.month, i - 5))),
+    before: comparable(shift(r.month, -1), r.month),
+    series: Array.from({ length: 6 }, (_, i) => comparable(shift(r.month, i - 5), r.month)),
   }));
   return NextResponse.json({ strategies: sharedStrategies, reports: withSeries });
 }

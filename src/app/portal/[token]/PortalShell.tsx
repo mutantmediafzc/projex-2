@@ -15,7 +15,27 @@ export default function PortalShell({ token, children }: { token: string; childr
   const pathname = usePathname();
   const [data, setData] = useState<PortalOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [moreOpen, setMoreOpen] = useState(false);
+  const [moreOpen, setMoreOpenState] = useState(false);
+  const [moreClosing, setMoreClosing] = useState(false);
+  // Closing plays the slide-down first, then removes the sheet.
+  const setMoreOpen = (next: boolean | ((open: boolean) => boolean)) => {
+    const value = typeof next === "function" ? next(moreOpen) : next;
+    if (value) {
+      setMoreClosing(false);
+      setMoreOpenState(true);
+      return;
+    }
+    if (!moreOpen || moreClosing) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setMoreOpenState(false);
+      return;
+    }
+    setMoreClosing(true);
+    window.setTimeout(() => {
+      setMoreClosing(false);
+      setMoreOpenState(false);
+    }, 200);
+  };
 
   const load = useCallback(() => {
     fetch(`/api/portal/${encodeURIComponent(token)}`, { cache: "no-store" })
@@ -163,8 +183,8 @@ export default function PortalShell({ token, children }: { token: string; childr
 
         {/* More sheet */}
         {moreOpen && (
-          <div className="fixed inset-0 z-20 flex items-end bg-[#0E2338]/30 md:hidden" onClick={(e) => e.target === e.currentTarget && setMoreOpen(false)}>
-            <div className="w-full rounded-t-[28px] bg-white px-4 pt-3" style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 6.5rem)" }}>
+          <div className={`fixed inset-0 z-20 flex items-end bg-[#0E2338]/30 md:hidden ${moreClosing ? "portal-backdrop-closing" : "portal-backdrop"}`} onClick={(e) => e.target === e.currentTarget && setMoreOpen(false)}>
+            <div className={`w-full rounded-t-[28px] bg-white px-4 pt-3 ${moreClosing ? "portal-sheet-closing" : "portal-sheet"}`} style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 6.5rem)" }}>
               <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[#E2E8EE]" />
               {moreSections.map((s) => (
                 <Link key={s.key} href={hrefFor(s.key)} onClick={() => setMoreOpen(false)} className="flex items-center gap-3 rounded-2xl px-3 py-3 text-base font-semibold text-[#0E2338] active:bg-[#F3F6F9]">

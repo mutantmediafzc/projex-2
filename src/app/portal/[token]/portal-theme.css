@@ -40,3 +40,16 @@
 .portal-theme .bg-emerald-500 { background-color: #22A06B; }
 .portal-theme .text-emerald-700 { color: #187A4F; }
 .portal-theme .ring-emerald-100, .portal-theme .ring-emerald-200 { --tw-ring-color: #B6E6CE; }
+
+/* Phone "More" sheet: slides up from the tab bar, the backdrop fades in; reversed on close. */
+@keyframes portal-sheet-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@keyframes portal-sheet-down { from { transform: translateY(0); } to { transform: translateY(100%); } }
+@keyframes portal-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes portal-fade-out { from { opacity: 1; } to { opacity: 0; } }
+.portal-sheet { animation: portal-sheet-up 280ms cubic-bezier(0.22, 1, 0.36, 1); }
+.portal-sheet-closing { animation: portal-sheet-down 200ms ease-in forwards; }
+.portal-backdrop { animation: portal-fade-in 220ms ease-out; }
+.portal-backdrop-closing { animation: portal-fade-out 200ms ease-in forwards; }
+@media (prefers-reduced-motion: reduce) {
+  .portal-sheet, .portal-sheet-closing, .portal-backdrop, .portal-backdrop-closing { animation: none; }
+}

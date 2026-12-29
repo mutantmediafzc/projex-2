@@ -15,7 +15,7 @@ export async function generateMetadata({ params }: { params: Promise<{ token: st
   };
 }
 
-export const viewport: Viewport = { themeColor: "#F4F3EF" };
+export const viewport: Viewport = { themeColor: "#FFFFFF" };
 
 /** The client portal: one private link per client for everything Mutant Media does for them. */
 export default async function PortalLayout({ children, params }: { children: React.ReactNode; params: Promise<{ token: string }> }) {

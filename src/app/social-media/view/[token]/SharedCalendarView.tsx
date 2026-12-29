@@ -59,11 +59,21 @@ function dateKey(value: string) {
  * `embedded` is the client portal: the portal shows the client's name and logo, so this drops its own page
  * header, background and footer and keeps only the month controls and content.
  */
-export function SharedCalendarView({ token, embedded = false }: { token: string; embedded?: boolean }) {
+export function SharedCalendarView({
+  token,
+  embedded = false,
+  link,
+}: {
+  token: string;
+  embedded?: boolean;
+  /** The address's search part, when the caller knows it before the browser's does (client-side navigation in the portal). */
+  link?: string;
+}) {
+  const query = () => new URLSearchParams(link ?? (typeof window === "undefined" ? "" : window.location.search));
   // ?month=YYYY-MM&open=<id> (from the client portal's notifications) opens that item straight away.
-  const [linkOpen] = useState<string | null>(() => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("open")));
+  const [linkOpen] = useState<string | null>(() => query().get("open"));
   const [month, setMonth] = useState(() => {
-    const asked = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("month");
+    const asked = query().get("month");
     if (asked && /^\d{4}-\d{2}$/.test(asked)) return asked;
     const now = new Date();
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
@@ -74,8 +84,7 @@ export function SharedCalendarView({ token, embedded = false }: { token: string;
   const [view, setView] = useState<"calendar" | "list">("calendar");
   // SEO & GEO links open on a dashboard, with Strategy, Calendar and Reports tabs beside it.
   const [tab, setTab] = useState<"dashboard" | "strategy" | "calendar" | "reports">(() => {
-    if (typeof window === "undefined") return "dashboard";
-    const params = new URLSearchParams(window.location.search);
+    const params = query();
     const t = params.get("tab");
     if (params.get("open")) return "calendar";
     return t === "strategy" || t === "reports" || t === "calendar" ? t : "dashboard";

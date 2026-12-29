@@ -32,25 +32,7 @@ function Page({ kicker, title, children }: { kicker: string; title: string; chil
   );
 }
 
-function ListEditor({ items, onChange, placeholder }: { items: string[]; onChange: (next: string[]) => void; placeholder: string }) {
-  return (
-    <div className="space-y-2">
-      {items.map((item, i) => (
-        <div key={i} className="flex items-center gap-2">
-          <input className={input} value={item} placeholder={placeholder} onChange={(e) => onChange(items.map((x, j) => (j === i ? e.target.value : x)))} />
-          <button type="button" onClick={() => onChange(items.filter((_, j) => j !== i))} className="text-sm font-semibold text-slate-500 hover:text-rose-600">
-            Remove
-          </button>
-        </div>
-      ))}
-      <button type="button" onClick={() => onChange([...items, ""])} className="text-sm font-semibold text-brand-olive hover:underline">
-        + Add
-      </button>
-    </div>
-  );
-}
-
-/** One month's social media strategy: focus, priorities, pillars and themes, targets per platform, and deliverables. */
+/** One month's social media strategy: focus, priorities, content pillars, targets per platform, and deliverables. */
 export default function SocialStrategyView({ id, month }: { id: string; month: string }) {
   const [row, setRow] = useState<SocialStrategyRow | null>(null);
   const [clientName, setClientName] = useState("");
@@ -77,7 +59,7 @@ export default function SocialStrategyView({ id, month }: { id: string; month: s
     const r = strategy as SocialStrategyRow;
     setRow(r);
     setTitle(r.title ?? "");
-    const base: SocialStrategyData = { basedOn: null, focus: "", priorities: [], pillars: [], themes: [], targets: [], deliverables: emptyDeliverables() };
+    const base: SocialStrategyData = { basedOn: null, focus: "", priorities: [], pillars: [], targets: [], deliverables: emptyDeliverables() };
     const loaded = Object.assign(base, r.data ?? {});
     setData({ ...loaded, pillars: normalisePillars(loaded.pillars) });
   }, [id, month]);
@@ -228,9 +210,6 @@ export default function SocialStrategyView({ id, month }: { id: string; month: s
         </div>
       </Page>
 
-      <Page kicker="Content" title="This month's themes">
-        <ListEditor items={data.themes} onChange={(v) => set("themes", v)} placeholder="e.g. Exhibitor countdown" />
-      </Page>
 
       <Page kicker="Targets" title="Targets per platform">
         {platforms.length === 0 ? (

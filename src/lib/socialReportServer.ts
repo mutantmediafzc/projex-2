@@ -114,7 +114,6 @@ export async function draftSocialStrategy(projectId: string, reportMonth: string
     focus: narrative?.focus ?? "",
     priorities: narrative?.priorities ?? [],
     pillars: pillars?.length ? pillars : normalisePillars(before?.pillars),
-    themes: [],
     targets: projectSocialTargets(platforms.map((p) => p.platform), figures),
     deliverables: plannedPosts.length ? countDeliverables(plannedPosts) : (before?.deliverables ?? emptyDeliverables()),
   };

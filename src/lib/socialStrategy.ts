@@ -41,7 +41,6 @@ export type SocialStrategyData = {
   focus: string;
   priorities: SocialPriority[];
   pillars: SocialPillar[];
-  themes: string[];
   targets: SocialTarget[];
   deliverables: SocialDeliverables;
 };

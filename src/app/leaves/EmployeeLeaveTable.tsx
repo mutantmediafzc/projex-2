@@ -8,6 +8,10 @@ type EmployeeLeaveRow = {
   full_name: string | null;
   email: string | null;
   is_excalibur: boolean;
+  is_active?: boolean;
+  carry_over: number;
+  /** The policy allowance before carry over. */
+  annual_base?: number;
   annual_leave_used: number;
   annual_leave_total: number;
   sick_leave_used: number;
@@ -32,9 +36,13 @@ export default function EmployeeLeaveTable() {
   const [loading, setLoading] = useState(true);
   const [savingId, setSavingId] = useState<string | null>(null);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [year, setYear] = useState<number>(() => Number(new Date(Date.now() + 4 * 3_600_000).toISOString().slice(0, 4)));
+  const [years, setYears] = useState<number[]>([]);
+  const [maxCarry, setMaxCarry] = useState(5);
 
   useEffect(() => {
     async function load() {
+      setLoading(true);
       const token = await accessToken();
       if (!token) {
         setMessage({ type: "error", text: "You must be signed in." });
@@ -42,12 +50,14 @@ export default function EmployeeLeaveTable() {
         return;
       }
       try {
-        const response = await fetch("/api/leaves/employees", {
+        const response = await fetch(`/api/leaves/employees?year=${year}`, {
           headers: { Authorization: `Bearer ${token}` },
         });
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "Failed to load employee leave records.");
-        setEmployees(data.employees || []);
+        setEmployees(((data.employees || []) as EmployeeLeaveRow[]).map((employee) => ({ ...employee, annual_base: employee.annual_leave_total - (employee.carry_over || 0) })));
+        if (Array.isArray(data.years)) setYears(data.years);
+        if (data.maxCarryOver) setMaxCarry(Number(data.maxCarryOver));
       } catch (error) {
         setMessage({ type: "error", text: error instanceof Error ? error.message : "Failed to load employees." });
       } finally {
@@ -55,7 +65,7 @@ export default function EmployeeLeaveTable() {
       }
     }
     void load();
-  }, []);
+  }, [year]);
 
   const filteredEmployees = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -66,9 +76,14 @@ export default function EmployeeLeaveTable() {
   }, [employees, search]);
 
   function updateValue(id: string, key: keyof EmployeeLeaveRow, value: number) {
-    setEmployees((current) => current.map((employee) =>
-      employee.id === id ? { ...employee, [key]: value } : employee,
-    ));
+    setEmployees((current) => current.map((employee) => {
+      if (employee.id !== id) return employee;
+      if (key === "carry_over") {
+        const carry = Math.min(maxCarry, Math.max(0, Number.isFinite(value) ? value : 0));
+        return { ...employee, carry_over: carry, annual_leave_total: (employee.annual_base ?? 0) + carry };
+      }
+      return { ...employee, [key]: value };
+    }));
   }
 
   async function saveEmployee(employee: EmployeeLeaveRow) {
@@ -82,6 +97,8 @@ export default function EmployeeLeaveTable() {
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({
           userId: employee.id,
+          year,
+          carryOver: employee.carry_over,
           annualLeaveUsed: employee.annual_leave_used,
           sickLeaveUsed: employee.sick_leave_used,
           lieuLeaveUsed: employee.lieu_leave_used,
@@ -95,7 +112,7 @@ export default function EmployeeLeaveTable() {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Failed to save employee.");
-      setMessage({ type: "success", text: `${employee.full_name || employee.email || "Employee"} updated.` });
+      setMessage({ type: "success", text: `${employee.full_name || employee.email || "Employee"} updated for ${year}.` });
     } catch (error) {
       setMessage({ type: "error", text: error instanceof Error ? error.message : "Failed to save employee." });
     } finally {
@@ -115,7 +132,21 @@ export default function EmployeeLeaveTable() {
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 p-5">
         <div>
           <h2 className="text-base font-semibold text-slate-900">Employee Leave Records</h2>
-          <p className="mt-1 text-sm text-slate-500">Edit used leave balances and employee ticket amounts.</p>
+          <p className="mt-1 text-sm text-slate-500">Edit used leave balances and employee ticket amounts. Each year has its own balances.</p>
+          {years.length > 1 && (
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {years.map((y) => (
+                <button
+                  key={y}
+                  type="button"
+                  onClick={() => setYear(y)}
+                  className={`rounded-full border px-3.5 py-1.5 text-sm font-medium ${year === y ? "border-brand-olive bg-brand-olive text-white" : "border-slate-300 bg-white text-slate-700 hover:border-slate-400"}`}
+                >
+                  {y}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
         <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search employees..." className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-brand-olive sm:w-64" />
       </div>
@@ -128,6 +159,7 @@ export default function EmployeeLeaveTable() {
             <tr>
               <th className="px-4 py-3 font-semibold">Employee</th>
               <th className="px-3 py-3 font-semibold">Policy</th>
+              <th className="px-3 py-3 font-semibold">Carry over (max {maxCarry})</th>
               {editableColumns.map((column) => <th key={column.key} className="px-3 py-3 font-semibold">{column.label} used / total</th>)}
               <th className="px-3 py-3 font-semibold">Ticket price</th>
               <th className="px-3 py-3 font-semibold">Ticket price claimed</th>
@@ -136,19 +168,34 @@ export default function EmployeeLeaveTable() {
           </thead>
           <tbody className="divide-y divide-slate-200">
             {loading ? (
-              <tr><td colSpan={9} className="px-4 py-12 text-center text-slate-500">Loading employees...</td></tr>
+              <tr><td colSpan={10} className="px-4 py-12 text-center text-slate-500">Loading employees...</td></tr>
             ) : filteredEmployees.length === 0 ? (
-              <tr><td colSpan={9} className="px-4 py-12 text-center text-slate-500">No employees found.</td></tr>
+              <tr><td colSpan={10} className="px-4 py-12 text-center text-slate-500">No employees found.</td></tr>
             ) : filteredEmployees.map((employee) => (
               <tr key={employee.id} className="hover:bg-slate-50/60">
                 <td className="px-4 py-3">
                   <p className="font-medium text-slate-900">{employee.full_name || employee.email || "Unnamed employee"}</p>
-                  <p className="text-xs text-slate-500">{employee.email}</p>
+                  <p className="text-xs text-slate-500">
+                    {employee.email}
+                    {employee.is_active === false && <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-500">Left</span>}
+                  </p>
                 </td>
                 <td className="px-3 py-3">
                   <span className={`rounded-full px-2 py-1 text-[10px] font-medium ${employee.is_excalibur ? "bg-violet-100 text-violet-700" : "bg-slate-100 text-slate-600"}`}>
                     {employee.is_excalibur ? "Excalibur" : "Standard"}
                   </span>
+                </td>
+                <td className="px-3 py-3">
+                  <input
+                    aria-label={`${employee.full_name || employee.email || "Employee"} annual days carried over from ${year - 1}`}
+                    type="number"
+                    min="0"
+                    max={maxCarry}
+                    step="0.5"
+                    value={employee.carry_over}
+                    onChange={(event) => updateValue(employee.id, "carry_over", Number(event.target.value))}
+                    className="w-20 rounded-lg border border-slate-200 px-2 py-2 text-sm"
+                  />
                 </td>
                 {editableColumns.map((column) => (
                   <td key={column.key} className="px-3 py-3">

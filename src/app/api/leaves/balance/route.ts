@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { currentLeaveYear, leaveYears, yearBalance } from "@/lib/leaveYearBalances";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
@@ -18,7 +19,7 @@ export async function GET(request: NextRequest) {
 
     const { data, error } = await supabaseAdmin
       .from("users")
-      .select("annual_leave_used, annual_leave_total, sick_leave_used, sick_leave_total, lieu_leave_used, lieu_leave_total, maternity_leave_eligible, maternity_leave_used, ticket_price, ticket_price_claimed")
+      .select("annual_leave_total, sick_leave_total, maternity_leave_eligible")
       .eq("id", userId)
       .single();
 
@@ -48,11 +49,15 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    const baseAnnualLeaveUsed = data.annual_leave_used || 0;
-    const sickLeaveUsed = data.sick_leave_used || 0;
+    // Balances are per calendar year: this year unless another is asked for.
+    const asked = Number(searchParams.get("year"));
+    const year = leaveYears().includes(asked) ? asked : currentLeaveYear();
+    const yb = await yearBalance(supabaseAdmin, userId, year);
+    const baseAnnualLeaveUsed = yb.annual_used;
+    const sickLeaveUsed = yb.sick_used;
     let sickLeaveTotal = data.sick_leave_total || 90;
-    const lieuLeaveUsed = data.lieu_leave_used || 0;
-    const lieuLeaveTotal = data.lieu_leave_total || 0;
+    const lieuLeaveUsed = yb.lieu_used;
+    const lieuLeaveTotal = yb.lieu_total;
     let baseAnnualLeaveTotal = data.annual_leave_total || 30;
 
     const [{ data: excalibur }, { data: policy }] = await Promise.all([
@@ -71,9 +76,10 @@ export async function GET(request: NextRequest) {
 
     // Lieu leave has its own balance, separate from annual leave.
     const annualLeaveUsed = baseAnnualLeaveUsed;
-    const annualLeaveTotal = baseAnnualLeaveTotal;
+    const annualLeaveTotal = baseAnnualLeaveTotal + yb.carry_over;
 
     return NextResponse.json({
+      year,
       balance: {
         annualLeaveUsed,
         annualLeaveTotal,
@@ -85,13 +91,12 @@ export async function GET(request: NextRequest) {
         lieuLeaveTotal,
         lieuLeaveRemaining: lieuLeaveTotal - lieuLeaveUsed,
         maternityLeaveEligible: data.maternity_leave_eligible || false,
-        maternityLeaveUsed: data.maternity_leave_used || 0,
+        maternityLeaveUsed: yb.maternity_used,
         maternityLeaveTotal: 90,
-        maternityLeaveRemaining: data.maternity_leave_eligible
-          ? Math.max(0, 90 - (data.maternity_leave_used || 0))
-          : 0,
-        ticketPrice: data.ticket_price || 0,
-        ticketPriceClaimed: data.ticket_price_claimed || 0,
+        maternityLeaveRemaining: data.maternity_leave_eligible ? Math.max(0, 90 - yb.maternity_used) : 0,
+        ticketPrice: yb.ticket_price,
+        ticketPriceClaimed: yb.ticket_price_claimed,
+        carryOver: yb.carry_over,
       },
     });
   } catch {

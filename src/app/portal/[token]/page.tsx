@@ -108,6 +108,12 @@ export default function PortalHome() {
       {/* Phone order follows the DOM; desktop places each block on a three-column grid. With nothing to
           approve, the approvals card steps aside and the results take its place next to the account column. */}
       <div className="grid items-start gap-4 lg:grid-cols-3 lg:gap-5">
+        {/* Phones: "Nothing to approve" comes first; on desktop it sits at the top of the account column. */}
+        {!approvals.length && (
+          <div className={`lg:hidden ${r(1).className}`} style={r(1).style}>
+            <NothingToApprove />
+          </div>
+        )}
         {approvals.length > 0 && (
           <div className={`lg:col-span-2 lg:row-start-1 ${r(1).className}`} style={r(1).style}>
             <Approvals items={approvals} base={base} />
@@ -123,7 +129,11 @@ export default function PortalHome() {
           <Reports items={reports} base={base} />
         </div>
         <div className={`lg:col-start-3 lg:row-start-1 ${r(1).className}`} style={r(1).style}>
-          {!approvals.length && <NothingToApprove />}
+          {!approvals.length && (
+            <div className="mb-4 hidden lg:block">
+              <NothingToApprove />
+            </div>
+          )}
           <Account data={data} base={base} />
         </div>
       </div>
@@ -148,7 +158,7 @@ function Thumb({ src, service, className = "h-14 w-14" }: { src: string | null; 
 
 function NothingToApprove() {
   return (
-    <div className="mb-4 flex items-center gap-3 rounded-[24px] border border-[#E3F0B8] bg-[#F2F9DC] px-4 py-3.5 md:px-5">
+    <div className="flex items-center gap-3 rounded-[24px] border border-[#E3F0B8] bg-[#F2F9DC] px-4 py-3.5 md:px-5">
       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-[#3B6212]">
         <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <path d="m5 12 5 5 9-10" />

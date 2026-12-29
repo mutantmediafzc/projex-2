@@ -26,7 +26,7 @@ export default function PortalHome() {
   return (
     <div className="mx-auto max-w-5xl space-y-5 p-4 md:p-8">
       {/* Approvals */}
-      <section className="rounded-3xl bg-brand-brown p-5 text-white md:p-7">
+      <section className="rounded-3xl bg-[#0E2338] p-5 text-white md:p-7">
         <p className="text-sm text-white/70">Welcome, {data.company.name}</p>
         <h2 className="mt-1 text-2xl font-semibold leading-tight md:text-3xl">
           {waiting > 0 ? `${waiting} ${waiting === 1 ? "item needs" : "items need"} your approval` : "You're all caught up"}
@@ -42,7 +42,7 @@ export default function PortalHome() {
                     {SERVICE_LABEL[c.service]}
                     {data.calendars.filter((x) => x.service === c.service).length > 1 ? ` · ${c.name}` : ""}
                   </span>
-                  <span className="rounded-full bg-amber-400 px-2.5 py-0.5 text-xs font-bold text-brand-brown">{c.waiting}</span>
+                  <span className="rounded-full bg-[#22C1E1] px-2.5 py-0.5 text-xs font-bold text-[#0E2338]">{c.waiting}</span>
                   <span aria-hidden>›</span>
                 </Link>
               ))}
@@ -78,12 +78,12 @@ export default function PortalHome() {
             .map((s) => {
               const count = waitingFor(data, s.key);
               return (
-                <Link key={s.key} href={`${base}${s.path}`} className="relative flex flex-col gap-3 rounded-3xl bg-white p-4 active:scale-[0.98] md:p-5">
-                  <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-brand-olive-tint text-brand-brown">
+                <Link key={s.key} href={`${base}${s.path}`} className="relative flex flex-col gap-3 rounded-[28px] bg-[#F3F6F9] p-4 active:scale-[0.98] md:p-5">
+                  <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white text-[#0E2338]">
                     <SectionIcon section={s.key} className="h-5 w-5" />
                   </span>
                   <span className="text-sm font-semibold leading-tight">{s.label}</span>
-                  {count > 0 && <span className="absolute right-4 top-4 rounded-full bg-amber-500 px-2 py-0.5 text-[11px] font-bold text-white">{count}</span>}
+                  {count > 0 && <span className="absolute right-4 top-4 rounded-full bg-[#22C1E1] px-2 py-0.5 text-[11px] font-bold text-[#0E2338]">{count}</span>}
                 </Link>
               );
             })}
@@ -95,7 +95,7 @@ export default function PortalHome() {
 
 function Tile({ href, label, value, sub, tone }: { href: string; label: string; value: string; sub?: string; tone?: "warn" }) {
   return (
-    <Link href={href} className="rounded-3xl bg-white p-4 active:scale-[0.98] md:p-5">
+    <Link href={href} className="rounded-[28px] bg-[#F3F6F9] p-4 active:scale-[0.98] md:p-5">
       <p className="truncate text-xs font-medium text-slate-500">{label}</p>
       <p className={`mt-1 truncate text-xl font-semibold ${tone === "warn" ? "text-rose-600" : "text-slate-900"}`}>{value}</p>
       {sub && <p className="mt-0.5 truncate text-xs text-slate-500">{sub}</p>}

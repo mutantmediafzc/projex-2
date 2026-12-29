@@ -46,8 +46,8 @@ export default function PortalShell({ token, children }: { token: string; childr
 
   if (error) {
     return (
-      <div className="fixed inset-0 z-10 flex flex-col items-center justify-center bg-brand-cream p-6 text-center">
-        <div className="w-full max-w-sm rounded-3xl border border-slate-200 bg-white px-7 py-9">
+      <div className="fixed inset-0 z-10 flex flex-col items-center justify-center bg-white p-6 text-center">
+        <div className="w-full max-w-sm rounded-[28px] bg-[#F3F6F9] px-7 py-9">
           <Image src="/logos/cream-logo.png" alt="Cream" width={1200} height={255} className="mx-auto mb-6 h-5 w-auto" />
           <h1 className="text-lg font-semibold text-slate-900">Portal unavailable</h1>
           <p className="mt-1 text-sm text-slate-500">{error}</p>
@@ -58,21 +58,21 @@ export default function PortalShell({ token, children }: { token: string; childr
 
   const logo = data?.company.logoUrl ? (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={data.company.logoUrl} alt="" className="h-10 w-10 shrink-0 rounded-xl border border-slate-200 bg-white object-contain p-0.5" />
+    <img src={data.company.logoUrl} alt="" className="h-10 w-10 shrink-0 rounded-full border border-[#E2E8EE] bg-white object-contain p-0.5" />
   ) : (
-    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-olive text-base font-bold text-white">{data ? data.company.name.charAt(0) : ""}</span>
+    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#E6F7FB] text-base font-bold text-[#0A7D9A]">{data ? data.company.name.charAt(0) : ""}</span>
   );
 
   return (
     <PortalContext.Provider value={{ token, data, error, reload: load }}>
-      <div className="fixed inset-0 z-10 flex bg-brand-cream text-slate-900 print:static print:block">
-        {/* Desktop sidebar */}
-        <aside className="hidden print:!hidden w-64 shrink-0 flex-col border-r border-slate-200 bg-white md:flex">
-          <div className="flex items-center gap-3 px-5 pb-4 pt-6">
+      <div className="fixed inset-0 z-10 flex bg-white text-[#0E2338] print:static print:block">
+        {/* Desktop sidebar: a soft floating panel */}
+        <aside className="m-4 mr-0 hidden w-64 shrink-0 flex-col rounded-[28px] bg-[#F3F6F9] print:!hidden md:flex">
+          <div className="flex items-center gap-3 px-5 pb-5 pt-6">
             {logo}
             <div className="min-w-0">
-              <p className="truncate text-sm font-semibold">{data?.company.name ?? " "}</p>
-              <p className="text-xs text-slate-500">Client portal</p>
+              <p className="truncate text-sm font-bold">{data?.company.name ?? " "}</p>
+              <p className="text-xs text-[#647382]">Client portal</p>
             </div>
           </div>
           <nav className="flex-1 space-y-1 overflow-y-auto px-3">
@@ -83,80 +83,90 @@ export default function PortalShell({ token, children }: { token: string; childr
                 <Link
                   key={s.key}
                   href={`${base}${s.path}`}
-                  className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium ${active ? "bg-brand-olive-tint text-brand-brown" : "text-slate-600 hover:bg-slate-50"}`}
+                  className={`flex items-center gap-3 rounded-full px-4 py-3 text-sm font-semibold ${active ? "bg-[#0E2338] text-white" : "text-[#5B6B7A] hover:bg-white"}`}
                 >
                   <SectionIcon section={s.key} className="h-5 w-5" />
                   <span className="flex-1">{s.label}</span>
-                  {s.key !== "home" && count > 0 && <span className="rounded-full bg-amber-500 px-2 py-0.5 text-[11px] font-bold text-white">{count}</span>}
+                  {s.key !== "home" && count > 0 && <span className="rounded-full bg-[#22C1E1] px-2 py-0.5 text-[11px] font-bold text-[#0E2338]">{count}</span>}
                 </Link>
               );
             })}
           </nav>
-          <div className="px-5 py-5">
-            <Image src="/logos/cream-logo.png" alt="Cream" width={1200} height={255} className="h-4 w-auto opacity-70" />
-            <p className="mt-2 text-[11px] text-slate-400">Created by Mutant Media</p>
+          <div className="px-6 py-6">
+            <Image src="/logos/cream-logo.png" alt="Cream" width={1200} height={255} className="h-4 w-auto" />
+            <p className="mt-2 text-[11px] text-[#647382]">Created by Mutant Media</p>
           </div>
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col">
           {/* Top bar */}
-          <header className="shrink-0 print:hidden border-b border-slate-200 bg-brand-cream/95 px-4 pb-3 backdrop-blur md:bg-white md:px-8 md:py-4" style={{ paddingTop: "max(0.75rem, env(safe-area-inset-top))" }}>
+          <header className="shrink-0 bg-white px-5 pb-3 print:hidden md:px-10 md:pb-2 md:pt-8" style={{ paddingTop: "max(1rem, env(safe-area-inset-top))" }}>
             <div className="flex items-center gap-3">
-              <span className="md:hidden">{logo}</span>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-xs font-medium text-slate-500 md:hidden">{data?.company.name ?? " "}</p>
-                <h1 className="truncate text-lg font-semibold md:text-xl">{title}</h1>
+                <p className="truncate text-xs font-medium text-[#647382]">{data?.company.name ?? " "}</p>
+                <h1 className="truncate text-[28px] font-extrabold leading-tight tracking-[-0.02em] md:text-[32px]">{title}</h1>
               </div>
+              <span className="md:hidden">{logo}</span>
             </div>
           </header>
 
-          <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain print:overflow-visible" style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 6rem)" }}>
+          <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain print:overflow-visible md:px-2" style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 7rem)" }}>
             {data ? children : <Skeleton />}
           </main>
         </div>
 
-        {/* Phone tab bar */}
+        {/* Phone tab bar: a floating pill; the open section grows into a navy pill with its name */}
         <nav
-          className="fixed inset-x-0 bottom-0 z-30 print:hidden border-t border-slate-200 bg-white/95 backdrop-blur md:hidden"
-          style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+          className="fixed inset-x-4 z-30 flex items-center justify-between rounded-full bg-white p-2 shadow-[0_8px_28px_rgba(14,35,56,0.14)] print:hidden md:hidden"
+          style={{ bottom: "calc(env(safe-area-inset-bottom) + 12px)" }}
+          aria-label="Sections"
         >
-          <div className="flex">
-            {barSections.map((s) => {
-              const count = waitingFor(data, s.key);
-              const active = s.key === current;
-              return (
-                <Link key={s.key} href={`${base}${s.path}`} onClick={() => setMoreOpen(false)} className={`relative flex flex-1 flex-col items-center gap-0.5 pb-2 pt-2.5 text-[11px] font-medium ${active ? "text-brand-brown" : "text-slate-400"}`}>
-                  <SectionIcon section={s.key} className="h-6 w-6" />
-                  {SHORT[s.key]}
-                  {s.key !== "home" && count > 0 && <span className="absolute right-[calc(50%-20px)] top-1.5 min-w-[18px] rounded-full bg-amber-500 px-1 text-center text-[10px] font-bold leading-[18px] text-white">{count}</span>}
-                </Link>
-              );
-            })}
-            {moreSections.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setMoreOpen((v) => !v)}
-                className={`flex flex-1 flex-col items-center gap-0.5 pb-2 pt-2.5 text-[11px] font-medium ${moreSections.some((s) => s.key === current) || moreOpen ? "text-brand-brown" : "text-slate-400"}`}
-              >
+          {barSections.map((s) => {
+            const count = waitingFor(data, s.key);
+            const active = s.key === current;
+            return active ? (
+              <Link key={s.key} href={`${base}${s.path}`} onClick={() => setMoreOpen(false)} aria-current="page" className="flex items-center gap-2 rounded-full bg-[#0E2338] px-4 py-3 text-[13px] font-semibold text-white">
+                <SectionIcon section={s.key} className="h-5 w-5" />
+                {SHORT[s.key]}
+              </Link>
+            ) : (
+              <Link key={s.key} href={`${base}${s.path}`} onClick={() => setMoreOpen(false)} aria-label={SHORT[s.key]} className="relative flex h-11 w-12 items-center justify-center text-[#647382]">
+                <SectionIcon section={s.key} className="h-6 w-6" />
+                {s.key !== "home" && count > 0 && <span className="absolute right-0.5 top-0.5 min-w-[18px] rounded-full bg-[#22C1E1] px-1 text-center text-[10px] font-bold leading-[18px] text-[#0E2338]">{count}</span>}
+              </Link>
+            );
+          })}
+          {moreSections.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setMoreOpen((v) => !v)}
+              aria-label="More sections"
+              className={`flex h-11 items-center justify-center gap-2 rounded-full ${moreSections.some((s) => s.key === current) || moreOpen ? "bg-[#0E2338] px-4 text-[13px] font-semibold text-white" : "w-12 text-[#647382]"}`}
+            >
+              {moreSections.some((s) => s.key === current) ? (
+                <>
+                  <SectionIcon section={current} className="h-5 w-5" />
+                  {SHORT[current]}
+                </>
+              ) : (
                 <svg className="h-6 w-6" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
                   <circle cx="5" cy="12" r="1.8" />
                   <circle cx="12" cy="12" r="1.8" />
                   <circle cx="19" cy="12" r="1.8" />
                 </svg>
-                More
-              </button>
-            )}
-          </div>
+              )}
+            </button>
+          )}
         </nav>
 
         {/* More sheet */}
         {moreOpen && (
-          <div className="fixed inset-0 z-40 flex items-end bg-black/30 md:hidden" onClick={(e) => e.target === e.currentTarget && setMoreOpen(false)}>
-            <div className="w-full rounded-t-3xl bg-white px-4 pt-3" style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 5.5rem)" }}>
-              <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-200" />
+          <div className="fixed inset-0 z-20 flex items-end bg-[#0E2338]/30 md:hidden" onClick={(e) => e.target === e.currentTarget && setMoreOpen(false)}>
+            <div className="w-full rounded-t-[28px] bg-white px-4 pt-3" style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 6.5rem)" }}>
+              <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[#E2E8EE]" />
               {moreSections.map((s) => (
-                <Link key={s.key} href={hrefFor(s.key)} onClick={() => setMoreOpen(false)} className="flex items-center gap-3 rounded-2xl px-3 py-3.5 text-base font-medium text-slate-800 active:bg-slate-50">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-olive-tint text-brand-brown">
+                <Link key={s.key} href={hrefFor(s.key)} onClick={() => setMoreOpen(false)} className="flex items-center gap-3 rounded-2xl px-3 py-3 text-base font-semibold text-[#0E2338] active:bg-[#F3F6F9]">
+                  <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#F3F6F9]">
                     <SectionIcon section={s.key} className="h-5 w-5" />
                   </span>
                   {s.label}
@@ -173,12 +183,12 @@ export default function PortalShell({ token, children }: { token: string; childr
 function Skeleton() {
   return (
     <div className="mx-auto max-w-5xl space-y-4 p-4 md:p-8">
-      <div className="h-32 animate-pulse rounded-3xl bg-white" />
+      <div className="h-32 animate-pulse rounded-[28px] bg-[#F3F6F9]" />
       <div className="grid grid-cols-2 gap-3">
-        <div className="h-24 animate-pulse rounded-3xl bg-white" />
-        <div className="h-24 animate-pulse rounded-3xl bg-white" />
+        <div className="h-24 animate-pulse rounded-[28px] bg-[#F3F6F9]" />
+        <div className="h-24 animate-pulse rounded-[28px] bg-[#F3F6F9]" />
       </div>
-      <div className="h-48 animate-pulse rounded-3xl bg-white" />
+      <div className="h-48 animate-pulse rounded-[28px] bg-[#F3F6F9]" />
     </div>
   );
 }

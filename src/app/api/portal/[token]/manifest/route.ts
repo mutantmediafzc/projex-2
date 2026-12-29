@@ -13,8 +13,8 @@ export async function GET(_request: Request, context: { params: Promise<{ token:
       start_url: `/portal/${token}`,
       scope: `/portal/${token}`,
       display: "standalone",
-      background_color: "#F4EEE3",
-      theme_color: "#F4EEE3",
+      background_color: "#FFFFFF",
+      theme_color: "#FFFFFF",
       icons: [
         { src: "/icon.png", sizes: "512x512", type: "image/png", purpose: "any" },
         { src: "/apple-icon.png", sizes: "180x180", type: "image/png" },

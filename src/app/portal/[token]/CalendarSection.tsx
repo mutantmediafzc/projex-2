@@ -20,7 +20,7 @@ export default function CalendarSection({ service }: { service: PortalService })
   const calendars = (data?.calendars ?? []).filter((c) => c.service === service);
   const picked = calendars.find((c) => c.id === params.get("calendar")) ?? calendars[0];
 
-  if (!picked) return <p className="m-4 rounded-3xl bg-white p-8 text-center text-sm text-slate-500 md:m-8">{EMPTY[service]}</p>;
+  if (!picked) return <p className="m-4 rounded-[28px] bg-[#F3F6F9] p-8 text-center text-sm text-slate-500 md:m-8">{EMPTY[service]}</p>;
 
   return (
     <div>
@@ -31,10 +31,10 @@ export default function CalendarSection({ service }: { service: PortalService })
               key={c.id}
               type="button"
               onClick={() => router.replace(`${pathname}?calendar=${c.id}`)}
-              className={`flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold ${c.id === picked.id ? "bg-brand-brown text-white" : "bg-white text-slate-700"}`}
+              className={`flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold ${c.id === picked.id ? "bg-[#0E2338] text-white" : "bg-[#F3F6F9] text-[#3F5163]"}`}
             >
               {c.name}
-              {c.waiting > 0 && <span className="rounded-full bg-amber-500 px-1.5 text-[11px] text-white">{c.waiting}</span>}
+              {c.waiting > 0 && <span className="rounded-full bg-[#22C1E1] px-1.5 text-[11px] font-bold text-[#0E2338]">{c.waiting}</span>}
             </button>
           ))}
         </div>

@@ -88,6 +88,15 @@ type DoneTask = { id: string; name: string; completed_at: string | null; updated
 
 type Calendar = { id: string; name: string };
 
+/** Calendars show the same name as their own page: the calendar's title, else the company name. */
+const CALENDAR_SELECT = "id, name, calendar_name, company:companies(name)";
+function calendarNames(rows: unknown): Calendar[] {
+  return ((rows ?? []) as Record<string, unknown>[]).map((row) => {
+    const company = (Array.isArray(row.company) ? row.company[0] : row.company) as { name?: string } | null;
+    return { id: row.id as string, name: (row.calendar_name as string | null)?.trim() || company?.name || (row.name as string) };
+  });
+}
+
 const VIEWS: { key: WorkspaceView; label: string }[] = [
   { key: "overview", label: "Overview" },
   { key: "tasks", label: "Tasks" },
@@ -257,21 +266,21 @@ export default function ProjectWorkspace({ project: initialProject, company, con
     Promise.all([
       supabaseClient.from("users").select("id, full_name, email").or("is_active.is.null,is_active.eq.true").order("full_name"),
       project.company_id
-        ? supabaseClient.from("social_projects").select("id, name").eq("company_id", project.company_id).eq("service", "social").order("name")
+        ? supabaseClient.from("social_projects").select(CALENDAR_SELECT).eq("company_id", project.company_id).eq("service", "social").order("name")
         : Promise.resolve({ data: [] as Calendar[] }),
       supabaseClient.from("projects").select("id, status, created_at, is_archived").eq("is_archived", project.is_archived).order("created_at", { ascending: false }),
       project.company_id
-        ? supabaseClient.from("social_projects").select("id, name").eq("company_id", project.company_id).eq("service", "seo").order("name")
+        ? supabaseClient.from("social_projects").select(CALENDAR_SELECT).eq("company_id", project.company_id).eq("service", "seo").order("name")
         : Promise.resolve({ data: [] as Calendar[] }),
       project.company_id
-        ? supabaseClient.from("social_projects").select("id, name").eq("company_id", project.company_id).eq("service", "email").order("name")
+        ? supabaseClient.from("social_projects").select(CALENDAR_SELECT).eq("company_id", project.company_id).eq("service", "email").order("name")
         : Promise.resolve({ data: [] as Calendar[] }),
     ]).then(([usersRes, calendarsRes, siblingsRes, seoRes, emailRes]) => {
       if (!active) return;
       setUsers((usersRes.data ?? []).map((row) => ({ id: row.id as string, name: (row.full_name as string | null) || (row.email as string) })));
-      setCalendars((calendarsRes.data ?? []) as Calendar[]);
-      setSeoClients((seoRes.data ?? []) as Calendar[]);
-      setEmailClients((emailRes.data ?? []) as Calendar[]);
+      setCalendars(calendarNames(calendarsRes.data));
+      setSeoClients(calendarNames(seoRes.data));
+      setEmailClients(calendarNames(emailRes.data));
       const mine = normaliseProjectStatus(project.status);
       setSiblings(((siblingsRes.data ?? []) as { id: string; status: string | null }[]).filter((row) => normaliseProjectStatus(row.status) === mine));
     });

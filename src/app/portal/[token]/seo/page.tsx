@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { SharedCalendarView } from "@/app/social-media/view/[token]/SharedCalendarView";
 import type { StrategyData } from "@/lib/seoStrategy";
@@ -15,7 +15,20 @@ const TABS: { key: Tab; label: string }[] = [
   { key: "strategy", label: "Strategy" },
   { key: "reports", label: "Reports" },
 ];
-type HubReport = { month: string; title: string | null; clicks: number | null; impressions: number | null; keywords: number | null; top10: number | null; tracked: number | null; leads: number | null };
+type Point = { month: string; clicks: number | null; impressions: number | null; citations: number | null; leads: number | null };
+type HubReport = {
+  month: string;
+  title: string | null;
+  clicks: number | null;
+  impressions: number | null;
+  keywords: number | null;
+  top10: number | null;
+  tracked: number | null;
+  leads: number | null;
+  citations: number | null;
+  before: Point;
+  series: Point[];
+};
 type HubStrategy = { month: string; title: string | null; focus: string; priorities: string[]; targets: { key: string; label: string; baseline: number | null; target: number | null }[] };
 type Hub = { reports: HubReport[]; strategies: HubStrategy[] };
 
@@ -236,16 +249,15 @@ function Chevron() {
 /** Reports: every generated report, newest first, with its figures; open one for the full report. */
 function Reports({ shareToken, items }: { shareToken: string; items: HubReport[] }) {
   const [open, setOpen] = useState<string | null>(null);
-  // Oldest first, for the sparklines.
-  const series = useMemo(() => [...items].reverse(), [items]);
   if (open) return <SeoReport shareToken={shareToken} month={open} onBack={() => setOpen(null)} />;
   if (!items.length) return <Empty text="Your monthly SEO & GEO reports will appear here once the first one is ready." />;
   return (
     <div className="space-y-4">
       {items.map((r, i) => {
-        const idx = series.findIndex((s) => s.month === r.month);
-        const upTo = series.slice(Math.max(0, idx - 5), idx + 1);
-        const before = idx > 0 ? series[idx - 1] : null;
+        const prev = monthName(r.before.month, false);
+        const card = (label: string, tone: "purple" | "blue" | "teal", key: "citations" | "clicks" | "impressions" | "leads") => (
+          <Kpi compact label={label} tone={tone} now={r[key]} before={r.before[key]} prev={prev} spark={r.series.map((p) => p[key])} />
+        );
         return (
           <button
             key={r.month}
@@ -260,24 +272,15 @@ function Reports({ shareToken, items }: { shareToken: string; items: HubReport[]
                   {monthName(r.month)} Report
                   {i === 0 && <span className="rounded-md bg-[#D4F26A] px-2 py-0.5 text-[11px] font-semibold text-[#111111]">Latest</span>}
                 </p>
-                <p className="mt-0.5 text-[13px] text-[#8F8D87]">Google Search, AI search, website</p>
+                <p className="mt-0.5 text-[13px] text-[#8F8D87]">AI search, Google Search, website</p>
               </div>
               <Chevron />
             </div>
             <div className="mt-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
-              <Kpi compact label="Google clicks" tone="blue" now={r.clicks} before={before?.clicks} prev={before ? monthName(before.month, false) : undefined} spark={upTo.map((s) => s.clicks)} />
-              <Kpi compact label="Google impressions" tone="blue" now={r.impressions} before={before?.impressions} prev={before ? monthName(before.month, false) : undefined} spark={upTo.map((s) => s.impressions)} />
-              <Kpi
-                compact
-                label="Tracked in the top 10"
-                tone="purple"
-                now={r.top10}
-                before={before?.top10}
-                shown={r.tracked && r.top10 != null ? `${r.top10}/${r.tracked}` : undefined}
-                prev={before ? monthName(before.month, false) : undefined}
-                spark={upTo.map((s) => s.top10)}
-              />
-              <Kpi compact label="Leads" tone="teal" now={r.leads} before={before?.leads} prev={before ? monthName(before.month, false) : undefined} spark={upTo.map((s) => s.leads)} />
+              {card("AI citations", "purple", "citations")}
+              {card("Google clicks", "blue", "clicks")}
+              {card("Google impressions", "blue", "impressions")}
+              {card("Leads", "teal", "leads")}
             </div>
           </button>
         );

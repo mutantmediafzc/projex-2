@@ -113,7 +113,13 @@ export function Kpi({ label, tone, now, before, shown, prev, note, spark, lowerI
       <div className="mt-1.5 flex items-end justify-between gap-3">
         <p className="min-w-0 text-[12px] leading-snug text-[#8F8D87]">
           {note ??
-            (diff == null
+            (compact
+              ? d != null
+                ? `vs ${prev}`
+                : prev
+                  ? `No ${prev} figure yet`
+                  : ""
+              : diff == null
               ? prev
                 ? `No ${prev} figure yet`
                 : ""

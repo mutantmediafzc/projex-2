@@ -180,18 +180,33 @@ function Spark({ values }: { values: number[] }) {
   );
 }
 
-/** Catmull-Rom through the points, as cubic Béziers. */
+/** A monotone cubic through the points (Fritsch-Carlson), so the curve never dips below zero or overshoots a month. */
 function smooth(pts: readonly (readonly [number, number])[]) {
-  if (!pts.length) return "";
+  const n = pts.length;
+  if (!n) return "";
+  if (n < 3) return pts.map((p, i) => `${i ? "L" : "M"} ${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(" ");
+  const dx = pts.slice(1).map((p, i) => p[0] - pts[i][0]);
+  const slope = pts.slice(1).map((p, i) => (p[1] - pts[i][1]) / dx[i]);
+  const m = pts.map((_, i) => (i === 0 ? slope[0] : i === n - 1 ? slope[n - 2] : slope[i - 1] * slope[i] <= 0 ? 0 : (slope[i - 1] + slope[i]) / 2));
+  for (let i = 0; i < n - 1; i++) {
+    if (slope[i] === 0) {
+      m[i] = 0;
+      m[i + 1] = 0;
+      continue;
+    }
+    const a = m[i] / slope[i];
+    const b = m[i + 1] / slope[i];
+    const h = a * a + b * b;
+    if (h > 9) {
+      const t = 3 / Math.sqrt(h);
+      m[i] = t * a * slope[i];
+      m[i + 1] = t * b * slope[i];
+    }
+  }
   let d = `M ${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
-  for (let i = 0; i < pts.length - 1; i++) {
-    const p0 = pts[i - 1] ?? pts[i];
-    const p1 = pts[i];
-    const p2 = pts[i + 1];
-    const p3 = pts[i + 2] ?? p2;
-    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
-    const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
-    d += ` C ${c1[0].toFixed(1)} ${c1[1].toFixed(1)}, ${c2[0].toFixed(1)} ${c2[1].toFixed(1)}, ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
+  for (let i = 0; i < n - 1; i++) {
+    const h = dx[i] / 3;
+    d += ` C ${(pts[i][0] + h).toFixed(1)} ${(pts[i][1] + m[i] * h).toFixed(1)}, ${(pts[i + 1][0] - h).toFixed(1)} ${(pts[i + 1][1] - m[i + 1] * h).toFixed(1)}, ${pts[i + 1][0].toFixed(1)} ${pts[i + 1][1].toFixed(1)}`;
   }
   return d;
 }
@@ -244,9 +259,9 @@ function DeliveryCard({ data, base }: { data: PortalOverview; base: string }) {
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#8F8D87]">Live · 12 months</p>
           <p className="mt-1 text-[44px] font-semibold leading-none tracking-[-0.04em]">{total.toLocaleString("en-GB")}</p>
           {trend != null && (
-            <span className={`mt-3 w-fit rounded-full px-2.5 py-1 text-xs font-medium ${trend >= 0 ? "bg-[#EEF7D8] text-[#3B6212]" : "bg-[#FDE8E4] text-[#B3261E]"}`}>
+            <span className={`mt-3 w-fit whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ${trend >= 0 ? "bg-[#EEF7D8] text-[#3B6212]" : "bg-[#FDE8E4] text-[#B3261E]"}`}>
               {trend > 0 ? "+" : ""}
-              {trend}% vs previous 6 months
+              {trend}% vs prior 6 months
             </span>
           )}
           <dl className="mt-auto hidden divide-y divide-[#F1F0EC] pt-6 text-[14px] md:block">

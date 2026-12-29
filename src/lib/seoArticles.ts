@@ -41,6 +41,9 @@ export type Article = {
   live_url?: string | null;
   /** Google Business Profile post text (GBP tab). */
   gbp_post?: string | null;
+  /** When Cream posted it to the client's Google Business Profile, and the post's public link. */
+  gbp_posted_at?: string | null;
+  gbp_post_url?: string | null;
   linkedin_post?: string | null;
   linkedin_url?: string | null;
   press_release?: PressRelease | null;
@@ -68,7 +71,7 @@ export type SiteFields = {
 };
 
 export const ARTICLE_FIELDS =
-  "id, project_id, publication_type, content_type, platforms, status, scheduled_date, scheduled_time, title, title_ar, content, content_ar, faqs, faqs_ar, image_url, author_id, author, author_title, contact_phone, contact_email, indexing_confirmed_at, site_post_id, site_slug, site_status, site_fields, site_synced_at, site_sync_error, live_url, gbp_post, linkedin_post, linkedin_url, press_release, press_url, created_at, updated_at";
+  "id, project_id, publication_type, content_type, platforms, status, scheduled_date, scheduled_time, title, title_ar, content, content_ar, faqs, faqs_ar, image_url, author_id, author, author_title, contact_phone, contact_email, indexing_confirmed_at, site_post_id, site_slug, site_status, site_fields, site_synced_at, site_sync_error, live_url, gbp_post, gbp_posted_at, gbp_post_url, linkedin_post, linkedin_url, press_release, press_url, created_at, updated_at";
 
 export const ARTICLE_STATUSES: { key: ArticleStatus; label: string; chip: string; dot: string; hint: string }[] = [
   { key: "draft", label: "Draft", chip: "bg-slate-100 text-slate-700 ring-slate-200", dot: "bg-slate-400", hint: "Being written" },

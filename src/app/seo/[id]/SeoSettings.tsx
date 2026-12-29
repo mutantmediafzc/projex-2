@@ -19,8 +19,13 @@ type GoogleStatus = {
   connection: { email: string; connectedAt: string } | null;
   searchConsole: { siteUrl: string; permissionLevel: string }[];
   analytics: { id: string; name: string; account: string }[];
+  businessProfile?: { name: string; title: string; address: string }[];
+  businessProfileError?: string | null;
   errors?: string[];
 };
+
+const labelForLocation = (l: { name: string; title: string; address: string }) =>
+  `${l.title}${l.address ? ` (${l.address})` : ""} · ${l.name.split("/locations/")[1] ?? l.name}`;
 
 const domainOf = (value: string) =>
   value
@@ -66,6 +71,7 @@ export default function SeoSettings({ clientId }: { clientId: string }) {
   const [message, setMessage] = useState<string | null>(null);
   const [savedNote, setSavedNote] = useState<string | null>(null);
   const [google, setGoogle] = useState<GoogleStatus | null>(null);
+  const [gbpLocation, setGbpLocation] = useState<{ name: string; title: string } | null>(null);
   const [newCompetitor, setNewCompetitor] = useState("");
   const [newQuestion, setNewQuestion] = useState("");
   const [suggestions, setSuggestions] = useState<string[] | null>(null);
@@ -97,6 +103,7 @@ export default function SeoSettings({ clientId }: { clientId: string }) {
       .then((s) => {
       if (!alive) return;
       if (s.data) {
+        setGbpLocation(s.data.gbp_location ? { name: s.data.gbp_location as string, title: (s.data.gbp_location_title as string) ?? "" } : null);
         setSettings({
           gsc_property: s.data.gsc_property ?? "",
           ga4_property_id: s.data.ga4_property_id ?? "",
@@ -145,6 +152,18 @@ export default function SeoSettings({ clientId }: { clientId: string }) {
       competitors: next.competitors,
       ai_prompts: next.ai_prompts,
       tracked_searches: next.tracked_searches,
+      updated_at: new Date().toISOString(),
+    });
+    setSavedNote(error ? error.message : "Saved");
+    window.setTimeout(() => setSavedNote(null), 1500);
+  }
+
+  async function saveGbpLocation(next: { name: string; title: string } | null) {
+    setGbpLocation(next);
+    const { error } = await supabaseClient.from("seo_report_settings").upsert({
+      client_id: clientId,
+      gbp_location: next?.name ?? null,
+      gbp_location_title: next?.title ?? null,
       updated_at: new Date().toISOString(),
     });
     setSavedNote(error ? error.message : "Saved");
@@ -231,9 +250,12 @@ export default function SeoSettings({ clientId }: { clientId: string }) {
                 : "Not connected. Connect Mutant's production Google account once and every client it can see becomes available."}
           </p>
           {google?.errors?.length ? <p className="mt-1 text-xs text-rose-600">{google.errors.join(" · ")}</p> : null}
+          {google?.connection && google.businessProfileError ? (
+            <p className="mt-1 text-xs text-rose-600">Business Profile: {/scope|insufficient|reconnect/i.test(google.businessProfileError) ? "Reconnect Google and allow Business Profile access, so Cream can post articles to clients' profiles." : google.businessProfileError}</p>
+          ) : null}
           {message && <p className="mt-1 text-xs text-rose-600">{message}</p>}
         </div>
-        {google?.connection && !google.errors?.length ? (
+        {google?.connection && !google.errors?.length && !google.businessProfileError ? (
           <span className="inline-flex items-center gap-1.5 rounded-full border border-green-200 bg-green-50 px-4 py-2 text-sm font-semibold text-green-700">
             <span className="h-2 w-2 rounded-full bg-green-600" />
             Connected
@@ -305,6 +327,30 @@ export default function SeoSettings({ clientId }: { clientId: string }) {
               placeholder="https://creamcrm.io/"
             />
             <p className="mt-1 text-xs text-slate-500">Filled from the Search Console property. Change it only if the live site is elsewhere.</p>
+          </div>
+          <div className="lg:col-span-3">
+            <FieldLabel text="Google Business Profile" filled={Boolean(gbpLocation)} />
+            {google?.businessProfile?.length ? (
+              <SearchSelect
+                value={gbpLocation ? labelForLocation(google.businessProfile.find((l) => l.name === gbpLocation.name) ?? { ...gbpLocation, address: "" }) : null}
+                options={google.businessProfile.map(labelForLocation)}
+                onChange={(value) => {
+                  const picked = google.businessProfile?.find((l) => labelForLocation(l) === value);
+                  void saveGbpLocation(picked ? { name: picked.name, title: picked.title } : null);
+                }}
+                placeholder="Search profiles"
+                emptyLabel="Choose…"
+                ariaLabel="Google Business Profile"
+                allowCustom={false}
+                className={input}
+              />
+            ) : (
+              <p className="rounded-lg border border-dashed border-slate-300 px-3 py-2 text-sm text-slate-500">
+                {gbpLocation ? `${gbpLocation.title}. ` : ""}
+                {google === null ? "Checking…" : "No profiles yet. Ask the client to add production@mutant.ae as a manager of their Business Profile, then reconnect Google."}
+              </p>
+            )}
+            <p className="mt-1 text-xs text-slate-500">Cream posts this client&apos;s articles here from the Google Business Profile tab of each article.</p>
           </div>
         </div>
       </section>

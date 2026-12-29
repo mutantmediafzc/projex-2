@@ -91,6 +91,8 @@ export default function ArticleModal({
   const [siteFields, setSiteFields] = useState<SiteFields>(article?.site_fields ?? {});
   const [siteSlug, setSiteSlug] = useState(article?.site_slug ?? "");
   const [gbpPost, setGbpPost] = useState(article?.gbp_post ?? "");
+  const [gbpPosted, setGbpPosted] = useState<{ at: string; url: string | null } | null>(article?.gbp_posted_at ? { at: article.gbp_posted_at, url: article.gbp_post_url ?? null } : null);
+  const [gbpPosting, setGbpPosting] = useState(false);
   const [gbpBusy, setGbpBusy] = useState(false);
   const [gbpNote, setGbpNote] = useState<string | null>(null);
   const [linkedinPost, setLinkedinPost] = useState(article?.linkedin_post ?? "");
@@ -1119,7 +1121,7 @@ export default function ArticleModal({
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                   <span className={gbpPost.length > 1500 ? "font-semibold text-rose-600" : "text-slate-500"}>{gbpPost.length} / 1,500 characters</span>
                   <div className="flex items-center gap-2">
-                    {gbpNote && <span className={gbpNote === "Copied" ? "text-brand-olive" : "text-rose-600"}>{gbpNote}</span>}
+                    {gbpNote && <span className={gbpNote === "Copied" || gbpNote.startsWith("Posted") ? "text-brand-olive" : "text-rose-600"}>{gbpNote}</span>}
                     <button
                       type="button"
                       disabled={!gbpPost}
@@ -1128,6 +1130,45 @@ export default function ArticleModal({
                     >
                       Copy text
                     </button>
+                    {gbpPosted ? (
+                      gbpPosted.url ? (
+                        <a href={gbpPosted.url} target="_blank" rel="noreferrer" className="rounded-full border border-green-200 bg-green-50 px-3 py-1.5 font-semibold text-green-700 hover:bg-green-100">
+                          On Google · View post
+                        </a>
+                      ) : (
+                        <span className="rounded-full border border-green-200 bg-green-50 px-3 py-1.5 font-semibold text-green-700">On Google</span>
+                      )
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={gbpPosting || !current || !gbpPost.trim() || gbpPost.length > 1500 || !current?.live_url}
+                        title={!current?.live_url ? "The article has to be live on the website first" : ""}
+                        onClick={async () => {
+                          if (!current) return;
+                          setGbpPosting(true);
+                          setGbpNote(null);
+                          try {
+                            const { data: session } = await supabaseClient.auth.getSession();
+                            const res = await fetch(`/api/seo/articles/${current.id}/gbp-post`, {
+                              method: "POST",
+                              headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.session?.access_token ?? ""}` },
+                              body: JSON.stringify({ summary: gbpPost }),
+                            });
+                            const body = (await res.json().catch(() => ({}))) as { gbp_posted_at?: string; gbp_post_url?: string | null; error?: string };
+                            if (!res.ok || !body.gbp_posted_at) throw new Error(body.error ?? "Google didn't take the post.");
+                            setGbpPosted({ at: body.gbp_posted_at, url: body.gbp_post_url ?? null });
+                            setGbpNote("Posted. Google can take a few minutes to show it.");
+                          } catch (failure) {
+                            setGbpNote(failure instanceof Error ? failure.message : "Google didn't take the post.");
+                          } finally {
+                            setGbpPosting(false);
+                          }
+                        }}
+                        className="rounded-full bg-brand-brown px-3 py-1.5 font-semibold text-white hover:opacity-90 disabled:opacity-50"
+                      >
+                        {gbpPosting ? "Posting…" : "Post to Google"}
+                      </button>
+                    )}
                   </div>
                 </div>
                 <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
@@ -1146,7 +1187,7 @@ export default function ArticleModal({
                       </button>
                     )}
                   </div>
-                  <p className="mt-1">Post it on the client&apos;s Google Business Profile with the cover image and a Learn more button, then tick Google Business Profile in Publishing. Cream will post it by itself once Google approves Cream for its Business Profile API.</p>
+                  <p className="mt-1">Post to Google puts it on the client&apos;s Google Business Profile (chosen in SEO &amp; GEO &gt; Settings) with the cover image and a Learn more button to the live article.</p>
                 </div>
               </div>
             ) : activeTab === "publishing" ? (

@@ -11,12 +11,13 @@ const KEYS = ["views", "reach", "engagement", "net_followers", "followers_total"
 type Key = (typeof KEYS)[number];
 export type SocialTotals = Partial<Record<Key, number>>;
 export type SocialPlatformRow = { platform: string; now: MonthMetrics; before: MonthMetrics };
+export type SocialPoint = { month: string; views: number | null; reach: number | null; engagement: number | null; net_followers: number | null };
 export type SocialAnalytics = {
   month: string;
   platforms: SocialPlatformRow[];
   now: SocialTotals;
   before: SocialTotals;
-  series: { month: string; views: number | null; reach: number | null; engagement: number | null }[];
+  series: SocialPoint[];
   topPosts: (TopPost & { platform: string })[];
 };
 export type SocialStrategyItem = { month: string; title: string | null; data: SocialStrategyData };
@@ -26,6 +27,8 @@ export type SocialReportItem = {
   narrative: Pick<SocialNarrative, "summary" | "bottomLine" | "findings" | "priorities" | "focus"> | null;
   now: SocialTotals;
   before: SocialTotals;
+  /** The six months up to and including the report's, for the sparklines. */
+  series: SocialPoint[];
 };
 
 const dubaiMonth = () => new Date(Date.now() + 4 * 3_600_000).toISOString().slice(0, 7);
@@ -69,7 +72,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ tok
     }));
     const series = months.map((m, i) => {
       const t = totals(history[i]);
-      return { month: m, views: t.views ?? null, reach: t.reach ?? null, engagement: t.engagement ?? null };
+      return { month: m, views: t.views ?? null, reach: t.reach ?? null, engagement: t.engagement ?? null, net_followers: t.net_followers ?? null };
     });
     const topPosts = now
       .filter((r) => !r.error)
@@ -94,20 +97,37 @@ export async function GET(request: NextRequest, context: { params: Promise<{ tok
       .order("month", { ascending: false })
       .limit(12);
     const rows = (data ?? []) as { month: string; title: string | null; narrative: SocialNarrative | null }[];
-    const items: SocialReportItem[] = await Promise.all(
-      rows.map(async (r) => {
-        const month = r.month.slice(0, 7);
-        const [now, before] = await Promise.all([savedMonth(cal.id, month), savedMonth(cal.id, shiftMonth(month, -1))]);
-        const n = r.narrative;
-        return {
-          month,
-          title: r.title,
-          narrative: n ? { summary: n.summary, bottomLine: n.bottomLine, findings: n.findings ?? [], priorities: n.priorities ?? [], focus: n.focus } : null,
-          now: totals(now),
-          before: totals(before),
-        };
-      }),
-    );
+    // Every month any report needs (each report's month and the five before it), read in one go.
+    const needed = [...new Set(rows.flatMap((r) => Array.from({ length: 6 }, (_, i) => shiftMonth(r.month.slice(0, 7), i - 5))))];
+    const { data: metricRows } = needed.length
+      ? await supabaseAdmin
+          .from("social_monthly_metrics")
+          .select("month, platform, metrics, top_posts, error, fetched_at")
+          .eq("project_id", cal.id)
+          .in("month", needed.map((m) => `${m}-01`))
+      : { data: [] };
+    const byMonth = new Map<string, Awaited<ReturnType<typeof savedMonth>>>();
+    for (const row of (metricRows ?? []) as Awaited<ReturnType<typeof savedMonth>>) {
+      const m = (row as unknown as { month: string }).month.slice(0, 7);
+      byMonth.set(m, [...(byMonth.get(m) ?? []), row]);
+    }
+    const monthTotals = (m: string) => totals(byMonth.get(m) ?? []);
+    const items: SocialReportItem[] = rows.map((r) => {
+      const month = r.month.slice(0, 7);
+      const n = r.narrative;
+      return {
+        month,
+        title: r.title,
+        narrative: n ? { summary: n.summary, bottomLine: n.bottomLine, findings: n.findings ?? [], priorities: n.priorities ?? [], focus: n.focus } : null,
+        now: monthTotals(month),
+        before: monthTotals(shiftMonth(month, -1)),
+        series: Array.from({ length: 6 }, (_, i) => {
+          const m = shiftMonth(month, i - 5);
+          const t = monthTotals(m);
+          return { month: m, views: t.views ?? null, reach: t.reach ?? null, engagement: t.engagement ?? null, net_followers: t.net_followers ?? null };
+        }),
+      };
+    });
     return NextResponse.json({ items });
   }
 

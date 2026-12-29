@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { SharedCalendarView } from "@/app/social-media/view/[token]/SharedCalendarView";
-import type { SocialAnalytics, SocialReportItem, SocialStrategyItem, SocialTotals } from "@/app/api/portal/[token]/social/route";
+import type { SocialAnalytics, SocialPoint, SocialReportItem, SocialStrategyItem, SocialTotals } from "@/app/api/portal/[token]/social/route";
 import { SOCIAL_DELIVERABLES } from "@/lib/socialStrategy";
 import { usePortal } from "../portalData";
 import Odometer from "../Odometer";
@@ -143,15 +143,6 @@ function Empty({ text }: { text: string }) {
   return <Card className="py-12 text-center text-[14px] text-[#6B6A65]">{text}</Card>;
 }
 
-function Delta({ value, suffix = "vs last month" }: { value: number | null; suffix?: string }) {
-  if (value == null) return <span className="text-[12px] text-[#9A9893]">{suffix === "vs last month" ? "No figure last month" : ""}</span>;
-  return (
-    <span className={`text-[12px] font-medium ${value >= 0 ? "text-[#2F7D32]" : "text-[#B3261E]"}`}>
-      {value > 0 ? "▲" : value < 0 ? "▼" : ""} {Math.abs(value)}% <span className="font-normal text-[#9A9893]">{suffix}</span>
-    </span>
-  );
-}
-
 function MonthPicker({ month, onChange, max }: { month: string; onChange: (m: string) => void; max?: string }) {
   return (
     <div className="flex h-11 w-fit items-center gap-1 rounded-full border border-[#ECEAE4] bg-white p-1">
@@ -166,12 +157,63 @@ function MonthPicker({ month, onChange, max }: { month: string; onChange: (m: st
   );
 }
 
-const KPIS: { key: keyof SocialTotals; label: string; tone: string; explain: string }[] = [
-  { key: "views", label: "Views", tone: "text-[#2F4AA8]", explain: "Times your content was seen" },
-  { key: "reach", label: "Reach", tone: "text-[#2F4AA8]", explain: "People who saw it" },
-  { key: "engagement", label: "Engagement", tone: "text-[#6B3FB8]", explain: "Likes, comments, shares, saves" },
-  { key: "net_followers", label: "New followers", tone: "text-[#1F6B6B]", explain: "Gained, minus anyone who left" },
+const KPIS: { key: "views" | "reach" | "engagement" | "net_followers"; label: string; tone: string; ink: string; explain: string }[] = [
+  { key: "views", label: "Views", tone: "text-[#2F4AA8]", ink: "#2F4AA8", explain: "Times your content was seen" },
+  { key: "reach", label: "Reach", tone: "text-[#2F4AA8]", ink: "#2F4AA8", explain: "People who saw it" },
+  { key: "engagement", label: "Engagement", tone: "text-[#6B3FB8]", ink: "#6B3FB8", explain: "Likes, comments, shares, saves" },
+  { key: "net_followers", label: "New followers", tone: "text-[#1F6B6B]", ink: "#1F6B6B", explain: "Gained, minus anyone who left" },
 ];
+
+/** A small trend line with a soft wash under it, drawn in from the left. */
+function Spark({ values, ink }: { values: (number | null)[]; ink: string }) {
+  const pts = values.map((v, i) => [i, v] as const).filter((p): p is readonly [number, number] => p[1] != null);
+  if (pts.length < 2) return null;
+  const w = 104;
+  const h = 40;
+  const lo = Math.min(...pts.map((p) => p[1]));
+  const hi = Math.max(...pts.map((p) => p[1]));
+  const span = hi - lo || 1;
+  const xy = pts.map(([i, v]) => [(i / (values.length - 1)) * w, h - 3 - ((v - lo) / span) * (h - 8)] as const);
+  const line = xy.map(([x, y], i) => `${i ? "L" : "M"} ${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
+  const id = `spark-${ink.slice(1)}`;
+  return (
+    <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} className="shrink-0 overflow-visible" aria-hidden>
+      <defs>
+        <linearGradient id={id} x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0" stopColor={ink} stopOpacity="0.18" />
+          <stop offset="1" stopColor={ink} stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <path d={`${line} L ${xy[xy.length - 1][0].toFixed(1)} ${h} L ${xy[0][0].toFixed(1)} ${h} Z`} fill={`url(#${id})`} className="portal-fade" />
+      <path d={line} fill="none" stroke={ink} strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" pathLength={100} className="portal-draw" />
+      <circle cx={xy[xy.length - 1][0]} cy={xy[xy.length - 1][1]} r="2.6" fill={ink} className="portal-fade" />
+    </svg>
+  );
+}
+
+/** A headline figure: label, value with its change beside it, a note and a sparkline underneath. */
+function KpiCard({ k, now, before, series, note, compare, small = false }: { k: (typeof KPIS)[number]; now: SocialTotals; before: SocialTotals; series: SocialPoint[]; note: string; compare: string; small?: boolean }) {
+  const v = now[k.key];
+  const followers = k.key === "net_followers";
+  const d = followers ? null : pct(v, before[k.key]);
+  return (
+    <div className={`flex min-w-0 flex-col rounded-[22px] border border-[#ECEAE4] bg-white ${small ? "p-4" : "p-5 md:p-6"}`}>
+      <p className={`truncate text-[11px] font-semibold uppercase tracking-[0.14em] ${k.tone}`}>{k.label}</p>
+      <div className="mt-2.5 flex flex-wrap items-baseline gap-x-2">
+        <span className={`font-semibold leading-none tracking-[-0.035em] ${small ? "text-[26px]" : "text-[32px] md:text-[38px]"}`}>
+          <Odometer value={followers && (v ?? 0) > 0 ? `+${compact(v)}` : compact(v)} />
+        </span>
+        {d != null && <span className={`text-[12px] font-semibold ${d >= 0 ? "text-[#2F7D32]" : "text-[#B3261E]"}`}>{`${d > 0 ? "+" : ""}${d}%`}</span>}
+      </div>
+      <div className="mt-auto flex items-end justify-between gap-3 pt-4">
+        <p className="min-w-0 text-[12px] leading-snug text-[#8F8D87]">
+          {followers ? (before.net_followers == null ? note : `${before.net_followers > 0 ? "+" : ""}${compact(before.net_followers)} ${compare}`) : d == null ? note : `vs ${compare.replace(/^in /, "")}`}
+        </p>
+        <Spark values={series.map((p) => p[k.key])} ink={k.ink} />
+      </div>
+    </div>
+  );
+}
 
 /** Analytics: the month's headline figures, six months of reach, where views came from, each platform and the top posts. */
 function Analytics({ token, calendar }: { token: string; calendar: string }) {
@@ -199,20 +241,7 @@ function Analytics({ token, calendar }: { token: string; calendar: string }) {
         <>
           <section className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4">
             {KPIS.map((k) => (
-              <Card key={k.key} className="flex flex-col">
-                <p className={`text-[11px] font-semibold uppercase tracking-[0.14em] ${k.tone}`}>{k.label}</p>
-                <p className="mt-3 text-[30px] font-semibold leading-none tracking-[-0.035em] md:text-[38px]">
-                  <Odometer value={k.key === "net_followers" && (data.now[k.key] ?? 0) > 0 ? `+${compact(data.now[k.key])}` : compact(data.now[k.key])} />
-                </p>
-                <div className="mt-3">
-                  {k.key === "net_followers" ? (
-                    <span className="text-[12px] text-[#9A9893]">{data.before.net_followers == null ? "No figure last month" : `${data.before.net_followers > 0 ? "+" : ""}${compact(data.before.net_followers)} last month`}</span>
-                  ) : (
-                    <Delta value={pct(data.now[k.key], data.before[k.key])} />
-                  )}
-                </div>
-                <p className="mt-auto pt-3 text-[12px] text-[#8F8D87]">{k.explain}</p>
-              </Card>
+              <KpiCard key={k.key} k={k} now={data.now} before={data.before} series={data.series} note={k.explain} compare="last month" />
             ))}
           </section>
 
@@ -230,9 +259,15 @@ function Analytics({ token, calendar }: { token: string; calendar: string }) {
 }
 
 /** Six months of reach as columns, the chosen month in lime. */
-function ReachChart({ series, selected }: { series: SocialAnalytics["series"]; selected: string }) {
+const CHART_TEXT = {
+  reach: { title: "Reach", sub: "People who saw your content" },
+  views: { title: "Views", sub: "Times your content was seen" },
+  engagement: { title: "Engagement", sub: "Likes, comments, shares and saves" },
+} as const;
+
+function ReachChart({ series, selected, metric: asked }: { series: SocialPoint[]; selected: string; metric?: "reach" | "views" | "engagement" }) {
   const [hover, setHover] = useState<number | null>(null);
-  const metric = series.some((s) => s.reach) ? "reach" : "views";
+  const metric = asked ?? (series.some((s) => s.reach) ? "reach" : "views");
   const values = series.map((s) => s[metric] ?? 0);
   const max = Math.max(...values, 1);
   const total = values.reduce((a, b) => a + b, 0);
@@ -240,8 +275,8 @@ function ReachChart({ series, selected }: { series: SocialAnalytics["series"]; s
     <Card>
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold tracking-[-0.02em]">{metric === "reach" ? "Reach" : "Views"} by month</h2>
-          <p className="text-[13px] text-[#6B6A65]">{metric === "reach" ? "People who saw your content" : "Times your content was seen"}, last 6 months</p>
+          <h2 className="text-lg font-semibold tracking-[-0.02em]">{CHART_TEXT[metric].title} by month</h2>
+          <p className="text-[13px] text-[#6B6A65]">{CHART_TEXT[metric].sub}, last 6 months</p>
         </div>
         <span className="shrink-0 rounded-full bg-[#EEF7D8] px-3 py-1 text-[12px] font-medium text-[#3B6212]">6 months {compact(total)}</span>
       </div>
@@ -427,32 +462,84 @@ function TopPosts({ posts, month }: { posts: SocialAnalytics["topPosts"]; month:
   );
 }
 
-function MonthPills({ months, value, onChange }: { months: string[]; value: string; onChange: (m: string) => void }) {
+
+function BackPill({ onClick, label }: { onClick: () => void; label: string }) {
   return (
-    <div className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:px-0">
-      {months.map((m) => (
-        <button key={m} type="button" onClick={() => onChange(m)} className={`h-10 shrink-0 rounded-full px-4 text-sm font-medium ${m === value ? "bg-[#111111] text-white" : "border border-[#ECEAE4] bg-white hover:bg-[#F7F6F3]"}`}>
-          {monthName(m)}
-        </button>
-      ))}
+    <button type="button" onClick={onClick} className="flex h-10 w-fit items-center gap-2 rounded-full border border-[#ECEAE4] bg-white pl-3 pr-4 text-sm font-medium hover:bg-[#F7F6F3]">
+      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <path d="m15 5-7 7 7 7" />
+      </svg>
+      {label}
+    </button>
+  );
+}
+
+function Chevron() {
+  return (
+    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#ECEAE4] text-[#6B6A65] transition-colors group-hover:bg-[#111111] group-hover:text-white" aria-hidden>
+      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="m9 6 6 6-6 6" />
+      </svg>
+    </span>
+  );
+}
+
+/** Strategy: every published plan, newest first; open one to read it in full. */
+function Strategy({ token, calendar }: { token: string; calendar: string }) {
+  const { data, error, loading } = useSocial<{ items: SocialStrategyItem[] }>(token, calendar, "view=strategy");
+  const [open, setOpen] = useState<string | null>(null);
+  const items = data?.items ?? [];
+  if (error) return <Empty text={error} />;
+  if (loading) return <div className="h-[200px] animate-pulse rounded-[24px] border border-[#ECEAE4] bg-white/60" />;
+  if (!items.length) return <Empty text="Your social media strategy will appear here once it's ready." />;
+  const s = items.find((i) => i.month === open);
+  if (s) return <StrategyDetail s={s} onBack={() => setOpen(null)} />;
+  return (
+    <div className="space-y-3">
+      {items.map((it, i) => {
+        const made = SOCIAL_DELIVERABLES.filter((x) => (it.data.deliverables?.[x.key] ?? 0) > 0);
+        return (
+          <button
+            key={it.month}
+            type="button"
+            onClick={() => setOpen(it.month)}
+            className="portal-rise group flex w-full items-center gap-4 rounded-[24px] border border-[#ECEAE4] bg-white p-4 text-left transition-shadow hover:shadow-[0_8px_28px_rgba(17,17,17,0.06)] md:gap-6 md:p-6"
+            style={{ "--rise-delay": `${i * 60}ms` } as React.CSSProperties}
+          >
+            <span className="flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-2xl bg-[#F4F3EF] leading-none">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#8F8D87]">{monthName(it.month, false)}</span>
+              <span className="mt-1 text-[15px] font-semibold">{it.month.slice(0, 4)}</span>
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#8F8D87]">
+                {monthName(it.month)} strategy {i === 0 && <span className="rounded-md bg-[#D4F26A] px-1.5 py-0.5 text-[10px] tracking-normal text-[#111111]">Latest</span>}
+              </p>
+              <p className="mt-1 line-clamp-1 text-[17px] font-semibold tracking-[-0.01em]">{it.title || it.data.focus || "Monthly plan"}</p>
+              {it.data.focus && it.title && <p className="mt-0.5 line-clamp-2 text-[14px] text-[#6B6A65]">{it.data.focus}</p>}
+              {made.length > 0 && (
+                <div className="mt-2.5 flex flex-wrap gap-1.5">
+                  {made.map((x) => (
+                    <span key={x.key} className="rounded-md bg-[#F4F3EF] px-2 py-0.5 text-[12px] text-[#3A3A36]">
+                      {it.data.deliverables[x.key]} {x.label.toLowerCase()}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+            <Chevron />
+          </button>
+        );
+      })}
     </div>
   );
 }
 
-/** Strategy: the published plan for a month. */
-function Strategy({ token, calendar }: { token: string; calendar: string }) {
-  const { data, error, loading } = useSocial<{ items: SocialStrategyItem[] }>(token, calendar, "view=strategy");
-  const [chosen, setChosen] = useState<string | null>(null);
-  const items = data?.items ?? [];
-  const s = items.find((i) => i.month === chosen) ?? items[0];
-  if (error) return <Empty text={error} />;
-  if (loading) return <div className="h-[320px] animate-pulse rounded-[24px] border border-[#ECEAE4] bg-white/60" />;
-  if (!s) return <Empty text="Your social media strategy will appear here once it's ready." />;
+function StrategyDetail({ s, onBack }: { s: SocialStrategyItem; onBack: () => void }) {
   const d = s.data;
   const deliverables = SOCIAL_DELIVERABLES.filter((x) => (d.deliverables?.[x.key] ?? 0) > 0);
   return (
     <div className="space-y-4 md:space-y-5">
-      {items.length > 1 && <MonthPills months={items.map((i) => i.month)} value={s.month} onChange={setChosen} />}
+      <BackPill onClick={onBack} label="All strategies" />
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:gap-5">
         <Card className="bg-[#141413] text-white">
           <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#D4F26A]">{monthName(s.month)} · Focus</p>
@@ -542,19 +629,51 @@ const DIRECTION: Record<string, { label: string; cls: string }> = {
   CHECK: { label: "Watch", cls: "bg-[#FDF0E3] text-[#B4600F]" },
 };
 
-/** Reports: each published monthly report, newest first. */
+/** Reports: every published monthly report as a list, newest first, each with its figures; open one for the full report. */
 function Reports({ token, calendar }: { token: string; calendar: string }) {
   const { data, error, loading } = useSocial<{ items: SocialReportItem[] }>(token, calendar, "view=reports");
-  const [chosen, setChosen] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
   const items = useMemo(() => data?.items ?? [], [data]);
-  const r = items.find((i) => i.month === chosen) ?? items[0];
   if (error) return <Empty text={error} />;
-  if (loading) return <div className="h-[320px] animate-pulse rounded-[24px] border border-[#ECEAE4] bg-white/60" />;
-  if (!r) return <Empty text="Your monthly social media reports will appear here once the first one is ready." />;
+  if (loading) return <div className="h-[260px] animate-pulse rounded-[24px] border border-[#ECEAE4] bg-white/60" />;
+  if (!items.length) return <Empty text="Your monthly social media reports will appear here once the first one is ready." />;
+  const r = items.find((i) => i.month === open);
+  if (r) return <ReportDetail r={r} onBack={() => setOpen(null)} />;
+  return (
+    <div className="space-y-4">
+      {items.map((it, i) => (
+        <button
+          key={it.month}
+          type="button"
+          onClick={() => setOpen(it.month)}
+          className="portal-rise group block w-full rounded-[26px] border border-[#ECEAE4] bg-white p-4 text-left transition-shadow hover:shadow-[0_10px_32px_rgba(17,17,17,0.07)] md:p-6"
+          style={{ "--rise-delay": `${i * 70}ms` } as React.CSSProperties}
+        >
+          <div className="flex items-start gap-4">
+            <div className="min-w-0 flex-1">
+              <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#8F8D87]">
+                {monthName(it.month)} report {i === 0 && <span className="rounded-md bg-[#D4F26A] px-1.5 py-0.5 text-[10px] tracking-normal text-[#111111]">Latest</span>}
+              </p>
+              <p className="mt-1.5 line-clamp-2 text-[17px] font-semibold leading-snug tracking-[-0.01em] md:text-[19px]">{it.narrative?.bottomLine || it.title || "Monthly report"}</p>
+            </div>
+            <Chevron />
+          </div>
+          <div className="mt-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
+            {KPIS.map((k) => (
+              <KpiCard key={k.key} k={k} now={it.now} before={it.before} series={it.series} note={k.explain} compare={`in ${monthName(shift(it.month, -1), false)}`} small />
+            ))}
+          </div>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function ReportDetail({ r, onBack }: { r: SocialReportItem; onBack: () => void }) {
   const n = r.narrative;
   return (
     <div className="space-y-4 md:space-y-5">
-      {items.length > 1 && <MonthPills months={items.map((i) => i.month)} value={r.month} onChange={setChosen} />}
+      <BackPill onClick={onBack} label="All reports" />
       <Card className="bg-[#F2F9DC] [border-color:#E3F0B8]">
         <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#3B6212]">{monthName(r.month)} report</p>
         <h2 className="mt-2 text-[22px] font-semibold leading-snug tracking-[-0.02em] md:text-[26px]">{n?.bottomLine || r.title || "Your monthly report"}</h2>
@@ -563,20 +682,13 @@ function Reports({ token, calendar }: { token: string; calendar: string }) {
 
       <section className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4">
         {KPIS.map((k) => (
-          <Card key={k.key}>
-            <p className={`text-[11px] font-semibold uppercase tracking-[0.14em] ${k.tone}`}>{k.label}</p>
-            <p className="mt-3 text-[30px] font-semibold leading-none tracking-[-0.035em] md:text-[34px]">
-              <Odometer value={k.key === "net_followers" && (r.now[k.key] ?? 0) > 0 ? `+${compact(r.now[k.key])}` : compact(r.now[k.key])} />
-            </p>
-            <div className="mt-3">
-              {k.key === "net_followers" ? (
-                <span className="text-[12px] text-[#9A9893]">{r.before.net_followers == null ? "" : `${r.before.net_followers > 0 ? "+" : ""}${compact(r.before.net_followers)} in ${monthName(shift(r.month, -1), false)}`}</span>
-              ) : (
-                <Delta value={pct(r.now[k.key], r.before[k.key])} suffix={`vs ${monthName(shift(r.month, -1), false)}`} />
-              )}
-            </div>
-          </Card>
+          <KpiCard key={k.key} k={k} now={r.now} before={r.before} series={r.series} note={k.explain} compare={`in ${monthName(shift(r.month, -1), false)}`} />
         ))}
+      </section>
+
+      <section className="grid gap-4 lg:grid-cols-2 lg:gap-5">
+        <ReachChart series={r.series} selected={r.month} metric={r.series.some((p) => p.reach) ? "reach" : "views"} />
+        <ReachChart series={r.series} selected={r.month} metric="engagement" />
       </section>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:gap-5">

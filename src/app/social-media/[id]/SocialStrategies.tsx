@@ -70,7 +70,7 @@ export default function SocialStrategies({ projectId, clientName }: { projectId:
       const now = new Date(Date.now() + 4 * 3_600_000);
       let month = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
       while (taken.has(month)) month = shiftMonth(month, 1);
-      const empty: SocialStrategyData = { basedOn: null, focus: "", priorities: [], pillars: [], themes: [], targets: [], deliverables: emptyDeliverables() };
+      const empty: SocialStrategyData = { basedOn: null, focus: "", priorities: [], pillars: [], targets: [], deliverables: emptyDeliverables() };
       const { data: auth } = await supabaseClient.auth.getUser();
       const { error: insertError } = await supabaseClient
         .from("social_strategies")

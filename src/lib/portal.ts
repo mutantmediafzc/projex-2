@@ -14,7 +14,7 @@ export type PortalProject = { id: string; name: string; status: string | null; t
 export type PortalInvoice = { number: string; type: "invoice" | "quote"; status: string; issueDate: string | null; dueDate: string | null; total: number; currency: string; token: string };
 export type PortalNotification = {
   id: string;
-  kind: "approval" | "invoice" | "report";
+  kind: "approval" | "invoice" | "report" | "strategy";
   title: string;
   detail: string;
   /** Path inside the portal, after /portal/<token>. */
@@ -248,7 +248,7 @@ export async function portalOverview(company: PortalCompany): Promise<PortalOver
   for (const r of (strategies ?? []) as { project_id: string; month: string; title: string | null }[]) {
     notifications.push({
       id: `report:strategy:${r.project_id}:${r.month}`,
-      kind: "report",
+      kind: "strategy",
       title: `${monthName(r.month)} SEO & GEO strategy is ready`,
       detail: r.title || calName(r.project_id),
       href: `/seo?calendar=${r.project_id}&tab=strategy`,
@@ -261,7 +261,7 @@ export async function portalOverview(company: PortalCompany): Promise<PortalOver
       kind: "report",
       title: `${monthName(r.month)} Performance Marketing report is ready`,
       detail: r.title || "Spend, leads and next steps",
-      href: "/ads",
+      href: "/ads?tab=reports",
       at: r.saved_at ?? `${r.month.slice(0, 7)}-28T00:00:00Z`,
     });
   }

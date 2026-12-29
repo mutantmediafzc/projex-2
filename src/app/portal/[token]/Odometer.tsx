@@ -17,11 +17,11 @@ export default function Odometer({ value, className = "" }: { value: string; cla
   const digits = chars.filter((c) => /\d/.test(c)).length;
   let seen = 0;
   return (
-    <span className={`inline-flex items-baseline tabular-nums ${className}`} aria-label={value} role="text">
+    <span className={`inline-flex items-start align-bottom leading-[1.1em] tabular-nums ${className}`} aria-label={value} role="text">
       {chars.map((c, i) => {
         if (!/\d/.test(c))
           return (
-            <span key={i} aria-hidden>
+            <span key={i} aria-hidden className="inline-block h-[1.1em] whitespace-pre leading-[1.1em]">
               {c}
             </span>
           );

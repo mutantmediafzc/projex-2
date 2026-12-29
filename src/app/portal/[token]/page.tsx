@@ -378,10 +378,12 @@ function Results({
     );
   }
 
-  if (!cards.length) return null;
+  if (!cards.length && !loading) return null;
   // Social and SEO wait on the results call and ads on Meta/Google, while the website card is ready at once.
   // Hold every card until all of them are ready, so they float up together, top row first.
   const ready = !loading && !(hasAds && (ads.loading || adsBefore.loading));
+  // One placeholder per card that will appear, so nothing below jumps when they arrive.
+  const expected = ["social", "seo", "ads"].filter((k) => sections.includes(k as (typeof sections)[number])).length + data.websites.length;
   return (
     <section>
       <h2 className={`mb-3 px-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#8F8D87] ${rise(animate, firstRow).className}`} style={rise(animate, firstRow).style}>
@@ -389,7 +391,7 @@ function Results({
       </h2>
       <div className={`grid gap-4 md:grid-cols-2 ${wide && cards.length === 3 ? "xl:grid-cols-3" : ""}`}>
         {/* Each card floats up with its row: two to a row, three when the results run full width. */}
-        {!ready && cards.map((_, i) => <div key={`wait${i}`} className="h-[230px] animate-pulse rounded-[24px] border border-[#ECEAE4] bg-white/60" />)}
+        {!ready && Array.from({ length: expected }, (_, i) => <div key={`wait${i}`} className="h-[230px] animate-pulse rounded-[24px] border border-[#ECEAE4] bg-white/60" />)}
         {ready && cards.map((card, i) => {
           const per = wide && cards.length === 3 ? 3 : 2;
           const a = rise(animate, firstRow + Math.floor(i / per));

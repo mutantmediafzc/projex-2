@@ -42,9 +42,11 @@ export async function GET(request: NextRequest) {
 
   let scopedUserIds: string[] | null = null;
   if (isExcaliburCalendarViewer) {
-    const { data: members, error: membersError } = await supabaseAdmin
-      .from("excalibur_leave_members")
-      .select("user_id");
+    const { data: remote, error: membersError } = await supabaseAdmin
+      .from("users")
+      .select("id")
+      .eq("office", "remote");
+    const members = (remote || []).map((user) => ({ user_id: user.id as string }));
 
     if (membersError) {
       return NextResponse.json({ error: membersError.message }, { status: 500 });

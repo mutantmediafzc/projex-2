@@ -105,12 +105,8 @@ export default function EmployeeLeaveTable() {
           annualLeaveUsed: employee.annual_leave_used,
           sickLeaveUsed: employee.sick_leave_used,
           lieuLeaveUsed: employee.lieu_leave_used,
-          lieuLeaveTotal: employee.lieu_leave_total,
-          ...(employee.maternity_leave_eligible
-            ? { maternityLeaveUsed: employee.maternity_leave_used }
-            : {}),
+          maternityLeaveUsed: employee.maternity_leave_used,
           ticketPrice: employee.ticket_price,
-          ticketPriceClaimed: employee.ticket_price_claimed,
         }),
       });
       const data = await response.json();
@@ -135,7 +131,7 @@ export default function EmployeeLeaveTable() {
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 p-5">
         <div>
           <h2 className="text-base font-semibold text-slate-900">Employee Leave Records</h2>
-          <p className="mt-1 text-sm text-slate-500">{usedReadOnly ? `Days used in ${year} come from approved leave requests. Set carry over, lieu days and tickets here.` : "Edit used leave balances and employee ticket amounts. Each year has its own balances."}</p>
+          <p className="mt-1 text-sm text-slate-500">{usedReadOnly ? `Days used in ${year} come from approved leave requests. Carry over is what was left of ${year - 1}'s annual leave (at most ${maxCarry}). Set tickets here.` : "Edit used leave balances and employee ticket amounts. Each year has its own balances."}</p>
           {years.length > 1 && (
             <div className="mt-3 flex flex-wrap gap-1.5">
               {years.map((y) => (
@@ -162,10 +158,9 @@ export default function EmployeeLeaveTable() {
             <tr>
               <th className="px-4 py-3 font-semibold">Employee</th>
               <th className="px-3 py-3 font-semibold">Policy</th>
-              <th className="px-3 py-3 font-semibold">Carry over (max {maxCarry})</th>
-              {editableColumns.map((column) => <th key={column.key} className="px-3 py-3 font-semibold">{column.label} used / total</th>)}
-              <th className="px-3 py-3 font-semibold">Ticket price</th>
-              <th className="px-3 py-3 font-semibold">Ticket price claimed</th>
+              <th className="px-3 py-3 font-semibold">{usedReadOnly ? `Carry over from ${year - 1} (max ${maxCarry})` : `Carry over (max ${maxCarry})`}</th>
+              {editableColumns.map((column) => <th key={column.key} className="px-3 py-3 font-semibold">{column.key === "lieu_leave_used" ? "Lieu days approved" : `${column.label} used / total`}</th>)}
+              <th className="px-3 py-3 font-semibold">Ticket allowance</th>
               <th className="px-4 py-3" />
             </tr>
           </thead>
@@ -185,56 +180,50 @@ export default function EmployeeLeaveTable() {
                 </td>
                 <td className="px-3 py-3">
                   <span className={`rounded-full px-2 py-1 text-[10px] font-medium ${employee.is_excalibur ? "bg-violet-100 text-violet-700" : "bg-slate-100 text-slate-600"}`}>
-                    {employee.is_excalibur ? "Excalibur" : "Standard"}
+                    {employee.is_excalibur ? "Remote" : "Main Office"}
                   </span>
                 </td>
                 <td className="px-3 py-3">
-                  <input
-                    aria-label={`${employee.full_name || employee.email || "Employee"} annual days carried over from ${year - 1}`}
-                    type="number"
-                    min="0"
-                    max={maxCarry}
-                    step="0.5"
-                    value={employee.carry_over}
-                    onChange={(event) => updateValue(employee.id, "carry_over", Number(event.target.value))}
-                    className="w-20 rounded-lg border border-slate-200 px-2 py-2 text-sm"
-                  />
+                  {usedReadOnly ? (
+                    <span className="text-sm font-medium tabular-nums text-slate-900" title={`Annual days left from ${year - 1}, at most ${maxCarry}`}>{employee.carry_over}</span>
+                  ) : (
+                    <input
+                      aria-label={`${employee.full_name || employee.email || "Employee"} annual days carried over from ${year - 1}`}
+                      type="number"
+                      min="0"
+                      max={maxCarry}
+                      step="0.5"
+                      value={employee.carry_over}
+                      onChange={(event) => updateValue(employee.id, "carry_over", Number(event.target.value))}
+                      className="w-20 rounded-lg border border-slate-200 px-2 py-2 text-sm"
+                    />
+                  )}
                 </td>
                 {editableColumns.map((column) => (
                   <td key={column.key} className="px-3 py-3">
-                    {column.key === "maternity_leave_used" && !employee.maternity_leave_eligible ? (
-                      <span className="text-xs text-slate-400">Not applicable</span>
-                    ) : (
+                    {(
                       <div className="flex items-center gap-2">
                         {usedReadOnly ? (
                           <span className="w-10 text-sm font-medium tabular-nums text-slate-900" title="From approved leave requests">{employee[column.key]}</span>
                         ) : (
                           <input type="number" min="0" step="0.5" value={employee[column.key]} onChange={(event) => updateValue(employee.id, column.key, Number(event.target.value))} className="w-20 rounded-lg border border-slate-200 px-2 py-2 text-sm" />
                         )}
-                        <span className="text-xs text-slate-400">/</span>
-                        {column.key === "lieu_leave_used" ? (
-                          <input
-                            aria-label={`${employee.full_name || employee.email || "Employee"} lieu total`}
-                            type="number"
-                            min="0"
-                            max="999"
-                            step="0.5"
-                            value={employee.lieu_leave_total}
-                            onChange={(event) => updateValue(employee.id, "lieu_leave_total", Number(event.target.value))}
-                            className="w-20 rounded-lg border border-slate-200 px-2 py-2 text-sm"
-                          />
-                        ) : (
-                          <span className="text-xs text-slate-400">{employee[column.total]}</span>
+                        {column.key !== "lieu_leave_used" && (
+                          <>
+                            <span className="text-xs text-slate-400">/</span>
+                            <span className="text-xs text-slate-400">{employee[column.total]}</span>
+                          </>
                         )}
                       </div>
                     )}
                   </td>
                 ))}
                 <td className="px-3 py-3">
+                  {employee.is_excalibur ? (
+                    <span className="text-sm tabular-nums text-slate-400" title="Ticket allowance only applies to Main Office staff">0</span>
+                  ) : (
                   <input type="number" min="0" step="0.01" value={employee.ticket_price} onChange={(event) => updateValue(employee.id, "ticket_price", Number(event.target.value))} className="w-28 rounded-lg border border-slate-200 px-2 py-2 text-sm" />
-                </td>
-                <td className="px-3 py-3">
-                  <input type="number" min="0" step="0.01" value={employee.ticket_price_claimed} onChange={(event) => updateValue(employee.id, "ticket_price_claimed", Number(event.target.value))} className="w-28 rounded-lg border border-slate-200 px-2 py-2 text-sm" />
+                  )}
                 </td>
                 <td className="px-4 py-3 text-right">
                   <button type="button" onClick={() => void saveEmployee(employee)} disabled={savingId === employee.id} className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-medium text-white hover:bg-slate-700 disabled:opacity-50">

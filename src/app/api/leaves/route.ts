@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { leaveYearOf, policyFor, yearBalance } from "@/lib/leaveYearBalances";
+import { isRemoteStaff, leaveYearOf, policyFor, yearBalance } from "@/lib/leaveYearBalances";
 import { createClient } from "@supabase/supabase-js";
 import { canFilePastLeave, getLeaveToday } from "@/lib/leaveDateAccess";
 import { countWorkingDays } from "@/lib/leaveDays";
@@ -209,7 +209,7 @@ export async function POST(request: NextRequest) {
     }
 
     const [{ data: excalibur }, { data: policy }] = await Promise.all([
-      supabaseAdmin.from("excalibur_leave_members").select("user_id").eq("user_id", userId).maybeSingle(),
+      isRemoteStaff(supabaseAdmin, userId).then((data) => ({ data })),
       policyFor(supabaseAdmin, leaveYearOf(startDate)).then((data) => ({ data })),
     ]);
 
@@ -240,20 +240,8 @@ export async function POST(request: NextRequest) {
         );
       }
     } else if (leaveType === "lieu") {
-      const available = yb.lieu_total - yb.lieu_used;
-      if (daysCount > available) {
-        return NextResponse.json(
-          { error: `Insufficient lieu leave balance. Available: ${available} days` },
-          { status: 400 }
-        );
-      }
+      // Lieu leave has no allowance: approved lieu days are simply counted.
     } else if (leaveType === "maternity") {
-      if (!userData.maternity_leave_eligible) {
-        return NextResponse.json(
-          { error: "You are not eligible for maternity leave." },
-          { status: 403 }
-        );
-      }
       const available = 90 - yb.maternity_used;
       if (daysCount > available) {
         return NextResponse.json(

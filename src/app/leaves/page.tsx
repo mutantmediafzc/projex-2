@@ -9,8 +9,6 @@ import { useUserRole } from "@/app/profile/hooks/useUserRole";
 import AdminLeavePortal from "@/app/profile/AdminLeavePortal";
 import LeaveCalendar from "./LeaveCalendar";
 import EmployeeLeaveTable from "./EmployeeLeaveTable";
-import MaternityEligibilitySettings from "./MaternityEligibilitySettings";
-import WorkforceOverview from "./WorkforceOverview";
 import PublicHolidays from "./PublicHolidays";
 import { hasLeaveCalendarAccess } from "@/lib/leaveCalendarAccess";
 
@@ -123,7 +121,7 @@ function LeaveSettings() {
       <form onSubmit={handleSubmit}>
       <div>
         <h2 className="text-base font-semibold text-slate-900">Leave Settings for {year}</h2>
-        <p className="mt-1 text-sm text-slate-500">Default allowance for users who are not in Excalibur.</p>
+        <p className="mt-1 text-sm text-slate-500">Allowance for Main Office staff (Office set to Dubai Office on their user profile).</p>
       </div>
 
       <div className="mt-6 grid gap-4 lg:grid-cols-2">
@@ -170,7 +168,6 @@ function LeaveSettings() {
       )}
 
       {!roleLoading && hasHrAccess && <ExcaliburSettings year={year} />}
-      {!roleLoading && hasHrAccess && <MaternityEligibilitySettings />}
     </div>
   );
 }
@@ -189,7 +186,7 @@ function LeavesPageContent() {
   const searchParams = useSearchParams();
   const requestedTab = searchParams.get("tab");
   const [activeTab, setActiveTab] = useState<Exclude<LeaveTab, "file">>(() => {
-    const validTabs: LeaveTab[] = ["overview", "workforce", "calendar", "holidays", "employees", "settings", "approvals"];
+    const validTabs: LeaveTab[] = ["overview", "calendar", "holidays", "employees", "settings", "approvals"];
     return requestedTab && validTabs.includes(requestedTab as LeaveTab) ? (requestedTab as Exclude<LeaveTab, "file">) : "overview";
   });
   // Old links to ?tab=file open the form straight away.
@@ -220,7 +217,6 @@ function LeavesPageContent() {
 
   const tabs: { key: Exclude<LeaveTab, "file">; label: string; show: boolean }[] = [
     { key: "overview", label: "My leaves", show: true },
-    { key: "workforce", label: "Workforce", show: true },
     { key: "calendar", label: "Calendar", show: canViewCalendar },
     { key: "holidays", label: "Public holidays", show: canManageHolidays },
     { key: "approvals", label: "Approvals", show: canApproveLeaves },
@@ -273,8 +269,6 @@ function LeavesPageContent() {
         <LeaveCalendar />
       ) : visibleTab === "holidays" && canManageHolidays ? (
         <PublicHolidays />
-      ) : visibleTab === "workforce" ? (
-        <WorkforceOverview />
       ) : visibleTab === "employees" && canManageLeaves ? (
         <EmployeeLeaveTable />
       ) : visibleTab === "approvals" && canApproveLeaves ? (

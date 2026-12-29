@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { formatTime12 } from "@/lib/social/time";
-import { assetPreviewSrc, downloadUrl, fallBackToFullImage } from "@/lib/dropbox";
+import { assetPreviewSrc, fallBackToFullImage } from "@/lib/dropbox";
 import { articleKind, dayKey, monthCells, monthLabel, type Faq } from "@/lib/seoArticles";
 import { channelLabel } from "@/lib/emailCampaigns";
 
@@ -67,6 +67,7 @@ export default function SharedArticles({
   data,
   onFeedback,
   noun = "article",
+  initialOpenId = null,
 }: {
   noun?: "article" | "campaign";
   token: string;
@@ -75,8 +76,10 @@ export default function SharedArticles({
   loading: boolean;
   data: SharedArticlesData | null;
   onFeedback: (item: ArticleFeedback) => void;
+  /** Opens this article or campaign on arrival (a link from the client portal's notifications). */
+  initialOpenId?: string | null;
 }) {
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(initialOpenId);
   const articles = useMemo(() => data?.articles ?? [], [data]);
   const latest = useMemo(() => {
     const map = new Map<string, ArticleFeedback>();
@@ -307,9 +310,6 @@ function ArticlePanel({
           {article.image_url && (
             <div>
               <img src={assetPreviewSrc(article.image_url, 640)} alt="" onError={(event) => fallBackToFullImage(event.currentTarget, article.image_url)} className="w-full rounded-xl border border-slate-200 object-cover" />
-              <a href={downloadUrl(article.image_url)} className="mt-2 inline-block text-sm font-semibold text-brand-olive hover:underline">
-                Download image
-              </a>
             </div>
           )}
 

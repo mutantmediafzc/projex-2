@@ -12,8 +12,39 @@ export type PortalService = "social" | "seo" | "email";
 export type PortalCalendar = { id: string; service: PortalService; name: string; token: string; waiting: number; brandColor: string | null };
 export type PortalProject = { id: string; name: string; status: string | null; token: string | null; done: number; total: number };
 export type PortalInvoice = { number: string; type: "invoice" | "quote"; status: string; issueDate: string | null; dueDate: string | null; total: number; currency: string; token: string };
+export type PortalNotification = {
+  id: string;
+  kind: "approval" | "invoice" | "report";
+  title: string;
+  detail: string;
+  /** Path inside the portal, after /portal/<token>. */
+  href: string;
+  at: string;
+};
+/** Where a piece of content is: being made, waiting for the client, booked in, or live. */
+export type PortalStage = "production" | "waiting" | "scheduled" | "live";
+export type PortalContentItem = { id: string; service: PortalService; title: string; date: string; time: string | null; stage: PortalStage; href: string; thumb: string | null; url: string | null };
+/** Something waiting for the client's approval, with a picture when there is one. */
+export type PortalApproval = { id: string; service: PortalService; noun: string; title: string; date: string | null; calendar: string; thumb: string | null; href: string };
+export type PortalPerson = { name: string; title: string | null; avatar: string | null; email: string | null };
+export type PortalContent = {
+  /** The last 12 months, oldest first: items that went live, and everything planned, per month. */
+  months: { month: string; live: number; planned: number; social: number; seo: number; email: number }[];
+  /** This month and last month, per service: live and planned. */
+  services: Record<PortalService, { live: number; planned: number; lastLive: number }>;
+  /** This month's items by stage. */
+  stages: Record<PortalStage, number>;
+  /** Booked in or waiting for the client, from today, soonest first. */
+  upcoming: PortalContentItem[];
+  /** Most recently live. */
+  recent: PortalContentItem[];
+};
 export type PortalOverview = {
   company: PortalCompany;
+  content: PortalContent;
+  approvals: PortalApproval[];
+  team: PortalPerson[];
+  notifications: PortalNotification[];
   calendars: PortalCalendar[];
   ads: { id: string; name: string }[];
   websites: PortalProject[];
@@ -61,7 +92,7 @@ export async function portalOverview(company: PortalCompany): Promise<PortalOver
   const [{ data: calendars }, { data: projects }] = await Promise.all([
     supabaseAdmin
       .from("social_projects")
-      .select("id, name, calendar_name, service, status, brand_color")
+      .select("id, name, calendar_name, service, status, brand_color, account_manager_ids")
       .eq("company_id", company.id)
       .in("status", ["active", "paused"])
       .order("created_at", { ascending: true }),
@@ -72,12 +103,18 @@ export async function portalOverview(company: PortalCompany): Promise<PortalOver
       .eq("is_archived", false),
   ]);
 
-  const cal = (calendars ?? []) as { id: string; name: string; calendar_name: string | null; service: string | null; status: string; brand_color: string | null }[];
+  const cal = (calendars ?? []) as { id: string; name: string; calendar_name: string | null; service: string | null; status: string; brand_color: string | null; account_manager_ids: string[] | null }[];
   const ids = (service: PortalService) => cal.filter((c) => (c.service ?? "social") === service).map((c) => c.id);
   const [socialWaiting, seoWaiting, emailWaiting] = await Promise.all([
-    ids("social").length ? supabaseAdmin.from("social_posts").select("project_id").in("project_id", ids("social")).eq("workflow_status", "final_approval") : { data: [] },
-    ids("seo").length ? supabaseAdmin.from("website_blogs").select("project_id").in("project_id", ids("seo")).eq("status", "client_approval") : { data: [] },
-    ids("email").length ? supabaseAdmin.from("email_campaigns").select("project_id").in("project_id", ids("email")).eq("status", "client_approval") : { data: [] },
+    ids("social").length
+      ? supabaseAdmin.from("social_posts").select("id, project_id, subject, caption, scheduled_date, updated_at, image_asset_url, media_urls").in("project_id", ids("social")).eq("workflow_status", "final_approval")
+      : { data: [] },
+    ids("seo").length
+      ? supabaseAdmin.from("website_blogs").select("id, project_id, title, scheduled_date, updated_at, image_url").in("project_id", ids("seo")).eq("status", "client_approval")
+      : { data: [] },
+    ids("email").length
+      ? supabaseAdmin.from("email_campaigns").select("id, project_id, title, scheduled_date, updated_at, image_url").in("project_id", ids("email")).eq("status", "client_approval")
+      : { data: [] },
   ]);
   const waiting = new Map<string, number>();
   for (const row of [...(socialWaiting.data ?? []), ...(seoWaiting.data ?? []), ...(emailWaiting.data ?? [])] as { project_id: string }[])
@@ -95,6 +132,51 @@ export async function portalOverview(company: PortalCompany): Promise<PortalOver
       waiting: waiting.get(c.id) ?? 0,
       brandColor: c.brand_color,
     });
+  }
+
+  type Waiting = {
+    id: string;
+    project_id: string;
+    subject?: string | null;
+    caption?: string | null;
+    title?: string | null;
+    scheduled_date: string | null;
+    updated_at: string | null;
+    image_asset_url?: string | null;
+    image_url?: string | null;
+    media_urls?: { url: string; type: string }[] | null;
+  };
+  const approvalList: PortalApproval[] = [];
+  const calName = (id: string) => calendarList.find((c) => c.id === id)?.name ?? "";
+  const shortDate = (d: string | null) => (d ? new Date(`${d}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "No date yet");
+  const notifications: PortalNotification[] = [];
+  const approvals: [PortalService, string, Waiting[]][] = [
+    ["social", "Post", (socialWaiting.data ?? []) as Waiting[]],
+    ["seo", "Article", (seoWaiting.data ?? []) as Waiting[]],
+    ["email", "Campaign", (emailWaiting.data ?? []) as Waiting[]],
+  ];
+  for (const [service, noun, rows] of approvals) {
+    for (const r of rows) {
+      const name = (r.title || r.subject || (r.caption ?? "").split("\n")[0] || noun).trim();
+      approvalList.push({
+        id: r.id,
+        service,
+        noun,
+        title: name.length > 90 ? `${name.slice(0, 87)}…` : name,
+        date: r.scheduled_date,
+        calendar: calName(r.project_id),
+        thumb: r.image_asset_url || r.image_url || (Array.isArray(r.media_urls) ? r.media_urls.find((m) => m?.type === "image")?.url : null) || null,
+        href: `/${service}?calendar=${r.project_id}${r.scheduled_date ? `&month=${r.scheduled_date.slice(0, 7)}` : ""}&open=${r.id}`,
+      });
+      notifications.push({
+        id: `approval:${r.id}`,
+        kind: "approval",
+        title: `${noun} to approve: ${name.length > 70 ? `${name.slice(0, 67)}…` : name}`,
+        detail: `${calName(r.project_id)} · ${shortDate(r.scheduled_date)}`,
+        href: `/${service}?calendar=${r.project_id}${r.scheduled_date ? `&month=${r.scheduled_date.slice(0, 7)}` : ""}&open=${r.id}`,
+        at: r.updated_at ?? new Date().toISOString(),
+      });
+    }
   }
 
   const proj = ((projects ?? []) as { id: string; name: string; calendar_name: string | null; status: string | null; project_type: string | null; project_types: string[] | null }[]).filter(
@@ -121,20 +203,192 @@ export async function portalOverview(company: PortalCompany): Promise<PortalOver
         .order("issue_date", { ascending: false })
     : { data: [] };
 
+  const invoiceList: PortalInvoice[] = ((invoices ?? []) as { invoice_number: string; invoice_type: string; status: string; issue_date: string | null; due_date: string | null; total: number | null; currency: string | null; share_token: string }[]).map((i) => ({
+    number: i.invoice_number,
+    type: i.invoice_type === "quote" ? "quote" : "invoice",
+    status: i.status,
+    issueDate: i.issue_date,
+    dueDate: i.due_date,
+    total: Number(i.total) || 0,
+    currency: i.currency || "AED",
+    token: i.share_token,
+  }));
+  for (const i of invoiceList) {
+    if (i.type !== "invoice" || (i.status !== "active" && i.status !== "overdue")) continue;
+    notifications.push({
+      id: `invoice:${i.token}:${i.status}`,
+      kind: "invoice",
+      title: i.status === "overdue" ? `Invoice ${i.number} is overdue` : `Invoice ${i.number} to pay`,
+      detail: i.dueDate ? `Due ${shortDate(i.dueDate)}` : "Payment due",
+      href: `/invoices/${i.token}`,
+      at: i.status === "overdue" && i.dueDate ? `${i.dueDate}T00:00:00Z` : `${i.issueDate ?? new Date().toISOString().slice(0, 10)}T00:00:00Z`,
+    });
+  }
+
+  // Reports ready: monthly SEO & GEO reports and strategies, and Performance Marketing reports.
+  const seoIds = ids("seo");
+  const [{ data: seoReports }, { data: strategies }, { data: adReports }] = await Promise.all([
+    seoIds.length ? supabaseAdmin.from("social_reports").select("project_id, report_month, kpi_data").in("project_id", seoIds) : { data: [] },
+    seoIds.length ? supabaseAdmin.from("seo_strategies").select("project_id, month, title").in("project_id", seoIds).eq("status", "published") : { data: [] },
+    ads.length ? supabaseAdmin.from("client_ad_reports").select("id, month, title, saved_at").in("project_id", ads.map((a) => a.id)) : { data: [] },
+  ]);
+  const monthName = (m: string) => new Date(`${m.slice(0, 7)}-01T00:00:00`).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+  for (const r of (seoReports ?? []) as { project_id: string; report_month: string; kpi_data: Record<string, unknown> | null }[]) {
+    const kpi = r.kpi_data ?? {};
+    if (!kpi.generated || kpi.draft) continue;
+    notifications.push({
+      id: `report:seo:${r.project_id}:${r.report_month}`,
+      kind: "report",
+      title: `${monthName(r.report_month)} SEO & GEO report is ready`,
+      detail: calName(r.project_id),
+      href: `/seo?calendar=${r.project_id}&tab=reports`,
+      at: (kpi.generated_at as string | undefined) ?? `${r.report_month.slice(0, 7)}-28T00:00:00Z`,
+    });
+  }
+  for (const r of (strategies ?? []) as { project_id: string; month: string; title: string | null }[]) {
+    notifications.push({
+      id: `report:strategy:${r.project_id}:${r.month}`,
+      kind: "report",
+      title: `${monthName(r.month)} SEO & GEO strategy is ready`,
+      detail: r.title || calName(r.project_id),
+      href: `/seo?calendar=${r.project_id}&tab=strategy`,
+      at: `${r.month.slice(0, 7)}-01T00:00:00Z`,
+    });
+  }
+  for (const r of (adReports ?? []) as { id: string; month: string; title: string | null; saved_at: string | null }[]) {
+    notifications.push({
+      id: `report:ads:${r.id}`,
+      kind: "report",
+      title: `${monthName(r.month)} Performance Marketing report is ready`,
+      detail: r.title || "Spend, leads and next steps",
+      href: "/ads",
+      at: r.saved_at ?? `${r.month.slice(0, 7)}-28T00:00:00Z`,
+    });
+  }
+  // The account managers on the client's calendars, as the client's contacts.
+  const managerIds = [...new Set(cal.flatMap((c) => c.account_manager_ids ?? []))];
+  const { data: managers } = managerIds.length
+    ? await supabaseAdmin.from("users").select("id, full_name, job_title, avatar_url, email, is_active").in("id", managerIds)
+    : { data: [] };
+  const team: PortalPerson[] = ((managers ?? []) as { full_name: string | null; job_title: string | null; avatar_url: string | null; email: string | null; is_active: boolean | null }[])
+    .filter((m) => m.is_active !== false && m.full_name)
+    .map((m) => ({ name: m.full_name as string, title: m.job_title, avatar: m.avatar_url, email: m.email }));
+  approvalList.sort((a, b) => (a.date ?? "9999").localeCompare(b.date ?? "9999"));
+
+  const content = await portalContent(cal.map((c) => ({ id: c.id, service: ((c.service as PortalService | null) ?? "social") as PortalService })));
+
+  notifications.sort((a, b) => (a.kind === "approval" ? 0 : 1) - (b.kind === "approval" ? 0 : 1) || b.at.localeCompare(a.at));
+
   return {
     company,
+    content,
+    approvals: approvalList,
+    team,
+    notifications: notifications.slice(0, 40),
     calendars: calendarList,
     ads,
     websites,
-    invoices: ((invoices ?? []) as { invoice_number: string; invoice_type: string; status: string; issue_date: string | null; due_date: string | null; total: number | null; currency: string | null; share_token: string }[]).map((i) => ({
-      number: i.invoice_number,
-      type: i.invoice_type === "quote" ? "quote" : "invoice",
-      status: i.status,
-      issueDate: i.issue_date,
-      dueDate: i.due_date,
-      total: Number(i.total) || 0,
-      currency: i.currency || "AED",
-      token: i.share_token,
-    })),
+    invoices: invoiceList,
   };
+}
+
+const SOCIAL_STAGE: Record<string, PortalStage> = { final_approval: "waiting", for_publishing: "scheduled", published: "live" };
+const ARTICLE_STAGE: Record<string, PortalStage> = { client_approval: "waiting", scheduled: "scheduled", live: "live" };
+
+/** Content across the client's calendars: monthly delivery, this month's stages, what's coming and what went live. */
+async function portalContent(calendars: { id: string; service: PortalService }[]): Promise<PortalContent> {
+  const now = new Date();
+  const ym = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  const iso = (d: Date) => `${ym(d)}-${String(d.getDate()).padStart(2, "0")}`;
+  const months = Array.from({ length: 12 }, (_, i) => ym(new Date(now.getFullYear(), now.getMonth() - 11 + i, 1)));
+  const from = `${months[0]}-01`;
+  const until = iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 60));
+  const today = iso(now);
+  const thisMonth = months[11];
+  const lastMonth = months[10];
+  const ids = (service: PortalService) => calendars.filter((c) => c.service === service).map((c) => c.id);
+
+  const [social, seo, email] = await Promise.all([
+    ids("social").length
+      ? supabaseAdmin.from("social_posts").select("id, project_id, subject, caption, scheduled_date, scheduled_time, workflow_status, image_asset_url, media_urls, publish_results").in("project_id", ids("social")).gte("scheduled_date", from).lte("scheduled_date", until).limit(3000)
+      : { data: [] },
+    ids("seo").length
+      ? supabaseAdmin.from("website_blogs").select("id, project_id, title, scheduled_date, status, image_url, live_url").in("project_id", ids("seo")).gte("scheduled_date", from).lte("scheduled_date", until).limit(3000)
+      : { data: [] },
+    ids("email").length
+      ? supabaseAdmin.from("email_campaigns").select("id, project_id, title, scheduled_date, scheduled_time, status, image_url").in("project_id", ids("email")).gte("scheduled_date", from).lte("scheduled_date", until).limit(3000)
+      : { data: [] },
+  ]);
+
+  type Row = {
+    id: string;
+    project_id: string;
+    subject?: string | null;
+    caption?: string | null;
+    title?: string | null;
+    scheduled_date: string;
+    scheduled_time?: string | null;
+    workflow_status?: string | null;
+    status?: string | null;
+    image_asset_url?: string | null;
+    image_url?: string | null;
+    media_urls?: { url: string; type: string }[] | null;
+    publish_results?: Record<string, { status?: string; url?: string | null }> | null;
+    live_url?: string | null;
+  };
+  const items: PortalContentItem[] = [];
+  const add = (service: PortalService, rows: Row[], noun: string, stageOf: (r: Row) => PortalStage) => {
+    for (const r of rows) {
+      if (!r.scheduled_date) continue;
+      const name = (r.title || r.subject || (r.caption ?? "").split("\n")[0] || noun).trim();
+      items.push({
+        id: r.id,
+        service,
+        title: name.length > 80 ? `${name.slice(0, 77)}…` : name,
+        date: r.scheduled_date.slice(0, 10),
+        time: r.scheduled_time ? r.scheduled_time.slice(0, 5) : null,
+        stage: stageOf(r),
+        href: `/${service}?calendar=${r.project_id}&month=${r.scheduled_date.slice(0, 7)}&open=${r.id}`,
+        thumb: r.image_asset_url || r.image_url || (Array.isArray(r.media_urls) ? r.media_urls.find((m) => m?.type === "image")?.url : null) || null,
+        // Where it lives: the published post (Instagram first), or the article on the client's site.
+        url:
+          r.live_url ||
+          (r.publish_results ? (["instagram", "facebook", "linkedin", "tiktok", "youtube"].map((p) => r.publish_results?.[p]).find((x) => x?.status === "published" && x.url)?.url ?? null) : null),
+      });
+    }
+  };
+  add("social", (social.data ?? []) as Row[], "Post", (r) => SOCIAL_STAGE[r.workflow_status ?? ""] ?? "production");
+  add("seo", (seo.data ?? []) as Row[], "Article", (r) => ARTICLE_STAGE[r.status ?? ""] ?? "production");
+  add("email", (email.data ?? []) as Row[], "Campaign", (r) => ARTICLE_STAGE[r.status ?? ""] ?? "production");
+
+  const blank = () => ({ live: 0, planned: 0, lastLive: 0 });
+  const services: PortalContent["services"] = { social: blank(), seo: blank(), email: blank() };
+  const stages: PortalContent["stages"] = { production: 0, waiting: 0, scheduled: 0, live: 0 };
+  const monthRows = months.map((month) => ({ month, live: 0, planned: 0, social: 0, seo: 0, email: 0 }));
+  for (const it of items) {
+    const m = it.date.slice(0, 7);
+    const row = monthRows.find((r) => r.month === m);
+    if (row) {
+      row.planned += 1;
+      if (it.stage === "live") {
+        row.live += 1;
+        row[it.service] += 1;
+      }
+    }
+    if (m === thisMonth) {
+      services[it.service].planned += 1;
+      if (it.stage === "live") services[it.service].live += 1;
+      stages[it.stage] += 1;
+    }
+    if (m === lastMonth && it.stage === "live") services[it.service].lastLive += 1;
+  }
+  const upcoming = items
+    .filter((it) => it.date >= today && (it.stage === "scheduled" || it.stage === "waiting"))
+    .sort((a, b) => a.date.localeCompare(b.date) || (a.time ?? "").localeCompare(b.time ?? ""))
+    .slice(0, 6);
+  const recent = items
+    .filter((it) => it.stage === "live" && it.date <= today)
+    .sort((a, b) => b.date.localeCompare(a.date) || (b.time ?? "").localeCompare(a.time ?? ""))
+    .slice(0, 8);
+  return { months: monthRows, services, stages, upcoming, recent };
 }

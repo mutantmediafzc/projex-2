@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext } from "react";
+import { formatMoney } from "@/lib/money";
 import type { PortalOverview, PortalService } from "@/lib/portal";
 
 export type { PortalOverview };
@@ -41,6 +42,7 @@ export function waitingFor(data: PortalOverview | null, key: PortalSection) {
   return data.calendars.filter((c) => key === "home" || c.service === key).reduce((n, c) => n + c.waiting, 0);
 }
 
+/** "⃃ 6,000" for AED (the Dirham sign), "USD 6,000" otherwise; fils only under 100. */
 export function money(amount: number, currency = "AED") {
-  return `${currency} ${amount.toLocaleString("en-GB", { maximumFractionDigits: amount < 100 ? 2 : 0 })}`;
+  return formatMoney(amount < 100 ? Math.round(amount * 100) / 100 : Math.round(amount), currency, amount < 100 ? "auto" : 0);
 }

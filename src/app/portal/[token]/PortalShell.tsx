@@ -3,9 +3,29 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { PortalContext, SHORT, availableSections, waitingFor, type PortalOverview, type PortalSection } from "./portalData";
 import { SectionIcon } from "./icons";
+import NotificationCenter from "./NotificationCenter";
+
+// Pages that lay out their own title (with tabs beside it), so the shell doesn't add one.
+const OWN_HEADING: PortalSection[] = ["home", "social"];
+
+const NAV_GROUPS: { label: string; keys: PortalSection[] }[] = [
+  { label: "Overview", keys: ["home"] },
+  { label: "Services", keys: ["social", "seo", "email", "ads", "website"] },
+  { label: "Finance", keys: ["invoices"] },
+];
+
+const SUBTITLE: Record<PortalSection, (waiting: number) => string> = {
+  home: (w) => (w ? `${w} ${w === 1 ? "item is" : "items are"} waiting for your approval` : "Everything we do for you, in one place"),
+  social: () => "Your content calendar · open a post to approve it or ask for changes",
+  seo: () => "Results, strategy, articles and monthly reports",
+  email: () => "Your email and WhatsApp campaigns",
+  ads: () => "Spend, leads and results for each month",
+  website: () => "Progress on your website and app projects",
+  invoices: () => "Your invoices and quotes",
+};
 
 /**
  * The portal's app frame: a top bar with the client's name, a sidebar on desktop and a bottom tab bar on
@@ -15,7 +35,37 @@ export default function PortalShell({ token, children }: { token: string; childr
   const pathname = usePathname();
   const [data, setData] = useState<PortalOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [moreOpen, setMoreOpen] = useState(false);
+  const [moreOpen, setMoreOpenState] = useState(false);
+  const [moreClosing, setMoreClosing] = useState(false);
+  // The phone dock sits at 90% and shrinks another 10% while scrolling down; scrolling up brings it back.
+  const [dockSmall, setDockSmall] = useState(false);
+  const lastScroll = useRef(0);
+  const onMainScroll = (event: React.UIEvent<HTMLElement>) => {
+    const y = event.currentTarget.scrollTop;
+    const delta = y - lastScroll.current;
+    if (Math.abs(delta) < 6) return;
+    setDockSmall(delta > 0 && y > 40);
+    lastScroll.current = y;
+  };
+  // Closing plays the slide-down first, then removes the sheet.
+  const setMoreOpen = (next: boolean | ((open: boolean) => boolean)) => {
+    const value = typeof next === "function" ? next(moreOpen) : next;
+    if (value) {
+      setMoreClosing(false);
+      setMoreOpenState(true);
+      return;
+    }
+    if (!moreOpen || moreClosing) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setMoreOpenState(false);
+      return;
+    }
+    setMoreClosing(true);
+    window.setTimeout(() => {
+      setMoreClosing(false);
+      setMoreOpenState(false);
+    }, 200);
+  };
 
   const load = useCallback(() => {
     fetch(`/api/portal/${encodeURIComponent(token)}`, { cache: "no-store" })
@@ -32,6 +82,11 @@ export default function PortalShell({ token, children }: { token: string; childr
 
   useEffect(() => {
     load();
+    // Refresh every minute while the portal is on screen, so new approvals, invoices and reports show up (with a chime).
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") load();
+    }, 60_000);
+    return () => window.clearInterval(timer);
   }, [load]);
 
   const base = `/portal/${token}`;
@@ -43,11 +98,16 @@ export default function PortalShell({ token, children }: { token: string; childr
   const barSections = sections.length > 5 ? sections.slice(0, 4) : sections;
   const moreSections = sections.length > 5 ? sections.slice(4) : [];
   const title = sections.find((s) => s.key === current)?.label ?? "Home";
+  const waitingTotal = waitingFor(data, "home");
+  const firstApproval = data?.notifications.find((n) => n.kind === "approval") ?? null;
+  // The client's own time of day (only once data is in, so the server and browser render alike).
+  const hour = data ? new Date().getHours() : 12;
+  const greeting = data ? (hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening") : " ";
 
   if (error) {
     return (
-      <div className="fixed inset-0 z-10 flex flex-col items-center justify-center bg-brand-cream p-6 text-center">
-        <div className="w-full max-w-sm rounded-3xl border border-slate-200 bg-white px-7 py-9">
+      <div className="fixed inset-0 z-10 flex flex-col items-center justify-center bg-white p-6 text-center">
+        <div className="w-full max-w-sm rounded-[20px] border border-[#ECEAE4] bg-white px-7 py-9">
           <Image src="/logos/cream-logo.png" alt="Cream" width={1200} height={255} className="mx-auto mb-6 h-5 w-auto" />
           <h1 className="text-lg font-semibold text-slate-900">Portal unavailable</h1>
           <p className="mt-1 text-sm text-slate-500">{error}</p>
@@ -58,105 +118,157 @@ export default function PortalShell({ token, children }: { token: string; childr
 
   const logo = data?.company.logoUrl ? (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={data.company.logoUrl} alt="" className="h-10 w-10 shrink-0 rounded-xl border border-slate-200 bg-white object-contain p-0.5" />
+    <img src={data.company.logoUrl} alt="" className="h-10 w-10 shrink-0 rounded-full border border-[#E8E6E0] bg-white object-contain p-0.5" />
   ) : (
-    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-olive text-base font-bold text-white">{data ? data.company.name.charAt(0) : ""}</span>
+    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#EEF6E2] text-base font-bold text-[#2F5BD3]">{data ? data.company.name.charAt(0) : ""}</span>
   );
 
   return (
     <PortalContext.Provider value={{ token, data, error, reload: load }}>
-      <div className="fixed inset-0 z-10 flex bg-brand-cream text-slate-900 print:static print:block">
-        {/* Desktop sidebar */}
-        <aside className="hidden print:!hidden w-64 shrink-0 flex-col border-r border-slate-200 bg-white md:flex">
-          <div className="flex items-center gap-3 px-5 pb-4 pt-6">
-            {logo}
-            <div className="min-w-0">
-              <p className="truncate text-sm font-semibold">{data?.company.name ?? " "}</p>
-              <p className="text-xs text-slate-500">Client portal</p>
-            </div>
+      <div
+        onContextMenu={(e) => (e.target as HTMLElement).closest("img, video") && e.preventDefault()}
+        onDragStart={(e) => (e.target as HTMLElement).closest("img, video") && e.preventDefault()}
+        className="fixed inset-0 z-10 flex bg-white text-[#111111] md:bg-[#F4F3EF] md:bg-[radial-gradient(ellipse_at_top_right,#EEF4DF_0%,rgba(244,243,239,0)_45%)] print:static print:block print:bg-white">
+        {/* Desktop sidebar: a white floating panel; logo, grouped sections, the client at the bottom */}
+        <aside className="portal-slide-in m-4 mr-0 hidden w-[17rem] shrink-0 flex-col rounded-[28px] border border-[#ECEAE4] bg-white px-3 pb-3 pt-5 print:!hidden md:flex">
+          <div className="flex h-10 items-center px-3">
+            <Image src="/logos/cream-logo.png" alt="Cream" width={1200} height={255} className="h-6 w-auto" />
           </div>
-          <nav className="flex-1 space-y-1 overflow-y-auto px-3">
-            {sections.map((s) => {
-              const count = waitingFor(data, s.key);
-              const active = s.key === current;
+          <nav className="mt-6 flex-1 overflow-y-auto">
+            {NAV_GROUPS.map((group) => {
+              const items = sections.filter((s) => group.keys.includes(s.key));
+              if (!items.length) return null;
               return (
-                <Link
-                  key={s.key}
-                  href={`${base}${s.path}`}
-                  className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium ${active ? "bg-brand-olive-tint text-brand-brown" : "text-slate-600 hover:bg-slate-50"}`}
-                >
-                  <SectionIcon section={s.key} className="h-5 w-5" />
-                  <span className="flex-1">{s.label}</span>
-                  {s.key !== "home" && count > 0 && <span className="rounded-full bg-amber-500 px-2 py-0.5 text-[11px] font-bold text-white">{count}</span>}
-                </Link>
+                <div key={group.label} className="mb-5">
+                  <p className="px-3 pb-2 text-[11px] font-medium uppercase tracking-[0.14em] text-[#8F8D87]">{group.label}</p>
+                  <div className="space-y-0.5">
+                    {items.map((s) => {
+                      const count = waitingFor(data, s.key);
+                      const active = s.key === current;
+                      return (
+                        <Link
+                          key={s.key}
+                          href={`${base}${s.path}`}
+                          className={`flex items-center gap-3 whitespace-nowrap rounded-xl px-3 py-2.5 text-[14px] ${active ? "bg-[#111111] font-medium text-white" : "text-[#3A3A36] hover:bg-[#F4F3EF]"}`}
+                        >
+                          <SectionIcon section={s.key} className="h-[18px] w-[18px]" />
+                          <span className="flex-1">{s.label}</span>
+                          {s.key !== "home" && count > 0 && (
+                            <span className={`rounded-md px-1.5 text-[11px] font-medium ${active ? "bg-white/15 text-white" : "bg-[#F1F0EC] text-[#6B6A65]"}`}>{count}</span>
+                          )}
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </div>
               );
             })}
           </nav>
-          <div className="px-5 py-5">
-            <Image src="/logos/cream-logo.png" alt="Cream" width={1200} height={255} className="h-4 w-auto opacity-70" />
-            <p className="mt-2 text-[11px] text-slate-400">Created by Mutant Media</p>
+          <div className="flex items-center gap-3 rounded-2xl border border-[#ECEAE4] bg-[#F7F6F3] px-3 py-3">
+            {logo}
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold">{data?.company.name ?? " "}</p>
+              <p className="text-xs text-[#6B6A65]">Client portal</p>
+            </div>
           </div>
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          {/* Top bar */}
-          <header className="shrink-0 print:hidden border-b border-slate-200 bg-brand-cream/95 px-4 pb-3 backdrop-blur md:bg-white md:px-8 md:py-4" style={{ paddingTop: "max(0.75rem, env(safe-area-inset-top))" }}>
-            <div className="flex items-center gap-3">
+          {/* Top bar. Phone: the client's logo and a greeting, the bell on the right, the section title below.
+              Desktop: a floating bar with the breadcrumb, alerts, the next approval and the client's logo. */}
+          <header className="relative z-20 shrink-0 px-4 pb-3 print:hidden md:px-4 md:pb-0 md:pt-4 lg:pr-4" style={{ paddingTop: "max(1rem, env(safe-area-inset-top))" }}>
+            <div className="flex items-center gap-3 md:rounded-[22px] md:border md:border-[#ECEAE4] md:bg-white/80 md:px-5 md:py-3 md:backdrop-blur">
               <span className="md:hidden">{logo}</span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-xs font-medium text-slate-500 md:hidden">{data?.company.name ?? " "}</p>
-                <h1 className="truncate text-lg font-semibold md:text-xl">{title}</h1>
+              <div className="min-w-0 flex-1 md:hidden">
+                <p className="truncate text-xs text-[#6B6A65]">{greeting}</p>
+                <p className="truncate text-base font-semibold leading-tight">{data?.company.name ?? " "}</p>
               </div>
+              <p className="hidden min-w-0 flex-1 truncate text-sm md:block">
+                <Link href={base} className="text-[#8F8D87] hover:text-[#111111]">
+                  Client portal
+                </Link>
+                <span className="mx-2 text-[#CFCCC5]">/</span>
+                <span className="font-medium">{title}</span>
+              </p>
+              <NotificationCenter />
+              {firstApproval && (
+                <Link href={`${base}${firstApproval.href}`} className="hidden h-11 items-center gap-2 rounded-full bg-[#111111] px-5 text-sm font-medium text-white hover:opacity-90 md:flex">
+                  <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                    <path d="m5 12 5 5 9-10" />
+                  </svg>
+                  Review {waitingTotal}
+                </Link>
+              )}
+              <span className="hidden md:block">{logo}</span>
             </div>
+            {current !== "home" && <p className="mt-4 truncate text-[28px] font-semibold leading-tight tracking-[-0.03em] md:hidden">{title}</p>}
           </header>
 
-          <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain print:overflow-visible" style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 6rem)" }}>
-            {data ? children : <Skeleton />}
+          <main onScroll={onMainScroll} className="min-h-0 flex-1 overflow-y-auto overscroll-contain print:overflow-visible" style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 7rem)" }}>
+            {/* Desktop page heading */}
+            <div className={`hidden px-6 pb-2 pt-7 lg:px-8 ${data && !OWN_HEADING.includes(current) ? "md:block" : ""}`}>
+              <h1 className="text-[40px] font-semibold leading-[1.05] tracking-[-0.04em]">{title}</h1>
+              <p className="mt-1 text-[15px] text-[#6B6A65]">{SUBTITLE[current](waitingTotal)}</p>
+            </div>
+            {data ? (
+              // Keyed by page, so arriving on any page plays its entrance again.
+              <div key={pathname} className={current === "home" ? "" : "portal-enter"}>
+                {children}
+              </div>
+            ) : (
+              <Skeleton />
+            )}
           </main>
         </div>
 
-        {/* Phone tab bar */}
+        {/* Phone tab bar: a floating pill; the open section grows into a navy pill with its name */}
         <nav
-          className="fixed inset-x-0 bottom-0 z-30 print:hidden border-t border-slate-200 bg-white/95 backdrop-blur md:hidden"
-          style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+          className={`fixed inset-x-4 z-30 flex origin-bottom items-center justify-between rounded-full bg-white p-2 shadow-[0_8px_28px_rgba(17,17,17,0.14)] transition-transform duration-300 ease-out motion-reduce:transition-none print:hidden md:hidden ${dockSmall && !moreOpen ? "scale-[0.81]" : "scale-[0.9]"}`}
+          style={{ bottom: "calc(env(safe-area-inset-bottom) + 12px)" }}
+          aria-label="Sections"
         >
-          <div className="flex">
-            {barSections.map((s) => {
-              const count = waitingFor(data, s.key);
-              const active = s.key === current;
-              return (
-                <Link key={s.key} href={`${base}${s.path}`} onClick={() => setMoreOpen(false)} className={`relative flex flex-1 flex-col items-center gap-0.5 pb-2 pt-2.5 text-[11px] font-medium ${active ? "text-brand-brown" : "text-slate-400"}`}>
-                  <SectionIcon section={s.key} className="h-6 w-6" />
-                  {SHORT[s.key]}
-                  {s.key !== "home" && count > 0 && <span className="absolute right-[calc(50%-20px)] top-1.5 min-w-[18px] rounded-full bg-amber-500 px-1 text-center text-[10px] font-bold leading-[18px] text-white">{count}</span>}
-                </Link>
-              );
-            })}
-            {moreSections.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setMoreOpen((v) => !v)}
-                className={`flex flex-1 flex-col items-center gap-0.5 pb-2 pt-2.5 text-[11px] font-medium ${moreSections.some((s) => s.key === current) || moreOpen ? "text-brand-brown" : "text-slate-400"}`}
-              >
+          {barSections.map((s) => {
+            const count = waitingFor(data, s.key);
+            const active = s.key === current;
+            return active ? (
+              <Link key={s.key} href={`${base}${s.path}`} onClick={() => setMoreOpen(false)} aria-current="page" aria-label={SHORT[s.key]} className="flex h-12 items-center justify-center rounded-full bg-[#111111] px-6 text-white">
+                <SectionIcon section={s.key} className="h-6 w-6" />
+              </Link>
+            ) : (
+              <Link key={s.key} href={`${base}${s.path}`} onClick={() => setMoreOpen(false)} aria-label={SHORT[s.key]} className="relative flex h-11 w-12 items-center justify-center text-[#6B6A65]">
+                <SectionIcon section={s.key} className="h-6 w-6" />
+                {s.key !== "home" && count > 0 && <span className="absolute right-0.5 top-0.5 min-w-[18px] rounded-full bg-[#A3D65C] px-1 text-center text-[10px] font-bold leading-[18px] text-[#111111]">{count}</span>}
+              </Link>
+            );
+          })}
+          {moreSections.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setMoreOpen((v) => !v)}
+              aria-label="More sections"
+              className={`flex items-center justify-center rounded-full ${moreSections.some((s) => s.key === current) || moreOpen ? "h-12 bg-[#111111] px-6 text-white" : "h-11 w-12 text-[#6B6A65]"}`}
+            >
+              {moreSections.some((s) => s.key === current) ? (
+                <SectionIcon section={current} className="h-6 w-6" />
+              ) : (
                 <svg className="h-6 w-6" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
                   <circle cx="5" cy="12" r="1.8" />
                   <circle cx="12" cy="12" r="1.8" />
                   <circle cx="19" cy="12" r="1.8" />
                 </svg>
-                More
-              </button>
-            )}
-          </div>
+              )}
+            </button>
+          )}
         </nav>
 
         {/* More sheet */}
         {moreOpen && (
-          <div className="fixed inset-0 z-40 flex items-end bg-black/30 md:hidden" onClick={(e) => e.target === e.currentTarget && setMoreOpen(false)}>
-            <div className="w-full rounded-t-3xl bg-white px-4 pt-3" style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 5.5rem)" }}>
-              <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-200" />
+          <div className={`fixed inset-0 z-20 flex items-end bg-[#111111]/30 md:hidden ${moreClosing ? "portal-backdrop-closing" : "portal-backdrop"}`} onClick={(e) => e.target === e.currentTarget && setMoreOpen(false)}>
+            <div className={`w-full rounded-t-[28px] bg-white px-4 pt-3 ${moreClosing ? "portal-sheet-closing" : "portal-sheet"}`} style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 6.5rem)" }}>
+              <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[#E8E6E0]" />
               {moreSections.map((s) => (
-                <Link key={s.key} href={hrefFor(s.key)} onClick={() => setMoreOpen(false)} className="flex items-center gap-3 rounded-2xl px-3 py-3.5 text-base font-medium text-slate-800 active:bg-slate-50">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-olive-tint text-brand-brown">
+                <Link key={s.key} href={hrefFor(s.key)} onClick={() => setMoreOpen(false)} className="flex items-center gap-3 rounded-2xl px-3 py-3 text-base font-semibold text-[#111111] active:bg-[#F3F2EE]">
+                  <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#F3F2EE]">
                     <SectionIcon section={s.key} className="h-5 w-5" />
                   </span>
                   {s.label}
@@ -172,13 +284,13 @@ export default function PortalShell({ token, children }: { token: string; childr
 
 function Skeleton() {
   return (
-    <div className="mx-auto max-w-5xl space-y-4 p-4 md:p-8">
-      <div className="h-32 animate-pulse rounded-3xl bg-white" />
+    <div className="w-full space-y-4 px-4 py-4 md:px-6 lg:px-8">
+      <div className="h-32 animate-pulse rounded-[20px] border border-[#ECEAE4] bg-white" />
       <div className="grid grid-cols-2 gap-3">
-        <div className="h-24 animate-pulse rounded-3xl bg-white" />
-        <div className="h-24 animate-pulse rounded-3xl bg-white" />
+        <div className="h-24 animate-pulse rounded-[20px] border border-[#ECEAE4] bg-white" />
+        <div className="h-24 animate-pulse rounded-[20px] border border-[#ECEAE4] bg-white" />
       </div>
-      <div className="h-48 animate-pulse rounded-3xl bg-white" />
+      <div className="h-48 animate-pulse rounded-[20px] border border-[#ECEAE4] bg-white" />
     </div>
   );
 }

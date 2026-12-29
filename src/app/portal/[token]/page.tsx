@@ -1,104 +1,555 @@
 "use client";
 
 import Link from "next/link";
-import { availableSections, money, usePortal, waitingFor } from "./portalData";
+import { useEffect, useState } from "react";
+import type { PortalResults } from "@/app/api/portal/[token]/results/route";
+import type { PortalApproval, PortalContentItem, PortalNotification, PortalPerson } from "@/lib/portal";
+import { availableSections, money, usePortal, type PortalOverview } from "./portalData";
 import { SectionIcon } from "./icons";
+import Odometer from "./Odometer";
 import { thisMonth, useAds } from "./useAds";
 
 const SERVICE_LABEL = { social: "Social Media", seo: "SEO & GEO", email: "Email & WhatsApp" } as const;
-const SERVICE_PATH = { social: "/social", seo: "/seo", email: "/email" } as const;
 
-/** Portal Home: what's waiting for the client, this month at a glance, and every section. */
+function prevMonth(month: string) {
+  const [y, m] = month.split("-").map(Number);
+  const d = new Date(y, m - 2, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+const monthLong = (m: string) => new Date(`${m.slice(0, 7)}-01T00:00:00`).toLocaleDateString("en-GB", { month: "long" });
+const dayShort = (d: string) => new Date(`${d.slice(0, 10)}T00:00:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+const n = (v: number | null | undefined) => (v == null ? "–" : Math.round(v).toLocaleString("en-GB"));
+const compact = (v: number | null | undefined) =>
+  v == null ? "–" : v >= 1_000_000 ? `${(v / 1_000_000).toFixed(1)}M` : v >= 10_000 ? `${Math.round(v / 1000)}K` : v >= 1000 ? `${(v / 1000).toFixed(1)}K` : Math.round(v).toLocaleString("en-GB");
+const pct = (now: number | null | undefined, before: number | null | undefined) => (now == null || !before ? null : Math.round(((now - before) / before) * 100));
+
+const STEP = 110;
+/** Props that make a block float up, the given number of rows after the first. */
+function rise(animate: boolean, row: number) {
+  return animate ? { className: "portal-rise", style: { "--rise-delay": `${180 + row * STEP}ms` } as React.CSSProperties } : { className: "", style: undefined };
+}
+
+/** The client's results, loaded after the page so Home opens straight away. */
+function useResults(token: string) {
+  const [state, setState] = useState<{ data: PortalResults | null; loading: boolean }>({ data: null, loading: true });
+  useEffect(() => {
+    let alive = true;
+    fetch(`/api/portal/${encodeURIComponent(token)}/results`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => alive && setState({ data, loading: false }))
+      .catch(() => alive && setState({ data: null, loading: false }));
+    return () => {
+      alive = false;
+    };
+  }, [token]);
+  return state;
+}
+
+/**
+ * Portal Home, built around what a client comes for: what needs them, whether it's working, the work itself,
+ * their reports, and their account.
+ */
 export default function PortalHome() {
   const { token, data } = usePortal();
   const base = `/portal/${token}`;
-  const month = thisMonth();
-  const ads = useAds(token, month, Boolean(data?.ads.length));
+  const results = useResults(token);
+  // Home floats in every time the client arrives on it (the shell remounts it per page).
+  const animate = true;
   if (!data) return null;
+  const r = (row: number) => rise(animate, row);
+  const waiting = data.approvals.length > 0;
 
-  const waiting = waitingFor(data, "home");
+  const approvals = data.approvals;
   const due = data.invoices.filter((i) => i.type === "invoice" && (i.status === "active" || i.status === "overdue"));
-  const dueTotal = due.reduce((sum, i) => sum + i.total, 0);
-  const t = ads.data?.totals;
-  const currency = ads.data?.campaigns[0]?.currency ?? "AED";
-  const monthName = new Date(`${month}-01T00:00:00`).toLocaleDateString("en-GB", { month: "long" });
+  const now = new Date();
+  const hour = now.getHours();
+  const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  const kicker = now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).replace(/^(\w+),? /, "$1 · ");
+  const reports = data.notifications.filter((x) => x.kind === "report");
 
   return (
-    <div className="mx-auto max-w-5xl space-y-5 p-4 md:p-8">
-      {/* Approvals */}
-      <section className="rounded-3xl bg-brand-brown p-5 text-white md:p-7">
-        <p className="text-sm text-white/70">Welcome, {data.company.name}</p>
-        <h2 className="mt-1 text-2xl font-semibold leading-tight md:text-3xl">
-          {waiting > 0 ? `${waiting} ${waiting === 1 ? "item needs" : "items need"} your approval` : "You're all caught up"}
-        </h2>
-        {waiting > 0 && (
-          <div className="mt-4 space-y-2">
-            {data.calendars
-              .filter((c) => c.waiting > 0)
-              .map((c) => (
-                <Link key={c.id} href={`${base}${SERVICE_PATH[c.service]}?calendar=${c.id}`} className="flex items-center gap-3 rounded-2xl bg-white/10 px-4 py-3 active:bg-white/20">
-                  <SectionIcon section={c.service} className="h-5 w-5 shrink-0" />
-                  <span className="min-w-0 flex-1 truncate text-sm font-medium">
-                    {SERVICE_LABEL[c.service]}
-                    {data.calendars.filter((x) => x.service === c.service).length > 1 ? ` · ${c.name}` : ""}
-                  </span>
-                  <span className="rounded-full bg-amber-400 px-2.5 py-0.5 text-xs font-bold text-brand-brown">{c.waiting}</span>
-                  <span aria-hidden>›</span>
-                </Link>
-              ))}
+    <div className="w-full px-4 pb-4 pt-1 md:px-6 md:pt-6 lg:px-8">
+      <section className={`mb-4 md:mb-6 ${r(0).className}`} style={r(0).style}>
+        <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-[#8F8D87] md:text-xs">{kicker}</p>
+        <h1 className="mt-1 hidden text-[40px] font-semibold leading-[1.05] tracking-[-0.04em] md:block">
+          {greeting}, {data.company.name}
+        </h1>
+        <p className="mt-1.5 text-[15px] text-[#55544F] md:mt-2">
+          {approvals.length || due.length ? (
+            <>
+              {approvals.length > 0 && (
+                <>
+                  <b className="font-semibold text-[#111111]">
+                    {approvals.length} {approvals.length === 1 ? "item is" : "items are"}
+                  </b>{" "}
+                  waiting for your approval
+                </>
+              )}
+              {approvals.length > 0 && due.length > 0 && " and "}
+              {due.length > 0 && (
+                <>
+                  <b className="font-semibold text-[#111111]">
+                    {due.length} {due.length === 1 ? "invoice is" : "invoices are"}
+                  </b>{" "}
+                  due
+                </>
+              )}
+              .
+            </>
+          ) : (
+            <>Nothing needs you right now. Here&apos;s how things are going.</>
+          )}
+        </p>
+      </section>
+
+      {/* Phone order follows the DOM; desktop places each block on a three-column grid. With nothing to
+          approve, the approvals card steps aside and the results take its place next to the account column. */}
+      <div className="grid items-start gap-4 lg:grid-cols-3 lg:gap-5">
+        {/* Phones: "Nothing to approve" comes first; on desktop it sits at the top of the account column. */}
+        {!approvals.length && (
+          <div className={`lg:hidden ${r(1).className}`} style={r(1).style}>
+            <NothingToApprove />
           </div>
         )}
-      </section>
-
-      {/* This month */}
-      {(data.ads.length > 0 || due.length > 0 || data.websites.length > 0) && (
-        <section>
-          <h3 className="mb-2 px-1 text-sm font-semibold text-slate-500">At a glance</h3>
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            {data.ads.length > 0 && (
-              <>
-                <Tile href={`${base}/ads`} label={`Ad spend, ${monthName}`} value={t ? money(t.spend, currency) : ads.loading ? "…" : "–"} />
-                <Tile href={`${base}/ads`} label={`Leads, ${monthName}`} value={t ? t.leads.toLocaleString("en-GB") : ads.loading ? "…" : "–"} sub={t && t.leads ? `${money(t.spend / t.leads, currency)} per lead` : undefined} />
-              </>
-            )}
-            {due.length > 0 && <Tile href={`${base}/invoices`} label="Invoices to pay" value={money(dueTotal, due[0].currency)} sub={`${due.length} ${due.length === 1 ? "invoice" : "invoices"}`} tone={due.some((i) => i.status === "overdue") ? "warn" : undefined} />}
-            {data.websites.slice(0, 2).map((w) => (
-              <Tile key={w.id} href={`${base}/website`} label={w.name} value={w.total ? `${Math.round((w.done / w.total) * 100)}%` : "Starting"} sub="Website progress" />
-            ))}
+        {approvals.length > 0 && (
+          <div className={`lg:col-span-2 lg:row-start-1 ${r(1).className}`} style={r(1).style}>
+            <Approvals items={approvals} base={base} />
           </div>
-        </section>
-      )}
-
-      {/* Sections */}
-      <section>
-        <h3 className="mb-2 px-1 text-sm font-semibold text-slate-500">Everything we do for you</h3>
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-          {availableSections(data)
-            .filter((s) => s.key !== "home")
-            .map((s) => {
-              const count = waitingFor(data, s.key);
-              return (
-                <Link key={s.key} href={`${base}${s.path}`} className="relative flex flex-col gap-3 rounded-3xl bg-white p-4 active:scale-[0.98] md:p-5">
-                  <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-brand-olive-tint text-brand-brown">
-                    <SectionIcon section={s.key} className="h-5 w-5" />
-                  </span>
-                  <span className="text-sm font-semibold leading-tight">{s.label}</span>
-                  {count > 0 && <span className="absolute right-4 top-4 rounded-full bg-amber-500 px-2 py-0.5 text-[11px] font-bold text-white">{count}</span>}
-                </Link>
-              );
-            })}
+        )}
+        <div className={approvals.length ? "lg:col-span-3 lg:row-start-2" : "lg:col-span-2 lg:row-start-1"}>
+          <Results data={data} token={token} base={base} results={results.data} loading={results.loading} wide={approvals.length > 0} animate={animate} firstRow={waiting ? 2 : 1} />
         </div>
-      </section>
+        <div className={`min-w-0 lg:col-span-2 ${approvals.length ? "lg:row-start-3" : "lg:row-start-2"} ${r(waiting ? 5 : 4).className}`} style={r(waiting ? 5 : 4).style}>
+          <Published items={data.content.recent} base={base} />
+        </div>
+        <div className={`lg:col-start-3 ${approvals.length ? "lg:row-start-3" : "lg:row-start-2"} ${r(waiting ? 5 : 4).className}`} style={r(waiting ? 5 : 4).style}>
+          <Reports items={reports} base={base} />
+        </div>
+        <div className={`lg:col-start-3 lg:row-start-1 ${r(1).className}`} style={r(1).style}>
+          {!approvals.length && (
+            <div className="mb-4 hidden lg:block">
+              <NothingToApprove />
+            </div>
+          )}
+          <Account data={data} base={base} />
+        </div>
+      </div>
     </div>
   );
 }
 
-function Tile({ href, label, value, sub, tone }: { href: string; label: string; value: string; sub?: string; tone?: "warn" }) {
+function Card({ children, className = "" }: { children: React.ReactNode; className?: string }) {
+  return <article className={`min-w-0 rounded-[24px] border border-[#ECEAE4] bg-white p-4 md:p-6 ${className}`}>{children}</article>;
+}
+
+function Thumb({ src, service, className = "h-14 w-14" }: { src: string | null; service: PortalApproval["service"]; className?: string }) {
+  return src ? (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={src} alt="" loading="lazy" className={`${className} shrink-0 rounded-xl bg-[#F1F0EC] object-cover`} />
+  ) : (
+    <span className={`${className} flex shrink-0 items-center justify-center rounded-xl bg-[#F4F3EF] text-[#8F8D87]`}>
+      <SectionIcon section={service} className="h-5 w-5" />
+    </span>
+  );
+}
+
+function NothingToApprove() {
   return (
-    <Link href={href} className="rounded-3xl bg-white p-4 active:scale-[0.98] md:p-5">
-      <p className="truncate text-xs font-medium text-slate-500">{label}</p>
-      <p className={`mt-1 truncate text-xl font-semibold ${tone === "warn" ? "text-rose-600" : "text-slate-900"}`}>{value}</p>
-      {sub && <p className="mt-0.5 truncate text-xs text-slate-500">{sub}</p>}
-    </Link>
+    <div className="flex items-center gap-3 rounded-[24px] border border-[#E3F0B8] bg-[#F2F9DC] px-4 py-3.5 md:px-5">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-[#3B6212]">
+        <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="m5 12 5 5 9-10" />
+        </svg>
+      </span>
+      <div className="min-w-0">
+        <p className="text-[14px] font-semibold">Nothing to approve</p>
+        <p className="text-[12px] text-[#55544F]">We&apos;ll let you know when something is ready.</p>
+      </div>
+    </div>
+  );
+}
+
+/** 1. What's waiting for the client. */
+function Approvals({ items, base }: { items: PortalApproval[]; base: string }) {
+  return (
+    <Card className="h-full">
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-lg font-semibold tracking-[-0.02em]">Needs your approval</h2>
+          <p className="text-[13px] text-[#6B6A65]">Open each one to approve it or ask for changes</p>
+        </div>
+        <span className="rounded-full bg-[#D4F26A] px-2.5 py-0.5 text-sm font-semibold">{items.length}</span>
+      </div>
+      <div className="mt-4 divide-y divide-[#F1F0EC]">
+        {items.slice(0, 5).map((a) => (
+          <Link key={a.id} href={`${base}${a.href}`} className="flex items-center gap-4 py-3 md:-mx-2 md:rounded-xl md:px-2 md:hover:bg-[#FAFAF8]">
+            <Thumb src={a.thumb} service={a.service} />
+            <div className="min-w-0 flex-1">
+              <p className="line-clamp-2 text-[15px] font-medium leading-snug">{a.title}</p>
+              <p className="mt-1 truncate text-[12px] text-[#8F8D87]">
+                {a.noun} · {SERVICE_LABEL[a.service]}
+                {a.date ? ` · goes out ${dayShort(a.date)}` : ""}
+              </p>
+            </div>
+            <span className="hidden h-9 shrink-0 items-center rounded-full bg-[#111111] px-4 text-[13px] font-medium text-white sm:flex">Review</span>
+          </Link>
+        ))}
+      </div>
+      {items.length > 5 && <p className="pt-3 text-center text-[13px] text-[#6B6A65]">+ {items.length - 5} more in your calendars</p>}
+    </Card>
+  );
+}
+
+type Metric = { label: string; value: string; note?: string; delta?: number | null; lowerIsBetter?: boolean };
+
+function CardHead({ section, title, period }: { section: "social" | "seo" | "ads" | "website"; title: string; period?: string }) {
+  return (
+    <div className="flex items-center gap-3">
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#F4F3EF]">
+        <SectionIcon section={section} className="h-[18px] w-[18px]" />
+      </span>
+      <div className="min-w-0">
+        <h3 className="truncate text-[15px] font-semibold leading-tight">{title}</h3>
+        {period && <p className="truncate text-[12px] text-[#8F8D87]">{period}</p>}
+      </div>
+    </div>
+  );
+}
+
+function ResultCard({ section, title, period, metrics, sentence, href, cta }: { section: "social" | "seo" | "ads"; title: string; period: string; metrics: Metric[]; sentence?: string | null; href: string; cta: string }) {
+  return (
+    <Card className="flex flex-col">
+      <CardHead section={section} title={title} period={period} />
+      <div className="mt-5 grid grid-cols-3 gap-3">
+        {metrics.map((m) => (
+          <div key={m.label} className="min-w-0">
+            <p className="text-[11px] font-semibold uppercase leading-tight tracking-[0.1em] text-[#8F8D87]">{m.label}</p>
+            <p className="mt-1 truncate text-[24px] font-semibold leading-tight tracking-[-0.03em] md:text-[26px]">
+              <Odometer value={m.value} />
+            </p>
+            {m.delta != null ? (
+              <p className={`text-[12px] font-medium leading-snug ${(m.lowerIsBetter ? m.delta <= 0 : m.delta >= 0) ? "text-[#2F7D32]" : "text-[#B3261E]"}`}>
+                {m.delta > 0 ? "▲" : m.delta < 0 ? "▼" : ""} {Math.abs(m.delta)}%{m.note ? <span className="font-normal text-[#8F8D87]"> {m.note}</span> : null}
+              </p>
+            ) : (
+              m.note && <p className="text-[12px] leading-snug text-[#8F8D87]">{m.note}</p>
+            )}
+          </div>
+        ))}
+      </div>
+      {sentence && <p className="mt-4 rounded-2xl bg-[#F7F6F3] px-4 py-3 text-[13px] leading-relaxed text-[#3A3A36]">{sentence}</p>}
+      <Link href={href} className="mt-auto pt-4 text-[13px] font-medium text-[#3B6212]">
+        {cta} →
+      </Link>
+    </Card>
+  );
+}
+
+function Pending({ section, title, text, href, cta }: { section: "social" | "seo" | "ads"; title: string; text: string; href?: string; cta?: string }) {
+  return (
+    <Card className="flex flex-col">
+      <CardHead section={section} title={title} />
+      <p className="mt-5 text-[14px] text-[#6B6A65]">{text}</p>
+      {href && cta && (
+        <Link href={href} className="mt-auto pt-4 text-[13px] font-medium text-[#3B6212]">
+          {cta} →
+        </Link>
+      )}
+    </Card>
+  );
+}
+
+/** 2. Whether it's working: one card per service the client has. */
+function Results({
+  data,
+  token,
+  base,
+  results,
+  loading,
+  wide,
+  animate,
+  firstRow,
+}: {
+  data: PortalOverview;
+  token: string;
+  base: string;
+  results: PortalResults | null;
+  loading: boolean;
+  wide: boolean;
+  animate: boolean;
+  firstRow: number;
+}) {
+  const sections = availableSections(data).map((s) => s.key);
+  const month = thisMonth();
+  const hasAds = sections.includes("ads");
+  const ads = useAds(token, month, hasAds);
+  const adsBefore = useAds(token, prevMonth(month), hasAds);
+  const cards: React.ReactNode[] = [];
+
+  if (sections.includes("social")) {
+    const social = results?.social;
+    if (social && (social.reach[1] != null || social.reach[0] != null))
+      cards.push(
+        <ResultCard
+          key="social"
+          section="social"
+          title="Social Media"
+          period={`${monthLong(social.month)} so far`}
+          metrics={[
+            { label: "Reach", value: compact(social.reach[1]), note: `${compact(social.reach[0])} in ${monthLong(social.previousMonth)}` },
+            { label: "Engagement", value: compact(social.engagement[1]), note: `${compact(social.engagement[0])} in ${monthLong(social.previousMonth)}` },
+            {
+              label: "New followers",
+              value: social.newFollowers[1] == null ? "–" : `${social.newFollowers[1] > 0 ? "+" : ""}${n(social.newFollowers[1])}`,
+              note: social.followers != null ? `${compact(social.followers)} in total` : undefined,
+            },
+          ]}
+          sentence="Reach is how many people saw your content. Engagement counts the likes, comments, shares and saves."
+          href={`${base}/social`}
+          cta="See your content"
+        />,
+      );
+    else if (!loading) cards.push(<Pending key="social" section="social" title="Social Media" text="Your figures will appear here once your accounts are connected." />);
+  }
+
+  if (sections.includes("seo")) {
+    const seo = results?.seo[0];
+    if (seo)
+      cards.push(
+        <ResultCard
+          key="seo"
+          section="seo"
+          title="SEO & GEO"
+          period={`From your ${monthLong(seo.month)} report`}
+          metrics={[
+            { label: "Google top 10", value: seo.tracked ? `${n(seo.trackedTop10[1])}/${seo.tracked}` : n(seo.trackedTop10[1]), delta: pct(seo.trackedTop10[1], seo.trackedTop10[0]), note: seo.tracked ? "key searches" : undefined },
+            { label: "Google top 3", value: n(seo.trackedTop3[1]), delta: pct(seo.trackedTop3[1], seo.trackedTop3[0]) },
+            { label: "Google clicks", value: compact(seo.clicks[1]), delta: pct(seo.clicks[1], seo.clicks[0]) },
+          ]}
+          sentence={seo.bottomLine}
+          href={`${base}/seo?calendar=${seo.calendarId}&tab=reports`}
+          cta="Open the full report"
+        />,
+      );
+    else if (!loading) cards.push(<Pending key="seo" section="seo" title="SEO & GEO" text="Your first monthly report will appear here once it's ready." />);
+  }
+
+  if (hasAds) {
+    const t = ads.data?.totals;
+    const b = adsBefore.data?.totals;
+    const currency = ads.data?.campaigns[0]?.currency ?? adsBefore.data?.campaigns[0]?.currency ?? "AED";
+    const cpl = t && t.leads ? t.spend / t.leads : null;
+    const cplBefore = b && b.leads ? b.spend / b.leads : null;
+    if (ads.loading) cards.push(<Pending key="ads" section="ads" title="Performance Marketing" text="Loading this month's figures…" />);
+    else if (t && t.spend > 0)
+      cards.push(
+        <ResultCard
+          key="ads"
+          section="ads"
+          title="Performance Marketing"
+          period={`${monthLong(month)} so far`}
+          metrics={[
+            { label: "Leads", value: n(t.leads), note: b ? `${n(b.leads)} in ${monthLong(prevMonth(month))}` : undefined },
+            { label: "Cost per lead", value: cpl ? money(cpl, currency) : "–", delta: pct(cpl, cplBefore), lowerIsBetter: true, note: "vs last month" },
+            { label: "Spent", value: money(t.spend, currency) },
+          ]}
+          sentence={cpl && cplBefore ? (cpl <= cplBefore ? "Each lead is costing less than last month." : "Each lead is costing more than last month.") : null}
+          href={`${base}/ads`}
+          cta="See every campaign"
+        />,
+      );
+    else cards.push(<Pending key="ads" section="ads" title="Performance Marketing" text={`No campaigns are running in ${monthLong(month)}.`} href={`${base}/ads`} cta="See past months" />);
+  }
+
+  for (const w of data.websites) {
+    const share = w.total ? Math.round((w.done / w.total) * 100) : 0;
+    cards.push(
+      <Card key={w.id} className="flex flex-col">
+        <CardHead section="website" title={w.name} period="Website project" />
+        <p className="mt-5 text-[11px] font-semibold uppercase tracking-[0.1em] text-[#8F8D87]">Complete</p>
+        <p className="mt-1 text-[26px] font-semibold leading-tight tracking-[-0.03em]">{w.total ? <Odometer value={`${share}%`} /> : "Starting"}</p>
+        <div className="mt-3 h-2 overflow-hidden rounded-full bg-[#EFEDE8]">
+          <div className="portal-grow h-full rounded-full bg-gradient-to-r from-[#D4F26A] to-[#9BBF5A]" style={{ width: `${share}%` }} />
+        </div>
+        <Link href={w.token ? `${base}/website/${w.token}` : `${base}/website`} className="mt-auto pt-4 text-[13px] font-medium text-[#3B6212]">
+          See the timeline →
+        </Link>
+      </Card>,
+    );
+  }
+
+  if (!cards.length && !loading) return null;
+  // Social and SEO wait on the results call and ads on Meta/Google, while the website card is ready at once.
+  // Hold every card until all of them are ready, so they float up together, top row first.
+  const ready = !loading && !(hasAds && (ads.loading || adsBefore.loading));
+  // One placeholder per card that will appear, so nothing below jumps when they arrive.
+  const expected = ["social", "seo", "ads"].filter((k) => sections.includes(k as (typeof sections)[number])).length + data.websites.length;
+  return (
+    <section>
+      <h2 className={`mb-3 px-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#8F8D87] ${rise(animate, firstRow).className}`} style={rise(animate, firstRow).style}>
+        How it&apos;s going
+      </h2>
+      <div className={`grid gap-4 md:grid-cols-2 ${wide && cards.length === 3 ? "xl:grid-cols-3" : ""}`}>
+        {/* Each card floats up with its row: two to a row, three when the results run full width. */}
+        {!ready && Array.from({ length: expected }, (_, i) => <div key={`wait${i}`} className="h-[230px] animate-pulse rounded-[24px] border border-[#ECEAE4] bg-white/60" />)}
+        {ready && cards.map((card, i) => {
+          const per = wide && cards.length === 3 ? 3 : 2;
+          const a = rise(animate, firstRow + Math.floor(i / per));
+          return (
+            <div key={(card as React.ReactElement).key ?? i} className={`flex ${a.className}`} style={a.style}>
+              <div className="flex min-w-0 flex-1 [&>article]:flex-1">{card}</div>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+/** 3. The work itself: what went live most recently, opening the live post or page. */
+function Published({ items, base }: { items: PortalContentItem[]; base: string }) {
+  if (!items.length) return null;
+  return (
+    <Card>
+      <h2 className="text-lg font-semibold tracking-[-0.02em]">Recently published</h2>
+      <p className="text-[13px] text-[#6B6A65]">Tap one to see it live</p>
+      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+        {items.slice(0, 6).map((it) => {
+          const inner = (
+            <>
+              <div className="relative aspect-square overflow-hidden rounded-2xl bg-[#F4F3EF]">
+                <span className="absolute inset-0 flex items-center justify-center text-[#8F8D87]">
+                  <SectionIcon section={it.service} className="h-7 w-7" />
+                </span>
+                {it.thumb && (
+                  // A picture that fails to load hides itself, leaving the icon underneath.
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={it.thumb}
+                    alt=""
+                    loading="lazy"
+                    onError={(e) => (e.currentTarget.style.display = "none")}
+                    className="relative h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                  />
+                )}
+                <span className="absolute left-2 top-2 z-10 rounded-md bg-white/90 px-1.5 py-0.5 text-[11px] font-medium backdrop-blur">{it.service === "social" ? "Post" : it.service === "seo" ? "Article" : "Campaign"}</span>
+              </div>
+              <p className="mt-2 line-clamp-2 text-[13px] font-medium leading-snug">{it.title}</p>
+              <p className="mt-0.5 text-[12px] text-[#8F8D87]">{dayShort(it.date)}</p>
+            </>
+          );
+          return it.url ? (
+            <a key={it.id} href={it.url} target="_blank" rel="noopener noreferrer" className="group min-w-0">
+              {inner}
+            </a>
+          ) : (
+            <Link key={it.id} href={`${base}${it.href}`} className="group min-w-0">
+              {inner}
+            </Link>
+          );
+        })}
+      </div>
+    </Card>
+  );
+}
+
+/** 4. Reference: the latest reports and strategies. */
+function Reports({ items, base }: { items: PortalNotification[]; base: string }) {
+  if (!items.length) return null;
+  return (
+    <Card>
+      <h2 className="text-lg font-semibold tracking-[-0.02em]">Reports &amp; strategy</h2>
+      <p className="text-[13px] text-[#6B6A65]">Your latest monthly reports</p>
+      <div className="mt-3 divide-y divide-[#F1F0EC]">
+        {items.slice(0, 5).map((r) => (
+          <Link key={r.id} href={`${base}${r.href}`} className="flex items-center gap-3 py-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#F3E8FB] text-[#7A3DB8]">
+              <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+                <path d="M14 3v5h5M9 13h6M9 17h4" />
+              </svg>
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[14px] font-medium">{r.title.replace(/ is ready$/, "")}</p>
+              <p className="truncate text-[12px] text-[#8F8D87]">{r.detail}</p>
+            </div>
+            <span className="text-[#9A9893]" aria-hidden>
+              ›
+            </span>
+          </Link>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
+/** 5. The account: invoices to pay and who to talk to. */
+function Account({ data, base }: { data: PortalOverview; base: string }) {
+  const due = data.invoices.filter((i) => i.type === "invoice" && (i.status === "active" || i.status === "overdue"));
+  const team: PortalPerson[] = data.team.slice(0, 2);
+  return (
+    <div className="flex flex-col gap-4">
+      {due.length > 0 && (
+        <Card>
+          <h2 className="text-lg font-semibold tracking-[-0.02em]">To pay</h2>
+          <div className="mt-3 space-y-2.5">
+            {due.slice(0, 3).map((i) => (
+              <Link key={i.token} href={`${base}/invoices/${i.token}`} className={`flex items-center gap-3 rounded-2xl border px-4 py-3 ${i.status === "overdue" ? "border-[#F5C9C0] bg-[#FDF3F1]" : "border-[#ECEAE4]"}`}>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[18px] font-semibold tracking-[-0.02em]">
+                    <Odometer value={money(i.total, i.currency)} />
+                  </p>
+                  <p className={`truncate text-[12px] ${i.status === "overdue" ? "font-medium text-[#B3261E]" : "text-[#8F8D87]"}`}>
+                    {i.number} · {i.status === "overdue" ? "Overdue" : i.dueDate ? `Due ${dayShort(i.dueDate)}` : "Due"}
+                  </p>
+                </div>
+                <span className="flex h-9 items-center rounded-full bg-[#111111] px-4 text-[13px] font-medium text-white">Pay</span>
+              </Link>
+            ))}
+          </div>
+        </Card>
+      )}
+      {team.length > 0 && (
+        <Card>
+          <h2 className="text-lg font-semibold tracking-[-0.02em]">Your team</h2>
+          <div className="mt-3 space-y-3">
+            {team.map((p) => (
+              <div key={p.name} className="flex items-center gap-3">
+                {p.avatar ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={p.avatar} alt="" className="h-11 w-11 shrink-0 rounded-full object-cover" />
+                ) : (
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#EEF6E2] text-sm font-semibold text-[#3B6212]">
+                    {p.name
+                      .split(" ")
+                      .map((x) => x[0])
+                      .slice(0, 2)
+                      .join("")}
+                  </span>
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[14px] font-semibold">{p.name}</p>
+                  <p className="truncate text-[12px] text-[#8F8D87]">{p.title || "Account manager"}</p>
+                </div>
+                {p.email && (
+                  <a href={`mailto:${p.email}`} className="flex h-9 items-center rounded-full border border-[#ECEAE4] px-3.5 text-[13px] font-medium hover:bg-[#F7F6F3]">
+                    Email
+                  </a>
+                )}
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+      {!due.length && !team.length && (
+        <Card>
+          <h2 className="text-lg font-semibold tracking-[-0.02em]">Invoices</h2>
+          <p className="mt-1 text-[13px] text-[#6B6A65]">Nothing to pay right now.</p>
+          <Link href={`${base}/invoices`} className="mt-3 inline-block text-[13px] font-medium text-[#3B6212]">
+            See all invoices →
+          </Link>
+        </Card>
+      )}
+    </div>
   );
 }

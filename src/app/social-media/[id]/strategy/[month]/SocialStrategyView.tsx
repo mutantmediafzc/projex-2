@@ -9,8 +9,10 @@ import {
   countDeliverables,
   emptyDeliverables,
   monthLabel,
+  normalisePillars,
   shiftMonth,
   socialStrategyTitle,
+  type SocialPillar,
   type SocialStrategyData,
   type SocialStrategyRow,
 } from "@/lib/socialStrategy";
@@ -76,13 +78,38 @@ export default function SocialStrategyView({ id, month }: { id: string; month: s
     setRow(r);
     setTitle(r.title ?? "");
     const base: SocialStrategyData = { basedOn: null, focus: "", priorities: [], pillars: [], themes: [], targets: [], deliverables: emptyDeliverables() };
-    setData(Object.assign(base, r.data ?? {}));
+    const loaded = Object.assign(base, r.data ?? {});
+    setData({ ...loaded, pillars: normalisePillars(loaded.pillars) });
   }, [id, month]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
   }, [load]);
+
+  const [suggesting, setSuggesting] = useState(false);
+  // Claude drafts pillars from the account's recent content; they replace the list in the editor, unsaved until Save.
+  async function suggestPillars() {
+    if (!data) return;
+    setSuggesting(true);
+    setNote(null);
+    try {
+      const { data: session } = await supabaseClient.auth.getSession();
+      const res = await fetch(`/api/social-media/${id}/strategy-pillars`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.session?.access_token ?? ""}` },
+        body: JSON.stringify({ month }),
+      });
+      const body = (await res.json().catch(() => ({}))) as { pillars?: SocialPillar[]; error?: string };
+      if (!res.ok || !body.pillars) throw new Error(body.error ?? "Could not suggest pillars");
+      set("pillars", body.pillars);
+      setNote("Pillars suggested. Edit them, then Save.");
+    } catch (e) {
+      setNote(e instanceof Error ? e.message : "Could not suggest pillars");
+    } finally {
+      setSuggesting(false);
+    }
+  }
 
   async function save(status?: "draft" | "published") {
     if (!row || !data) return;
@@ -171,17 +198,38 @@ export default function SocialStrategyView({ id, month }: { id: string; month: s
         </div>
       </Page>
 
-      <Page kicker="Content" title="Content pillars and themes">
-        <div className="grid gap-6 sm:grid-cols-2">
-          <div>
-            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Pillars</p>
-            <ListEditor items={data.pillars} onChange={(v) => set("pillars", v)} placeholder="e.g. Behind the scenes" />
-          </div>
-          <div>
-            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">This month&apos;s themes</p>
-            <ListEditor items={data.themes} onChange={(v) => set("themes", v)} placeholder="e.g. Exhibitor countdown" />
+      <Page kicker="Content" title="Content pillars">
+        <div className="space-y-3">
+          {data.pillars.map((p, i) => (
+            <div key={i} className="rounded-xl border border-slate-200 p-3">
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-semibold text-slate-500">{i + 1}.</span>
+                <input className={input} value={p.title} placeholder="Pillar, e.g. Behind the scenes" onChange={(e) => set("pillars", data.pillars.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)))} />
+                <button type="button" onClick={() => set("pillars", data.pillars.filter((_, j) => j !== i))} className="text-sm font-semibold text-slate-500 hover:text-rose-600">
+                  Remove
+                </button>
+              </div>
+              <textarea
+                className={`${input} mt-2 min-h-[60px]`}
+                value={p.detail}
+                placeholder="What posts under this pillar show"
+                onChange={(e) => set("pillars", data.pillars.map((x, j) => (j === i ? { ...x, detail: e.target.value } : x)))}
+              />
+            </div>
+          ))}
+          <div className="flex flex-wrap items-center gap-4">
+            <button type="button" onClick={() => set("pillars", [...data.pillars, { title: "", detail: "" }])} className="text-sm font-semibold text-brand-olive hover:underline">
+              + Add pillar
+            </button>
+            <button type="button" disabled={suggesting} onClick={() => void suggestPillars()} className="text-sm font-semibold text-brand-olive hover:underline disabled:opacity-50">
+              {suggesting ? "Suggesting…" : data.pillars.length ? "Suggest new pillars" : "Suggest pillars"}
+            </button>
           </div>
         </div>
+      </Page>
+
+      <Page kicker="Content" title="This month's themes">
+        <ListEditor items={data.themes} onChange={(v) => set("themes", v)} placeholder="e.g. Exhibitor countdown" />
       </Page>
 
       <Page kicker="Targets" title="Targets per platform">

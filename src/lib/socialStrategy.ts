@@ -14,6 +14,16 @@ export const SOCIAL_METRICS: { key: SocialMetricKey; label: string; only?: Socia
 
 export type SocialTarget = { platform: string; key: SocialMetricKey; label: string; baseline: number | null; target: number | null };
 export type SocialPriority = { title: string; detail: string };
+/** A content pillar: a recurring subject the posts come back to, with what it covers. */
+export type SocialPillar = { title: string; detail: string };
+
+/** Pillars were saved as plain names before they had a description; read either. */
+export function normalisePillars(raw: unknown): SocialPillar[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((p) => (typeof p === "string" ? { title: p, detail: "" } : p && typeof p === "object" ? { title: String((p as SocialPillar).title ?? ""), detail: String((p as SocialPillar).detail ?? "") } : null))
+    .filter((p): p is SocialPillar => p !== null);
+}
 export type DeliverableKey = "reels" | "statics" | "carousels" | "stories" | "long_form";
 export type SocialDeliverables = Record<DeliverableKey, number | null>;
 
@@ -30,7 +40,7 @@ export type SocialStrategyData = {
   basedOn: string | null;
   focus: string;
   priorities: SocialPriority[];
-  pillars: string[];
+  pillars: SocialPillar[];
   themes: string[];
   targets: SocialTarget[];
   deliverables: SocialDeliverables;
@@ -90,9 +100,12 @@ function round(n: number) {
 
 type MonthFigures = Partial<Record<string, Partial<Record<SocialMetricKey, number>>>>;
 
+/** Every target asks for 5% more than the report month's figure; the team edits any that should differ. */
+export const TARGET_UPLIFT = 0.05;
+
 /**
- * Targets per platform carry the last three months' average growth forward, between +5% and +25% a month
- * (+10% with only one month to go on). Net new followers aim at least 10 higher. Every target stays editable.
+ * Targets per platform: the report month's figure plus 5%. Net new followers can be zero or negative, so
+ * they aim 5% better than the figure, by at least one follower. Every target stays editable.
  */
 export function projectSocialTargets(platforms: string[], history: MonthFigures[]): SocialTarget[] {
   const latest = history[0] ?? {};
@@ -100,17 +113,14 @@ export function projectSocialTargets(platforms: string[], history: MonthFigures[
     SOCIAL_METRICS.filter((m) => !m.only || m.only.includes(platform as SocialPlatform)).map(({ key, label }) => {
       const baseline = latest[platform]?.[key];
       if (typeof baseline !== "number") return { platform, key, label, baseline: null, target: null };
-      const rates: number[] = [];
-      for (let i = 0; i < Math.min(3, history.length - 1); i++) {
-        const now = history[i]?.[platform]?.[key];
-        const before = history[i + 1]?.[platform]?.[key];
-        if (typeof now === "number" && typeof before === "number" && before > 0) rates.push(now / before - 1);
-      }
-      const growth = rates.length ? Math.min(0.25, Math.max(0.05, rates.reduce((s, r) => s + r, 0) / rates.length)) : 0.1;
-      const target = key === "net_followers" ? Math.max(baseline + 10, round(Math.abs(baseline) * (1 + growth))) : round(baseline * (1 + growth));
-      return { platform, key, label, baseline, target };
+      return { platform, key, label, baseline, target: socialTarget(key, baseline) };
     }),
   );
+}
+
+export function socialTarget(key: SocialMetricKey, baseline: number) {
+  if (key === "net_followers") return baseline + Math.max(1, Math.round(Math.abs(baseline) * TARGET_UPLIFT));
+  return round(baseline * (1 + TARGET_UPLIFT));
 }
 
 export type FigureKey = "views" | "reach" | "engagement" | "net_followers" | "followers_total" | "posts";

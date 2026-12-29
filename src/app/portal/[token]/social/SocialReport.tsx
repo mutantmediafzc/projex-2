@@ -421,8 +421,8 @@ export default function SocialReport({ shareToken, month, series, onBack }: { sh
                   <Odometer value={String(done)} />
                   <span className="text-[14px] font-normal text-[#8F8D87]"> / {planned ?? "–"}</span>
                 </p>
-                <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[#E8E6E0]">
-                  <div className={`portal-grow h-full rounded-full ${planned && done >= planned ? "bg-[#9BBF5A]" : "bg-[#111111]"}`} style={{ width: `${share}%` }} />
+                <div className="mt-3 h-2 overflow-hidden rounded-full bg-[#EFEDE8]">
+                  <div className={`portal-grow h-full rounded-full bg-gradient-to-r from-[#C9E66B] to-[#8DB33A]`} style={{ width: `${share}%` }} />
                 </div>
                 <p className="mt-2 text-[11px] text-[#8F8D87]">{cols.map((c) => `${PLATFORM_NAMES[c]} ${perPlatform[c][d.key] ?? 0}`).join(" · ")}</p>
               </div>

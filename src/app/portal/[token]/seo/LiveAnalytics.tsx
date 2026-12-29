@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { GSC_METRICS, formatMetric, type GscDay, type GscMetric } from "@/components/seo/GscChart";
 import LineChart from "../LineChart";
 import { countryName } from "@/lib/countryNames";
-import { Card, Empty, Head, Kpi, PERIODS, PeriodPills, Placeholder, dayLabel, lastDaysDubai, type PeriodId } from "../ui";
+import { BarRows, Card, Empty, Head, Kpi, PERIODS, PeriodPills, Placeholder, dayLabel, lastDaysDubai, type PeriodId } from "../ui";
 
 type Clicks = { whatsapp?: number; email?: number; call?: number; address?: number; social?: number; unsorted?: number };
 type SearchBrief = { totals: { clicks: number; impressions: number; ctr: number; position: number }; counts: { terms: number; top10: number; top3: number } } | null;
@@ -425,27 +425,10 @@ function DataTable({ cur, active, source }: { cur: Live["current"]; active: GscM
 }
 
 function BarList({ title, head, rows }: { title: string; head: [string, string]; rows: { label: string; value: number }[] }) {
-  const max = Math.max(...rows.map((r) => r.value), 1);
   return (
     <Card>
       <Head title={title} />
-      <div className="flex justify-between pb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#8F8D87]">
-        <span>{head[0]}</span>
-        <span>{head[1]}</span>
-      </div>
-      <ul className="space-y-3">
-        {rows.slice(0, 8).map((r) => (
-          <li key={r.label}>
-            <div className="flex items-center justify-between gap-3 text-[14px]">
-              <span className="truncate">{r.label}</span>
-              <span className="shrink-0 font-semibold tabular-nums">{n(r.value)}</span>
-            </div>
-            <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-[#EFEDE8]">
-              <div className="portal-grow h-full rounded-full bg-[#1F1F1C]" style={{ width: `${Math.max(r.value ? 2 : 0, (r.value / max) * 100)}%` }} />
-            </div>
-          </li>
-        ))}
-      </ul>
+      <BarRows head={head} rows={rows.slice(0, 8)} />
     </Card>
   );
 }

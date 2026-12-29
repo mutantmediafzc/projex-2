@@ -369,7 +369,7 @@ function Results({
         <p className="mt-5 text-[11px] font-semibold uppercase tracking-[0.1em] text-[#8F8D87]">Complete</p>
         <p className="mt-1 text-[26px] font-semibold leading-tight tracking-[-0.03em]">{w.total ? <Odometer value={`${share}%`} /> : "Starting"}</p>
         <div className="mt-3 h-2 overflow-hidden rounded-full bg-[#EFEDE8]">
-          <div className="portal-grow h-full rounded-full bg-gradient-to-r from-[#D4F26A] to-[#9BBF5A]" style={{ width: `${share}%` }} />
+          <div className="portal-grow h-full rounded-full bg-gradient-to-r from-[#C9E66B] to-[#8DB33A]" style={{ width: `${share}%` }} />
         </div>
         <Link href={`${base}/website?project=${w.id}`} className="mt-auto pt-4 text-[13px] font-medium text-[#3B6212]">
           See the timeline →

@@ -114,7 +114,7 @@ function Overview({ name, status, steps, pct, done, total, next, onTimeline }: {
               <Odometer value={`${pct}%`} />
             </p>
             <div className="mt-4 h-2 overflow-hidden rounded-full bg-white/15">
-              <div className="portal-grow h-full rounded-full bg-[#D4F26A]" style={{ width: `${pct}%` }} />
+              <div className="portal-grow h-full rounded-full bg-gradient-to-r from-[#C9E66B] to-[#8DB33A]" style={{ width: `${pct}%` }} />
             </div>
             <p className="mt-3 text-[13px] text-white/70">{total ? `${done} of ${total} steps done` : "The plan is being prepared"}</p>
           </Card>

@@ -203,3 +203,34 @@ export function lastDaysDubai(n: number) {
   return { from: from.toISOString().slice(0, 10), to: today.toISOString().slice(0, 10) };
 }
 export const dayLabel = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+
+/** The portal's bar fill: a thin lime-to-green gradient. */
+export const BAR_FILL = "bg-gradient-to-r from-[#C9E66B] to-[#8DB33A]";
+
+/** A ranked list as bars: the label on the left, a thin bar, the figure on the right. */
+export function BarRows({ rows, head }: { rows: { label: string; value: number; shown?: string }[]; head?: [string, string] }) {
+  const max = Math.max(...rows.map((r) => r.value), 1);
+  return (
+    <div>
+      {head && (
+        <div className="mb-2 flex justify-between text-[11px] font-semibold uppercase tracking-[0.12em] text-[#8F8D87]">
+          <span>{head[0]}</span>
+          <span>{head[1]}</span>
+        </div>
+      )}
+      <ul className="grid grid-cols-[minmax(5.5rem,max-content)_1fr_auto] items-center gap-x-4 gap-y-3.5">
+        {rows.map((r) => (
+          <li key={r.label} className="contents">
+            <span className="truncate text-[14px]" title={r.label}>
+              {r.label}
+            </span>
+            <span className="h-2 overflow-hidden rounded-full bg-[#EFEDE8]">
+              <span className={`portal-grow block h-full rounded-full ${BAR_FILL}`} style={{ width: `${r.value > 0 ? Math.max(3, (r.value / max) * 100) : 0}%` }} />
+            </span>
+            <span className="min-w-[2.5rem] text-right text-[14px] font-semibold tabular-nums">{r.shown ?? Math.round(r.value).toLocaleString("en-GB")}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

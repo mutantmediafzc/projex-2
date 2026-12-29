@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { PortalContext, SHORT, availableSections, waitingFor, type PortalOverview, type PortalSection } from "./portalData";
 import { SectionIcon } from "./icons";
 import NotificationCenter from "./NotificationCenter";
@@ -18,6 +18,16 @@ export default function PortalShell({ token, children }: { token: string; childr
   const [error, setError] = useState<string | null>(null);
   const [moreOpen, setMoreOpenState] = useState(false);
   const [moreClosing, setMoreClosing] = useState(false);
+  // The phone dock shrinks to 80% while scrolling down and comes back on scrolling up.
+  const [dockSmall, setDockSmall] = useState(false);
+  const lastScroll = useRef(0);
+  const onMainScroll = (event: React.UIEvent<HTMLElement>) => {
+    const y = event.currentTarget.scrollTop;
+    const delta = y - lastScroll.current;
+    if (Math.abs(delta) < 6) return;
+    setDockSmall(delta > 0 && y > 40);
+    lastScroll.current = y;
+  };
   // Closing plays the slide-down first, then removes the sheet.
   const setMoreOpen = (next: boolean | ((open: boolean) => boolean)) => {
     const value = typeof next === "function" ? next(moreOpen) : next;
@@ -145,14 +155,14 @@ export default function PortalShell({ token, children }: { token: string; childr
             {current !== "home" && <p className="mt-4 truncate text-[28px] font-extrabold leading-tight tracking-[-0.02em] md:hidden">{title}</p>}
           </header>
 
-          <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain print:overflow-visible" style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 7rem)" }}>
+          <main onScroll={onMainScroll} className="min-h-0 flex-1 overflow-y-auto overscroll-contain print:overflow-visible" style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 7rem)" }}>
             {data ? children : <Skeleton />}
           </main>
         </div>
 
         {/* Phone tab bar: a floating pill; the open section grows into a navy pill with its name */}
         <nav
-          className="fixed inset-x-4 z-30 flex items-center justify-between rounded-full bg-white p-2 shadow-[0_8px_28px_rgba(14,35,56,0.14)] print:hidden md:hidden"
+          className={`fixed inset-x-4 z-30 flex origin-bottom items-center justify-between rounded-full bg-white p-2 shadow-[0_8px_28px_rgba(14,35,56,0.14)] transition-transform duration-300 ease-out motion-reduce:transition-none print:hidden md:hidden ${dockSmall && !moreOpen ? "scale-[0.8]" : "scale-100"}`}
           style={{ bottom: "calc(env(safe-area-inset-bottom) + 12px)" }}
           aria-label="Sections"
         >
@@ -160,9 +170,8 @@ export default function PortalShell({ token, children }: { token: string; childr
             const count = waitingFor(data, s.key);
             const active = s.key === current;
             return active ? (
-              <Link key={s.key} href={`${base}${s.path}`} onClick={() => setMoreOpen(false)} aria-current="page" className="flex items-center gap-2 rounded-full bg-[#0E2338] px-4 py-3 text-[13px] font-semibold text-white">
-                <SectionIcon section={s.key} className="h-5 w-5" />
-                {SHORT[s.key]}
+              <Link key={s.key} href={`${base}${s.path}`} onClick={() => setMoreOpen(false)} aria-current="page" aria-label={SHORT[s.key]} className="flex h-12 items-center justify-center rounded-full bg-[#0E2338] px-6 text-white">
+                <SectionIcon section={s.key} className="h-6 w-6" />
               </Link>
             ) : (
               <Link key={s.key} href={`${base}${s.path}`} onClick={() => setMoreOpen(false)} aria-label={SHORT[s.key]} className="relative flex h-11 w-12 items-center justify-center text-[#647382]">
@@ -176,13 +185,10 @@ export default function PortalShell({ token, children }: { token: string; childr
               type="button"
               onClick={() => setMoreOpen((v) => !v)}
               aria-label="More sections"
-              className={`flex h-11 items-center justify-center gap-2 rounded-full ${moreSections.some((s) => s.key === current) || moreOpen ? "bg-[#0E2338] px-4 text-[13px] font-semibold text-white" : "w-12 text-[#647382]"}`}
+              className={`flex items-center justify-center rounded-full ${moreSections.some((s) => s.key === current) || moreOpen ? "h-12 bg-[#0E2338] px-6 text-white" : "h-11 w-12 text-[#647382]"}`}
             >
               {moreSections.some((s) => s.key === current) ? (
-                <>
-                  <SectionIcon section={current} className="h-5 w-5" />
-                  {SHORT[current]}
-                </>
+                <SectionIcon section={current} className="h-6 w-6" />
               ) : (
                 <svg className="h-6 w-6" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
                   <circle cx="5" cy="12" r="1.8" />

@@ -1896,7 +1896,7 @@ function DealDetailView({
                             {taskLabels[task.type] || task.type} · {formatDateTime(task.activity_date)} · {relativeDue(task.activity_date)}
                             {task.assigned_user_name ? ` · ${task.assigned_user_name}` : ""}
                           </p>
-                          {task.content?.trim() && <TaskNote text={task.content} savedAt={task.content_saved_at} />}
+                          {task.content?.trim() && <TaskNote text={task.content} savedAt={task.content_saved_at} overdue={overdue} />}
                         </div>
                         <button type="button" onClick={() => onCompleteTask(task)} className="rounded-full border border-slate-300 px-3 py-1 text-xs font-semibold text-slate-800 hover:bg-slate-50">
                           Done
@@ -1989,13 +1989,13 @@ function DealDetailView({
   );
 }
 
-/** A task's notes, headed by when they were saved: "29 Dec 2026, 09:33 AM:". */
-function TaskNote({ text, savedAt }: { text: string; savedAt?: string | null }) {
+/** A task's notes, headed by when they were saved ("29 Dec 2026, 09:33 AM:") in the small date-line style. */
+function TaskNote({ text, savedAt, overdue = false }: { text: string; savedAt?: string | null; overdue?: boolean }) {
   return (
-    <p className="mt-1 whitespace-pre-line break-words text-sm text-slate-600">
-      {savedAt && <span className="font-medium text-slate-700">{`${formatDateTime(savedAt)}:`}<br /></span>}
-      {text.trim()}
-    </p>
+    <div className="mt-2">
+      {savedAt && <p className={`text-xs ${overdue ? "text-orange-600" : "text-slate-500"}`}>{`${formatDateTime(savedAt)}:`}</p>}
+      <p className="whitespace-pre-line break-words text-sm text-slate-600">{text.trim()}</p>
+    </div>
   );
 }
 

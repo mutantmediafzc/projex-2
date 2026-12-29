@@ -379,7 +379,7 @@ export default function SocialReportView({ id = "", month, shareToken, onBack }:
       </>
       )}
 
-      <nav className="sticky top-0 z-10 -mx-1 mb-4 hidden gap-1.5 overflow-x-auto bg-[#F4EEE4]/95 px-1 py-2 backdrop-blur md:flex">
+      <nav className={`sticky top-0 z-10 -mx-1 mb-4 hidden gap-1.5 overflow-x-auto px-1 py-2 backdrop-blur print:hidden md:flex ${readOnly ? "bg-[#F4F3EF]/90" : "bg-[#F4EEE4]/95"}`}>
         {[
           ["overview", "Overview"],
           ["platforms", "By platform"],

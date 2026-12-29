@@ -21,6 +21,8 @@ export const FIRST_LEAVE_YEAR = 2026;
 /** From this year, used days come only from approved leave requests (2026 also holds days taken before Cream). */
 export const REQUESTS_ONLY_FROM = 2027;
 export const usedFromRequests = (year: number) => year >= REQUESTS_ONLY_FROM;
+/** Carry over starts in 2028: 2026 leave wasn't fully filed, so 2027 carries nothing over. */
+export const CARRY_OVER_FROM = 2028;
 
 export const currentLeaveYear = () => Number(dubaiDate().slice(0, 4));
 export const leaveYearOf = (date: string) => Number(date.slice(0, 4));
@@ -105,7 +107,7 @@ export async function yearBalance(admin: SupabaseClient, userId: string, year: n
 /** Annual days carried into a year: what was left of last year's annual leave, at most 5. */
 export async function carryOvers(admin: SupabaseClient, year: number): Promise<Map<string, number>> {
   const out = new Map<string, number>();
-  if (year - 1 < FIRST_LEAVE_YEAR) return out;
+  if (year < CARRY_OVER_FROM || year - 1 < FIRST_LEAVE_YEAR) return out;
   const [previous, policy, { data: members }] = await Promise.all([
     yearBalances(admin, year - 1),
     policyFor(admin, year - 1),
@@ -125,7 +127,7 @@ export async function yearBalances(admin: SupabaseClient, year: number): Promise
   const map = new Map((data ?? []).map((row) => [row.user_id as string, normalise(row as Record<string, unknown>)]));
   if (!usedFromRequests(year)) return map;
   const [used, carry] = await Promise.all([usedByRequests(admin, year), carryOvers(admin, year)]);
-  for (const [userId, b] of map) map.set(userId, { ...b, annual_used: 0, sick_used: 0, lieu_used: 0, maternity_used: 0 });
+  for (const [userId, b] of map) map.set(userId, { ...b, annual_used: 0, sick_used: 0, lieu_used: 0, maternity_used: 0, carry_over: 0 });
   for (const [userId, u] of used) map.set(userId, { ...(map.get(userId) ?? emptyYearBalance(userId, year)), ...u });
   for (const [userId, c] of carry) map.set(userId, { ...(map.get(userId) ?? emptyYearBalance(userId, year)), carry_over: c });
   return map;

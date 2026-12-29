@@ -63,28 +63,50 @@ export default function ExcaliburSettings({ year }: { year: number }) {
   if (loading) return <p className="mt-6 border-t border-slate-200 py-8 text-center text-sm text-slate-500">Loading Remote allowance...</p>;
 
   const fields = [
-    ["excaliburAnnualTotal", "Annual leave"],
-    ["excaliburSickTotal", "Sick leave"],
-  ] as const;
+    { key: "excaliburAnnualTotal" as const, label: "Annual leave", description: "Paid annual leave allowance" },
+    { key: "excaliburSickTotal" as const, label: "Sick leave", description: "Yearly sick leave allowance" },
+  ];
 
   return (
     <section className="mt-6 border-t border-slate-200 pt-6">
-      <h3 className="text-base font-semibold text-slate-900">Remote</h3>
-      <p className="mt-1 text-sm text-slate-500">Allowance for everyone whose Office is set to Remote on their user profile. Showing {year}.</p>
+      <form onSubmit={savePolicy}>
+        <h2 className="text-base font-semibold text-slate-900">Remote Leave Settings for {year}</h2>
+        <p className="mt-1 text-sm text-slate-500">Allowance for Remote staff (Office set to Remote on their user profile).</p>
 
-      <form onSubmit={savePolicy} className="mt-5 grid gap-4 rounded-xl border border-slate-200 bg-slate-50 p-4 lg:grid-cols-[repeat(2,1fr)_auto] lg:items-end">
-        {fields.map(([key, label]) => (
-          <label key={key}>
-            <span className="text-xs font-medium text-slate-700">{label}</span>
-            <input type="number" min="0" max="999" step="0.5" value={policy[key]} onChange={(event) => setPolicy((current) => ({ ...current, [key]: Number(event.target.value) }))} className="mt-1 block w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm" />
-          </label>
-        ))}
-        <button disabled={busy} className="rounded-full bg-brand-brown px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">
-          {busy ? "Saving..." : "Save Remote Settings"}
-        </button>
+        <div className="mt-6 grid gap-4 lg:grid-cols-2">
+          {fields.map((field) => (
+            <label key={field.key} className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+              <span className="text-sm font-semibold text-slate-900">{field.label}</span>
+              <span className="mt-0.5 block text-xs text-slate-500">{field.description}</span>
+              <div className="relative mt-4">
+                <input
+                  type="number"
+                  min="0"
+                  max="999"
+                  step="0.5"
+                  required
+                  value={policy[field.key]}
+                  onChange={(event) => setPolicy((current) => ({ ...current, [field.key]: Number(event.target.value) }))}
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 pr-14 text-sm text-slate-900 shadow-sm outline-none transition focus:border-brand-olive focus:ring-2 focus:ring-brand-olive/20"
+                />
+                <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-slate-400">days</span>
+              </div>
+            </label>
+          ))}
+        </div>
+
+        {message && <p className={`mt-4 text-sm ${message.type === "success" ? "text-emerald-600" : "text-red-600"}`}>{message.text}</p>}
+
+        <div className="mt-6 flex justify-end">
+          <button
+            type="submit"
+            disabled={busy}
+            className="rounded-full bg-brand-brown px-5 py-2.5 text-sm font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {busy ? "Saving..." : "Save Settings"}
+          </button>
+        </div>
       </form>
-
-      {message && <p className={`mt-4 text-sm ${message.type === "success" ? "text-emerald-600" : "text-red-600"}`}>{message.text}</p>}
     </section>
   );
 }

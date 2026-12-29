@@ -628,7 +628,8 @@ export async function POST(request: NextRequest) {
   if (typeof body.dueDate === "string" && body.dueDate) {
     const dueTime =
       typeof body.dueTime === "string" && body.dueTime ? body.dueTime : "09:00";
-    const parsed = new Date(`${body.dueDate}T${dueTime}:00`);
+    // The picked time is Dubai time; the server runs in UTC, so give the offset.
+    const parsed = new Date(`${body.dueDate}T${dueTime}:00+04:00`);
     if (Number.isNaN(parsed.getTime()))
       return NextResponse.json(
         { error: "A valid due date is required" },

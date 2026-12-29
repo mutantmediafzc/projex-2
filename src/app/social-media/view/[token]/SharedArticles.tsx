@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { formatTime12 } from "@/lib/social/time";
-import { assetPreviewSrc, downloadUrl, fallBackToFullImage } from "@/lib/dropbox";
+import { assetPreviewSrc, fallBackToFullImage } from "@/lib/dropbox";
 import { articleKind, dayKey, monthCells, monthLabel, type Faq } from "@/lib/seoArticles";
 import { channelLabel } from "@/lib/emailCampaigns";
 
@@ -310,9 +310,6 @@ function ArticlePanel({
           {article.image_url && (
             <div>
               <img src={assetPreviewSrc(article.image_url, 640)} alt="" onError={(event) => fallBackToFullImage(event.currentTarget, article.image_url)} className="w-full rounded-xl border border-slate-200 object-cover" />
-              <a href={downloadUrl(article.image_url)} className="mt-2 inline-block text-sm font-semibold text-brand-olive hover:underline">
-                Download image
-              </a>
             </div>
           )}
 

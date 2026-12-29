@@ -7,6 +7,7 @@ import type { SocialAnalytics, SocialPoint, SocialReportItem, SocialStrategyItem
 import { SOCIAL_DELIVERABLES } from "@/lib/socialStrategy";
 import { usePortal } from "../portalData";
 import Odometer from "../Odometer";
+import SocialReportView from "@/app/social-media/[id]/report/[month]/SocialReportView";
 
 type Tab = "content" | "analytics" | "strategy" | "reports";
 const TABS: { key: Tab; label: string }[] = [
@@ -82,7 +83,7 @@ function SocialSection() {
   return (
     <div className="w-full px-4 pb-4 md:px-6 md:pt-6 lg:px-8">
       {/* Title on the left, the tabs on the right */}
-      <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+      <div className="flex flex-col gap-4 print:hidden md:flex-row md:items-end md:justify-between">
         <div className="hidden min-w-0 md:block">
           <h1 className="text-[40px] font-semibold leading-[1.05] tracking-[-0.04em]">Social Media</h1>
           <p className="mt-2 text-[15px] text-[#6B6A65]">
@@ -112,7 +113,7 @@ function SocialSection() {
       </div>
 
       {calendars.length > 1 && (
-        <div className="mt-4 flex gap-2 overflow-x-auto [scrollbar-width:none]">
+        <div className="mt-4 flex gap-2 overflow-x-auto [scrollbar-width:none] print:hidden">
           {calendars.map((c) => (
             <button key={c.id} type="button" onClick={() => go({ calendar: c.id })} className={`shrink-0 rounded-full px-4 py-2 text-sm font-medium ${c.id === picked.id ? "bg-[#111111] text-white" : "bg-[#F4F3EF] text-[#3A3A36]"}`}>
               {c.name}
@@ -129,7 +130,7 @@ function SocialSection() {
         )}
         {tab === "analytics" && <Analytics token={token} calendar={picked.id} />}
         {tab === "strategy" && <Strategy token={token} calendar={picked.id} />}
-        {tab === "reports" && <Reports token={token} calendar={picked.id} />}
+        {tab === "reports" && <Reports token={token} calendar={picked.id} shareToken={picked.token} />}
       </div>
     </div>
   );
@@ -621,24 +622,17 @@ function StrategyDetail({ s, onBack }: { s: SocialStrategyItem; onBack: () => vo
   );
 }
 
-const DIRECTION: Record<string, { label: string; cls: string }> = {
-  UP: { label: "Up", cls: "bg-[#E6F4DF] text-[#2F7D32]" },
-  DOWN: { label: "Down", cls: "bg-[#FDE8E4] text-[#B3261E]" },
-  NEW: { label: "New", cls: "bg-[#E8EDFD] text-[#2F5BD3]" },
-  LEVEL: { label: "Steady", cls: "bg-[#F1F0EC] text-[#55544F]" },
-  CHECK: { label: "Watch", cls: "bg-[#FDF0E3] text-[#B4600F]" },
-};
 
 /** Reports: every published monthly report as a list, newest first, each with its figures; open one for the full report. */
-function Reports({ token, calendar }: { token: string; calendar: string }) {
+function Reports({ token, calendar, shareToken }: { token: string; calendar: string; shareToken: string }) {
   const { data, error, loading } = useSocial<{ items: SocialReportItem[] }>(token, calendar, "view=reports");
   const [open, setOpen] = useState<string | null>(null);
   const items = useMemo(() => data?.items ?? [], [data]);
   if (error) return <Empty text={error} />;
   if (loading) return <div className="h-[260px] animate-pulse rounded-[24px] border border-[#ECEAE4] bg-white/60" />;
   if (!items.length) return <Empty text="Your monthly social media reports will appear here once the first one is ready." />;
-  const r = items.find((i) => i.month === open);
-  if (r) return <ReportDetail r={r} onBack={() => setOpen(null)} />;
+  // The full report is the one the team generates in Cream, shown read-only with exact figures and Download PDF.
+  if (open) return <SocialReportView month={open} shareToken={shareToken} onBack={() => setOpen(null)} />;
   return (
     <div className="space-y-4">
       {items.map((it, i) => (
@@ -665,68 +659,6 @@ function Reports({ token, calendar }: { token: string; calendar: string }) {
           </div>
         </button>
       ))}
-    </div>
-  );
-}
-
-function ReportDetail({ r, onBack }: { r: SocialReportItem; onBack: () => void }) {
-  const n = r.narrative;
-  return (
-    <div className="space-y-4 md:space-y-5">
-      <BackPill onClick={onBack} label="All reports" />
-      <Card className="bg-[#F2F9DC] [border-color:#E3F0B8]">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#3B6212]">{monthName(r.month)} report</p>
-        <h2 className="mt-2 text-[22px] font-semibold leading-snug tracking-[-0.02em] md:text-[26px]">{n?.bottomLine || r.title || "Your monthly report"}</h2>
-        {n?.summary && <p className="mt-3 max-w-3xl text-[15px] leading-relaxed text-[#3A3A36]">{n.summary}</p>}
-      </Card>
-
-      <section className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4">
-        {KPIS.map((k) => (
-          <KpiCard key={k.key} k={k} now={r.now} before={r.before} series={r.series} note={k.explain} compare={`in ${monthName(shift(r.month, -1), false)}`} />
-        ))}
-      </section>
-
-      <section className="grid gap-4 lg:grid-cols-2 lg:gap-5">
-        <ReachChart series={r.series} selected={r.month} metric={r.series.some((p) => p.reach) ? "reach" : "views"} />
-        <ReachChart series={r.series} selected={r.month} metric="engagement" />
-      </section>
-
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:gap-5">
-        {(n?.findings?.length ?? 0) > 0 && (
-          <Card>
-            <h3 className="text-lg font-semibold tracking-[-0.02em]">What happened</h3>
-            <div className="mt-2 divide-y divide-[#F1F0EC]">
-              {n!.findings.map((f, i) => (
-                <div key={i} className="flex gap-4 py-4">
-                  <span className={`h-fit shrink-0 rounded-md px-2 py-0.5 text-[11px] font-semibold ${(DIRECTION[f.direction] ?? DIRECTION.LEVEL).cls}`}>{(DIRECTION[f.direction] ?? DIRECTION.LEVEL).label}</span>
-                  <div className="min-w-0">
-                    <p className="text-[15px] font-semibold leading-snug">{f.movement}</p>
-                    <p className="mt-1 text-[14px] leading-relaxed text-[#55544F]">{f.found}</p>
-                    {f.impact && <p className="mt-1 text-[13px] leading-relaxed text-[#8F8D87]">{f.impact}</p>}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </Card>
-        )}
-        {(n?.priorities?.length ?? 0) > 0 && (
-          <Card>
-            <h3 className="text-lg font-semibold tracking-[-0.02em]">Next month</h3>
-            {n?.focus && <p className="mt-1 text-[14px] leading-relaxed text-[#55544F]">{n.focus}</p>}
-            <ol className="mt-4 space-y-4">
-              {n!.priorities.map((p, i) => (
-                <li key={p.title} className="flex gap-3">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#D4F26A] text-[12px] font-semibold">{i + 1}</span>
-                  <div>
-                    <p className="text-[14px] font-semibold leading-snug">{p.title}</p>
-                    <p className="mt-0.5 text-[13px] leading-relaxed text-[#6B6A65]">{p.detail}</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
-          </Card>
-        )}
-      </div>
     </div>
   );
 }

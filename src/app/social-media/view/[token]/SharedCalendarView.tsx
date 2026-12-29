@@ -50,6 +50,12 @@ function clientStatus(status: string | null) {
   return { label: "In progress", tone: "bg-slate-100 text-slate-700", dot: "bg-slate-400" };
 }
 
+/** Stops the browser's "Save image" / "Save video" menu and drag-to-desktop on the client's views. */
+function noSave(event: React.SyntheticEvent) {
+  const target = event.target as HTMLElement;
+  if (target.closest("img, video, picture, canvas")) event.preventDefault();
+}
+
 function dateKey(value: string) {
   return value.slice(0, 10);
 }
@@ -200,7 +206,8 @@ export function SharedCalendarView({
   const today = new Date();
 
   return (
-    <div className={embedded ? "" : "min-h-screen bg-brand-cream"}>
+    // Clients can see the creatives and articles but not save them: no right-click save, no dragging out.
+    <div className={`${embedded ? "" : "min-h-screen bg-brand-cream"} [&_img]:[-webkit-user-drag:none]`} onContextMenu={noSave} onDragStart={noSave}>
       <header className={embedded ? (isSeo && !isEmail && tab !== "calendar" ? "hidden" : "") : "border-b border-slate-200 bg-white"}>
         <div className={`flex flex-wrap items-center justify-between gap-4 ${embedded ? "w-full px-4 pt-4 md:px-6 lg:px-8" : "mx-auto max-w-6xl px-4 py-4 sm:px-6"}`}>
           <div className={`flex items-center gap-3 ${embedded ? "hidden" : ""}`}>
@@ -632,7 +639,7 @@ function PostPanel({
 
         <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5">
           {postMedia(post).length ? (
-            <MediaCarousel items={postMedia(post)} poster={post.image_asset_url} downloadable={post.workflow_status === "published"} />
+            <MediaCarousel items={postMedia(post)} poster={post.image_asset_url} />
           ) : (
             <p className="rounded-xl border border-slate-200 bg-slate-100 py-16 text-center text-sm text-slate-500">The creative is still being made.</p>
           )}

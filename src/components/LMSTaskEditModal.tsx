@@ -76,6 +76,8 @@ export default function LMSTaskEditModal({
   const [dueTime, setDueTime] = useState(due.time);
   const [notes, setNotes] = useState(task.content || "");
   const [saving, setSaving] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -138,6 +140,26 @@ export default function LMSTaskEditModal({
       setError(reason instanceof Error ? reason.message : "Unable to save task.");
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function deleteTask() {
+    setDeleting(true);
+    setError("");
+    try {
+      const { data } = await supabaseClient.auth.getSession();
+      const response = await fetch("/api/lms", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${data.session?.access_token ?? ""}` },
+        body: JSON.stringify({ action: "delete_task", taskId: task.id }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || "Unable to delete the task.");
+      await onSave();
+      onClose();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Unable to delete the task.");
+      setDeleting(false);
     }
   }
 
@@ -216,6 +238,23 @@ export default function LMSTaskEditModal({
           <button disabled={saving} className="w-full rounded-lg bg-violet-600 p-2.5 text-sm font-semibold text-white hover:bg-violet-700 disabled:opacity-60">
             {saving ? "Saving…" : "Save task"}
           </button>
+          <div className="flex justify-center pt-1 text-sm">
+            {confirmDelete ? (
+              <span className="flex items-center gap-3">
+                <span className="text-slate-600">Delete this task?</span>
+                <button type="button" disabled={deleting} onClick={() => void deleteTask()} className="font-semibold text-rose-600 hover:underline disabled:opacity-50">
+                  {deleting ? "Deleting…" : "Delete"}
+                </button>
+                <button type="button" onClick={() => setConfirmDelete(false)} className="font-semibold text-slate-600 hover:underline">
+                  Keep
+                </button>
+              </span>
+            ) : (
+              <button type="button" onClick={() => setConfirmDelete(true)} className="font-semibold text-slate-500 hover:text-rose-600">
+                Delete task
+              </button>
+            )}
+          </div>
         </form>
       </div>
     </div>,

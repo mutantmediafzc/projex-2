@@ -172,3 +172,34 @@ export function TabBody({ id, children }: { id: string; children: React.ReactNod
     </div>
   );
 }
+
+export const PERIODS = [
+  { id: "1", label: "24 hours", days: 1 },
+  { id: "7", label: "7 days", days: 7 },
+  { id: "30", label: "30 days", days: 30 },
+  { id: "91", label: "3 months", days: 91 },
+  { id: "182", label: "6 months", days: 182 },
+  { id: "365", label: "12 months", days: 365 },
+] as const;
+export type PeriodId = (typeof PERIODS)[number]["id"];
+
+/** 24 hours, 7 days, 30 days, 3, 6 and 12 months as pills; the chosen one in lime. */
+export function PeriodPills({ value, onChange }: { value: PeriodId; onChange: (id: PeriodId) => void }) {
+  return (
+    <div className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:px-0">
+      {PERIODS.map((p) => (
+        <button key={p.id} type="button" onClick={() => onChange(p.id)} className={`h-10 shrink-0 rounded-full px-4 text-sm font-medium transition-colors ${p.id === value ? "bg-[#111111] text-white" : "border border-[#ECEAE4] bg-white hover:bg-[#F7F6F3]"}`}>
+          {p.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** The day `n - 1` days before today in Dubai, and today: the last n days. */
+export function lastDaysDubai(n: number) {
+  const today = new Date(Date.now() + 4 * 3_600_000);
+  const from = new Date(today.getTime() - (n - 1) * 86_400_000);
+  return { from: from.toISOString().slice(0, 10), to: today.toISOString().slice(0, 10) };
+}
+export const dayLabel = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });

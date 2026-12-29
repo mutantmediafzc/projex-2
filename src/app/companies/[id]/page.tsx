@@ -19,6 +19,7 @@ import CreateTaskDrawer from "@/components/CreateTaskDrawer";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
 import { LogoUploadCard, type Contact, type Project as FormProject } from "./CompanyForms";
 import BrandProfile from "./BrandProfile";
+import ClientPortalCard from "./ClientPortalCard";
 import ContactDrawer from "@/components/ContactDrawer";
 import CreateDocumentDrawer from "@/components/documents/CreateDocumentDrawer";
 import DocumentViewer from "@/components/documents/DocumentViewer";
@@ -936,6 +937,7 @@ export default function CompanyDetailPage() {
 
           {/* Right: projects, contacts, invoices */}
           <div className="space-y-4">
+            {isAdmin && company && <ClientPortalCard companyId={company.id} className={card} />}
             <section className={card}>
               <div className="flex items-center justify-between gap-2">
                 <h2 className="font-semibold text-slate-900">Projects ({projects.length})</h2>

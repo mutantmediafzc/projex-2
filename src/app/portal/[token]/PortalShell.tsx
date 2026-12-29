@@ -174,15 +174,23 @@ export default function PortalShell({ token, children }: { token: string; childr
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          {/* Top bar. Phone: the client's logo and a greeting, the bell on the right, the section title below.
+          {/* Top bar. Phone: two floating pills with the dock's shadow, the client (logo and greeting) on the left
+              and the bell on the right; they slide away while scrolling down and come back on the way up. No
+              transform while shown, so the bell's full-page notifications (position: fixed) still cover the screen.
               Desktop: a floating bar with the breadcrumb, alerts, the next approval and the client's logo. */}
-          <header className="relative z-20 shrink-0 px-4 pb-3 print:hidden md:px-4 md:pb-0 md:pt-4 lg:pr-4" style={{ paddingTop: "max(1rem, env(safe-area-inset-top))" }}>
+          <header
+            className={`fixed inset-x-0 top-0 z-30 px-4 transition-transform duration-300 ease-out motion-reduce:transition-none print:hidden md:relative md:z-20 md:shrink-0 md:translate-none md:px-4 md:pb-0 md:pt-4 lg:pr-4 ${dockSmall && !moreOpen ? "-translate-y-[140%]" : ""}`}
+            style={{ paddingTop: "max(0.75rem, env(safe-area-inset-top))" }}
+          >
             <div className="flex items-center gap-3 md:rounded-[22px] md:border md:border-[#ECEAE4] md:bg-white/80 md:px-5 md:py-3 md:backdrop-blur">
-              <span className="md:hidden">{logo}</span>
-              <div className="min-w-0 flex-1 md:hidden">
-                <p className="truncate text-xs text-[#6B6A65]">{greeting}</p>
-                <p className="truncate text-base font-semibold leading-tight">{data?.company.name ?? " "}</p>
+              <div className="flex h-12 min-w-0 items-center gap-2.5 rounded-full bg-white py-1 pl-1 pr-5 shadow-[0_8px_28px_rgba(17,17,17,0.14)] md:hidden">
+                {logo}
+                <div className="min-w-0">
+                  <p className="truncate text-[11px] leading-tight text-[#6B6A65]">{greeting}</p>
+                  <p className="truncate text-[15px] font-semibold leading-tight">{data?.company.name ?? " "}</p>
+                </div>
               </div>
+              <div className="flex-1 md:hidden" />
               <p className="hidden min-w-0 flex-1 truncate text-sm md:block">
                 <Link href={base} className="text-[#8F8D87] hover:text-[#111111]">
                   Client portal
@@ -201,10 +209,12 @@ export default function PortalShell({ token, children }: { token: string; childr
               )}
               <span className="hidden md:block">{logo}</span>
             </div>
-            {current !== "home" && <p className="mt-4 truncate text-[28px] font-semibold leading-tight tracking-[-0.03em] md:hidden">{title}</p>}
           </header>
 
           <main onScroll={onMainScroll} className="min-h-0 flex-1 overflow-y-auto overscroll-contain print:overflow-visible" style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 7rem)" }}>
+            {/* Phone: room for the floating pills, then the section title, which scrolls with the page */}
+            <div className="md:hidden" style={{ height: "calc(max(0.75rem, env(safe-area-inset-top)) + 3.75rem)" }} />
+            {current !== "home" && <p className="truncate px-4 pb-1 pt-2 text-[28px] font-semibold leading-tight tracking-[-0.03em] md:hidden">{title}</p>}
             {/* Desktop page heading */}
             <div className={`hidden px-6 pb-2 pt-7 lg:px-8 ${data && !OWN_HEADING.includes(current) ? "md:block" : ""}`}>
               <h1 className="text-[40px] font-semibold leading-[1.05] tracking-[-0.04em]">{title}</h1>

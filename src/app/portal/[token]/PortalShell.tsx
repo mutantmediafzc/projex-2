@@ -67,11 +67,11 @@ export default function PortalShell({ token, children }: { token: string; childr
     <PortalContext.Provider value={{ token, data, error, reload: load }}>
       <div className="fixed inset-0 z-10 flex bg-white text-[#0E2338] print:static print:block">
         {/* Desktop sidebar: laid out like Cream's own (logo top left, full height), in the portal colours */}
-        <aside className="hidden w-[17rem] shrink-0 flex-col bg-[#F3F6F9] px-3 py-3 print:!hidden md:flex">
-          <div className="mb-3 flex h-10 items-center px-2">
+        <aside className="m-4 mr-0 hidden w-[17rem] shrink-0 flex-col rounded-[28px] bg-[#F3F6F9] px-3 py-4 print:!hidden md:flex">
+          <div className="flex h-10 items-center px-3">
             <Image src="/logos/cream-logo.png" alt="Cream" width={1200} height={255} className="h-6 w-auto" />
           </div>
-          <div className="mb-3 flex items-center gap-3 rounded-2xl bg-white px-3 py-3">
+          <div className="mb-4 mt-8 flex items-center gap-3 rounded-2xl bg-white px-3 py-3">
             {logo}
             <div className="min-w-0">
               <p className="truncate text-sm font-bold">{data?.company.name ?? " "}</p>

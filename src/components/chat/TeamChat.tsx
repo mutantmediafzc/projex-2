@@ -34,7 +34,7 @@ type View =
   | { kind: "group" }
   | { kind: "info"; id: string; personId: string | null; from: "chat" | "info" };
 
-const HIDDEN_ROUTES = ["/roca", "/login", "/sign", "/social-media/view", "/seo/view", "/email-whatsapp/view", "/timeline", "/strategy", "/reports", "/public", "/project-completion", "/elitestory", "/forms"];
+const HIDDEN_ROUTES = ["/roca", "/login", "/sign", "/social-media/view", "/seo/view", "/email-whatsapp/view", "/portal", "/timeline", "/strategy", "/reports", "/public", "/project-completion", "/elitestory", "/forms"];
 const BUCKET = "team-chat";
 const MAX_FILE_BYTES = 50 * 1024 * 1024;
 

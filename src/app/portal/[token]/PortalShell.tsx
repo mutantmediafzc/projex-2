@@ -170,7 +170,7 @@ export default function PortalShell({ token, children }: { token: string; childr
         <div className="flex min-w-0 flex-1 flex-col">
           {/* Top bar. Phone: the client's logo and a greeting, the bell on the right, the section title below.
               Desktop: a floating bar with the breadcrumb, alerts, the next approval and the client's logo. */}
-          <header className="shrink-0 px-4 pb-3 print:hidden md:px-4 md:pb-0 md:pt-4 lg:pr-4" style={{ paddingTop: "max(1rem, env(safe-area-inset-top))" }}>
+          <header className="relative z-20 shrink-0 px-4 pb-3 print:hidden md:px-4 md:pb-0 md:pt-4 lg:pr-4" style={{ paddingTop: "max(1rem, env(safe-area-inset-top))" }}>
             <div className="flex items-center gap-3 md:rounded-[22px] md:border md:border-[#ECEAE4] md:bg-white/80 md:px-5 md:py-3 md:backdrop-blur">
               <span className="md:hidden">{logo}</span>
               <div className="min-w-0 flex-1 md:hidden">

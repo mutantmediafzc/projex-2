@@ -116,7 +116,7 @@ function Stat({ label, value, loading }: { label: string; value: string | null; 
   return (
     <div className="rounded-[28px] bg-[#F3F6F9] p-4">
       <p className="text-xs font-medium text-slate-500">{label}</p>
-      {loading ? <span className="mt-2 block h-6 w-20 animate-pulse rounded bg-slate-100" /> : <p className="mt-1 truncate text-xl font-semibold">{value ?? "–"}</p>}
+      {loading ? <span className="mt-2 block h-6 w-20 animate-pulse rounded bg-slate-100" /> : <p className="mt-1 truncate text-2xl font-extrabold tracking-[-0.02em]">{value ?? "–"}</p>}
     </div>
   );
 }

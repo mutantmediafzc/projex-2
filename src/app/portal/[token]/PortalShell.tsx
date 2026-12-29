@@ -67,7 +67,7 @@ export default function PortalShell({ token, children }: { token: string; childr
     <PortalContext.Provider value={{ token, data, error, reload: load }}>
       <div className="fixed inset-0 z-10 flex bg-white text-[#0E2338] print:static print:block">
         {/* Desktop sidebar: a soft floating panel */}
-        <aside className="m-4 mr-0 hidden w-64 shrink-0 flex-col rounded-[28px] bg-[#F3F6F9] print:!hidden md:flex">
+        <aside className="m-4 mr-0 hidden w-72 shrink-0 flex-col rounded-[28px] bg-[#F3F6F9] print:!hidden md:flex">
           <div className="flex items-center gap-3 px-5 pb-5 pt-6">
             {logo}
             <div className="min-w-0">

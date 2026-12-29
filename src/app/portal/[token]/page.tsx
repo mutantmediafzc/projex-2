@@ -97,7 +97,7 @@ function Tile({ href, label, value, sub, tone }: { href: string; label: string; 
   return (
     <Link href={href} className="rounded-[28px] bg-[#F3F6F9] p-4 active:scale-[0.98] md:p-5">
       <p className="truncate text-xs font-medium text-slate-500">{label}</p>
-      <p className={`mt-1 truncate text-xl font-semibold ${tone === "warn" ? "text-rose-600" : "text-slate-900"}`}>{value}</p>
+      <p className={`mt-1 truncate text-2xl font-extrabold tracking-[-0.02em] ${tone === "warn" ? "text-rose-600" : "text-slate-900"}`}>{value}</p>
       {sub && <p className="mt-0.5 truncate text-xs text-slate-500">{sub}</p>}
     </Link>
   );

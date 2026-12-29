@@ -109,7 +109,7 @@ export default function NotificationCenter() {
         onClick={toggle}
         aria-label={unseen ? `Notifications, ${unseen} new` : "Notifications"}
         aria-expanded={open}
-        className="relative flex h-11 w-11 items-center justify-center rounded-full bg-[#F3F6F9] text-[#0E2338]"
+        className="relative flex h-11 w-11 items-center justify-center rounded-full border border-[#E2E8EE] bg-white text-[#0E2338] md:border-transparent md:bg-[#F3F6F9]"
       >
         <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z" />

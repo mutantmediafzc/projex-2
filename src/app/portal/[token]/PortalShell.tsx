@@ -69,6 +69,9 @@ export default function PortalShell({ token, children }: { token: string; childr
   const barSections = sections.length > 5 ? sections.slice(0, 4) : sections;
   const moreSections = sections.length > 5 ? sections.slice(4) : [];
   const title = sections.find((s) => s.key === current)?.label ?? "Home";
+  // The client's own time of day (only once data is in, so the server and browser render alike).
+  const hour = data ? new Date().getHours() : 12;
+  const greeting = data ? (hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening") : " ";
 
   if (error) {
     return (
@@ -121,14 +124,16 @@ export default function PortalShell({ token, children }: { token: string; childr
         <div className="flex min-w-0 flex-1 flex-col">
           {/* Top bar */}
           <header className="shrink-0 bg-white px-4 pb-3 print:hidden md:px-6 md:pb-1 md:pt-6 lg:px-8" style={{ paddingTop: "max(1rem, env(safe-area-inset-top))" }}>
+            {/* Phone: the client's logo and a greeting, the bell on the right, the section title below.
+                Desktop: the section title, then the bell and the client top right (where Cream shows the signed-in person). */}
             <div className="flex items-center gap-3">
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-xs font-medium text-[#647382] md:hidden">{data?.company.name ?? " "}</p>
-                <h1 className="truncate text-[28px] font-extrabold leading-tight tracking-[-0.02em] md:text-[32px]">{title}</h1>
-              </div>
-              <NotificationCenter />
               <span className="md:hidden">{logo}</span>
-              {/* Desktop: the client, top right (where Cream shows the signed-in person) */}
+              <div className="min-w-0 flex-1 md:hidden">
+                <p className="truncate text-xs text-[#647382]">{greeting}</p>
+                <p className="truncate text-base font-bold leading-tight">{data?.company.name ?? " "}</p>
+              </div>
+              <h1 className="hidden min-w-0 flex-1 truncate text-[32px] font-extrabold leading-tight tracking-[-0.02em] md:block">{title}</h1>
+              <NotificationCenter />
               <div className="hidden shrink-0 items-center gap-3 rounded-full bg-[#F3F6F9] py-1.5 pl-1.5 pr-5 md:flex">
                 {logo}
                 <div className="min-w-0">
@@ -137,6 +142,7 @@ export default function PortalShell({ token, children }: { token: string; childr
                 </div>
               </div>
             </div>
+            {current !== "home" && <p className="mt-4 truncate text-[28px] font-extrabold leading-tight tracking-[-0.02em] md:hidden">{title}</p>}
           </header>
 
           <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain print:overflow-visible" style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 7rem)" }}>

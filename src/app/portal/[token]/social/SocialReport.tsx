@@ -76,7 +76,8 @@ const short = (m: string) => monthLabel(m).split(" ")[0];
 
 function Card({ id, children, className = "" }: { id?: string; children: React.ReactNode; className?: string }) {
   return (
-    <section id={id} className={`min-w-0 scroll-mt-28 rounded-[24px] border border-[#ECEAE4] bg-white p-4 break-inside-avoid md:p-6 ${className}`}>
+    // A card that sets its own background doesn't also get white, so the two never compete.
+    <section id={id} className={`min-w-0 scroll-mt-28 rounded-[24px] border border-[#ECEAE4] p-4 break-inside-avoid md:p-6 ${/\bbg-/.test(className) ? "" : "bg-white"} ${className}`}>
       {children}
     </section>
   );

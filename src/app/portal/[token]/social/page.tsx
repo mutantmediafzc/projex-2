@@ -137,7 +137,7 @@ function SocialSection() {
 }
 
 function Card({ children, className = "" }: { children: React.ReactNode; className?: string }) {
-  return <article className={`min-w-0 rounded-[24px] border border-[#ECEAE4] bg-white p-4 md:p-6 ${className}`}>{children}</article>;
+  return <article className={`min-w-0 rounded-[24px] border border-[#ECEAE4] p-4 md:p-6 ${/\bbg-/.test(className) ? "" : "bg-white"} ${className}`}>{children}</article>;
 }
 
 function Empty({ text }: { text: string }) {

@@ -314,8 +314,8 @@ export default function LeaveManagement({
       label: "Ticket allowance",
       value: `${sharedFormatMoney((balance?.ticketPrice ?? 0))}`,
       unit: "",
-      foot: [`${sharedFormatMoney((balance?.ticketPriceClaimed ?? 0))} claimed`, ""],
-      progress: pct(balance?.ticketPriceClaimed ?? 0, balance?.ticketPrice ?? 0),
+      foot: ["", ""],
+      progress: 0,
       bar: "bg-amber-500",
     },
   ];

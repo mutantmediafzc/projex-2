@@ -97,7 +97,6 @@ export async function PATCH(request: NextRequest) {
     sick_used: Number(body.sickLeaveUsed),
     lieu_used: Number(body.lieuLeaveUsed),
     ticket_price: Number(body.ticketPrice),
-    ticket_price_claimed: Number(body.ticketPriceClaimed),
     carry_over: Number(body.carryOver ?? 0),
   };
 

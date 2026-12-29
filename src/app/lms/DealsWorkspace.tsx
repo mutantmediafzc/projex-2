@@ -1641,6 +1641,7 @@ function DealDetailView({
       at: task.activity_date ?? task.created_at,
       title: "Task completed",
       text: `${taskLabels[task.type] || task.type}: ${task.name}`,
+      note: task.content?.trim() || null,
       by: task.assigned_user_name,
     })),
     { id: "created", at: deal.created_at, title: "Deal created", text: `Created from ${sourceLabel(deal.form_slug)}`, by: null },
@@ -1986,7 +1987,7 @@ function DealDetailView({
   );
 }
 
-function Timeline({ items }: { items: { id: string; at: string; title: string; text: string; by: string | null }[] }) {
+function Timeline({ items }: { items: { id: string; at: string; title: string; text: string; note?: string | null; by: string | null }[] }) {
   return (
     <ol className="mt-4 space-y-4 border-l border-slate-200 pl-5">
       {items.map((item) => (
@@ -1994,6 +1995,7 @@ function Timeline({ items }: { items: { id: string; at: string; title: string; t
           <span className="absolute -left-[25px] top-1.5 h-2.5 w-2.5 rounded-full bg-slate-300" />
           <p className="text-sm font-semibold text-slate-900">{item.title}</p>
           <p className="text-sm text-slate-700">{item.text}</p>
+          {item.note && <p className="mt-0.5 whitespace-pre-line break-words text-sm text-slate-600">{item.note}</p>}
           <p className="text-xs text-slate-500">
             {new Date(item.at).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", hour12: true, minute: "2-digit" }).replace(/\b(am|pm)\b/i, (x) => x.toUpperCase())}
             {item.by ? ` · ${item.by}` : ""}

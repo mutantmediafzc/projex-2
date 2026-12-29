@@ -257,12 +257,8 @@ export default function LeaveManagement({
   const sickRemaining = requestUserId
     ? Math.max(0, Number(selectedEmployee?.sick_leave_total ?? 0) - Number(selectedEmployee?.sick_leave_used ?? 0))
     : balance?.sickLeaveRemaining ?? 90;
-  const lieuRemaining = requestUserId
-    ? Number(selectedEmployee?.lieu_leave_total ?? 0) - Number(selectedEmployee?.lieu_leave_used ?? 0)
-    : balance?.lieuLeaveRemaining ?? 0;
-  const canRequestLieuLeave = requestUserId
-    ? Number(selectedEmployee?.lieu_leave_total ?? 0) > 0
-    : (balance?.lieuLeaveTotal ?? 0) > 0;
+  // Lieu leave has no allowance: anyone can request it, and approved days are counted.
+  const canRequestLieuLeave = true;
 
   const leaveTypeLabel: Record<LeaveRequest["leave_type"], string> = { annual: "Annual", sick: "Sick", unpaid: "Unpaid", maternity: "Maternity", lieu: "Lieu" };
   const leaveTypeDot: Record<LeaveRequest["leave_type"], string> = { annual: "bg-sky-500", sick: "bg-rose-500", unpaid: "bg-slate-400", maternity: "bg-fuchsia-500", lieu: "bg-amber-500" };
@@ -288,12 +284,11 @@ export default function LeaveManagement({
     },
     {
       label: "Lieu leave",
-      value: String(balance?.lieuLeaveRemaining ?? 0),
-      unit: "days left",
-      foot: [`${balance?.lieuLeaveUsed ?? 0} used`, `${balance?.lieuLeaveTotal ?? 0} given`],
-      progress: pct(balance?.lieuLeaveUsed ?? 0, balance?.lieuLeaveTotal ?? 0),
+      value: String(balance?.lieuLeaveUsed ?? 0),
+      unit: (balance?.lieuLeaveUsed ?? 0) === 1 ? "day approved" : "days approved",
+      foot: ["Counted from approved lieu requests", ""],
+      progress: 0,
       bar: "bg-amber-500",
-      addLieu: hasHrAccess,
     },
     ...(balance?.maternityLeaveEligible
       ? [
@@ -367,7 +362,7 @@ export default function LeaveManagement({
                   <select value={formData.leaveType} onChange={(e) => setFormData({ ...formData, leaveType: e.target.value as "annual" | "sick" | "unpaid" | "maternity" | "lieu" })} className={field}>
                     <option value="annual">Annual leave ({annualRemaining} days left)</option>
                     <option value="sick">Sick leave ({sickRemaining} days left)</option>
-                    {canRequestLieuLeave && <option value="lieu">Lieu leave ({lieuRemaining} days left)</option>}
+                    {canRequestLieuLeave && <option value="lieu">Lieu leave</option>}
                     <option value="unpaid">Unpaid leave</option>
                     {canRequestMaternityLeave && <option value="maternity">Maternity leave (90 days)</option>}
                   </select>

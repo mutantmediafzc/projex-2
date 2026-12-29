@@ -98,8 +98,25 @@ export async function yearBalance(admin: SupabaseClient, userId: string, year: n
   const { data } = await admin.from("leave_year_balances").select("*").eq("user_id", userId).eq("year", year).maybeSingle();
   const balance = data ? normalise(data as Record<string, unknown>) : emptyYearBalance(userId, year);
   if (!usedFromRequests(year)) return balance;
-  const used = (await usedByRequests(admin, year, userId)).get(userId);
-  return { ...balance, annual_used: 0, sick_used: 0, lieu_used: 0, maternity_used: 0, ...used };
+  const [used, carry] = await Promise.all([usedByRequests(admin, year, userId), carryOvers(admin, year)]);
+  return { ...balance, annual_used: 0, sick_used: 0, lieu_used: 0, maternity_used: 0, ...used.get(userId), carry_over: carry.get(userId) ?? 0 };
+}
+
+/** Annual days carried into a year: what was left of last year's annual leave, at most 5. */
+export async function carryOvers(admin: SupabaseClient, year: number): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  if (year - 1 < FIRST_LEAVE_YEAR) return out;
+  const [previous, policy, { data: members }] = await Promise.all([
+    yearBalances(admin, year - 1),
+    policyFor(admin, year - 1),
+    admin.from("excalibur_leave_members").select("user_id"),
+  ]);
+  const excalibur = new Set((members ?? []).map((m) => m.user_id as string));
+  for (const [userId, b] of previous) {
+    const allowance = Number(excalibur.has(userId) ? policy.excalibur_annual_total : policy.standard_annual_total) + b.carry_over;
+    out.set(userId, Math.min(MAX_CARRY_OVER, Math.max(0, allowance - b.annual_used)));
+  }
+  return out;
 }
 
 export async function yearBalances(admin: SupabaseClient, year: number): Promise<Map<string, YearBalance>> {
@@ -107,9 +124,10 @@ export async function yearBalances(admin: SupabaseClient, year: number): Promise
   if (error) throw new Error(error.message);
   const map = new Map((data ?? []).map((row) => [row.user_id as string, normalise(row as Record<string, unknown>)]));
   if (!usedFromRequests(year)) return map;
-  const used = await usedByRequests(admin, year);
+  const [used, carry] = await Promise.all([usedByRequests(admin, year), carryOvers(admin, year)]);
   for (const [userId, b] of map) map.set(userId, { ...b, annual_used: 0, sick_used: 0, lieu_used: 0, maternity_used: 0 });
   for (const [userId, u] of used) map.set(userId, { ...(map.get(userId) ?? emptyYearBalance(userId, year)), ...u });
+  for (const [userId, c] of carry) map.set(userId, { ...(map.get(userId) ?? emptyYearBalance(userId, year)), carry_over: c });
   return map;
 }
 

@@ -96,7 +96,6 @@ export async function PATCH(request: NextRequest) {
     annual_used: Number(body.annualLeaveUsed),
     sick_used: Number(body.sickLeaveUsed),
     lieu_used: Number(body.lieuLeaveUsed),
-    lieu_total: Number(body.lieuLeaveTotal),
     ticket_price: Number(body.ticketPrice),
     ticket_price_claimed: Number(body.ticketPriceClaimed),
     carry_over: Number(body.carryOver ?? 0),
@@ -133,6 +132,7 @@ export async function PATCH(request: NextRequest) {
     delete values.sick_used;
     delete values.lieu_used;
     delete values.maternity_used;
+    delete values.carry_over; // worked out from last year
   }
   const { error } = await supabaseAdmin
     .from("leave_year_balances")

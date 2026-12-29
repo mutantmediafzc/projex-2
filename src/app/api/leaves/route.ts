@@ -240,13 +240,7 @@ export async function POST(request: NextRequest) {
         );
       }
     } else if (leaveType === "lieu") {
-      const available = yb.lieu_total - yb.lieu_used;
-      if (daysCount > available) {
-        return NextResponse.json(
-          { error: `Insufficient lieu leave balance. Available: ${available} days` },
-          { status: 400 }
-        );
-      }
+      // Lieu leave has no allowance: approved lieu days are simply counted.
     } else if (leaveType === "maternity") {
       if (!userData.maternity_leave_eligible) {
         return NextResponse.json(

@@ -105,7 +105,6 @@ export default function EmployeeLeaveTable() {
           annualLeaveUsed: employee.annual_leave_used,
           sickLeaveUsed: employee.sick_leave_used,
           lieuLeaveUsed: employee.lieu_leave_used,
-          lieuLeaveTotal: employee.lieu_leave_total,
           ...(employee.maternity_leave_eligible
             ? { maternityLeaveUsed: employee.maternity_leave_used }
             : {}),
@@ -135,7 +134,7 @@ export default function EmployeeLeaveTable() {
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 p-5">
         <div>
           <h2 className="text-base font-semibold text-slate-900">Employee Leave Records</h2>
-          <p className="mt-1 text-sm text-slate-500">{usedReadOnly ? `Days used in ${year} come from approved leave requests. Set carry over, lieu days and tickets here.` : "Edit used leave balances and employee ticket amounts. Each year has its own balances."}</p>
+          <p className="mt-1 text-sm text-slate-500">{usedReadOnly ? `Days used in ${year} come from approved leave requests. Carry over is what was left of ${year - 1}'s annual leave (at most ${maxCarry}). Set tickets here.` : "Edit used leave balances and employee ticket amounts. Each year has its own balances."}</p>
           {years.length > 1 && (
             <div className="mt-3 flex flex-wrap gap-1.5">
               {years.map((y) => (
@@ -162,8 +161,8 @@ export default function EmployeeLeaveTable() {
             <tr>
               <th className="px-4 py-3 font-semibold">Employee</th>
               <th className="px-3 py-3 font-semibold">Policy</th>
-              <th className="px-3 py-3 font-semibold">Carry over (max {maxCarry})</th>
-              {editableColumns.map((column) => <th key={column.key} className="px-3 py-3 font-semibold">{column.label} used / total</th>)}
+              <th className="px-3 py-3 font-semibold">{usedReadOnly ? `Carry over from ${year - 1} (max ${maxCarry})` : `Carry over (max ${maxCarry})`}</th>
+              {editableColumns.map((column) => <th key={column.key} className="px-3 py-3 font-semibold">{column.key === "lieu_leave_used" ? "Lieu days approved" : `${column.label} used / total`}</th>)}
               <th className="px-3 py-3 font-semibold">Ticket price</th>
               <th className="px-3 py-3 font-semibold">Ticket price claimed</th>
               <th className="px-4 py-3" />
@@ -189,16 +188,20 @@ export default function EmployeeLeaveTable() {
                   </span>
                 </td>
                 <td className="px-3 py-3">
-                  <input
-                    aria-label={`${employee.full_name || employee.email || "Employee"} annual days carried over from ${year - 1}`}
-                    type="number"
-                    min="0"
-                    max={maxCarry}
-                    step="0.5"
-                    value={employee.carry_over}
-                    onChange={(event) => updateValue(employee.id, "carry_over", Number(event.target.value))}
-                    className="w-20 rounded-lg border border-slate-200 px-2 py-2 text-sm"
-                  />
+                  {usedReadOnly ? (
+                    <span className="text-sm font-medium tabular-nums text-slate-900" title={`Annual days left from ${year - 1}, at most ${maxCarry}`}>{employee.carry_over}</span>
+                  ) : (
+                    <input
+                      aria-label={`${employee.full_name || employee.email || "Employee"} annual days carried over from ${year - 1}`}
+                      type="number"
+                      min="0"
+                      max={maxCarry}
+                      step="0.5"
+                      value={employee.carry_over}
+                      onChange={(event) => updateValue(employee.id, "carry_over", Number(event.target.value))}
+                      className="w-20 rounded-lg border border-slate-200 px-2 py-2 text-sm"
+                    />
+                  )}
                 </td>
                 {editableColumns.map((column) => (
                   <td key={column.key} className="px-3 py-3">
@@ -211,20 +214,11 @@ export default function EmployeeLeaveTable() {
                         ) : (
                           <input type="number" min="0" step="0.5" value={employee[column.key]} onChange={(event) => updateValue(employee.id, column.key, Number(event.target.value))} className="w-20 rounded-lg border border-slate-200 px-2 py-2 text-sm" />
                         )}
-                        <span className="text-xs text-slate-400">/</span>
-                        {column.key === "lieu_leave_used" ? (
-                          <input
-                            aria-label={`${employee.full_name || employee.email || "Employee"} lieu total`}
-                            type="number"
-                            min="0"
-                            max="999"
-                            step="0.5"
-                            value={employee.lieu_leave_total}
-                            onChange={(event) => updateValue(employee.id, "lieu_leave_total", Number(event.target.value))}
-                            className="w-20 rounded-lg border border-slate-200 px-2 py-2 text-sm"
-                          />
-                        ) : (
-                          <span className="text-xs text-slate-400">{employee[column.total]}</span>
+                        {column.key !== "lieu_leave_used" && (
+                          <>
+                            <span className="text-xs text-slate-400">/</span>
+                            <span className="text-xs text-slate-400">{employee[column.total]}</span>
+                          </>
                         )}
                       </div>
                     )}

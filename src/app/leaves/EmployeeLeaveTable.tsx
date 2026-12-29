@@ -105,9 +105,7 @@ export default function EmployeeLeaveTable() {
           annualLeaveUsed: employee.annual_leave_used,
           sickLeaveUsed: employee.sick_leave_used,
           lieuLeaveUsed: employee.lieu_leave_used,
-          ...(employee.maternity_leave_eligible
-            ? { maternityLeaveUsed: employee.maternity_leave_used }
-            : {}),
+          maternityLeaveUsed: employee.maternity_leave_used,
           ticketPrice: employee.ticket_price,
         }),
       });
@@ -203,9 +201,7 @@ export default function EmployeeLeaveTable() {
                 </td>
                 {editableColumns.map((column) => (
                   <td key={column.key} className="px-3 py-3">
-                    {column.key === "maternity_leave_used" && !employee.maternity_leave_eligible ? (
-                      <span className="text-xs text-slate-400">Not applicable</span>
-                    ) : (
+                    {(
                       <div className="flex items-center gap-2">
                         {usedReadOnly ? (
                           <span className="w-10 text-sm font-medium tabular-nums text-slate-900" title="From approved leave requests">{employee[column.key]}</span>
@@ -223,7 +219,11 @@ export default function EmployeeLeaveTable() {
                   </td>
                 ))}
                 <td className="px-3 py-3">
+                  {employee.is_excalibur ? (
+                    <span className="text-sm tabular-nums text-slate-400" title="Ticket allowance only applies to Standard employees">0</span>
+                  ) : (
                   <input type="number" min="0" step="0.01" value={employee.ticket_price} onChange={(event) => updateValue(employee.id, "ticket_price", Number(event.target.value))} className="w-28 rounded-lg border border-slate-200 px-2 py-2 text-sm" />
+                  )}
                 </td>
                 <td className="px-4 py-3 text-right">
                   <button type="button" onClick={() => void saveEmployee(employee)} disabled={savingId === employee.id} className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-medium text-white hover:bg-slate-700 disabled:opacity-50">

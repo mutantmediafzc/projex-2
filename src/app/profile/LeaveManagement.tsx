@@ -23,6 +23,7 @@ interface LeaveBalance {
   maternityLeaveRemaining: number;
   ticketPrice: number;
   ticketPriceClaimed: number;
+  ticketAllowanceApplies?: boolean;
 }
 
 interface LeaveRequest {
@@ -247,9 +248,8 @@ export default function LeaveManagement({
   const usedLeaveDays = balance?.annualLeaveUsed ?? 0;
   const usedLeaveAllowance = balance?.annualLeaveTotal ?? 0;
   const selectedEmployee = employees.find((employee) => employee.id === requestUserId);
-  const canRequestMaternityLeave = requestUserId
-    ? selectedEmployee?.maternity_leave_eligible === true
-    : balance?.maternityLeaveEligible === true;
+  // Anyone can request maternity leave; the days count once it is approved.
+  const canRequestMaternityLeave = true;
   // Filing for someone else shows their balance, not yours.
   const annualRemaining = requestUserId
     ? Math.max(0, Number(selectedEmployee?.annual_leave_total ?? 0) - Number(selectedEmployee?.annual_leave_used ?? 0))
@@ -290,11 +290,11 @@ export default function LeaveManagement({
       progress: 0,
       bar: "bg-amber-500",
     },
-    ...(balance?.maternityLeaveEligible
+    ...(balance && (balance.maternityLeaveEligible || balance.maternityLeaveUsed > 0)
       ? [
           {
             label: "Maternity leave",
-            value: String(balance.maternityLeaveRemaining),
+            value: String(Math.max(0, 90 - balance.maternityLeaveUsed)),
             unit: "days left",
             foot: [`${balance.maternityLeaveUsed} used`, "90 in total"] as [string, string],
             progress: pct(balance.maternityLeaveUsed, 90),
@@ -310,14 +310,18 @@ export default function LeaveManagement({
       progress: pct(usedLeaveDays, usedLeaveAllowance),
       bar: "bg-brand-olive",
     },
-    {
-      label: "Ticket allowance",
-      value: `${sharedFormatMoney((balance?.ticketPrice ?? 0))}`,
-      unit: "",
-      foot: ["", ""],
-      progress: 0,
-      bar: "bg-amber-500",
-    },
+    ...(balance?.ticketAllowanceApplies === false
+      ? []
+      : [
+          {
+            label: "Ticket allowance",
+            value: `${sharedFormatMoney((balance?.ticketPrice ?? 0))}`,
+            unit: "",
+            foot: ["", ""] as [string, string],
+            progress: 0,
+            bar: "bg-amber-500",
+          },
+        ]),
   ];
 
   const label = "mb-1.5 block text-sm font-semibold text-slate-900";
@@ -364,7 +368,7 @@ export default function LeaveManagement({
                     <option value="sick">Sick leave ({sickRemaining} days left)</option>
                     {canRequestLieuLeave && <option value="lieu">Lieu leave</option>}
                     <option value="unpaid">Unpaid leave</option>
-                    {canRequestMaternityLeave && <option value="maternity">Maternity leave (90 days)</option>}
+                    {canRequestMaternityLeave && <option value="maternity">Maternity leave</option>}
                   </select>
                 </label>
                 <div className="grid grid-cols-2 gap-3">

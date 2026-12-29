@@ -242,12 +242,6 @@ export async function POST(request: NextRequest) {
     } else if (leaveType === "lieu") {
       // Lieu leave has no allowance: approved lieu days are simply counted.
     } else if (leaveType === "maternity") {
-      if (!userData.maternity_leave_eligible) {
-        return NextResponse.json(
-          { error: "You are not eligible for maternity leave." },
-          { status: 403 }
-        );
-      }
       const available = 90 - yb.maternity_used;
       if (daysCount > available) {
         return NextResponse.json(

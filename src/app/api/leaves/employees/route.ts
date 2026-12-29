@@ -75,8 +75,9 @@ export async function GET(request: NextRequest) {
         lieu_leave_total: b.lieu_total,
         maternity_leave_eligible: user.maternity_leave_eligible,
         maternity_leave_used: b.maternity_used,
-        maternity_leave_total: user.maternity_leave_eligible ? 90 : 0,
-        ticket_price: b.ticket_price,
+        // Maternity counts once a maternity leave is approved (or the person is marked eligible).
+        maternity_leave_total: user.maternity_leave_eligible || b.maternity_used > 0 ? 90 : 0,
+        ticket_price: isExcalibur ? 0 : b.ticket_price,
         ticket_price_claimed: b.ticket_price_claimed,
       };
     });
@@ -109,7 +110,7 @@ export async function PATCH(request: NextRequest) {
 
   const { data: employee, error: employeeError } = await supabaseAdmin
     .from("users")
-    .select("maternity_leave_eligible")
+    .select("id")
     .eq("id", userId)
     .single();
 
@@ -117,13 +118,17 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ error: employeeError?.message || "Employee not found." }, { status: 404 });
   }
 
-  if (employee.maternity_leave_eligible) {
+  {
     const maternityLeaveUsed = Number(body.maternityLeaveUsed);
     if (!Number.isFinite(maternityLeaveUsed) || maternityLeaveUsed < 0) {
       return NextResponse.json({ error: "Maternity leave used must be a valid non-negative number." }, { status: 400 });
     }
     values.maternity_used = maternityLeaveUsed;
   }
+
+  // Ticket allowance only applies to Standard employees.
+  const { data: excaliburMember } = await supabaseAdmin.from("excalibur_leave_members").select("user_id").eq("user_id", userId).maybeSingle();
+  if (excaliburMember) values.ticket_price = 0;
 
   // From 2027 the used days come from approved requests, so only the other figures are saved.
   if (usedFromRequests(year)) {

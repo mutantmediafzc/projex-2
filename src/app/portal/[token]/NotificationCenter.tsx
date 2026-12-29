@@ -8,6 +8,7 @@ import { usePortal } from "./portalData";
 const KIND: Record<PortalNotification["kind"], { label: string; tone: string; icon: React.ReactNode }> = {
   approval: { label: "Approval", tone: "bg-[#EEF7D8] text-[#3B6212]", icon: <path d="m5 12 5 5 9-10" /> },
   invoice: { label: "Invoice", tone: "bg-[#FDF0E3] text-[#B4600F]", icon: <><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" /><path d="M9 8h6M9 12h6" /></> },
+  strategy: { label: "Strategy", tone: "bg-[#E3F1F1] text-[#1F6B6B]", icon: <><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="4" /><circle cx="12" cy="12" r="0.6" fill="currentColor" /></> },
   report: { label: "Report", tone: "bg-[#F3E8FB] text-[#7A3DB8]", icon: <path d="M5 20V11M12 20V5M19 20v-6" /> },
 };
 
@@ -99,6 +100,7 @@ export default function NotificationCenter() {
   // What was new when the panel opened, so those rows keep their dot while it's open.
   const [freshAtOpen, setFreshAtOpen] = useState<Set<string>>(new Set());
   const known = useRef<Set<string> | null>(null);
+  const root = useRef<HTMLDivElement>(null);
   const audio = useRef<AudioContext | null>(null);
   const all = useMemo(() => data?.notifications ?? [], [data]);
   const items = useMemo(() => all.filter((n) => !cleared.has(n.id)), [all, cleared]);
@@ -116,6 +118,21 @@ export default function NotificationCenter() {
     window.addEventListener("pointerdown", unlock, { once: true });
     return () => window.removeEventListener("pointerdown", unlock);
   }, []);
+
+  // Clicking or tapping anywhere outside the panel closes it, and so does Escape.
+  useEffect(() => {
+    if (!open) return;
+    const outside = (e: PointerEvent) => {
+      if (root.current && !root.current.contains(e.target as Node)) setOpen(false);
+    };
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("pointerdown", outside, true);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("pointerdown", outside, true);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [open]);
 
   // A chime when an item appears that wasn't there on the last refresh.
   useEffect(() => {
@@ -151,7 +168,7 @@ export default function NotificationCenter() {
     .filter((g) => g.list.length);
 
   return (
-    <div className="relative">
+    <div ref={root} className="relative">
       <button
         type="button"
         onClick={toggle}

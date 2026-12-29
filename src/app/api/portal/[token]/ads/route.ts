@@ -32,9 +32,21 @@ export async function GET(request: NextRequest, context: { params: Promise<{ tok
     .map((p) => p.id);
   if (!ids.length) return NextResponse.json({ month, campaigns: [], totals: emptyTotals(), reports: [] });
 
+  // One generated report in full (?report=YYYY-MM), as the team saved it. Account ids and errors stay internal.
+  const reportMonth = request.nextUrl.searchParams.get("report");
+  if (reportMonth) {
+    if (!ids.length) return NextResponse.json({ error: "This report isn't available." }, { status: 404 });
+    const { data: row } = await supabaseAdmin.from("client_ad_reports").select("month, title, figures, summary, next_steps, saved_at").in("project_id", ids).eq("month", reportMonth.slice(0, 7)).limit(1).maybeSingle();
+    if (!row) return NextResponse.json({ error: "This report isn't available." }, { status: 404 });
+    const f = (row.figures ?? null) as { current?: { links?: { link: AdLink; figures: { platform: string; totals: Totals } | null }[] } & Record<string, unknown> } & Record<string, unknown> | null;
+    const platforms = (f?.current?.links ?? []).filter((l) => l.figures).map((l) => ({ platform: l.link.platform, totals: l.figures!.totals }));
+    const figures = f ? { ...f, current: { ...f.current, links: undefined, platforms } } : null;
+    return NextResponse.json({ report: { month: row.month, title: row.title, summary: row.summary, next_steps: row.next_steps, saved_at: row.saved_at, figures } });
+  }
+
   const [{ data: campaigns }, { data: reports }] = await Promise.all([
     supabaseAdmin.from("marketing_campaigns").select("id, name, objective, start_date, end_date, currency, platform_budgets, ad_links").in("project_id", ids),
-    supabaseAdmin.from("client_ad_reports").select("month, title, summary, next_steps, totals:figures->current->totals").in("project_id", ids).order("month", { ascending: false }),
+    supabaseAdmin.from("client_ad_reports").select("month, title, summary, next_steps, totals:figures->current->totals, previous:figures->previous->totals").in("project_id", ids).order("month", { ascending: false }),
   ]);
 
   type Row = { id: string; name: string; objective: string | null; start_date: string | null; end_date: string | null; currency: string | null; platform_budgets: { platform: string; amount: number }[] | null; ad_links: AdLink[] | null };

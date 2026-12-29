@@ -65,7 +65,7 @@ export default function PortalHome() {
   const hour = now.getHours();
   const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
   const kicker = now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).replace(/^(\w+),? /, "$1 · ");
-  const reports = data.notifications.filter((x) => x.kind === "report");
+  const reports = data.notifications.filter((x) => x.kind === "report" || x.kind === "strategy");
 
   return (
     <div className="w-full px-4 pb-4 pt-1 md:px-6 md:pt-6 lg:px-8">
@@ -371,7 +371,7 @@ function Results({
         <div className="mt-3 h-2 overflow-hidden rounded-full bg-[#EFEDE8]">
           <div className="portal-grow h-full rounded-full bg-gradient-to-r from-[#D4F26A] to-[#9BBF5A]" style={{ width: `${share}%` }} />
         </div>
-        <Link href={w.token ? `${base}/website/${w.token}` : `${base}/website`} className="mt-auto pt-4 text-[13px] font-medium text-[#3B6212]">
+        <Link href={`${base}/website?project=${w.id}`} className="mt-auto pt-4 text-[13px] font-medium text-[#3B6212]">
           See the timeline →
         </Link>
       </Card>,
@@ -463,10 +463,20 @@ function Reports({ items, base }: { items: PortalNotification[]; base: string })
       <div className="mt-3 divide-y divide-[#F1F0EC]">
         {items.slice(0, 5).map((r) => (
           <Link key={r.id} href={`${base}${r.href}`} className="flex items-center gap-3 py-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#F3E8FB] text-[#7A3DB8]">
+            <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${r.kind === "strategy" ? "bg-[#E3F1F1] text-[#1F6B6B]" : "bg-[#F3E8FB] text-[#7A3DB8]"}`}>
               <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
-                <path d="M14 3v5h5M9 13h6M9 17h4" />
+                {r.kind === "strategy" ? (
+                  <>
+                    <circle cx="12" cy="12" r="8" />
+                    <circle cx="12" cy="12" r="4" />
+                    <circle cx="12" cy="12" r="0.6" fill="currentColor" />
+                  </>
+                ) : (
+                  <>
+                    <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+                    <path d="M14 3v5h5M9 13h6M9 17h4" />
+                  </>
+                )}
               </svg>
             </span>
             <div className="min-w-0 flex-1">

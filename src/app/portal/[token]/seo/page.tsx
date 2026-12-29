@@ -4,9 +4,10 @@ import { Suspense, useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { SharedCalendarView } from "@/app/social-media/view/[token]/SharedCalendarView";
 import type { StrategyData } from "@/lib/seoStrategy";
+import LiveAnalytics from "./LiveAnalytics";
 import { usePortal } from "../portalData";
 import Odometer from "../Odometer";
-import SeoReport, { AiSections, Card, GoogleSection, Head, Kpi, OverviewKpis, PagesSection, SixMonths, TrackedSection, TrafficSection, useSeoReport } from "./SeoReport";
+import SeoReport, { Card, Head, Kpi } from "./SeoReport";
 
 type Tab = "articles" | "analytics" | "strategy" | "reports";
 const TABS: { key: Tab; label: string }[] = [
@@ -148,7 +149,7 @@ function HubTabs({ tab, shareToken }: { tab: Exclude<Tab, "articles">; shareToke
   if (hub.error) return <Empty text={hub.error} />;
   if (hub.loading) return <Placeholder />;
   const reports = hub.data?.reports ?? [];
-  if (tab === "analytics") return <Analytics shareToken={shareToken} months={reports.map((r) => r.month)} />;
+  if (tab === "analytics") return <LiveAnalytics shareToken={shareToken} />;
   if (tab === "strategy") return <Strategies shareToken={shareToken} items={hub.data?.strategies ?? []} />;
   return <Reports shareToken={shareToken} items={reports} />;
 }
@@ -170,71 +171,6 @@ function Placeholder() {
   );
 }
 
-function MonthPills({ months, value, onChange }: { months: string[]; value: string; onChange: (m: string) => void }) {
-  return (
-    <div className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:px-0">
-      {months.map((m) => (
-        <button key={m} type="button" onClick={() => onChange(m)} className={`h-10 shrink-0 rounded-full px-4 text-sm font-medium ${m === value ? "bg-[#111111] text-white" : "border border-[#ECEAE4] bg-white hover:bg-[#F7F6F3]"}`}>
-          {monthName(m)}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-/** Analytics: the figures, charts and tables from the monthly reports the team generates, month by month. */
-function Analytics({ shareToken, months }: { shareToken: string; months: string[] }) {
-  const [chosen, setChosen] = useState<string | null>(null);
-  const month = chosen ?? months[0] ?? null;
-  const { data, error } = useSeoReport(shareToken, month);
-  if (!months.length) return <Empty text="Your figures appear here once your first monthly report is ready." />;
-  return (
-    <div className="space-y-4 md:space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        {months.length > 1 ? <MonthPills months={months} value={month!} onChange={setChosen} /> : <span />}
-        <p className="text-[13px] text-[#8F8D87]">From your {monthName(month!)} report, compared with the month before</p>
-      </div>
-      {error && <Empty text={error} />}
-      {!data && !error && <Placeholder />}
-      {data && (
-        <>
-          <OverviewKpis m={data.model} />
-          <SixMonths m={data.model} />
-          <TrackedSection m={data.model} />
-          <GoogleSection m={data.model} />
-          <div className="grid gap-4 lg:grid-cols-2 lg:gap-5">
-            <PagesSection m={data.model} />
-            <AiQueries m={data.model} />
-          </div>
-          <TrafficSection m={data.model} />
-          <AiSections m={data.model} client={data.clientName} domain={data.domain} />
-        </>
-      )}
-    </div>
-  );
-}
-
-/** The searches that showed the site in AI answers (or the questions people asked), for the Analytics grid. */
-function AiQueries({ m }: { m: NonNullable<ReturnType<typeof useSeoReport>["data"]>["model"] }) {
-  const rows = m.aiQueries.length ? m.aiQueries.slice(0, 10).map((t) => ({ q: t.q, i: t.i })) : m.askedSearches.slice(0, 10).map((t) => ({ q: t.q, i: t.i }));
-  return (
-    <Card>
-      <Head kicker="AI search" title={m.aiQueries.length ? "Searches that showed the site in AI answers" : "Questions people asked that showed the site"} />
-      {rows.length ? (
-        <div className="divide-y divide-[#F1F0EC]">
-          {rows.map((r) => (
-            <div key={r.q} className="flex items-center justify-between gap-4 py-2.5 text-[14px]">
-              <span className="min-w-0">{r.q}</span>
-              <span className="shrink-0 font-semibold">{exact(r.i)}</span>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <p className="text-[14px] text-[#6B6A65]">Nothing recorded this month.</p>
-      )}
-    </Card>
-  );
-}
 
 function Chevron() {
   return (

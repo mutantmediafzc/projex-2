@@ -15,7 +15,7 @@ import LoadingBlock from "@/components/LoadingBlock";
  * the breakdown totals beside it, and the top content by views.
  */
 
-type Kind = "post" | "carousel" | "reel" | "story" | "video";
+export type Kind = "post" | "carousel" | "reel" | "story" | "video";
 type Metrics = Partial<Record<string, number | null>>;
 type Post = { id: string; url: string | null; caption: string; image: string | null; date: string; views: number | null; engagement: number | null; kind?: Kind };
 type Row = { platform: string; metrics: Metrics; top_posts: Post[]; error: string | null };
@@ -63,7 +63,7 @@ function Change({ now, was }: { now?: number | null; was?: number | null }) {
 
 // ── Chart ────────────────────────────────────────────────────────────────────
 
-type Line = { key: string; label: string; color: string; values: number[]; bold?: boolean };
+export type Line = { key: string; label: string; color: string; values: number[]; bold?: boolean };
 
 function niceMax(v: number) {
   if (v <= 0) return 1;
@@ -73,7 +73,7 @@ function niceMax(v: number) {
   return unit * p * 3;
 }
 
-function ViewsChart({ buckets, lines }: { buckets: { from: string; to: string }[]; lines: Line[] }) {
+export function ViewsChart({ buckets, lines }: { buckets: { from: string; to: string }[]; lines: Line[] }) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(700);
   const [hover, setHover] = useState<number | null>(null);
@@ -209,11 +209,11 @@ const PLATFORM_LOGOS: Record<string, React.ReactNode> = {
     </svg>
   ),
 };
-const platformLogo = (platform: string) => PLATFORM_LOGOS[platform] ?? PLATFORM_ICONS[platform];
+export const platformLogo = (platform: string) => PLATFORM_LOGOS[platform] ?? PLATFORM_ICONS[platform];
 const BREAKDOWN_LABEL = { ads: { menu: "Organic/ads", a: "From organic", b: "From ads" }, followers: { menu: "Followers/non-followers", a: "From non-followers", b: "From followers" } };
 const COLORS = { total: "#0a7c86", a: "#3b9be6", b: "#9fd8f5" };
 
-function KindIcon({ kind }: { kind?: Kind }) {
+export function KindIcon({ kind }: { kind?: Kind }) {
   if (!kind || kind === "post") return null;
   const d =
     kind === "reel" || kind === "video"

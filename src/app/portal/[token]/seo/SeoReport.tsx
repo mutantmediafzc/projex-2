@@ -137,7 +137,7 @@ export const compactNum = (v: number | null | undefined) =>
   v == null ? "–" : Math.abs(v) >= 1_000_000 ? `${(v / 1_000_000).toFixed(1)}M` : Math.abs(v) >= 10_000 ? `${Math.round(v / 1000)}K` : Math.abs(v) >= 1000 ? `${(v / 1000).toFixed(1)}K` : Math.round(v).toLocaleString("en-GB");
 
 /** A light table in the portal design. */
-function Table({ head, rows, align = [] }: { head: string[]; rows: React.ReactNode[][]; align?: ("l" | "r")[] }) {
+export function Table({ head, rows, align = [] }: { head: string[]; rows: React.ReactNode[][]; align?: ("l" | "r")[] }) {
   if (!rows.length) return <p className="rounded-2xl bg-[#F7F6F3] px-4 py-6 text-center text-[13px] text-[#8F8D87]">Nothing to show for this month.</p>;
   return (
     <div className="-mx-4 overflow-x-auto px-4 md:mx-0 md:px-0">
@@ -167,7 +167,7 @@ function Table({ head, rows, align = [] }: { head: string[]; rows: React.ReactNo
   );
 }
 
-function Stat({ value, label, dark = false }: { value: string; label: string; dark?: boolean }) {
+export function Stat({ value, label, dark = false }: { value: string; label: string; dark?: boolean }) {
   return (
     <div className={`rounded-[18px] p-4 break-inside-avoid ${dark ? "bg-[#141413] text-white" : "bg-[#F7F6F3]"}`}>
       <p className="text-[24px] font-semibold leading-none tracking-[-0.03em]">{value}</p>
@@ -176,12 +176,12 @@ function Stat({ value, label, dark = false }: { value: string; label: string; da
   );
 }
 
-function Note({ text }: { text?: string }) {
+export function Note({ text }: { text?: string }) {
   if (!text) return null;
   return <p className="mt-3 rounded-2xl bg-[#F2F9DC] px-4 py-3 text-[13px] leading-relaxed text-[#3A3A36]">{text}</p>;
 }
 
-function Trend({ now, before, lowerIsBetter, children }: { now?: number | null; before?: number | null; lowerIsBetter?: boolean; children: React.ReactNode }) {
+export function Trend({ now, before, lowerIsBetter, children }: { now?: number | null; before?: number | null; lowerIsBetter?: boolean; children: React.ReactNode }) {
   if (now == null || before == null || now === before) return <>{children}</>;
   const better = lowerIsBetter ? now < before : now > before;
   return (

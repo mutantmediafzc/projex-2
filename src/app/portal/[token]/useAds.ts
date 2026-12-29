@@ -14,7 +14,7 @@ export type PortalCampaign = {
   platforms: string[];
   totals: Totals | null;
 };
-export type PortalAdReport = { month: string; title: string | null; summary: string | null; next_steps: string | null; totals: Totals | null };
+export type PortalAdReport = { month: string; title: string | null; summary: string | null; next_steps: string | null; totals: Totals | null; previous?: Totals | null };
 export type PortalAds = { month: string; campaigns: PortalCampaign[]; totals: Totals; reports: PortalAdReport[] };
 
 /** The client's Performance Marketing for a month (live from Meta and Google Ads). */

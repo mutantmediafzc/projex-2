@@ -413,7 +413,7 @@ export default function BrandBriefs() {
           document.body,
         )}
       {linkOpen && (
-        <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/40 p-4" onClick={(event) => event.target === event.currentTarget && setLinkOpen(false)}>
+        <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/30 p-4" onClick={(event) => event.target === event.currentTarget && setLinkOpen(false)}>
           <div role="dialog" aria-label="Your brand briefing link" className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
             <div className="flex items-start justify-between gap-3">
               <div>

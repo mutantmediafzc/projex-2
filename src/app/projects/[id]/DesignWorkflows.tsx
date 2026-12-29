@@ -85,7 +85,7 @@ function AssignmentModal({ userName, onClose }: { userName: string; onClose: () 
   }, [onClose]);
 
   return (
-    <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/40 backdrop-blur-sm">
+    <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/30">
       <div ref={ref} className="relative rounded-2xl bg-white p-6 shadow-2xl text-center max-w-sm mx-4">
         <button onClick={onClose} className="absolute top-3 right-3 text-slate-400 hover:text-slate-600">
           <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
@@ -93,7 +93,7 @@ function AssignmentModal({ userName, onClose }: { userName: string; onClose: () 
         <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100">
           <svg className="h-8 w-8 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="20 6 9 17 4 12"/></svg>
         </div>
-        <h3 className="text-lg font-bold text-slate-900">User Assigned</h3>
+        <h3 className="text-lg font-semibold text-slate-900">User assigned</h3>
         <p className="mt-2 text-sm text-slate-600"><strong>{userName}</strong> has been assigned</p>
         <p className="mt-3 text-xs text-slate-400">Closing automatically...</p>
       </div>
@@ -405,17 +405,17 @@ function DesignStepCard({ step, data, users, projectId, activePickerStep, setAct
     <div className={`rounded-2xl border p-5 transition-all ${cardBorder}`}>
       {/* Rejection Modal */}
       {showRejectionModal && (
-        <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/40 backdrop-blur-sm">
+        <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/30">
           <div className="relative rounded-2xl bg-white p-6 shadow-2xl max-w-md mx-4 w-full">
             <button onClick={() => setShowRejectionModal(false)} className="absolute top-3 right-3 text-slate-400 hover:text-slate-600">
               <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
             </button>
-            <h3 className="text-lg font-bold text-slate-900 mb-4">Reject & Send Back</h3>
+            <h3 className="mb-4 text-lg font-semibold text-slate-900">Reject and send back</h3>
             <p className="text-sm text-slate-600 mb-3">This will send the work back to the Creation step. Please provide feedback:</p>
             <textarea value={rejectionReason} onChange={(e) => setRejectionReason(e.target.value)} placeholder="Enter rejection reason and feedback..." rows={4} className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm text-black focus:border-red-400 focus:outline-none" />
-            <div className="flex gap-3 mt-4">
-              <button onClick={() => setShowRejectionModal(false)} className="flex-1 py-2 rounded-xl border border-slate-200 text-slate-600 font-medium">Cancel</button>
-              <button onClick={handleReject} disabled={!rejectionReason.trim()} className="flex-1 py-2 rounded-xl bg-red-600 text-white font-medium disabled:opacity-50">Reject</button>
+            <div className="mt-4 flex justify-end gap-2">
+              <button onClick={() => setShowRejectionModal(false)} className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50 disabled:opacity-50">Cancel</button>
+              <button onClick={handleReject} disabled={!rejectionReason.trim()} className="rounded-full bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-50">Reject</button>
             </div>
           </div>
         </div>

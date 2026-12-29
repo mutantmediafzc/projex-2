@@ -927,7 +927,7 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
         onRename={(name) => setBoardName(name)}
       />
     )}
-    <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/40 p-2 sm:p-6" onClick={(event) => event.target === event.currentTarget && onClose()}>
+    <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/30 p-2 sm:p-6" onClick={(event) => event.target === event.currentTarget && onClose()}>
       <div className="flex h-full max-h-[920px] w-full max-w-6xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
         {/* Header */}
         <div className="flex shrink-0 items-center justify-between gap-4 border-b border-slate-200 px-5 py-3.5">

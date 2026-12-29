@@ -18,7 +18,7 @@ import {
 } from "@/lib/calendarEvent";
 import TimeField from "@/components/TimeField";
 
-const LABEL = "mb-1.5 block text-sm font-semibold text-slate-900";
+const LABEL = "mb-1 block text-sm font-medium text-slate-700";
 const FIELD =
   "h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none";
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -221,8 +221,8 @@ export default function EventEditor({ event, initialDate, initialTime, staff, cu
     <div className="fixed inset-0 z-[99999] flex items-center justify-center px-4 py-6">
       <button type="button" aria-label="Close" className="absolute inset-0 bg-black/30" onClick={() => !saving && onClose()} />
       <form onSubmit={startSave} className="relative z-10 flex max-h-[calc(100vh-3rem)] w-full max-w-xl flex-col rounded-2xl bg-white shadow-xl">
-        <div className="flex items-center justify-between rounded-t-2xl bg-brand-olive-tint px-6 py-5">
-          <h3 className="text-xl font-semibold text-slate-900">{event ? "Edit meeting" : "New meeting"}</h3>
+        <div className="flex items-center justify-between rounded-t-2xl bg-white px-6 pb-2 pt-6">
+          <h3 className="text-lg font-semibold text-slate-900">{event ? "Edit meeting" : "New meeting"}</h3>
           <button type="button" onClick={onClose} disabled={saving} aria-label="Close" className="flex h-8 w-8 items-center justify-center rounded-full text-slate-600 hover:bg-white/60">
             ×
           </button>

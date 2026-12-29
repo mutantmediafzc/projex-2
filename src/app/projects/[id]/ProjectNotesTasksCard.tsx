@@ -2243,7 +2243,7 @@ export default function ProjectNotesTasksCard({
         <div className="fixed inset-0 z-[99999] flex items-center justify-center px-4 py-6">
           <button
             type="button"
-            className="absolute inset-0 bg-slate-900/40"
+            className="absolute inset-0 bg-black/30"
             onClick={() => {
               if (!taskSaving) {
                 setIsTaskModalOpen(false);

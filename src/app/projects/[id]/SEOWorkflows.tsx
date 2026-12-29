@@ -403,7 +403,7 @@ function AssignmentModal({ userName, onClose }: { userName: string; onClose: () 
   }, [onClose]);
 
   return (
-    <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/40 backdrop-blur-sm">
+    <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/30">
       <div ref={ref} className="relative rounded-2xl bg-white p-6 shadow-2xl text-center max-w-sm mx-4">
         <button onClick={onClose} className="absolute top-3 right-3 text-slate-400 hover:text-slate-600">
           <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
@@ -411,7 +411,7 @@ function AssignmentModal({ userName, onClose }: { userName: string; onClose: () 
         <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100">
           <svg className="h-8 w-8 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="20 6 9 17 4 12"/></svg>
         </div>
-        <h3 className="text-lg font-bold text-slate-900">User Assigned</h3>
+        <h3 className="text-lg font-semibold text-slate-900">User assigned</h3>
         <p className="mt-2 text-sm text-slate-600"><strong>{userName}</strong> has been assigned</p>
         <p className="mt-3 text-xs text-slate-400">Closing automatically...</p>
       </div>

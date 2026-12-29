@@ -219,9 +219,9 @@ function KpiModal({ projectId, kpi, strategies, onClose, onSaved }: { projectId:
   );
 
   return createPortal(
-    <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/40 p-4" onClick={(event) => event.target === event.currentTarget && onClose()}>
+    <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/30 p-4" onClick={(event) => event.target === event.currentTarget && onClose()}>
       <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
+        <div className="flex items-center justify-between px-6 pb-2 pt-6">
           <h2 className="text-lg font-semibold text-slate-900">{kpi ? "Edit KPIs" : "Add KPIs"}</h2>
           <button type="button" onClick={onClose} aria-label="Close" className="rounded-lg p-2 text-xl leading-none text-slate-500 hover:bg-slate-100">
             ×

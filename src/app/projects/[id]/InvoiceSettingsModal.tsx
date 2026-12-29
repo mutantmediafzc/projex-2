@@ -82,9 +82,9 @@ export default function InvoiceSettingsModal({ settings, onClose, onSaved }: Pro
     <div className="fixed inset-0 z-[99999] flex items-center justify-center px-4 py-6">
       <button type="button" className="absolute inset-0 bg-black/30" onClick={onClose} />
       <div className="relative z-10 w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white shadow-xl">
-        <div className="sticky top-0 z-10 flex items-center justify-between bg-brand-olive-tint px-6 py-5">
-          <h3 className="text-xl font-semibold text-slate-900">Invoice settings</h3>
-          <button type="button" onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-full text-slate-600 hover:bg-white/60">×</button>
+        <div className="sticky top-0 z-10 flex items-center justify-between bg-white px-6 pb-2 pt-6">
+          <h3 className="text-lg font-semibold text-slate-900">Invoice settings</h3>
+          <button type="button" onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-full text-slate-600 hover:bg-slate-100">×</button>
         </div>
 
         <div className="p-6 space-y-6">
@@ -92,24 +92,24 @@ export default function InvoiceSettingsModal({ settings, onClose, onSaved }: Pro
             <h4 className="mb-3 text-base font-semibold text-slate-900">Company details</h4>
             <div className="space-y-4">
               <div>
-                <label className="mb-1.5 block text-sm font-semibold text-slate-900">Company name</label>
+                <label className="mb-1 block text-sm font-medium text-slate-700">Company name</label>
                 <input type="text" value={companyName} onChange={(e) => setCompanyName(e.target.value)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
               </div>
               <div>
-                <label className="mb-1.5 block text-sm font-semibold text-slate-900">Logo URL</label>
+                <label className="mb-1 block text-sm font-medium text-slate-700">Logo URL</label>
                 <input type="text" value={companyLogoUrl} onChange={(e) => setCompanyLogoUrl(e.target.value)} placeholder="https://..." className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
               </div>
               <div>
-                <label className="mb-1.5 block text-sm font-semibold text-slate-900">Address</label>
+                <label className="mb-1 block text-sm font-medium text-slate-700">Address</label>
                 <textarea value={companyAddress} onChange={(e) => setCompanyAddress(e.target.value)} rows={2} className="w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none py-2" />
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="mb-1.5 block text-sm font-semibold text-slate-900">Phone</label>
+                  <label className="mb-1 block text-sm font-medium text-slate-700">Phone</label>
                   <input type="text" value={companyPhone} onChange={(e) => setCompanyPhone(e.target.value)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-sm font-semibold text-slate-900">Email</label>
+                  <label className="mb-1 block text-sm font-medium text-slate-700">Email</label>
                   <input type="email" value={companyEmail} onChange={(e) => setCompanyEmail(e.target.value)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
                 </div>
               </div>
@@ -120,16 +120,16 @@ export default function InvoiceSettingsModal({ settings, onClose, onSaved }: Pro
             <h4 className="mb-3 text-base font-semibold text-slate-900">Bank details</h4>
             <div className="space-y-4">
               <div>
-                <label className="mb-1.5 block text-sm font-semibold text-slate-900">Bank name</label>
+                <label className="mb-1 block text-sm font-medium text-slate-700">Bank name</label>
                 <input type="text" value={bankName} onChange={(e) => setBankName(e.target.value)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="mb-1.5 block text-sm font-semibold text-slate-900">Account number</label>
+                  <label className="mb-1 block text-sm font-medium text-slate-700">Account number</label>
                   <input type="text" value={bankAccountNumber} onChange={(e) => setBankAccountNumber(e.target.value)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-sm font-semibold text-slate-900">IBAN</label>
+                  <label className="mb-1 block text-sm font-medium text-slate-700">IBAN</label>
                   <input type="text" value={bankIban} onChange={(e) => setBankIban(e.target.value)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
                 </div>
               </div>
@@ -140,15 +140,15 @@ export default function InvoiceSettingsModal({ settings, onClose, onSaved }: Pro
             <h4 className="mb-3 text-base font-semibold text-slate-900">Defaults</h4>
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="mb-1.5 block text-sm font-semibold text-slate-900">Invoice prefix</label>
+                <label className="mb-1 block text-sm font-medium text-slate-700">Invoice prefix</label>
                 <input type="text" value={invoicePrefix} onChange={(e) => setInvoicePrefix(e.target.value)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
               </div>
               <div>
-                <label className="mb-1.5 block text-sm font-semibold text-slate-900">Quote prefix</label>
+                <label className="mb-1 block text-sm font-medium text-slate-700">Quote prefix</label>
                 <input type="text" value={quotePrefix} onChange={(e) => setQuotePrefix(e.target.value)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
               </div>
               <div>
-                <label className="mb-1.5 block text-sm font-semibold text-slate-900">Currency</label>
+                <label className="mb-1 block text-sm font-medium text-slate-700">Currency</label>
                 <select value={currency} onChange={(e) => setCurrency(e.target.value)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none">
                   <option value="AED">AED</option>
                   <option value="USD">USD</option>
@@ -157,7 +157,7 @@ export default function InvoiceSettingsModal({ settings, onClose, onSaved }: Pro
                 </select>
               </div>
               <div>
-                <label className="mb-1.5 block text-sm font-semibold text-slate-900">Tax Rate (%)</label>
+                <label className="mb-1 block text-sm font-medium text-slate-700">Tax Rate (%)</label>
                 <input type="number" value={taxRate} onChange={(e) => setTaxRate(parseFloat(e.target.value) || 0)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
               </div>
             </div>
@@ -169,26 +169,26 @@ export default function InvoiceSettingsModal({ settings, onClose, onSaved }: Pro
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="mb-1.5 block text-sm font-semibold text-slate-900">Page Padding (px)</label>
+                  <label className="mb-1 block text-sm font-medium text-slate-700">Page Padding (px)</label>
                   <input type="number" min="20" max="80" value={pdfPagePadding} onChange={(e) => setPdfPagePadding(parseInt(e.target.value) || 40)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-sm font-semibold text-slate-900">Base Font Size (pt)</label>
+                  <label className="mb-1 block text-sm font-medium text-slate-700">Base Font Size (pt)</label>
                   <input type="number" min="8" max="14" value={pdfFontSize} onChange={(e) => setPdfFontSize(parseInt(e.target.value) || 10)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="mb-1.5 block text-sm font-semibold text-slate-900">Header Margin Bottom (px)</label>
+                  <label className="mb-1 block text-sm font-medium text-slate-700">Header Margin Bottom (px)</label>
                   <input type="number" min="10" max="50" value={pdfHeaderMargin} onChange={(e) => setPdfHeaderMargin(parseInt(e.target.value) || 24)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-sm font-semibold text-slate-900">Footer Margin Top (px)</label>
+                  <label className="mb-1 block text-sm font-medium text-slate-700">Footer Margin Top (px)</label>
                   <input type="number" min="20" max="60" value={pdfFooterMargin} onChange={(e) => setPdfFooterMargin(parseInt(e.target.value) || 30)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
                 </div>
               </div>
               <div>
-                <label className="mb-1.5 block text-sm font-semibold text-slate-900">Logo size</label>
+                <label className="mb-1 block text-sm font-medium text-slate-700">Logo size</label>
                 <div className="flex gap-2">
                   {(["small", "medium", "large"] as const).map((size) => (
                     <button
@@ -207,7 +207,7 @@ export default function InvoiceSettingsModal({ settings, onClose, onSaved }: Pro
                 </div>
               </div>
               <div>
-                <label className="mb-1.5 block text-sm font-semibold text-slate-900">Header style</label>
+                <label className="mb-1 block text-sm font-medium text-slate-700">Header style</label>
                 <div className="flex gap-2">
                   {(["compact", "standard", "detailed"] as const).map((style) => (
                     <button

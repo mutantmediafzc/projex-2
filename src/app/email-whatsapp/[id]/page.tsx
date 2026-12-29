@@ -371,7 +371,7 @@ export default function EmailClientPage({ params }: { params: Promise<{ id: stri
 
       {/* Delete Confirmation Modal */}
       {showDeleteConfirm && (
-        <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/50 p-4">
+        <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/30 p-4">
           <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
             <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-red-100">
               <svg className="h-6 w-6 text-red-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">

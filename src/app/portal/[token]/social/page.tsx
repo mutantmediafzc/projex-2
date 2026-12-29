@@ -645,10 +645,11 @@ function Reports({ token, calendar, shareToken }: { token: string; calendar: str
         >
           <div className="flex items-start gap-4">
             <div className="min-w-0 flex-1">
-              <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#8F8D87]">
-                {monthName(it.month)} report {i === 0 && <span className="rounded-md bg-[#D4F26A] px-1.5 py-0.5 text-[10px] tracking-normal text-[#111111]">Latest</span>}
+              <p className="flex items-center gap-2 text-[17px] font-semibold tracking-[-0.01em] md:text-[19px]">
+                {monthName(it.month)} Report
+                {i === 0 && <span className="rounded-md bg-[#D4F26A] px-2 py-0.5 text-[11px] font-semibold text-[#111111]">Latest</span>}
               </p>
-              <p className="mt-1.5 line-clamp-2 text-[17px] font-semibold leading-snug tracking-[-0.01em] md:text-[19px]">{it.narrative?.bottomLine || it.title || "Monthly report"}</p>
+              {it.platforms.length > 0 && <p className="mt-0.5 text-[13px] text-[#8F8D87]">{it.platforms.map((p) => PLATFORM[p] ?? p).join(", ")}</p>}
             </div>
             <Chevron />
           </div>

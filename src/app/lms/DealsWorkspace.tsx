@@ -79,6 +79,7 @@ type LeadTask = {
   lead_submission_id: string;
   name: string;
   content: string | null;
+  content_saved_at?: string | null;
   status: "not_started" | "in_progress" | "completed";
   priority: "low" | "medium" | "high";
   type: string;
@@ -1642,6 +1643,7 @@ function DealDetailView({
       title: "Task completed",
       text: `${taskLabels[task.type] || task.type}: ${task.name}`,
       note: task.content?.trim() || null,
+      noteSavedAt: task.content_saved_at ?? null,
       by: task.assigned_user_name,
     })),
     { id: "created", at: deal.created_at, title: "Deal created", text: `Created from ${sourceLabel(deal.form_slug)}`, by: null },
@@ -1894,7 +1896,7 @@ function DealDetailView({
                             {taskLabels[task.type] || task.type} · {formatDateTime(task.activity_date)} · {relativeDue(task.activity_date)}
                             {task.assigned_user_name ? ` · ${task.assigned_user_name}` : ""}
                           </p>
-                          {task.content?.trim() && <p className="mt-1 whitespace-pre-line break-words text-sm text-slate-600">{task.content.trim()}</p>}
+                          {task.content?.trim() && <TaskNote text={task.content} savedAt={task.content_saved_at} />}
                         </div>
                         <button type="button" onClick={() => onCompleteTask(task)} className="rounded-full border border-slate-300 px-3 py-1 text-xs font-semibold text-slate-800 hover:bg-slate-50">
                           Done
@@ -1987,7 +1989,17 @@ function DealDetailView({
   );
 }
 
-function Timeline({ items }: { items: { id: string; at: string; title: string; text: string; note?: string | null; by: string | null }[] }) {
+/** A task's notes, headed by when they were saved: "29 Dec 2026, 09:33 AM:". */
+function TaskNote({ text, savedAt }: { text: string; savedAt?: string | null }) {
+  return (
+    <p className="mt-1 whitespace-pre-line break-words text-sm text-slate-600">
+      {savedAt && <span className="font-medium text-slate-700">{`${formatDateTime(savedAt)}:`}<br /></span>}
+      {text.trim()}
+    </p>
+  );
+}
+
+function Timeline({ items }: { items: { id: string; at: string; title: string; text: string; note?: string | null; noteSavedAt?: string | null; by: string | null }[] }) {
   return (
     <ol className="mt-4 space-y-4 border-l border-slate-200 pl-5">
       {items.map((item) => (
@@ -1995,7 +2007,7 @@ function Timeline({ items }: { items: { id: string; at: string; title: string; t
           <span className="absolute -left-[25px] top-1.5 h-2.5 w-2.5 rounded-full bg-slate-300" />
           <p className="text-sm font-semibold text-slate-900">{item.title}</p>
           <p className="text-sm text-slate-700">{item.text}</p>
-          {item.note && <p className="mt-0.5 whitespace-pre-line break-words text-sm text-slate-600">{item.note}</p>}
+          {item.note && <TaskNote text={item.note} savedAt={item.noteSavedAt} />}
           <p className="text-xs text-slate-500">
             {new Date(item.at).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", hour12: true, minute: "2-digit" }).replace(/\b(am|pm)\b/i, (x) => x.toUpperCase())}
             {item.by ? ` · ${item.by}` : ""}

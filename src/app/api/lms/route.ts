@@ -36,6 +36,7 @@ type LmsTaskRow = {
   lead_submission_id: string | null;
   name: string | null;
   content: string | null;
+  content_saved_at?: string | null;
   status: string | null;
   priority: string | null;
   type: string | null;
@@ -98,7 +99,7 @@ function groupBy<T, K extends keyof T>(rows: T[], key: K) {
 const LEAD_COLUMNS =
   "id, form_slug, source_url, website, email, questionnaire, metadata, created_at, lead_status, lead_status_updated_at, assigned_user_id, assigned_at, lead_name, contact_id, company_id, pipeline, amount, close_date, lost_reason, brevo_deal_id";
 const TASK_COLUMNS =
-  "id, lead_submission_id, name, content, status, priority, type, activity_date, reminder_enabled, created_at, created_by_name, assigned_user_id, assigned_user_name";
+  "id, lead_submission_id, name, content, content_saved_at, status, priority, type, activity_date, reminder_enabled, created_at, created_by_name, assigned_user_id, assigned_user_name";
 const HISTORY_COLUMNS =
   "id, submission_id, from_status, to_status, event_type, assigned_user_id, assigned_user_name, changed_by_email, changed_at";
 

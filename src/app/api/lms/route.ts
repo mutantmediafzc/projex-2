@@ -241,6 +241,7 @@ export async function POST(request: NextRequest) {
     amount?: unknown;
     closeDate?: unknown;
     createTask?: unknown;
+    noteId?: unknown;
   };
   try {
     body = await request.json();
@@ -264,6 +265,18 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Unable to add the note." }, { status: 500 });
     }
     return NextResponse.json({ note }, { status: 201 });
+  }
+
+  if (body.action === "delete_note") {
+    if (typeof body.noteId !== "string" || !body.noteId) {
+      return NextResponse.json({ error: "Pick a note to delete." }, { status: 422 });
+    }
+    const { error: deleteError } = await supabaseAdmin.from("deal_notes").delete().eq("id", body.noteId);
+    if (deleteError) {
+      console.error("Unable to delete deal note", deleteError);
+      return NextResponse.json({ error: "Unable to delete the note." }, { status: 500 });
+    }
+    return NextResponse.json({ ok: true });
   }
 
   if (body.action === "create_lead") {

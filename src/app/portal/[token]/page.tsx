@@ -358,15 +358,21 @@ function Published({ items, base }: { items: PortalContentItem[]; base: string }
           const inner = (
             <>
               <div className="relative aspect-square overflow-hidden rounded-2xl bg-[#F4F3EF]">
-                {it.thumb ? (
+                <span className="absolute inset-0 flex items-center justify-center text-[#8F8D87]">
+                  <SectionIcon section={it.service} className="h-7 w-7" />
+                </span>
+                {it.thumb && (
+                  // A picture that fails to load hides itself, leaving the icon underneath.
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={it.thumb} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" />
-                ) : (
-                  <span className="flex h-full w-full items-center justify-center text-[#8F8D87]">
-                    <SectionIcon section={it.service} className="h-7 w-7" />
-                  </span>
+                  <img
+                    src={it.thumb}
+                    alt=""
+                    loading="lazy"
+                    onError={(e) => (e.currentTarget.style.display = "none")}
+                    className="relative h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                  />
                 )}
-                <span className="absolute left-2 top-2 rounded-md bg-white/90 px-1.5 py-0.5 text-[11px] font-medium backdrop-blur">{it.service === "social" ? "Post" : it.service === "seo" ? "Article" : "Campaign"}</span>
+                <span className="absolute left-2 top-2 z-10 rounded-md bg-white/90 px-1.5 py-0.5 text-[11px] font-medium backdrop-blur">{it.service === "social" ? "Post" : it.service === "seo" ? "Article" : "Campaign"}</span>
               </div>
               <p className="mt-2 line-clamp-2 text-[13px] font-medium leading-snug">{it.title}</p>
               <p className="mt-0.5 text-[12px] text-[#8F8D87]">{dayShort(it.date)}</p>

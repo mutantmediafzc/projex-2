@@ -10,7 +10,6 @@ import AdminLeavePortal from "@/app/profile/AdminLeavePortal";
 import LeaveCalendar from "./LeaveCalendar";
 import EmployeeLeaveTable from "./EmployeeLeaveTable";
 import MaternityEligibilitySettings from "./MaternityEligibilitySettings";
-import WorkforceOverview from "./WorkforceOverview";
 import PublicHolidays from "./PublicHolidays";
 import { hasLeaveCalendarAccess } from "@/lib/leaveCalendarAccess";
 
@@ -189,7 +188,7 @@ function LeavesPageContent() {
   const searchParams = useSearchParams();
   const requestedTab = searchParams.get("tab");
   const [activeTab, setActiveTab] = useState<Exclude<LeaveTab, "file">>(() => {
-    const validTabs: LeaveTab[] = ["overview", "workforce", "calendar", "holidays", "employees", "settings", "approvals"];
+    const validTabs: LeaveTab[] = ["overview", "calendar", "holidays", "employees", "settings", "approvals"];
     return requestedTab && validTabs.includes(requestedTab as LeaveTab) ? (requestedTab as Exclude<LeaveTab, "file">) : "overview";
   });
   // Old links to ?tab=file open the form straight away.
@@ -220,7 +219,6 @@ function LeavesPageContent() {
 
   const tabs: { key: Exclude<LeaveTab, "file">; label: string; show: boolean }[] = [
     { key: "overview", label: "My leaves", show: true },
-    { key: "workforce", label: "Workforce", show: true },
     { key: "calendar", label: "Calendar", show: canViewCalendar },
     { key: "holidays", label: "Public holidays", show: canManageHolidays },
     { key: "approvals", label: "Approvals", show: canApproveLeaves },
@@ -273,8 +271,6 @@ function LeavesPageContent() {
         <LeaveCalendar />
       ) : visibleTab === "holidays" && canManageHolidays ? (
         <PublicHolidays />
-      ) : visibleTab === "workforce" ? (
-        <WorkforceOverview />
       ) : visibleTab === "employees" && canManageLeaves ? (
         <EmployeeLeaveTable />
       ) : visibleTab === "approvals" && canApproveLeaves ? (

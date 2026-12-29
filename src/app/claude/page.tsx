@@ -187,9 +187,9 @@ export default function ClaudePage() {
           <h1 className="text-2xl font-semibold text-slate-900">Claude</h1>
           <p className="text-sm text-slate-500">Ask about your deals, projects, tasks{role === "admin" ? ", clients and finances" : ""}. Claude reads Cream and changes nothing.</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
         {canManageSkills && (
-          <Link href="/claude/skills" className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50">
+          <Link href="/claude/skills" className="shrink-0 whitespace-nowrap rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50">
             Skills
           </Link>
         )}
@@ -200,7 +200,7 @@ export default function ClaudePage() {
               abortRef.current?.abort();
               setTurns([]);
             }}
-            className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50"
+            className="shrink-0 whitespace-nowrap rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50"
           >
             New chat
           </button>

@@ -243,6 +243,7 @@ export async function POST(request: NextRequest) {
     closeDate?: unknown;
     createTask?: unknown;
     noteId?: unknown;
+    taskId?: unknown;
   };
   try {
     body = await request.json();
@@ -277,6 +278,25 @@ export async function POST(request: NextRequest) {
       console.error("Unable to delete deal note", deleteError);
       return NextResponse.json({ error: "Unable to delete the note." }, { status: 500 });
     }
+    return NextResponse.json({ ok: true });
+  }
+
+  if (body.action === "delete_task") {
+    if (typeof body.taskId !== "string" || !body.taskId) {
+      return NextResponse.json({ error: "Pick a task to delete." }, { status: 422 });
+    }
+    // Only deal tasks are deleted here.
+    const { data: deleted, error: deleteError } = await supabaseAdmin
+      .from("tasks")
+      .delete()
+      .eq("id", body.taskId)
+      .not("lead_submission_id", "is", null)
+      .select("id");
+    if (deleteError) {
+      console.error("Unable to delete deal task", deleteError);
+      return NextResponse.json({ error: "Unable to delete the task." }, { status: 500 });
+    }
+    if (!deleted?.length) return NextResponse.json({ error: "That task wasn't found on a deal." }, { status: 404 });
     return NextResponse.json({ ok: true });
   }
 

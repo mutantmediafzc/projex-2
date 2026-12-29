@@ -29,6 +29,8 @@ export type SocialReportItem = {
   before: SocialTotals;
   /** The six months up to and including the report's, for the sparklines. */
   series: SocialPoint[];
+  /** The platforms the report covers. */
+  platforms: string[];
 };
 
 const dubaiMonth = () => new Date(Date.now() + 4 * 3_600_000).toISOString().slice(0, 7);
@@ -121,6 +123,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ tok
         narrative: n ? { summary: n.summary, bottomLine: n.bottomLine, findings: n.findings ?? [], priorities: n.priorities ?? [], focus: n.focus } : null,
         now: monthTotals(month),
         before: monthTotals(shiftMonth(month, -1)),
+        platforms: [...new Set((byMonth.get(month) ?? []).filter((x) => !x.error).map((x) => x.platform))],
         series: Array.from({ length: 6 }, (_, i) => {
           const m = shiftMonth(month, i - 5);
           const t = monthTotals(m);

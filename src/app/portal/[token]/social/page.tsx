@@ -7,7 +7,7 @@ import type { SocialAnalytics, SocialPoint, SocialReportItem, SocialStrategyItem
 import { SOCIAL_DELIVERABLES } from "@/lib/socialStrategy";
 import { usePortal } from "../portalData";
 import Odometer from "../Odometer";
-import SocialReportView from "@/app/social-media/[id]/report/[month]/SocialReportView";
+import SocialReport from "./SocialReport";
 
 type Tab = "content" | "analytics" | "strategy" | "reports";
 const TABS: { key: Tab; label: string }[] = [
@@ -137,7 +137,7 @@ function SocialSection() {
 }
 
 function Card({ children, className = "" }: { children: React.ReactNode; className?: string }) {
-  return <article className={`min-w-0 rounded-[24px] border border-[#ECEAE4] bg-white p-4 md:p-6 ${className}`}>{children}</article>;
+  return <article className={`min-w-0 rounded-[24px] border border-[#ECEAE4] p-4 md:p-6 ${/\bbg-/.test(className) ? "" : "bg-white"} ${className}`}>{children}</article>;
 }
 
 function Empty({ text }: { text: string }) {
@@ -169,8 +169,8 @@ const KPIS: { key: "views" | "reach" | "engagement" | "net_followers"; label: st
 function Spark({ values, ink }: { values: (number | null)[]; ink: string }) {
   const pts = values.map((v, i) => [i, v] as const).filter((p): p is readonly [number, number] => p[1] != null);
   if (pts.length < 2) return null;
-  const w = 104;
-  const h = 40;
+  const w = 112;
+  const h = 30;
   const lo = Math.min(...pts.map((p) => p[1]));
   const hi = Math.max(...pts.map((p) => p[1]));
   const span = hi - lo || 1;
@@ -198,15 +198,15 @@ function KpiCard({ k, now, before, series, note, compare, small = false }: { k: 
   const followers = k.key === "net_followers";
   const d = followers ? null : pct(v, before[k.key]);
   return (
-    <div className={`flex min-w-0 flex-col rounded-[22px] border border-[#ECEAE4] bg-white ${small ? "p-4" : "p-5 md:p-6"}`}>
+    <div className={`flex min-w-0 flex-col rounded-[22px] border border-[#ECEAE4] bg-white ${small ? "px-4 py-3.5" : "p-5"}`}>
       <p className={`truncate text-[11px] font-semibold uppercase tracking-[0.14em] ${k.tone}`}>{k.label}</p>
-      <div className="mt-2.5 flex flex-wrap items-baseline gap-x-2">
+      <div className="mt-2 flex flex-wrap items-baseline gap-x-2">
         <span className={`font-semibold leading-none tracking-[-0.035em] ${small ? "text-[26px]" : "text-[32px] md:text-[38px]"}`}>
           <Odometer value={followers && (v ?? 0) > 0 ? `+${compact(v)}` : compact(v)} />
         </span>
         {d != null && <span className={`text-[12px] font-semibold ${d >= 0 ? "text-[#2F7D32]" : "text-[#B3261E]"}`}>{`${d > 0 ? "+" : ""}${d}%`}</span>}
       </div>
-      <div className="mt-auto flex items-end justify-between gap-3 pt-4">
+      <div className="mt-1.5 flex items-end justify-between gap-3">
         <p className="min-w-0 text-[12px] leading-snug text-[#8F8D87]">
           {followers ? (before.net_followers == null ? note : `${before.net_followers > 0 ? "+" : ""}${compact(before.net_followers)} ${compare}`) : d == null ? note : `vs ${compare.replace(/^in /, "")}`}
         </p>
@@ -631,8 +631,8 @@ function Reports({ token, calendar, shareToken }: { token: string; calendar: str
   if (error) return <Empty text={error} />;
   if (loading) return <div className="h-[260px] animate-pulse rounded-[24px] border border-[#ECEAE4] bg-white/60" />;
   if (!items.length) return <Empty text="Your monthly social media reports will appear here once the first one is ready." />;
-  // The full report is the one the team generates in Cream, shown read-only with exact figures and Download PDF.
-  if (open) return <SocialReportView month={open} shareToken={shareToken} onBack={() => setOpen(null)} />;
+  // The full report: every section and exact figure of the one the team generates in Cream, in the portal design.
+  if (open) return <SocialReport month={open} shareToken={shareToken} series={items.find((i) => i.month === open)?.series ?? []} onBack={() => setOpen(null)} />;
   return (
     <div className="space-y-4">
       {items.map((it, i) => (
@@ -645,10 +645,11 @@ function Reports({ token, calendar, shareToken }: { token: string; calendar: str
         >
           <div className="flex items-start gap-4">
             <div className="min-w-0 flex-1">
-              <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#8F8D87]">
-                {monthName(it.month)} report {i === 0 && <span className="rounded-md bg-[#D4F26A] px-1.5 py-0.5 text-[10px] tracking-normal text-[#111111]">Latest</span>}
+              <p className="flex items-center gap-2 text-[17px] font-semibold tracking-[-0.01em] md:text-[19px]">
+                {monthName(it.month)} Report
+                {i === 0 && <span className="rounded-md bg-[#D4F26A] px-2 py-0.5 text-[11px] font-semibold text-[#111111]">Latest</span>}
               </p>
-              <p className="mt-1.5 line-clamp-2 text-[17px] font-semibold leading-snug tracking-[-0.01em] md:text-[19px]">{it.narrative?.bottomLine || it.title || "Monthly report"}</p>
+              {it.platforms.length > 0 && <p className="mt-0.5 text-[13px] text-[#8F8D87]">{it.platforms.map((p) => PLATFORM[p] ?? p).join(", ")}</p>}
             </div>
             <Chevron />
           </div>

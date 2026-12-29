@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { dubaiDate } from "@/lib/dubaiDate";
+import { countWorkingDays } from "@/lib/leaveDays";
 
 /** Holiday Tracker balances per calendar year (leave_year_balances). A leave counts in the year it starts. */
 export type YearBalance = {
@@ -17,6 +18,9 @@ export type YearBalance = {
 
 export const MAX_CARRY_OVER = 5;
 export const FIRST_LEAVE_YEAR = 2026;
+/** From this year, used days come only from approved leave requests (2026 also holds days taken before Cream). */
+export const REQUESTS_ONLY_FROM = 2027;
+export const usedFromRequests = (year: number) => year >= REQUESTS_ONLY_FROM;
 
 export const currentLeaveYear = () => Number(dubaiDate().slice(0, 4));
 export const leaveYearOf = (date: string) => Number(date.slice(0, 4));
@@ -54,15 +58,59 @@ const normalise = (row: Record<string, unknown>): YearBalance => ({
   carry_over: Number(row.carry_over) || 0,
 });
 
+type UsedDays = { annual_used: number; sick_used: number; lieu_used: number; maternity_used: number };
+const USED_KEY: Record<string, keyof UsedDays> = { annual: "annual_used", sick: "sick_used", lieu: "lieu_used", maternity: "maternity_used" };
+
+/**
+ * Days used in a year, counted from approved leave requests: Saturdays, Sundays and public holidays never count,
+ * and a leave over New Year splits by year (later years get their working days, the first year the rest).
+ */
+export async function usedByRequests(admin: SupabaseClient, year: number, userId?: string): Promise<Map<string, UsedDays>> {
+  const yearStart = `${year}-01-01`;
+  const yearEnd = `${year}-12-31`;
+  let query = admin.from("leaves").select("user_id, leave_type, start_date, end_date, days_count").eq("status", "approved").lte("start_date", yearEnd).gte("end_date", yearStart);
+  if (userId) query = query.eq("user_id", userId);
+  const [{ data: leaves, error }, { data: holidays }] = await Promise.all([
+    query,
+    admin.from("public_holidays").select("holiday_date").gte("holiday_date", `${year - 1}-01-01`).lte("holiday_date", `${year + 5}-12-31`),
+  ]);
+  if (error) throw new Error(error.message);
+  const holidayDates = (holidays ?? []).map((h) => String(h.holiday_date).slice(0, 10));
+  const out = new Map<string, UsedDays>();
+  for (const leave of leaves ?? []) {
+    const key = USED_KEY[leave.leave_type as string];
+    if (!key) continue;
+    const start = String(leave.start_date).slice(0, 10);
+    const end = String(leave.end_date).slice(0, 10);
+    const days = Number(leave.days_count) || 0;
+    let part: number;
+    if (leaveYearOf(start) === year && leaveYearOf(end) === year) part = days;
+    else if (leaveYearOf(start) === year) part = Math.max(0, days - countWorkingDays(`${year + 1}-01-01`, end, holidayDates));
+    else part = countWorkingDays(start > yearStart ? start : yearStart, end < yearEnd ? end : yearEnd, holidayDates);
+    const row = out.get(leave.user_id as string) ?? { annual_used: 0, sick_used: 0, lieu_used: 0, maternity_used: 0 };
+    row[key] += part;
+    out.set(leave.user_id as string, row);
+  }
+  return out;
+}
+
 export async function yearBalance(admin: SupabaseClient, userId: string, year: number): Promise<YearBalance> {
   const { data } = await admin.from("leave_year_balances").select("*").eq("user_id", userId).eq("year", year).maybeSingle();
-  return data ? normalise(data as Record<string, unknown>) : emptyYearBalance(userId, year);
+  const balance = data ? normalise(data as Record<string, unknown>) : emptyYearBalance(userId, year);
+  if (!usedFromRequests(year)) return balance;
+  const used = (await usedByRequests(admin, year, userId)).get(userId);
+  return { ...balance, annual_used: 0, sick_used: 0, lieu_used: 0, maternity_used: 0, ...used };
 }
 
 export async function yearBalances(admin: SupabaseClient, year: number): Promise<Map<string, YearBalance>> {
   const { data, error } = await admin.from("leave_year_balances").select("*").eq("year", year);
   if (error) throw new Error(error.message);
-  return new Map((data ?? []).map((row) => [row.user_id as string, normalise(row as Record<string, unknown>)]));
+  const map = new Map((data ?? []).map((row) => [row.user_id as string, normalise(row as Record<string, unknown>)]));
+  if (!usedFromRequests(year)) return map;
+  const used = await usedByRequests(admin, year);
+  for (const [userId, b] of map) map.set(userId, { ...b, annual_used: 0, sick_used: 0, lieu_used: 0, maternity_used: 0 });
+  for (const [userId, u] of used) map.set(userId, { ...(map.get(userId) ?? emptyYearBalance(userId, year)), ...u });
+  return map;
 }
 
 export type LeavePolicy = {

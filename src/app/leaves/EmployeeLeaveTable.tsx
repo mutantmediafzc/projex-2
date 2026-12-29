@@ -39,6 +39,8 @@ export default function EmployeeLeaveTable() {
   const [year, setYear] = useState<number>(() => Number(new Date(Date.now() + 4 * 3_600_000).toISOString().slice(0, 4)));
   const [years, setYears] = useState<number[]>([]);
   const [maxCarry, setMaxCarry] = useState(5);
+  // From 2027 the used days come from approved leave requests and can't be typed in.
+  const [usedReadOnly, setUsedReadOnly] = useState(false);
 
   useEffect(() => {
     async function load() {
@@ -58,6 +60,7 @@ export default function EmployeeLeaveTable() {
         setEmployees(((data.employees || []) as EmployeeLeaveRow[]).map((employee) => ({ ...employee, annual_base: employee.annual_leave_total - (employee.carry_over || 0) })));
         if (Array.isArray(data.years)) setYears(data.years);
         if (data.maxCarryOver) setMaxCarry(Number(data.maxCarryOver));
+        setUsedReadOnly(Boolean(data.usedFromRequests));
       } catch (error) {
         setMessage({ type: "error", text: error instanceof Error ? error.message : "Failed to load employees." });
       } finally {
@@ -132,7 +135,7 @@ export default function EmployeeLeaveTable() {
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 p-5">
         <div>
           <h2 className="text-base font-semibold text-slate-900">Employee Leave Records</h2>
-          <p className="mt-1 text-sm text-slate-500">Edit used leave balances and employee ticket amounts. Each year has its own balances.</p>
+          <p className="mt-1 text-sm text-slate-500">{usedReadOnly ? `Days used in ${year} come from approved leave requests. Set carry over, lieu days and tickets here.` : "Edit used leave balances and employee ticket amounts. Each year has its own balances."}</p>
           {years.length > 1 && (
             <div className="mt-3 flex flex-wrap gap-1.5">
               {years.map((y) => (
@@ -203,7 +206,11 @@ export default function EmployeeLeaveTable() {
                       <span className="text-xs text-slate-400">Not applicable</span>
                     ) : (
                       <div className="flex items-center gap-2">
-                        <input type="number" min="0" step="0.5" value={employee[column.key]} onChange={(event) => updateValue(employee.id, column.key, Number(event.target.value))} className="w-20 rounded-lg border border-slate-200 px-2 py-2 text-sm" />
+                        {usedReadOnly ? (
+                          <span className="w-10 text-sm font-medium tabular-nums text-slate-900" title="From approved leave requests">{employee[column.key]}</span>
+                        ) : (
+                          <input type="number" min="0" step="0.5" value={employee[column.key]} onChange={(event) => updateValue(employee.id, column.key, Number(event.target.value))} className="w-20 rounded-lg border border-slate-200 px-2 py-2 text-sm" />
+                        )}
                         <span className="text-xs text-slate-400">/</span>
                         {column.key === "lieu_leave_used" ? (
                           <input

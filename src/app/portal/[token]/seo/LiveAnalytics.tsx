@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import GscChart, { GSC_METRICS, formatMetric, type GscDay, type GscMetric } from "@/components/seo/GscChart";
+import { GSC_METRICS, formatMetric, type GscDay, type GscMetric } from "@/components/seo/GscChart";
+import LineChart from "../LineChart";
 import { countryName } from "@/lib/countryNames";
 import { Card, Empty, Head, Kpi, PERIODS, PeriodPills, Placeholder, dayLabel, lastDaysDubai, type PeriodId } from "../ui";
 
@@ -43,6 +44,7 @@ const CLICK_GROUPS: { key: keyof Clicks; label: string }[] = [
 const totalClicks = (c?: Clicks | null) => (c ? CLICK_GROUPS.reduce((s, g) => s + (c[g.key] ?? 0), 0) + (c.unsorted ?? 0) : undefined);
 const n = (v: number | undefined | null) => (v == null ? "–" : Math.round(v).toLocaleString("en-GB"));
 const ctrOf = (c: number, i: number) => (i ? (c / i) * 100 : 0);
+const shortDay = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 const DEVICE: Record<string, string> = { DESKTOP: "Desktop", MOBILE: "Mobile", TABLET: "Tablet" };
 const path = (url: string) => {
   try {
@@ -239,8 +241,24 @@ function ToggleTiles({ tiles, extra, active, onToggle, days, prev }: { tiles: Ti
           </div>
         )}
       </div>
-      <div className="mt-3 px-1">
-        <GscChart days={days} active={active} />
+      <div className="mt-4 px-1">
+        {days.length ? (
+          <LineChart
+            labels={[...days].sort((a, b) => a.d.localeCompare(b.d)).map((d) => shortDay(d.d))}
+            tips={[...days].sort((a, b) => a.d.localeCompare(b.d)).map((d) => dayLabel(d.d))}
+            ownScale
+            series={GSC_METRICS.filter((m) => active.includes(m.key)).map((m) => ({
+              key: m.key,
+              label: m.label,
+              color: m.color,
+              invert: m.key === "p",
+              format: (v: number) => formatMetric(m.key, v),
+              values: [...days].sort((a, b) => a.d.localeCompare(b.d)).map((d) => (m.key === "p" && !d.p ? null : d[m.key])),
+            }))}
+          />
+        ) : (
+          <p className="rounded-2xl bg-[#F7F6F3] px-4 py-12 text-center text-[13px] text-[#8F8D87]">No Search Console figures for this period yet.</p>
+        )}
       </div>
     </section>
   );

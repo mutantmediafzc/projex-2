@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { KindIcon, ViewsChart, platformLogo, type Kind, type Line } from "@/app/social-media/[id]/SocialAnalytics";
+import { KindIcon, platformLogo, type Kind, type Line } from "@/app/social-media/[id]/SocialAnalytics";
+import LineChart, { CHART_GREEN, ChartStats } from "../LineChart";
 import { PLATFORM_NAMES } from "@/lib/socialStrategy";
 import { Card, Empty, PERIODS, PeriodPills, Placeholder, dayLabel, lastDaysDubai, type PeriodId } from "../ui";
 
@@ -41,7 +42,7 @@ const TYPE_TABS: { key: "all" | "posts" | "stories" | "reels"; label: string; ki
   { key: "reels", label: "Reels", kinds: ["reel"] },
 ];
 const BREAKDOWN_LABEL = { ads: { menu: "Organic and ads", a: "From organic", b: "From ads" }, followers: { menu: "Followers", a: "From non-followers", b: "From followers" } };
-const COLORS = { total: "#0a7c86", a: "#3b9be6", b: "#9fd8f5" };
+const COLORS = { total: CHART_GREEN, a: "#1F1F1C", b: "#B8B5AD" };
 const ORDER = ["facebook", "instagram", "tiktok", "youtube", "linkedin"];
 
 function Change({ now, was }: { now?: number | null; was?: number | null }) {
@@ -180,38 +181,7 @@ function Platform({ row, before, buckets, views, detail, rangeLabel }: { row: Ro
               ))}
             </div>
 
-            {type === "all" && lines.length > 0 && (
-              <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_15rem]">
-                <div className="min-w-0">
-                  {available.length > 0 && (
-                    <div className="mb-3 flex flex-wrap gap-1.5">
-                      {(["none", ...available.map((b) => b.kind)] as const).map((k) => (
-                        <button key={k} type="button" onClick={() => setSplit(k)} className={`h-8 rounded-full px-3.5 text-[12px] font-medium ${split === k ? "bg-[#111111] text-white" : "border border-[#ECEAE4] bg-white hover:bg-[#F7F6F3]"}`}>
-                          {k === "none" ? "No breakdown" : BREAKDOWN_LABEL[k].menu}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                  <ViewsChart buckets={buckets} lines={lines} />
-                </div>
-                <div className="space-y-4 lg:border-l lg:border-[#F1F0EC] lg:pl-6">
-                  <div>
-                    <p className="text-[15px] font-semibold">Views breakdown</p>
-                    <p className="text-[12px] text-[#8F8D87]">{rangeLabel}</p>
-                  </div>
-                  <Side label="Total" value={n(m.views)} change={<Change now={m.views} was={p.views} />} />
-                  {side && (
-                    <>
-                      <Side label={BREAKDOWN_LABEL[side.kind].a} value={n(side.a)} />
-                      <div className="border-b border-[#F1F0EC] pb-4">
-                        <Side label={BREAKDOWN_LABEL[side.kind].b} value={n(side.b)} />
-                      </div>
-                    </>
-                  )}
-                  <Side label="Viewers" value={n(m.reach)} change={<Change now={m.reach} was={p.reach} />} />
-                </div>
-              </div>
-            )}
+            {type === "all" && lines.length > 0 && <ViewsCard lines={lines} buckets={buckets} total={m.views} before={p.views} viewers={m.reach} viewersBefore={p.reach} available={available} split={split} onSplit={setSplit} side={side} rangeLabel={rangeLabel} />}
           </>
         )}
       </Card>
@@ -248,14 +218,74 @@ function Platform({ row, before, buckets, views, detail, rangeLabel }: { row: Ro
   );
 }
 
-function Side({ label, value, change }: { label: string; value: string; change?: React.ReactNode }) {
+const short = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+
+/** Views over the period: the total and its change on top, the curve, then the best day, the daily average and viewers. */
+function ViewsCard({
+  lines,
+  buckets,
+  total,
+  before,
+  viewers,
+  viewersBefore,
+  available,
+  split,
+  onSplit,
+  side,
+  rangeLabel,
+}: {
+  lines: Line[];
+  buckets: { from: string; to: string }[];
+  total?: number | null;
+  before?: number | null;
+  viewers?: number | null;
+  viewersBefore?: number | null;
+  available: Breakdown[];
+  split: "none" | "ads" | "followers";
+  onSplit: (k: "none" | "ads" | "followers") => void;
+  side?: Breakdown;
+  rangeLabel: string;
+}) {
+  const views = lines[0].values;
+  const daily = buckets.every((b) => b.from === b.to);
+  const best = views.reduce((bi, v, i) => (v > (views[bi] ?? -1) ? i : bi), 0);
+  const avg = views.length ? views.reduce((a, v) => a + v, 0) / views.length : 0;
+  const label = (b: { from: string; to: string }) => (b.from === b.to ? short(b.from) : `${short(b.from)} to ${short(b.to)}`);
   return (
-    <div>
-      <p className="text-[13px] font-medium text-[#55544F]">{label}</p>
-      <p className="flex items-baseline gap-2">
-        <span className="text-[24px] font-semibold tracking-[-0.03em]">{value}</span>
-        {change}
-      </p>
+    <div className="mt-6">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <p className="text-[17px] font-semibold tracking-[-0.02em]">Views</p>
+          <p className="text-[13px] text-[#8F8D87]">{daily ? "Per day" : "Per week"} · {rangeLabel}</p>
+        </div>
+        <div className="text-right">
+          <p className="text-[28px] font-semibold leading-none tracking-[-0.035em]">{n(total)}</p>
+          <div className="mt-1">
+            <Change now={total} was={before} />
+          </div>
+        </div>
+      </div>
+      {available.length > 0 && (
+        <div className="mt-4 flex flex-wrap gap-1.5">
+          {(["none", ...available.map((b) => b.kind)] as const).map((k) => (
+            <button key={k} type="button" onClick={() => onSplit(k)} className={`h-8 rounded-full px-3.5 text-[12px] font-medium ${split === k ? "bg-[#111111] text-white" : "border border-[#ECEAE4] bg-white hover:bg-[#F7F6F3]"}`}>
+              {k === "none" ? "Total views" : BREAKDOWN_LABEL[k].menu}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="mt-4">
+        <LineChart labels={buckets.map((b) => short(b.from))} tips={buckets.map(label)} series={lines.map((l) => ({ key: l.key, label: l.label, color: l.color, values: l.values }))} legend />
+      </div>
+      <ChartStats
+        items={[
+          { label: daily ? "Best day" : "Best week", value: n(views[best]), note: buckets[best] ? label(buckets[best]) : undefined },
+          { label: daily ? "Daily average" : "Weekly average", value: n(avg), note: "Views" },
+          side
+            ? { label: BREAKDOWN_LABEL[side.kind].b, value: n(side.b), note: `${n(side.a)} ${BREAKDOWN_LABEL[side.kind].a.toLowerCase()}` }
+            : { label: "Viewers", value: n(viewers), note: viewersBefore != null && viewers != null ? `${n(viewersBefore)} before` : "Unique accounts" },
+        ]}
+      />
     </div>
   );
 }

@@ -133,6 +133,8 @@ export default function LeaveCalendar() {
 
   function eventsFor(date: Date) {
     const key = dateKey(date);
+    // Saturdays, Sundays and public holidays aren't leave days, so they stay empty.
+    if (date.getDay() === 0 || date.getDay() === 6 || publicHolidays.some((holiday) => holiday.holiday_date === key)) return [];
     return leaves.filter((leave) => selectedUsers.has(leave.user_id) && leave.start_date <= key && leave.end_date >= key);
   }
 
@@ -151,7 +153,9 @@ export default function LeaveCalendar() {
   }
 
   const holidayDates = publicHolidays.map((holiday) => holiday.holiday_date);
-  const workingDays = (leave: CalendarLeave) => countWorkingDays(leave.start_date, leave.end_date, holidayDates);
+  // Only the days inside the period shown count (a leave over New Year splits between the two years).
+  const workingDays = (leave: CalendarLeave) =>
+    countWorkingDays(leave.start_date < rangeFrom ? rangeFrom : leave.start_date, leave.end_date > rangeTo ? rangeTo : leave.end_date, holidayDates);
   const holidayName = (key: string) => publicHolidays.find((holiday) => holiday.holiday_date === key)?.name;
 
   // Rows for days used without a leave on file, shown first in the list.

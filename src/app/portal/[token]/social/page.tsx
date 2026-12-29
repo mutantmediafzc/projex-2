@@ -4,7 +4,7 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { SharedCalendarView } from "@/app/social-media/view/[token]/SharedCalendarView";
 import type { SocialAnalytics, SocialPoint, SocialReportItem, SocialStrategyItem, SocialTotals } from "@/app/api/portal/[token]/social/route";
-import { SOCIAL_DELIVERABLES } from "@/lib/socialStrategy";
+import { SOCIAL_DELIVERABLES, normalisePillars } from "@/lib/socialStrategy";
 import { usePortal } from "../portalData";
 import Odometer from "../Odometer";
 import SocialReport from "./SocialReport";
@@ -546,11 +546,11 @@ function StrategyDetail({ s, onBack }: { s: SocialStrategyItem; onBack: () => vo
           <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#D4F26A]">{monthName(s.month)} · Focus</p>
           <h2 className="mt-3 text-[24px] font-semibold leading-tight tracking-[-0.02em] md:text-[28px]">{s.title || "This month's plan"}</h2>
           {d.focus && <p className="mt-3 text-[15px] leading-relaxed text-white/75">{d.focus}</p>}
-          {(d.pillars?.length ?? 0) > 0 && (
+          {normalisePillars(d.pillars).length > 0 && (
             <div className="mt-5 flex flex-wrap gap-2">
-              {d.pillars.map((p) => (
-                <span key={p} className="rounded-full bg-white/10 px-3 py-1.5 text-[13px]">
-                  {p}
+              {normalisePillars(d.pillars).map((p) => (
+                <span key={p.title} className="rounded-full bg-white/10 px-3 py-1.5 text-[13px]">
+                  {p.title}
                 </span>
               ))}
             </div>
@@ -585,6 +585,21 @@ function StrategyDetail({ s, onBack }: { s: SocialStrategyItem; onBack: () => vo
                 <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#D4F26A] text-sm font-semibold">{i + 1}</span>
                 <p className="mt-3 text-[16px] font-semibold leading-snug">{p.title}</p>
                 <p className="mt-1.5 text-[14px] leading-relaxed text-[#55544F]">{p.detail}</p>
+              </Card>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {normalisePillars(d.pillars).some((p) => p.detail) && (
+        <section>
+          <h3 className="mb-3 px-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#8F8D87]">Content pillars</h3>
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+            {normalisePillars(d.pillars).map((p) => (
+              <Card key={p.title}>
+                <span className="inline-block h-2 w-8 rounded-full bg-[#D4F26A]" />
+                <p className="mt-3 text-[16px] font-semibold leading-snug">{p.title}</p>
+                {p.detail && <p className="mt-1.5 text-[14px] leading-relaxed text-[#55544F]">{p.detail}</p>}
               </Card>
             ))}
           </div>

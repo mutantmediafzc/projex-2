@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { creamUser } from "@/lib/social/auth";
 import { draftSocialStrategy } from "@/lib/socialReportServer";
 
+// Drafting now also writes the content pillars with Claude.
+export const maxDuration = 120;
+
 /** POST { reportMonth }: drafts next month's social strategy from that month's report, unless one already exists. */
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await creamUser(request);

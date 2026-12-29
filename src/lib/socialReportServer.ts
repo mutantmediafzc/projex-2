@@ -2,7 +2,11 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { reportPlatforms, savedMonth } from "@/lib/social/insights";
 import { storiesInMonth } from "@/lib/social/stories";
 import { competitorMonth } from "@/lib/social/competitors";
+import { askClaudeJson } from "@/lib/claudeJson";
+import { brandProfileForProject, brandProfilePrompt } from "@/lib/brandProfile";
 import {
+  normalisePillars,
+  type SocialPillar,
   countDeliverables,
   emptyDeliverables,
   projectSocialTargets,
@@ -103,11 +107,13 @@ export async function draftSocialStrategy(projectId: string, reportMonth: string
   const narrative = report.data?.narrative as SocialNarrative | null | undefined;
   const before = prevStrategy.data?.data as SocialStrategyData | undefined;
   const plannedPosts = (planned.data ?? []) as { content_type: string | null }[];
+  // Pillars are written fresh from the account's recent content; the last ones are kept if that fails.
+  const pillars = await suggestSocialPillars(projectId, month).catch(() => null);
   const data: SocialStrategyData = {
     basedOn: reportMonth,
     focus: narrative?.focus ?? "",
     priorities: narrative?.priorities ?? [],
-    pillars: before?.pillars ?? [],
+    pillars: pillars?.length ? pillars : normalisePillars(before?.pillars),
     themes: [],
     targets: projectSocialTargets(platforms.map((p) => p.platform), figures),
     deliverables: plannedPosts.length ? countDeliverables(plannedPosts) : (before?.deliverables ?? emptyDeliverables()),
@@ -119,4 +125,57 @@ export async function draftSocialStrategy(projectId: string, reportMonth: string
     .insert({ project_id: projectId, month: `${month}-01`, title: socialStrategyTitle(clientName, month), data, created_by_user_id: userId });
   if (error) throw new Error(error.message);
   return { created: true, month };
+}
+
+const PILLAR_MODEL = process.env.CLAUDE_MODEL || "claude-haiku-5-5";
+
+/**
+ * Four to five content pillars for a strategy month, written by Claude from the brand profile, the last three
+ * months of posts (what they were about and how the best ones did), the latest report's findings and focus,
+ * and the pillars used before. The team edits them in the strategy.
+ */
+export async function suggestSocialPillars(projectId: string, month: string): Promise<SocialPillar[]> {
+  const from = `${shiftMonth(month, -3)}-01`;
+  const reportMonth = shiftMonth(month, -1);
+  const [brand, posts, report, previous, history, client] = await Promise.all([
+    brandProfileForProject(projectId).catch(() => null),
+    supabaseAdmin.from("social_posts").select("subject, caption, content_type, scheduled_date").eq("project_id", projectId).gte("scheduled_date", from).lt("scheduled_date", `${month}-01`).order("scheduled_date", { ascending: false }).limit(90),
+    supabaseAdmin.from("social_monthly_reports").select("narrative").eq("project_id", projectId).eq("month", `${reportMonth}-01`).maybeSingle(),
+    supabaseAdmin.from("social_strategies").select("data").eq("project_id", projectId).lt("month", `${month}-01`).order("month", { ascending: false }).limit(1).maybeSingle(),
+    Promise.all([0, 1, 2].map((i) => savedMonth(projectId, shiftMonth(reportMonth, -i)))),
+    supabaseAdmin.from("social_projects").select("name, calendar_name, company:companies(name)").eq("id", projectId).maybeSingle(),
+  ]);
+  const company = (Array.isArray(client.data?.company) ? client.data?.company[0] : client.data?.company) as { name?: string } | null;
+  const narrative = report.data?.narrative as SocialNarrative | null | undefined;
+  const facts = {
+    client: (client.data?.calendar_name as string | null)?.trim() || company?.name || (client.data?.name as string) || "Client",
+    strategyMonth: month,
+    recentPosts: ((posts.data ?? []) as { subject: string | null; caption: string | null; content_type: string | null }[]).map((p) => ({
+      subject: p.subject,
+      caption: (p.caption ?? "").slice(0, 160),
+      type: p.content_type,
+    })),
+    bestPosts: history
+      .flat()
+      .filter((r) => !r.error)
+      .flatMap((r) => (r.top_posts ?? []).map((p) => ({ platform: r.platform, caption: (p.caption ?? "").slice(0, 120), views: p.views, engagement: p.engagement })))
+      .sort((a, b) => (b.views ?? 0) - (a.views ?? 0))
+      .slice(0, 10),
+    lastReport: narrative ? { focus: narrative.focus, findings: narrative.findings?.map((f) => `${f.movement}: ${f.found}`), priorities: narrative.priorities?.map((p) => p.title) } : null,
+    previousPillars: normalisePillars((previous.data?.data as SocialStrategyData | undefined)?.pillars).map((p) => p.title),
+  };
+  const out = await askClaudeJson<{ pillars: SocialPillar[] }>({
+    model: PILLAR_MODEL,
+    max_tokens: 1500,
+    system: [
+      ...(brandProfilePrompt(brand) ? [brandProfilePrompt(brand)] : []),
+      "You plan the content pillars in Mutant Media's monthly social media strategy for a client. Mutant Media is a Dubai creative and growth agency.",
+      "A pillar is a recurring subject the account's posts keep coming back to, broad enough for several posts a month and specific to this brand, never generic (not 'Engagement' or 'Promotions').",
+      "Ground them in what the account already posts and what performed best; keep a previous pillar where it still earns its place, and add one where the last report's findings point to a gap.",
+      "Plain language the client understands. British English. Never use em dashes. Never mention tools, data providers or internal setup.",
+      "Return only JSON: { pillars: [4 to 5 of { title (2 to 5 words), detail (one sentence: what posts under it show, with an example angle) }] }.",
+    ].join("\n"),
+    messages: [{ role: "user", content: `Facts (JSON):\n${JSON.stringify(facts)}` }],
+  });
+  return normalisePillars(out?.pillars).filter((p) => p.title.trim()).slice(0, 6);
 }

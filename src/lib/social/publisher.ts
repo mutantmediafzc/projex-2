@@ -2,7 +2,8 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { notifyUsers } from "@/lib/notify";
 import { graph } from "@/lib/social/meta";
 import { approvedPostIds } from "@/lib/social/approval";
-import { fileUrl, proxiedUrl } from "@/lib/social/media";
+import sharp from "sharp";
+import { fetchFile, fileUrl, proxiedUrl } from "@/lib/social/media";
 import { deleteLinkedinPost, publishLinkedin, refreshLinkedinToken } from "@/lib/social/linkedin";
 import { publishTiktok, refreshTiktokToken } from "@/lib/social/tiktok";
 import { deleteYoutubeVideo, publishYoutube, refreshYoutubeToken } from "@/lib/social/youtube";
@@ -151,9 +152,49 @@ function splitStory(post: Post): { feed: Media[]; story: Media | null; storyOnly
  */
 const forMeta = (m: Media): Media => (m.type === "image" ? { ...m, url: proxiedUrl(m.url, { jpeg: true }) } : m);
 
-function metaSplit(post: Post) {
+/**
+ * Meta gives up when a creative takes too long to download ("It takes too long to download the media"), which
+ * happened on a 9-slide carousel: each slide went through the proxy (Singapore), Dropbox and a JPEG conversion
+ * while Instagram waited. So before publishing, each image is converted once and put in Cream's storage, and
+ * Facebook and Instagram get a fast signed link to that copy. The proxy address stays as the fallback.
+ */
+const staged = new Map<string, { url: string; expires: number }>();
+const STAGE_BUCKET = "project-files";
+
+async function stageImage(postId: string, m: Media, index: number): Promise<Media> {
+  if (m.type !== "image") return m;
+  const hit = staged.get(m.url);
+  if (hit && hit.expires > Date.now()) return { ...m, url: hit.url };
+  try {
+    const res = await fetchFile(m.url);
+    const input = Buffer.from(await res.arrayBuffer());
+    const jpeg = await sharp(input)
+      .rotate()
+      .resize({ width: 2160, height: 2160, fit: "inside", withoutEnlargement: true })
+      .flatten({ background: "#ffffff" })
+      .jpeg({ quality: 90 })
+      .toBuffer();
+    const path = `social-publish/${postId}/${index}-${Date.now()}.jpg`;
+    const { error } = await supabaseAdmin.storage.from(STAGE_BUCKET).upload(path, jpeg, { contentType: "image/jpeg", upsert: true });
+    if (error) throw error;
+    const { data, error: signError } = await supabaseAdmin.storage.from(STAGE_BUCKET).createSignedUrl(path, 60 * 60 * 6);
+    if (signError || !data?.signedUrl) throw signError ?? new Error("No signed link");
+    staged.set(m.url, { url: data.signedUrl, expires: Date.now() + 5 * 60 * 60 * 1000 });
+    return { ...m, url: data.signedUrl };
+  } catch (e) {
+    console.error("Couldn't stage the creative for Meta; using the proxy address", e);
+    return forMeta(m);
+  }
+}
+
+async function metaSplit(post: Post) {
   const { feed, story, storyOnly } = splitStory(post);
-  return { feed: feed.map(forMeta), story: story ? forMeta(story) : null, storyOnly };
+  // A few at a time, so a 10-slide carousel doesn't open ten Dropbox downloads at once.
+  const out: Media[] = [];
+  for (let i = 0; i < feed.length; i += 3) {
+    out.push(...(await Promise.all(feed.slice(i, i + 3).map((m, j) => stageImage(post.id, m, i + j)))));
+  }
+  return { feed: out, story: story ? await stageImage(post.id, story, 99) : null, storyOnly };
 }
 
 /** A Facebook Page photo Story (Facebook's API takes photo Stories; a video Story is left to the team). */
@@ -170,7 +211,7 @@ async function publishFacebook(post: Post, conn: Connection): Promise<{ id: stri
   const page = conn.facebook_page_id;
   const token = conn.page_token;
   const message = captionOf(post, "facebook");
-  const { feed: media, story, storyOnly } = metaSplit(post);
+  const { feed: media, story, storyOnly } = await metaSplit(post);
   if (story) await facebookStory(page, token, story);
   if (storyOnly) {
     if (!story) throw new Error("A Story needs an image. Add the creative to the post.");
@@ -233,7 +274,7 @@ async function publishInstagram(post: Post, conn: Connection): Promise<{ id: str
   const ig = conn.instagram_id;
   const token = conn.page_token;
   const caption = captionOf(post, "instagram");
-  const { feed: media, story, storyOnly } = metaSplit(post);
+  const { feed: media, story, storyOnly } = await metaSplit(post);
   if (!media.length && !story) throw new Error("Instagram needs an image or video. Add the creative to the post.");
 
   const item = (m: Media, extra: Record<string, string | boolean | undefined> = {}) =>

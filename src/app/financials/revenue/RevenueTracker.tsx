@@ -1255,7 +1255,11 @@ type YearRow = { month: string; target: number; t: { income: number; cost: numbe
 
 /** Month by month for the year: revenue, costs, profit with a bar, and the target with its progress; a total row; future months apart. */
 function MonthByMonth({ year, rows, upcoming, selected, onPick }: { year: string; rows: YearRow[]; upcoming: { month: string; income: number; cost: number; profit: number; target: number }[]; selected: string; onPick: (month: string) => void }) {
-  const total = rows.reduce((sum, row) => ({ income: sum.income + row.t!.income, cost: sum.cost + row.t!.cost, profit: sum.profit + row.t!.profit, target: sum.target + (row.target ? withVat(row.target) : 0) }), { income: 0, cost: 0, profit: 0, target: 0 });
+  // The target total, and the revenue it is measured against, only count months that have a target.
+  const total = rows.reduce(
+    (sum, row) => ({ income: sum.income + row.t!.income, cost: sum.cost + row.t!.cost, profit: sum.profit + row.t!.profit, target: sum.target + (row.target ? withVat(row.target) : 0), targeted: sum.targeted + (row.target ? row.t!.income : 0) }),
+    { income: 0, cost: 0, profit: 0, target: 0, targeted: 0 },
+  );
   const topProfit = Math.max(1, ...rows.map((row) => Math.abs(row.t!.profit)));
   const line = (key: string, month: string, income: number, cost: number, profit: number, target: number, muted = false) => (
     <tr key={key} onClick={() => onPick(month)} className={`cursor-pointer transition-colors hover:bg-[#F7F6F3] ${month === selected ? "bg-[#F4F8EA]" : ""} ${muted ? "text-[#8F8D87]" : ""}`}>
@@ -1315,7 +1319,7 @@ function MonthByMonth({ year, rows, upcoming, selected, onPick }: { year: string
             <td className="px-4 py-3 text-right tabular-nums text-[#111111]">{money(total.income)}</td>
             <td className="px-4 py-3 text-right tabular-nums text-[#111111]">{money(total.cost)}</td>
             <td className={`px-4 py-3 text-right tabular-nums ${total.profit < 0 ? "text-[#B3261E]" : "text-[#3B6212]"}`}>{money(total.profit)}</td>
-            <td className="px-5 py-3 text-right tabular-nums text-[#111111]">{total.target ? `${money(total.target)} · ${Math.round((total.income / total.target) * 100)}%` : "–"}</td>
+            <td className="px-5 py-3 text-right tabular-nums text-[#111111]">{total.target ? `${money(total.target)} · ${Math.round((total.targeted / total.target) * 100)}%` : "–"}</td>
           </tr>
         </tbody>
         {upcoming.length > 0 && (

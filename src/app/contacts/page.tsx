@@ -7,6 +7,7 @@ import Link from "next/link";
 import { supabaseClient } from "@/lib/supabaseClient";
 import RequireAdmin from "@/components/RequireAdmin";
 import ContactDrawer, { type ContactRecord } from "@/components/ContactDrawer";
+import { useUserRole } from "@/app/profile/hooks/useUserRole";
 
 type Contact = {
   id: string;
@@ -178,6 +179,8 @@ type ImportRow = {
 };
 
 export default function PeoplePage() {
+  // Exporting contacts is for Owners only.
+  const { isOwner } = useUserRole();
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
   const [loading, setLoading] = useState(true);
@@ -553,39 +556,24 @@ export default function PeoplePage() {
               </button>
             </span>
           ))}
-        </div>
-
-        {/* Count, columns, search */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3 text-sm text-slate-500">
-            {selected.size > 0 ? (
-              <>
+          <div className="ml-auto flex flex-wrap items-center gap-3">
+            {isOwner && selected.size > 0 && (
+              <span className="flex items-center gap-2 text-sm">
                 <span className="font-medium text-slate-900">{selected.size} selected</span>
-                <button
-                  type="button"
-                  onClick={() => exportCsv(contacts.filter((contact) => selected.has(contact.id)))}
-                  className="font-semibold text-brand-olive hover:underline"
-                >
-                  Export CSV
-                </button>
-                <button type="button" onClick={() => setSelected(new Set())} className="hover:underline">
+                <button type="button" onClick={() => setSelected(new Set())} className="text-slate-500 hover:underline">
                   Clear
                 </button>
-              </>
-            ) : (
-              <>
-                <span>
-                  {filtered.length.toLocaleString("en-GB")} {filtered.length === 1 ? "contact" : "contacts"}
-                </span>
-                {filtered.length > 0 && (
-                  <button type="button" onClick={() => exportCsv(filtered)} className="font-semibold text-brand-olive hover:underline">
-                    Export CSV
-                  </button>
-                )}
-              </>
+              </span>
             )}
-          </div>
-          <div className="flex items-center gap-3">
+            {isOwner && (selected.size > 0 || filtered.length > 0) && (
+              <button
+                type="button"
+                onClick={() => exportCsv(selected.size > 0 ? contacts.filter((contact) => selected.has(contact.id)) : filtered)}
+                className="text-sm font-semibold text-brand-olive hover:underline"
+              >
+                Export CSV
+              </button>
+            )}
             <div className="relative">
               <button
                 type="button"

@@ -1,5 +1,7 @@
 "use client";
 
+import TypePicker from "@/components/TypePicker";
+
 import { BoardSkeleton } from "@/components/PageSkeleton";
 import DualScrollX from "@/components/DualScrollX";
 import ContactDrawer from "@/components/ContactDrawer";
@@ -61,7 +63,7 @@ type CRMContact = {
   last_name: string;
   email: string | null;
 };
-type CRMCompany = { id: string; name: string };
+type CRMCompany = { id: string; name: string; legal_name?: string | null };
 type History = {
   id: string;
   submission_id: string;
@@ -287,6 +289,12 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
   const [newCompanyId, setNewCompanyId] = useState("");
   const [newCompanyName, setNewCompanyName] = useState("");
   const [newOwnerId, setNewOwnerId] = useState("");
+  // The lead name follows the company (its legal name, else its name) until someone types their own.
+  const autoLeadName = useRef("");
+  const fillLeadName = (next: string) => {
+    setNewLeadName((current) => (!current.trim() || current === autoLeadName.current ? next : current));
+    autoLeadName.current = next;
+  };
   const [newPipeline, setNewPipeline] = useState("Mutant Leads");
   const [newLeadStatus, setNewLeadStatus] =
     useState<LeadStatus>("discovery");
@@ -735,6 +743,7 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
         throw new Error(result.error || "Unable to create deal.");
       setCreateLeadOpen(false);
       setNewLeadName("");
+      autoLeadName.current = "";
       setNewContactId("");
       setNewContactFirstName("");
       setNewContactLastName("");
@@ -769,6 +778,10 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
             type="button"
             onClick={() => {
               setCreateLeadError("");
+              // The owner starts as whoever is creating the deal; they can type another name.
+              void supabaseClient.auth.getUser().then(({ data }) => {
+                if (data.user) setNewOwnerId((current) => current || data.user!.id);
+              });
               setCreateLeadOpen(true);
             }}
             className="rounded-full bg-brand-brown px-5 py-2 text-sm font-semibold text-white hover:opacity-90"
@@ -1176,37 +1189,72 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
               className="flex min-h-0 flex-1 flex-col"
             >
               <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5">
-                <label className="block text-xs font-medium text-slate-600">
+                <div className="block text-xs font-medium text-slate-600">
+                  Associate deal with a company
+                  <TypePicker
+                    ariaLabel="Company"
+                    required={newContactId === "__create_new__"}
+                    value={newCompanyId}
+                    placeholder="Type a company name"
+                    actions={[{ value: "__create_new__", label: "+ Create new company" }]}
+                    options={companies.map((company) => ({ value: company.id, label: company.name }))}
+                    onChange={(companyId) => {
+                      setNewCompanyId(companyId);
+                      if (companyId !== "__create_new__") setNewCompanyName("");
+                      const company = companies.find((item) => item.id === companyId);
+                      fillLeadName(company ? (company.legal_name || "").trim() || company.name : "");
+                      // A contact from another company no longer fits.
+                      const contact = contacts.find((item) => item.id === newContactId);
+                      if (contact && contact.company_id !== companyId) setNewContactId("");
+                    }}
+                  />
+                </div>
+                {newCompanyId === "__create_new__" && (
+                  <label className="block text-xs font-medium text-slate-600">
+                    New company name <span className="text-rose-500">*</span>
+                    <input
+                      required
+                      autoFocus
+                      value={newCompanyName}
+                      onChange={(event) => {
+                        setNewCompanyName(event.target.value);
+                        fillLeadName(event.target.value);
+                      }}
+                      placeholder="Enter company name"
+                      className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal text-slate-900"
+                    />
+                  </label>
+                )}
+                <div className="block text-xs font-medium text-slate-600">
                   Associate deal with a contact
-                  <select
+                  <TypePicker
+                    ariaLabel="Contact"
                     value={newContactId}
-                    onChange={(event) => {
-                      const contactId = event.target.value;
+                    placeholder={newCompanyId && newCompanyId !== "__create_new__" ? "Type a contact at this company" : "Type a contact name"}
+                    actions={[{ value: "__create_new__", label: "+ Create new contact" }]}
+                    options={contacts
+                      .filter((contact) => !newCompanyId || newCompanyId === "__create_new__" || contact.company_id === newCompanyId)
+                      .map((contact) => ({
+                        value: contact.id,
+                        label: [contact.first_name, contact.last_name].filter(Boolean).join(" ") || contact.email || "Unnamed contact",
+                        hint: newCompanyId ? contact.email ?? undefined : companies.find((company) => company.id === contact.company_id)?.name,
+                      }))}
+                    onChange={(contactId) => {
                       setNewContactId(contactId);
                       if (contactId !== "__create_new__") {
                         setNewContactFirstName("");
                         setNewContactLastName("");
                         setNewContactEmail("");
                       }
-                      const contact = contacts.find(
-                        (item) => item.id === contactId,
-                      );
-                      if (contact?.company_id)
+                      const contact = contacts.find((item) => item.id === contactId);
+                      if (contact?.company_id && contact.company_id !== newCompanyId) {
                         setNewCompanyId(contact.company_id);
+                        const company = companies.find((item) => item.id === contact.company_id);
+                        if (company) fillLeadName((company.legal_name || "").trim() || company.name);
+                      }
                     }}
-                    className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal text-slate-900"
-                  >
-                    <option value="">Select a contact</option>
-                    <option value="__create_new__">+ Create new contact</option>
-                    {contacts.map((contact) => (
-                      <option key={contact.id} value={contact.id}>
-                        {[contact.first_name, contact.last_name]
-                          .filter(Boolean)
-                          .join(" ") || contact.email}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                  />
+                </div>
                 {newContactId === "__create_new__" && (
                   <div className="grid gap-3 rounded-xl border border-brand-olive-tint bg-brand-olive-tint/50 p-3 sm:grid-cols-2">
                     <label className="block text-xs font-medium text-slate-600">
@@ -1244,46 +1292,9 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
                       />
                     </label>
                     <p className="text-xs text-slate-500 sm:col-span-2">
-                      Select or create a company below to save this contact.
+                      The contact is saved under the company above.
                     </p>
                   </div>
-                )}
-                <label className="block text-xs font-medium text-slate-600">
-                  Associate deal with a company
-                  <select
-                    required={newContactId === "__create_new__"}
-                    value={newCompanyId}
-                    onChange={(event) => {
-                      setNewCompanyId(event.target.value);
-                      if (event.target.value !== "__create_new__") {
-                        setNewCompanyName("");
-                      }
-                    }}
-                    className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal text-slate-900"
-                  >
-                    <option value="">Select a company</option>
-                    <option value="__create_new__">+ Create new company</option>
-                    {companies.map((company) => (
-                      <option key={company.id} value={company.id}>
-                        {company.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                {newCompanyId === "__create_new__" && (
-                  <label className="block text-xs font-medium text-slate-600">
-                    New company name <span className="text-rose-500">*</span>
-                    <input
-                      required
-                      autoFocus
-                      value={newCompanyName}
-                      onChange={(event) =>
-                        setNewCompanyName(event.target.value)
-                      }
-                      placeholder="Enter company name"
-                      className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal text-slate-900"
-                    />
-                  </label>
                 )}
                 <label className="block text-xs font-medium text-slate-600">
                   Lead name <span className="text-rose-500">*</span>
@@ -1294,22 +1305,17 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
                     className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal text-slate-900"
                   />
                 </label>
-                <label className="block text-xs font-medium text-slate-600">
+                <div className="block text-xs font-medium text-slate-600">
                   Lead owner <span className="text-rose-500">*</span>
-                  <select
+                  <TypePicker
+                    ariaLabel="Lead owner"
                     required
                     value={newOwnerId}
-                    onChange={(event) => setNewOwnerId(event.target.value)}
-                    className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal text-slate-900"
-                  >
-                    <option value="">Select an owner</option>
-                    {users.map((user) => (
-                      <option key={user.id} value={user.id}>
-                        {user.full_name || user.email}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                    placeholder="Type a name"
+                    options={users.map((user) => ({ value: user.id, label: user.full_name || user.email }))}
+                    onChange={setNewOwnerId}
+                  />
+                </div>
                 <label className="block text-xs font-medium text-slate-600">
                   Deal stage <span className="text-rose-500">*</span>
                   <select

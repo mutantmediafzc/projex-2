@@ -136,7 +136,7 @@ export async function GET(request: NextRequest) {
     selectAll<Record<string, unknown>>((from, to) =>
       supabaseAdmin.from("contacts").select("id, company_id, first_name, last_name, email").order("first_name").range(from, to),
     ),
-    selectAll<Record<string, unknown>>((from, to) => supabaseAdmin.from("companies").select("id, name").order("name").range(from, to)),
+    selectAll<Record<string, unknown>>((from, to) => supabaseAdmin.from("companies").select("id, name, legal_name").order("name").range(from, to)),
     one
       ? supabaseAdmin.from("tasks").select(TASK_COLUMNS).eq("lead_submission_id", dealId)
       : selectAll<LmsTaskRow>((from, to) =>

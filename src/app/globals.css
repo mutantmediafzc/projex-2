@@ -22,17 +22,17 @@ button:has(> div.border-t.border-slate-100) > div.border-t.border-slate-100 {
 
 :root {
   /* Mutant Media CRM theme. See src/lib/brandTheme.ts and /brand-guidelines. */
-  --brand-brown: #2B1D16;
-  --brand-olive: #66683F;
-  --brand-gold: #C4A46A;
-  --brand-cream: #F4EEE3;
-  --brand-sand: #EADFCB;
-  --brand-olive-tint: #E3DFCC;
-  --brand-body: #4A3A30;
-  --brand-muted: #8A7D72;
-  --brand-hairline: #DCD2C2;
-  --brand-deep-brown: #140D09;
-  --brand-text-on-dark: #D9CDBB;
+  --brand-brown: #111111;
+  --brand-olive: #111111;
+  --brand-gold: #7CB342;
+  --brand-cream: #F4F3EF;
+  --brand-sand: #F1F0EC;
+  --brand-olive-tint: #EEF6E2;
+  --brand-body: #3A3A36;
+  --brand-muted: #8F8D87;
+  --brand-hairline: #ECEAE4;
+  --brand-deep-brown: #0B0B0A;
+  --brand-text-on-dark: #CFCCC5;
   --brand-terracotta: #B9805F;
   --brand-signal-blue: #2259EC;
 
@@ -43,22 +43,24 @@ button:has(> div.border-t.border-slate-100) > div.border-t.border-slate-100 {
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-inter), "Dirham-Sans", Arial, Helvetica, sans-serif;
+  --font-sans: var(--font-geist), "Dirham-Sans", Arial, Helvetica, sans-serif;
+  --radius-2xl: 1.5rem;
+  --radius-3xl: 1.75rem;
   --font-serif: var(--font-instrument-serif), Georgia, "Times New Roman", serif;
   --font-mono: var(--font-dm-mono), ui-monospace, Arial, monospace;
 
   /* Brand tokens: bg-brand-olive, text-brand-brown, border-brand-hairline, ... */
-  --color-brand-brown: #2B1D16;
-  --color-brand-olive: #66683F;
-  --color-brand-gold: #C4A46A;
-  --color-brand-cream: #F4EEE3;
-  --color-brand-sand: #EADFCB;
-  --color-brand-olive-tint: #E3DFCC;
-  --color-brand-body: #4A3A30;
-  --color-brand-muted: #8A7D72;
-  --color-brand-hairline: #DCD2C2;
-  --color-brand-deep-brown: #140D09;
-  --color-brand-text-on-dark: #D9CDBB;
+  --color-brand-brown: #111111;
+  --color-brand-olive: #111111;
+  --color-brand-gold: #7CB342;
+  --color-brand-cream: #F4F3EF;
+  --color-brand-sand: #F1F0EC;
+  --color-brand-olive-tint: #EEF6E2;
+  --color-brand-body: #3A3A36;
+  --color-brand-muted: #8F8D87;
+  --color-brand-hairline: #ECEAE4;
+  --color-brand-deep-brown: #0B0B0A;
+  --color-brand-text-on-dark: #CFCCC5;
   --color-brand-terracotta: #B9805F;
   --color-brand-signal-blue: #2259EC;
 
@@ -74,89 +76,89 @@ button:has(> div.border-t.border-slate-100) > div.border-t.border-slate-100 {
    * slate-400 Muted, slate-600 Body text, slate-900 Mutant Brown, slate-950
    * Deep brown, olive-100 Olive Tint, olive-600 Olive, sky-500 Gold.
    */
-  --color-slate-50: #F4EEE3;
-  --color-slate-100: #EFE7D9;
-  --color-slate-200: #DCD2C2;
-  --color-slate-300: #C9BCA9;
-  --color-slate-400: #8A7D72;
-  --color-slate-500: #6B5C51;
-  --color-slate-600: #4A3A30;
-  --color-slate-700: #3D2E25;
-  --color-slate-800: #33241C;
-  --color-slate-900: #2B1D16;
-  --color-slate-950: #140D09;
+  --color-slate-50: #F7F6F3;
+  --color-slate-100: #F1F0EC;
+  --color-slate-200: #ECEAE4;
+  --color-slate-300: #DCD9D2;
+  --color-slate-400: #9A9893;
+  --color-slate-500: #6B6A65;
+  --color-slate-600: #55544F;
+  --color-slate-700: #3A3A36;
+  --color-slate-800: #2A2A27;
+  --color-slate-900: #111111;
+  --color-slate-950: #0B0B0A;
 
-  --color-gray-50: #F4EEE3;
-  --color-gray-100: #EFE7D9;
-  --color-gray-200: #DCD2C2;
-  --color-gray-300: #C9BCA9;
-  --color-gray-400: #8A7D72;
-  --color-gray-500: #6B5C51;
-  --color-gray-600: #4A3A30;
-  --color-gray-700: #3D2E25;
-  --color-gray-800: #33241C;
-  --color-gray-900: #2B1D16;
-  --color-gray-950: #140D09;
+  --color-gray-50: #F7F6F3;
+  --color-gray-100: #F1F0EC;
+  --color-gray-200: #ECEAE4;
+  --color-gray-300: #DCD9D2;
+  --color-gray-400: #9A9893;
+  --color-gray-500: #6B6A65;
+  --color-gray-600: #55544F;
+  --color-gray-700: #3A3A36;
+  --color-gray-800: #2A2A27;
+  --color-gray-900: #111111;
+  --color-gray-950: #0B0B0A;
 
-  --color-emerald-50: #F3F2EA;
-  --color-emerald-100: #E3DFCC;
-  --color-emerald-200: #D2D0B5;
-  --color-emerald-300: #B5B48E;
-  --color-emerald-400: #8E8F63;
-  --color-emerald-500: #78794C;
-  --color-emerald-600: #66683F;
-  --color-emerald-700: #535532;
-  --color-emerald-800: #424329;
-  --color-emerald-900: #33341F;
-  --color-emerald-950: #1E1F12;
+  --color-emerald-50: #F3F8EA;
+  --color-emerald-100: #EEF6E2;
+  --color-emerald-200: #D9ECC0;
+  --color-emerald-300: #BEDD94;
+  --color-emerald-400: #9CC963;
+  --color-emerald-500: #7CB342;
+  --color-emerald-600: #5E9330;
+  --color-emerald-700: #3B6E1F;
+  --color-emerald-800: #2F5719;
+  --color-emerald-900: #234213;
+  --color-emerald-950: #14270B;
 
-  --color-violet-50: #F3F2EA;
-  --color-violet-100: #E3DFCC;
-  --color-violet-200: #D2D0B5;
-  --color-violet-300: #B5B48E;
-  --color-violet-400: #8E8F63;
-  --color-violet-500: #78794C;
-  --color-violet-600: #66683F;
-  --color-violet-700: #535532;
-  --color-violet-800: #424329;
-  --color-violet-900: #33341F;
-  --color-violet-950: #1E1F12;
+  --color-violet-50: #F3F8EA;
+  --color-violet-100: #EEF6E2;
+  --color-violet-200: #D9ECC0;
+  --color-violet-300: #BEDD94;
+  --color-violet-400: #9CC963;
+  --color-violet-500: #7CB342;
+  --color-violet-600: #5E9330;
+  --color-violet-700: #3B6E1F;
+  --color-violet-800: #2F5719;
+  --color-violet-900: #234213;
+  --color-violet-950: #14270B;
 
-  --color-purple-50: #F3F2EA;
-  --color-purple-100: #E3DFCC;
-  --color-purple-200: #D2D0B5;
-  --color-purple-300: #B5B48E;
-  --color-purple-400: #8E8F63;
-  --color-purple-500: #78794C;
-  --color-purple-600: #66683F;
-  --color-purple-700: #535532;
-  --color-purple-800: #424329;
-  --color-purple-900: #33341F;
-  --color-purple-950: #1E1F12;
+  --color-purple-50: #F3F8EA;
+  --color-purple-100: #EEF6E2;
+  --color-purple-200: #D9ECC0;
+  --color-purple-300: #BEDD94;
+  --color-purple-400: #9CC963;
+  --color-purple-500: #7CB342;
+  --color-purple-600: #5E9330;
+  --color-purple-700: #3B6E1F;
+  --color-purple-800: #2F5719;
+  --color-purple-900: #234213;
+  --color-purple-950: #14270B;
 
-  --color-indigo-50: #F3F2EA;
-  --color-indigo-100: #E3DFCC;
-  --color-indigo-200: #D2D0B5;
-  --color-indigo-300: #B5B48E;
-  --color-indigo-400: #8E8F63;
-  --color-indigo-500: #78794C;
-  --color-indigo-600: #66683F;
-  --color-indigo-700: #535532;
-  --color-indigo-800: #424329;
-  --color-indigo-900: #33341F;
-  --color-indigo-950: #1E1F12;
+  --color-indigo-50: #F3F8EA;
+  --color-indigo-100: #EEF6E2;
+  --color-indigo-200: #D9ECC0;
+  --color-indigo-300: #BEDD94;
+  --color-indigo-400: #9CC963;
+  --color-indigo-500: #7CB342;
+  --color-indigo-600: #5E9330;
+  --color-indigo-700: #3B6E1F;
+  --color-indigo-800: #2F5719;
+  --color-indigo-900: #234213;
+  --color-indigo-950: #14270B;
 
-  --color-sky-50: #FAF5EB;
-  --color-sky-100: #F3E8D2;
-  --color-sky-200: #E8D6B2;
-  --color-sky-300: #DBC08E;
-  --color-sky-400: #CFB07B;
-  --color-sky-500: #C4A46A;
-  --color-sky-600: #8F7139;
-  --color-sky-700: #7A5F31;
-  --color-sky-800: #66502E;
-  --color-sky-900: #4A3A22;
-  --color-sky-950: #2B2114;
+  --color-sky-50: #F9FCEC;
+  --color-sky-100: #F2F9D4;
+  --color-sky-200: #E8F5AE;
+  --color-sky-300: #DDF38A;
+  --color-sky-400: #D4F26A;
+  --color-sky-500: #C2E04F;
+  --color-sky-600: #8FA82E;
+  --color-sky-700: #6C8121;
+  --color-sky-800: #4F5F18;
+  --color-sky-900: #36420F;
+  --color-sky-950: #1F2608;
 
   --text-xs: 0.8rem;
   --text-xs--line-height: 1.3;
@@ -178,7 +180,7 @@ button:has(> div.border-t.border-slate-100) > div.border-t.border-slate-100 {
 body {
   background: var(--brand-cream);
   color: var(--foreground);
-  font-family: var(--font-inter), "Dirham-Sans", Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist), "Dirham-Sans", Arial, Helvetica, sans-serif;
 }
 
 /* Brand typography helpers. Instrument Serif ships in one weight only. */
@@ -208,82 +210,55 @@ a[href] {
 .app-shell-header {
   backdrop-filter: blur(18px);
 }
-
+/* Portal design: the sidebar is a white floating panel with a hairline, no heavy shadow. */
 .app-shell-sidebar {
-  backdrop-filter: blur(16px);
-  box-shadow: 0 18px 40px rgba(43, 29, 22, 0.12);
+  border: 1px solid #ECEAE4;
 }
-
 .header-icon-button {
-  background: radial-gradient(circle at 30% 0%, rgba(244, 238, 227, 0.95), rgba(220, 210, 194, 0.7));
-  border: 1px solid rgba(220, 210, 194, 0.75);
-  box-shadow:
-    0 0 0 1px rgba(43, 29, 22, 0.3),
-    0 14px 28px rgba(43, 29, 22, 0.45);
-  backdrop-filter: blur(18px);
+  background: #ffffff;
+  border: 1px solid #ECEAE4;
+  box-shadow: 0 1px 2px rgba(17, 17, 17, 0.04);
 }
-
 .header-icon-button:hover {
-  background: radial-gradient(circle at 30% 0%, rgba(244, 238, 227, 1), rgba(196, 164, 106, 0.9));
-  border-color: rgba(102, 104, 63, 0.9);
-  box-shadow:
-    0 0 0 1px rgba(43, 29, 22, 0.35),
-    0 20px 45px rgba(43, 29, 22, 0.55);
+  background: #F7F6F3;
+  border-color: #DCD9D2;
 }
-
 .header-icon-button:active {
-  box-shadow:
-    0 0 0 1px rgba(43, 29, 22, 0.35),
-    0 10px 24px rgba(43, 29, 22, 0.5);
+  background: #F1F0EC;
 }
-
+/* Buttons: black for primary actions, lime for the highlighted one, white with a hairline for the rest. */
 .btn-primary,
 .btn-pill-primary {
-  background: var(--brand-olive);
-  color: var(--brand-cream);
-  box-shadow:
-    0 0 0 1px rgba(102, 104, 63, 0.4),
-    0 12px 28px rgba(43, 29, 22, 0.25);
-  backdrop-filter: blur(18px);
+  background: #111111;
+  color: #ffffff;
+  box-shadow: none;
 }
-
 .btn-primary:hover,
 .btn-pill-primary:hover {
-  background: #535532;
+  background: #2A2A27;
 }
-
 .btn-secondary,
 .btn-pill-secondary {
-  background: var(--brand-brown);
-  color: var(--brand-cream);
-  box-shadow:
-    0 0 0 1px rgba(43, 29, 22, 0.6),
-    0 12px 28px rgba(43, 29, 22, 0.35);
-  backdrop-filter: blur(18px);
+  background: #D4F26A;
+  color: #111111;
+  box-shadow: none;
 }
-
 .btn-secondary:hover,
 .btn-pill-secondary:hover {
-  background: var(--brand-deep-brown);
+  background: #C9E66B;
 }
-
 .btn-tertiary {
-  background: rgba(255, 255, 255, 0.9);
-  color: var(--brand-brown);
+  background: #ffffff;
+  color: #111111;
   border-radius: 9999px;
-  box-shadow:
-    0 0 0 1px var(--brand-brown),
-    0 12px 24px rgba(43, 29, 22, 0.16);
-  backdrop-filter: blur(14px);
+  box-shadow: inset 0 0 0 1px #ECEAE4;
 }
-
 .btn-tertiary:hover {
-  background: var(--brand-cream);
+  background: #F7F6F3;
 }
-
 .power-button-bg {
-  background: radial-gradient(circle at 30% 0%, #F4EEE3, #DCD2C2 40%, #8A7D72 100%);
-  box-shadow: 0 0 0 1px rgba(138, 125, 114, 0.5), 0 6px 14px rgba(43, 29, 22,0.25);
+  background: radial-gradient(circle at 30% 0%, #ffffff, #ECEAE4 45%, #9A9893 100%);
+  box-shadow: 0 0 0 1px rgba(17, 17, 17, 0.12), 0 6px 14px rgba(17, 17, 17, 0.12);
 }
 
 input::placeholder,
@@ -294,7 +269,7 @@ textarea::placeholder {
 
 .crm-glow {
   border-radius: 9999px;
-  background: radial-gradient(circle at center, rgba(102, 104, 63, 0.4), transparent 65%);
+  background: radial-gradient(circle at center, rgba(212, 242, 106, 0.55), transparent 65%);
   filter: blur(14px);
   animation: crmGlow 5s ease-in-out infinite;
 }
@@ -313,7 +288,7 @@ textarea::placeholder {
 
 .medical-glow {
   border-radius: 9999px;
-  background: radial-gradient(circle at center, rgba(196, 164, 106, 0.45), transparent 65%);
+  background: radial-gradient(circle at center, rgba(212, 242, 106, 0.45), transparent 65%);
   filter: blur(16px);
   animation: medicalGlow 5s ease-in-out infinite;
 }
@@ -333,8 +308,8 @@ textarea::placeholder {
 .crm-id-strip {
   background: linear-gradient(
     90deg,
-    rgba(102, 104, 63, 0.95),
-    rgba(181, 180, 142, 0.95)
+    rgba(17, 17, 17, 0.95),
+    rgba(212, 242, 106, 0.95)
   );
   background-size: 200% 100%;
   animation: crmIdSweep 8s ease-in-out infinite alternate;
@@ -352,7 +327,7 @@ textarea::placeholder {
 /* Kanban board horizontal scrollbar */
 .kanban-scroll {
   scrollbar-width: thin;
-  scrollbar-color: rgba(138, 125, 114, 0.85) rgba(244, 238, 227, 0.7);
+  scrollbar-color: rgba(154, 152, 147, 0.85) rgba(244, 243, 239, 0.7);
 }
 
 .kanban-scroll::-webkit-scrollbar {
@@ -360,27 +335,27 @@ textarea::placeholder {
 }
 
 .kanban-scroll::-webkit-scrollbar-track {
-  background: rgba(244, 238, 227, 0.7);
+  background: rgba(244, 243, 239, 0.7);
   border-radius: 9999px;
-  box-shadow: inset 0 0 0 1px rgba(138, 125, 114, 0.25);
+  box-shadow: inset 0 0 0 1px rgba(154, 152, 147, 0.25);
 }
 
 .kanban-scroll::-webkit-scrollbar-thumb {
   background: linear-gradient(
     90deg,
-    rgba(138, 125, 114, 0.95),
-    rgba(220, 210, 194, 0.95)
+    rgba(154, 152, 147, 0.95),
+    rgba(236, 234, 228, 0.95)
   );
   border-radius: 9999px;
   box-shadow:
-    0 0 0 1px rgba(43, 29, 22, 0.08),
-    0 6px 14px rgba(43, 29, 22, 0.18);
+    0 0 0 1px rgba(17, 17, 17, 0.08),
+    0 6px 14px rgba(17, 17, 17, 0.18);
 }
 
 /* Calendar day view vertical scrollbar */
 .calendar-scroll {
   scrollbar-width: thin;
-  scrollbar-color: rgba(138, 125, 114, 0.9) rgba(244, 238, 227, 0.35);
+  scrollbar-color: rgba(154, 152, 147, 0.9) rgba(244, 243, 239, 0.35);
 }
 
 .calendar-scroll::-webkit-scrollbar {
@@ -388,22 +363,22 @@ textarea::placeholder {
 }
 
 .calendar-scroll::-webkit-scrollbar-track {
-  background: rgba(244, 238, 227, 0.35);
+  background: rgba(244, 243, 239, 0.35);
   border-radius: 9999px;
-  box-shadow: inset 0 0 0 1px rgba(138, 125, 114, 0.25);
+  box-shadow: inset 0 0 0 1px rgba(154, 152, 147, 0.25);
   backdrop-filter: blur(10px);
 }
 
 .calendar-scroll::-webkit-scrollbar-thumb {
   background: linear-gradient(
     180deg,
-    rgba(138, 125, 114, 0.95),
-    rgba(220, 210, 194, 0.98)
+    rgba(154, 152, 147, 0.95),
+    rgba(236, 234, 228, 0.98)
   );
   border-radius: 9999px;
   box-shadow:
-    0 0 0 1px rgba(43, 29, 22, 0.08),
-    0 8px 18px rgba(43, 29, 22, 0.26);
+    0 0 0 1px rgba(17, 17, 17, 0.08),
+    0 8px 18px rgba(17, 17, 17, 0.26);
 }
 
 @media print {
@@ -633,7 +608,7 @@ textarea::placeholder {
 @media (max-width: 640px) {
   .shadow-\[0_16px_40px_rgba\(15\,23\,42\,0\.08\)\],
   .shadow-\[0_18px_40px_rgba\(15\,23\,42\,0\.25\)\] {
-    box-shadow: 0 4px 12px rgba(43, 29, 22, 0.08);
+    box-shadow: 0 4px 12px rgba(17, 17, 17, 0.08);
   }
 }
 
@@ -649,84 +624,12 @@ textarea::placeholder {
   }
 }
 
-/* ============================================
-   MOBILE-ONLY: Light silver color overrides
-   These styles only apply on mobile devices
-   ============================================ */
+/* Phones keep the same black-and-lime design as desktop; only heavy shadows are softened. */
 @media (max-width: 640px) {
-  /* Header icon buttons - change to light silver on mobile */
-  .header-icon-button {
-    background: radial-gradient(circle at 30% 0%, rgba(255, 255, 255, 0.98), rgba(239, 231, 217, 0.95)) !important;
-    border: 1px solid rgba(201, 188, 169, 0.8) !important;
-    box-shadow:
-      0 0 0 1px rgba(138, 125, 114, 0.2),
-      0 4px 12px rgba(138, 125, 114, 0.15) !important;
-  }
-
-  .header-icon-button:hover,
-  .header-icon-button:active {
-    background: radial-gradient(circle at 30% 0%, rgba(255, 255, 255, 1), rgba(239, 231, 217, 1)) !important;
-    box-shadow:
-      0 0 0 1px rgba(138, 125, 114, 0.3),
-      0 4px 12px rgba(138, 125, 114, 0.2) !important;
-  }
-
-  /* Secondary buttons - change to light silver on mobile */
-  .btn-secondary,
-  .btn-pill-secondary {
-    background: radial-gradient(circle at top left, rgba(239, 231, 217, 0.98), rgba(220, 210, 194, 0.95)) !important;
-    color: #4A3A30 !important;
-    box-shadow:
-      0 0 0 1px rgba(201, 188, 169, 0.6),
-      0 4px 12px rgba(138, 125, 114, 0.15) !important;
-  }
-
-  .btn-secondary:hover,
-  .btn-pill-secondary:hover,
-  .btn-secondary:active,
-  .btn-pill-secondary:active {
-    background: radial-gradient(circle at top left, rgba(244, 238, 227, 1), rgba(239, 231, 217, 1)) !important;
-  }
-
-  /* Primary buttons - lighter shadows on mobile */
-  .btn-primary,
-  .btn-pill-primary {
-    box-shadow:
-      0 0 0 1px rgba(196, 164, 106, 0.6),
-      0 4px 12px rgba(102, 104, 63, 0.25) !important;
-  }
-
-  /* Dark slate backgrounds to light silver on mobile */
-  .bg-slate-900 {
-    background-color: #DCD2C2 !important;
-    color: #4A3A30 !important;
-  }
-
-  .bg-slate-800 {
-    background-color: #DCD2C2 !important;
-    color: #4A3A30 !important;
-  }
-
-  /* Dark gradient backgrounds to light on mobile */
-  .bg-gradient-to-r.from-slate-900,
-  .bg-gradient-to-br.from-slate-900 {
-    background: linear-gradient(to right, #EFE7D9, #DCD2C2) !important;
-    color: #4A3A30 !important;
-  }
-
-  /* Fix text colors for light backgrounds */
-  .bg-slate-900 .text-white,
-  .bg-slate-900 .text-slate-50,
-  .bg-slate-800 .text-white,
-  .bg-slate-800 .text-slate-50 {
-    color: #4A3A30 !important;
-  }
-
-  /* Reduce heavy shadows on mobile */
   .shadow-\[0_18px_40px_rgba\(15\,23\,42\,0\.45\)\],
   .shadow-\[0_16px_36px_rgba\(15\,23\,42\,0\.9\)\],
   .shadow-\[0_14px_28px_rgba\(15\,23\,42\,0\.45\)\] {
-    box-shadow: 0 4px 12px rgba(138, 125, 114, 0.2) !important;
+    box-shadow: 0 4px 12px rgba(17, 17, 17, 0.12) !important;
   }
 }
 
@@ -853,7 +756,7 @@ textarea::placeholder {
 }
 
 .table-scroll:hover {
-  scrollbar-color: rgba(138, 125, 114, 0.7) transparent;
+  scrollbar-color: rgba(154, 152, 147, 0.7) transparent;
 }
 
 .table-scroll::-webkit-scrollbar {
@@ -871,7 +774,7 @@ textarea::placeholder {
 }
 
 .table-scroll:hover::-webkit-scrollbar-thumb {
-  background: rgba(138, 125, 114, 0.7);
+  background: rgba(154, 152, 147, 0.7);
 }
 
 /* Live data refresh flash animation */
@@ -997,17 +900,17 @@ textarea::placeholder {
 }
 
 .dual-scroll::-webkit-scrollbar-track {
-  background: rgba(244, 238, 227, 0.9);
+  background: rgba(244, 243, 239, 0.9);
 }
 
 .dual-scroll::-webkit-scrollbar-thumb {
-  background: rgba(138, 125, 114, 0.85);
+  background: rgba(154, 152, 147, 0.85);
   border-radius: 9999px;
-  border: 3px solid rgba(244, 238, 227, 0.9);
+  border: 3px solid rgba(244, 243, 239, 0.9);
 }
 
 .dual-scroll::-webkit-scrollbar-thumb:hover {
-  background: rgba(98, 85, 74, 0.95);
+  background: rgba(85, 84, 79, 0.95);
 }
 
 /* Loading boxes: a light band sweeps across so it is obvious something is loading. */
@@ -1018,7 +921,7 @@ textarea::placeholder {
 .cream-shimmer {
   position: relative;
   overflow: hidden;
-  background: #ebe5d6;
+  background: #ECEAE4;
 }
 .cream-shimmer::after {
   content: "";
@@ -1030,4 +933,20 @@ textarea::placeholder {
 }
 @media (prefers-reduced-motion: reduce) {
   .cream-shimmer::after { animation-duration: 3s; }
+}
+
+/* Page entrance, as in the client portal: each page's content floats up gently when it opens. */
+@keyframes cream-enter {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+.cream-enter { animation: cream-enter 420ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+@media (prefers-reduced-motion: reduce) {
+  .cream-enter { animation: none; }
+}
+
+/* Main area background, as in the portal: off-white with a soft lime glow top right. */
+.cream-canvas {
+  background-color: #F4F3EF;
+  background-image: radial-gradient(ellipse at top right, #EEF4DF 0%, rgba(244, 243, 239, 0) 45%);
 }

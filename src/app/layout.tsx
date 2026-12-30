@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Instrument_Serif, DM_Mono } from "next/font/google";
+import PageEnter from "@/components/PageEnter";
+import { Geist, Inter, Instrument_Serif, DM_Mono } from "next/font/google";
 import Image from "next/image";
 import "./globals.css";
 import RequireAuth from "@/components/RequireAuth";
@@ -18,6 +19,9 @@ import SidebarNav from "@/components/SidebarNav";
 
 // Brand fonts: Instrument Serif for headlines, Inter for body, DM Mono for
 // labels and buttons. Fallbacks follow the brand guide (Georgia / Arial).
+// Geist is the main typeface (the client portal design); the others stay loaded for anything that names them.
+const geist = Geist({ variable: "--font-geist", subsets: ["latin"], display: "swap" });
+
 const inter = Inter({
   variable: "--font-inter",
   subsets: ["latin"],
@@ -85,9 +89,9 @@ export default function RootLayout({
         />
       </head>
       <body
-        className={`${inter.variable} ${instrumentSerif.variable} ${dmMono.variable} antialiased`}
+        className={`${geist.variable} ${inter.variable} ${instrumentSerif.variable} ${dmMono.variable} antialiased`}
       >
-        <div className="min-h-screen bg-brand-cream safe-area-padding">
+        <div className="cream-canvas min-h-screen safe-area-padding">
           <MessagesUnreadProvider>
           <TasksNotificationsProvider>
           <MobileSidebarProvider>
@@ -99,7 +103,7 @@ export default function RootLayout({
               className="peer sr-only"
             />
             <ShellSidebar>
-              <aside className="hidden w-56 bg-white px-2.5 py-3 transition-all duration-200 ease-out sm:flex sm:flex-col peer-checked:sm:w-14 peer-checked:sm:px-1.5 app-shell-sidebar relative overflow-hidden shrink-0">
+              <aside className="hidden w-60 bg-white px-3 pb-3 pt-4 transition-all duration-200 ease-out sm:my-3 sm:ml-3 sm:flex sm:flex-col sm:rounded-[28px] peer-checked:sm:w-16 peer-checked:sm:px-1.5 app-shell-sidebar relative overflow-hidden shrink-0">
               <div className="cream-sidebar-top relative mb-3 flex h-10 items-center justify-between gap-2 px-1.5">
                 <Image
                   src="/logos/cream-logo.png"
@@ -111,7 +115,7 @@ export default function RootLayout({
                 <label
                   htmlFor="sidebar-toggle"
                   title="Collapse or expand the menu"
-                  className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-brand-olive-tint/70 text-brand-brown transition-colors hover:bg-brand-olive-tint"
+                  className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-[#F4F3EF] text-[#111111] transition-colors hover:bg-[#ECEAE4]"
                 >
                   <span className="sr-only">Toggle sidebar</span>
                   <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -123,11 +127,11 @@ export default function RootLayout({
               <SidebarNav />
             </aside>
             </ShellSidebar>
-            <main className="flex-1 min-w-0 bg-brand-cream">
+            <main className="flex-1 min-w-0">
               <RequireAuth>
                 <div className="flex h-full flex-col">
                   <ShellHeader>
-                    <header className="relative z-[9999] flex items-center justify-between gap-2 sm:gap-4 border-b border-brand-hairline bg-brand-cream/90 px-3 py-2.5 sm:px-4 sm:py-3 md:px-6 lg:px-8 app-shell-header">
+                    <header className="relative z-[9999] flex items-center justify-between gap-2 border-b border-brand-hairline bg-white/80 px-3 py-2.5 sm:mx-3 sm:mt-3 sm:gap-4 sm:rounded-[22px] sm:border sm:px-4 sm:py-2.5 md:px-5 app-shell-header">
                       <div className="flex items-center gap-2 sm:gap-4 shrink-0">
                         {/* Mobile menu button */}
                         <MobileMenuButton />
@@ -146,7 +150,9 @@ export default function RootLayout({
                   </ShellHeader>
                   <ViewAsBanner />
                   <div className="relative z-0 flex-1 px-3 py-3 sm:px-4 sm:py-4 md:px-6 lg:px-8">
-                    <AccessGate>{children}</AccessGate>
+                    <AccessGate>
+                      <PageEnter>{children}</PageEnter>
+                    </AccessGate>
                   </div>
                 </div>
               </RequireAuth>

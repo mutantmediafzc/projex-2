@@ -5,6 +5,7 @@ import { formatTime12 } from "@/lib/social/time";
 import { assetPreviewSrc, fallBackToFullImage } from "@/lib/dropbox";
 import { articleKind, dayKey, monthCells, monthLabel, type Faq } from "@/lib/seoArticles";
 import { channelLabel } from "@/lib/emailCampaigns";
+import { ApproveConfirm, ApproveDone, ChangesSheet, whenText, type ApproveNoun } from "./ApproveSheets";
 
 export type SharedArticle = {
   id: string;
@@ -305,6 +306,10 @@ function ArticlePanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [approvedDone, setApprovedDone] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const approveNoun: ApproveNoun = noun === "campaign" ? "campaign" : article.content_type === "press_release" ? "news release" : "article";
   const status = clientStatus(article.status);
   const ar = lang === "ar";
   const title = ar ? article.title_ar : article.title;
@@ -320,7 +325,7 @@ function ArticlePanel({
     return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  async function send(action: "approved" | "changes_requested") {
+  async function send(action: "approved" | "changes_requested"): Promise<boolean> {
     setError(null);
     setBusy(true);
     try {
@@ -337,16 +342,17 @@ function ArticlePanel({
     setBusy(false);
     if (!response.ok) {
       setError(body.error ?? "Could not send. Try again.");
-      return;
+      return false;
     }
     onSaved(body.feedback as ArticleFeedback);
     setComment("");
     setSaved(action === "approved" ? "Approved. Thank you." : `Sent. The team will update this ${noun}.`);
+    return true;
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/40" onClick={(event) => event.target === event.currentTarget && onClose()}>
-      <aside className="flex h-full w-full max-w-2xl flex-col bg-white shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 sm:p-6" onClick={(event) => event.target === event.currentTarget && onClose()}>
+      <aside className="flex h-full w-full max-w-2xl flex-col overflow-hidden bg-white shadow-2xl sm:h-auto sm:max-h-[92vh] sm:rounded-[24px]">
         <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-5 py-4">
           <div className="min-w-0">
             <h2 className="truncate text-lg font-semibold text-slate-900">{article.title || "Untitled"}</h2>
@@ -429,23 +435,53 @@ function ArticlePanel({
 
         {article.status !== "live" && (
           <div className="space-y-3 border-t border-slate-200 px-5 py-4">
-            <div className="grid gap-2 sm:grid-cols-2">
-              <input value={name} onChange={(event) => setName(event.target.value)} placeholder="Your name" className="h-10 rounded-lg border border-slate-300 px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
-              <input value={comment} onChange={(event) => setComment(event.target.value)} placeholder="Comment (needed for changes)" className="h-10 rounded-lg border border-slate-300 px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
-            </div>
-            {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700">{error}</p>}
             {saved && <p className="rounded-lg bg-green-50 px-3 py-2 text-xs text-green-800">{saved}</p>}
             <div className="flex gap-2">
-              <button type="button" disabled={busy} onClick={() => void send("changes_requested")} className="flex-1 rounded-full border border-slate-300 bg-white py-2.5 text-sm font-semibold text-slate-900 hover:bg-slate-50 disabled:opacity-50">
+              <button type="button" disabled={busy} onClick={() => (setError(null), setAsking(true))} className="flex-1 rounded-full border border-slate-300 bg-white py-2.5 text-sm font-semibold text-slate-900 hover:bg-slate-50 disabled:opacity-50">
                 Request changes
               </button>
-              <button type="button" disabled={busy} onClick={() => void send("approved")} className="flex-1 rounded-full bg-brand-brown py-2.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50">
-                {busy ? "Sending..." : "Approve"}
+              <button type="button" disabled={busy} onClick={() => (setError(null), setConfirming(true))} className="flex-1 rounded-full bg-brand-brown py-2.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50">
+                Approve
               </button>
             </div>
           </div>
         )}
       </aside>
+      {asking && (
+        <ChangesSheet
+          token={token}
+          name={name}
+          onName={setName}
+          comment={comment}
+          onComment={setComment}
+          noun={approveNoun}
+          busy={busy}
+          error={error}
+          onCancel={() => setAsking(false)}
+          onSend={async () => {
+            if (await send("changes_requested")) setAsking(false);
+          }}
+        />
+      )}
+      {confirming && (
+        <ApproveConfirm
+          token={token}
+          name={name}
+          onName={setName}
+          noun={approveNoun}
+          when={whenText(article.scheduled_date, article.scheduled_time)}
+          busy={busy}
+          error={error}
+          onCancel={() => setConfirming(false)}
+          onApprove={async () => {
+            if (await send("approved")) {
+              setConfirming(false);
+              setApprovedDone(true);
+            }
+          }}
+        />
+      )}
+      {approvedDone && <ApproveDone noun={approveNoun} name={name} title={article.title || `Untitled ${approveNoun}`} kind={kindLabel(article)} when={whenText(article.scheduled_date, article.scheduled_time)} onBack={onClose} />}
     </div>
   );
 }

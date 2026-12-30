@@ -128,14 +128,26 @@ export default function InvoiceCreateModal({ projectId, projectName, clientName,
 
   // Contacts at the chosen company: picking one fills the contact name, email and phone.
   async function loadCompanyContacts(companyId: string) {
-    const { data } = await supabaseClient
+    // The client's Finance person (set in their portal) is named on invoices; otherwise the main contact.
+    const withRoles = await supabaseClient
       .from("contacts")
-      .select("first_name, last_name, email, phone, is_primary")
+      .select("first_name, last_name, email, phone, is_primary, portal_roles")
       .eq("company_id", companyId)
       .order("is_primary", { ascending: false });
-    const list = ((data ?? []) as { first_name: string | null; last_name: string | null; email: string | null; phone: string | null }[])
-      .map((contact) => ({ name: [contact.first_name, contact.last_name].filter(Boolean).join(" ").trim(), email: contact.email, phone: contact.phone }))
-      .filter((contact) => contact.name);
+    const rows = withRoles.error
+      ? (
+          await supabaseClient
+            .from("contacts")
+            .select("first_name, last_name, email, phone, is_primary")
+            .eq("company_id", companyId)
+            .order("is_primary", { ascending: false })
+        ).data
+      : withRoles.data;
+    const list = ((rows ?? []) as { first_name: string | null; last_name: string | null; email: string | null; phone: string | null; portal_roles?: string[] | null }[])
+      .map((contact) => ({ name: [contact.first_name, contact.last_name].filter(Boolean).join(" ").trim(), email: contact.email, phone: contact.phone, finance: (contact.portal_roles ?? []).includes("finance") }))
+      .filter((contact) => contact.name)
+      .sort((a, b) => Number(b.finance) - Number(a.finance))
+      .map(({ name, email, phone }) => ({ name, email, phone }));
     setCompanyContacts(list);
     return list;
   }

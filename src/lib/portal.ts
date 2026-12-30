@@ -13,6 +13,13 @@ export type PortalCompany = { id: string; name: string; logoUrl: string | null }
 export type PortalService = "social" | "seo" | "email";
 export type PortalCalendar = { id: string; service: PortalService; name: string; token: string; waiting: number; brandColor: string | null };
 export type PortalProject = { id: string; name: string; status: string | null; token: string | null; done: number; total: number };
+/** A receipt's number as the client sees it; older payments stored a long id, so those show as REC-<invoice number>. */
+export function receiptNumber(stored: string | null | undefined, invoiceNumber: string) {
+  return !stored || /[0-9a-f]{8}-[0-9a-f]{4}-/i.test(stored) ? `REC-${invoiceNumber}` : stored;
+}
+
+/** A payment received against one of the client's invoices, shown as a receipt. */
+export type PortalReceipt = { id: string; number: string; invoiceNumber: string; invoiceToken: string; amount: number; currency: string; date: string | null; method: string | null };
 export type PortalInvoice = { number: string; type: "invoice" | "quote"; status: string; issueDate: string | null; dueDate: string | null; total: number; currency: string; token: string };
 export type PortalNotification = {
   id: string;
@@ -27,7 +34,7 @@ export type PortalNotification = {
 export type PortalStage = "production" | "waiting" | "scheduled" | "live";
 export type PortalContentItem = { id: string; service: PortalService; title: string; date: string; time: string | null; stage: PortalStage; href: string; thumb: string | null; url: string | null };
 /** Something waiting for the client's approval, with a picture when there is one. */
-export type PortalApproval = { id: string; service: PortalService; noun: string; title: string; date: string | null; calendar: string; thumb: string | null; href: string };
+export type PortalApproval = { id: string; service: PortalService; noun: string; title: string; date: string | null; calendar: string; calendarId: string; thumb: string | null; href: string };
 export type PortalPerson = { name: string; title: string | null; avatar: string | null; email: string | null };
 export type PortalContent = {
   /** The last 12 months, oldest first: items that went live, and everything planned, per month. */
@@ -51,6 +58,7 @@ export type PortalOverview = {
   ads: { id: string; name: string }[];
   websites: PortalProject[];
   invoices: PortalInvoice[];
+  receipts: PortalReceipt[];
 };
 
 const WEB_TYPES = ["web_design", "app_design"];
@@ -167,6 +175,7 @@ export async function portalOverview(company: PortalCompany): Promise<PortalOver
         title: name.length > 90 ? `${name.slice(0, 87)}…` : name,
         date: r.scheduled_date,
         calendar: calName(r.project_id),
+        calendarId: r.project_id,
         thumb: r.image_asset_url || r.image_url || (Array.isArray(r.media_urls) ? r.media_urls.find((m) => m?.type === "image")?.url : null) || null,
         href: `/${service}?calendar=${r.project_id}${r.scheduled_date ? `&month=${r.scheduled_date.slice(0, 7)}` : ""}&open=${r.id}`,
       });
@@ -215,6 +224,23 @@ export async function portalOverview(company: PortalCompany): Promise<PortalOver
     currency: i.currency || "AED",
     token: i.share_token,
   }));
+  // Receipts: every payment recorded against the client's invoices, newest first.
+  const invoiceRows = (invoices ?? []) as { id: string; invoice_number: string; invoice_type: string; share_token: string; currency: string | null }[];
+  const billed = invoiceRows.filter((r) => r.invoice_type !== "quote");
+  const { data: paymentRows } = billed.length
+    ? await supabaseAdmin
+        .from("invoice_payments")
+        .select("id, invoice_id, receipt_number, amount, payment_date, payment_method")
+        .in("invoice_id", billed.map((r) => r.id))
+        .order("payment_date", { ascending: false })
+    : { data: [] };
+  const receiptList: PortalReceipt[] = [];
+  for (const p of (paymentRows ?? []) as { id: string; invoice_id: string; receipt_number: string | null; amount: number | null; payment_date: string | null; payment_method: string | null }[]) {
+    const inv = billed.find((r) => r.id === p.invoice_id);
+    if (!inv) continue;
+    receiptList.push({ id: p.id, number: receiptNumber(p.receipt_number, inv.invoice_number), invoiceNumber: inv.invoice_number, invoiceToken: inv.share_token, amount: Number(p.amount) || 0, currency: inv.currency || "AED", date: p.payment_date, method: p.payment_method });
+  }
+
   // Payment received: a thank-you once finance marks an invoice paid (for 30 days after the payment).
   const paidRows = ((invoices ?? []) as { id: string; invoice_number: string; invoice_type: string; status: string; paid_date: string | null; share_token: string; total: number | null; currency: string | null }[]).filter(
     (r) => r.invoice_type !== "quote" && r.status === "paid",
@@ -318,6 +344,7 @@ export async function portalOverview(company: PortalCompany): Promise<PortalOver
     ads,
     websites,
     invoices: invoiceList,
+    receipts: receiptList,
   };
 }
 

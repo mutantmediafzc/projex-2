@@ -1,6 +1,8 @@
 "use client";
 
-import Link from "next/link";
+import { useState } from "react";
+import type { PortalApproval } from "@/lib/portal";
+import { OpenApproval } from "../OpenApproval";
 import { usePortal } from "../portalData";
 import { SectionIcon } from "../icons";
 import { Chevron, SectionHeader } from "../ui";
@@ -10,7 +12,9 @@ const day = (d: string) => new Date(`${d.slice(0, 10)}T00:00:00`).toLocaleDateSt
 
 /** Approvals: everything waiting for the client across every service, soonest first. */
 export default function PortalApprovals() {
-  const { token, data } = usePortal();
+  const { data } = usePortal();
+  // Review opens the item's window over this page, rather than moving to its section.
+  const [open, setOpen] = useState<PortalApproval | null>(null);
   const items = [...(data?.approvals ?? [])].sort((a, b) => (a.date ?? "9999").localeCompare(b.date ?? "9999"));
   return (
     <div className="w-full px-4 pb-4 md:px-6 md:pt-6 lg:px-8">
@@ -36,10 +40,11 @@ export default function PortalApprovals() {
           </div>
         )}
         {items.map((a, i) => (
-          <Link
+          <button
+            type="button"
             key={a.id}
-            href={`/portal/${token}${a.href}`}
-            className="portal-rise group flex items-center gap-4 rounded-[24px] border border-[#ECEAE4] bg-white p-3 pr-4 transition-shadow hover:shadow-[0_10px_32px_rgba(17,17,17,0.07)] md:p-4"
+            onClick={() => setOpen(a)}
+            className="portal-rise group flex w-full text-left items-center gap-4 rounded-[24px] border border-[#ECEAE4] bg-white p-3 pr-4 transition-shadow hover:shadow-[0_10px_32px_rgba(17,17,17,0.07)] md:p-4"
             style={{ "--rise-delay": `${i * 50}ms` } as React.CSSProperties}
           >
             {a.thumb ? (
@@ -61,9 +66,10 @@ export default function PortalApprovals() {
             <span className="sm:hidden">
               <Chevron />
             </span>
-          </Link>
+          </button>
         ))}
       </div>
+      {open && <OpenApproval approval={open} onClose={() => setOpen(null)} />}
     </div>
   );
 }

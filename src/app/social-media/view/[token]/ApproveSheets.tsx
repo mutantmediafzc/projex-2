@@ -57,7 +57,7 @@ export function ApproveConfirm({ token, name, onName, noun, when, busy, error, o
   );
 }
 
-/** Step 2: the thank-you screen once it's approved, with when it goes out and a Back button. */
+/** Step 2: the thank-you screen once it's approved, with when it goes out and a Close button. */
 export function ApproveDone({ noun, name, title, kind, when, onBack }: { noun: ApproveNoun; name: string; title: string; kind: string | null; when: string | null; onBack: () => void }) {
   const Noun = noun.charAt(0).toUpperCase() + noun.slice(1);
   return (
@@ -98,10 +98,7 @@ export function ApproveDone({ noun, name, title, kind, when, onBack }: { noun: A
           </dl>
         </div>
         <button type="button" onClick={onBack} className="mt-7 flex h-13 w-full items-center justify-center gap-2 rounded-full bg-[#111111] py-3.5 text-[15px] font-medium text-white hover:opacity-90">
-          <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-            <path d="m15 5-7 7 7 7" />
-          </svg>
-          Back
+          Close
         </button>
       </div>
     </div>

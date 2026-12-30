@@ -66,7 +66,7 @@ function createReceiptStyles(settings?: InvoiceSettings | null) {
   });
 }
 
-function ReceiptDocument({ invoice, payment, allPayments, settings }: {
+export function ReceiptDocument({ invoice, payment, allPayments, settings }: {
   invoice: Invoice;
   payment: Payment;
   allPayments: Payment[];

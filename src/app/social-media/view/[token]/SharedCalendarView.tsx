@@ -71,6 +71,8 @@ export function SharedCalendarView({
   embedded = false,
   link,
   gridOnly = false,
+  panelOnly = false,
+  onClose,
 }: {
   token: string;
   embedded?: boolean;
@@ -78,6 +80,9 @@ export function SharedCalendarView({
   gridOnly?: boolean;
   /** The address's search part, when the caller knows it before the browser's does (client-side navigation in the portal). */
   link?: string;
+  /** Client portal Home and Approvals: only the item in ?open= as its window, over the page; closing calls onClose. */
+  panelOnly?: boolean;
+  onClose?: () => void;
 }) {
   const query = () => new URLSearchParams(link ?? (typeof window === "undefined" ? "" : window.location.search));
   // ?month=YYYY-MM&open=<id> (from the client portal's notifications) opens that item straight away.
@@ -165,6 +170,60 @@ export function SharedCalendarView({
   const openPost = data?.posts?.find((post) => post.id === openId) ?? null;
   const brand = data?.project.brandColor || "#66683F";
   const waiting = (data?.posts ?? []).filter((post) => post.workflow_status === "final_approval" && !latestFeedback.has(post.id)).length;
+
+  const postPanel = openPost && !isSeo ? (
+        <PostPanel
+          token={token}
+          post={openPost}
+          history={(data?.feedback ?? []).filter((item) => item.post_id === openPost.id)}
+          captionEdits={(data?.captionEdits ?? []).filter((item) => item.post_id === openPost.id)}
+          onCaptionSaved={(edit, caption) =>
+            setData((current) =>
+              current
+                ? {
+                    ...current,
+                    captionEdits: [edit, ...(current.captionEdits ?? [])],
+                    posts: current.posts.map((p) => (p.id === edit.post_id ? { ...p, caption } : p)),
+                  }
+                : current,
+            )
+          }
+          onClose={() => {
+            setOpenId(null);
+            onClose?.();
+          }}
+          onSaved={(item) =>
+            setData((current) =>
+              current
+                ? {
+                    ...current,
+                    feedback: [item, ...current.feedback],
+                    // An approval moves a post waiting on review to Scheduled, as the server does.
+                    posts: current.posts.map((p) => (p.id === item.post_id && item.action === "approved" && p.workflow_status === "final_approval" ? { ...p, workflow_status: "for_publishing" } : p)),
+                  }
+                : current,
+            )
+          }
+        />
+  ) : null;
+  if (panelOnly) {
+    if (error || !data) return null;
+    if (!isSeo) return postPanel;
+    return (
+      <SharedArticles
+        noun={isEmail ? "campaign" : "article"}
+        token={token}
+        month={month}
+        view="list"
+        loading={false}
+        data={{ articles: data.articles ?? [], feedback: data.feedback as unknown as ArticleFeedback[] }}
+        onFeedback={(item) => setData((current) => (current ? { ...current, feedback: [item as unknown as Feedback, ...current.feedback] } : current))}
+        initialOpenId={linkOpen}
+        panelOnly
+        onClose={onClose}
+      />
+    );
+  }
 
   if (error) {
     return (
@@ -389,38 +448,7 @@ export function SharedCalendarView({
         </footer>
       </main>
 
-      {openPost && !isSeo && (
-        <PostPanel
-          token={token}
-          post={openPost}
-          history={(data?.feedback ?? []).filter((item) => item.post_id === openPost.id)}
-          captionEdits={(data?.captionEdits ?? []).filter((item) => item.post_id === openPost.id)}
-          onCaptionSaved={(edit, caption) =>
-            setData((current) =>
-              current
-                ? {
-                    ...current,
-                    captionEdits: [edit, ...(current.captionEdits ?? [])],
-                    posts: current.posts.map((p) => (p.id === edit.post_id ? { ...p, caption } : p)),
-                  }
-                : current,
-            )
-          }
-          onClose={() => setOpenId(null)}
-          onSaved={(item) =>
-            setData((current) =>
-              current
-                ? {
-                    ...current,
-                    feedback: [item, ...current.feedback],
-                    // An approval moves a post waiting on review to Scheduled, as the server does.
-                    posts: current.posts.map((p) => (p.id === item.post_id && item.action === "approved" && p.workflow_status === "final_approval" ? { ...p, workflow_status: "for_publishing" } : p)),
-                  }
-                : current,
-            )
-          }
-        />
-      )}
+      {postPanel}
     </div>
   );
 }

@@ -89,6 +89,10 @@ export async function POST(request: NextRequest, context: { params: Promise<{ to
       await rescheduleIfPast(postId);
     }
   }
+  // The client was told approving posts it automatically at its date and time, so approval ticks Publish automatically.
+  if (action === "approved" && (post.workflow_status === "final_approval" || post.workflow_status === "for_publishing")) {
+    await supabaseAdmin.from("social_posts").update({ auto_publish: true }).eq("id", postId).neq("workflow_status", "published");
+  }
 
   // A change request goes to the post's designer and the account's Social Media and Content Creation people.
   if (action === "changes_requested") {

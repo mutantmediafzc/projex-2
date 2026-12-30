@@ -7,6 +7,7 @@ import type { PortalApproval, PortalContentItem, PortalNotification, PortalPerso
 import { SECTIONS, SERVICE_KEYS, availableSections, money, usePortal, waitingFor, type PortalOverview } from "./portalData";
 import { SectionIcon } from "./icons";
 import Odometer from "./Odometer";
+import { OpenApproval } from "./OpenApproval";
 import { invoicePill, invoiceStage } from "@/lib/invoiceStage";
 import { thisMonth, useAds } from "./useAds";
 
@@ -184,7 +185,9 @@ function NothingToApprove() {
 }
 
 /** 1. What's waiting for the client. */
-function Approvals({ items, base }: { items: PortalApproval[]; base: string }) {
+function Approvals({ items }: { items: PortalApproval[]; base: string }) {
+  // Review opens the item's window right here on Home, rather than moving to its section.
+  const [open, setOpen] = useState<PortalApproval | null>(null);
   return (
     <Card className="h-full">
       <div className="flex items-center justify-between">
@@ -196,7 +199,7 @@ function Approvals({ items, base }: { items: PortalApproval[]; base: string }) {
       </div>
       <div className="mt-4 divide-y divide-[#F1F0EC]">
         {items.slice(0, 5).map((a) => (
-          <Link key={a.id} href={`${base}${a.href}`} className="flex items-center gap-4 py-3 md:-mx-2 md:rounded-xl md:px-2 md:hover:bg-[#FAFAF8]">
+          <button key={a.id} type="button" onClick={() => setOpen(a)} className="flex w-full items-center gap-4 py-3 text-left md:-mx-2 md:w-[calc(100%+1rem)] md:rounded-xl md:px-2 md:hover:bg-[#FAFAF8]">
             <Thumb src={a.thumb} service={a.service} />
             <div className="min-w-0 flex-1">
               <p className="line-clamp-2 text-[15px] font-medium leading-snug">{a.title}</p>
@@ -206,10 +209,11 @@ function Approvals({ items, base }: { items: PortalApproval[]; base: string }) {
               </p>
             </div>
             <span className="hidden h-9 shrink-0 items-center rounded-full bg-[#111111] px-4 text-[13px] font-medium text-white sm:flex">Review</span>
-          </Link>
+          </button>
         ))}
       </div>
       {items.length > 5 && <p className="pt-3 text-center text-[13px] text-[#6B6A65]">+ {items.length - 5} more in your calendars</p>}
+      {open && <OpenApproval approval={open} onClose={() => setOpen(null)} />}
     </Card>
   );
 }
@@ -598,10 +602,8 @@ function Shortcuts({ data, base }: { data: PortalOverview; base: string }) {
       {items.map((s) => {
         const waiting = waitingFor(data, s.key);
         return (
-          <Link key={s.key} href={`${base}${s.path}`} className="relative flex flex-col items-center gap-2 rounded-[22px] bg-[#F7F6F3] px-2 py-4 text-center active:bg-[#F1F0EC]">
-            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white text-[#111111] shadow-[0_1px_4px_rgba(17,17,17,0.06)]">
-              <SectionIcon section={s.key} className="h-[22px] w-[22px]" />
-            </span>
+          <Link key={s.key} href={`${base}${s.path}`} className="relative flex flex-col items-center gap-2.5 rounded-[22px] bg-[#F7F6F3] px-2 py-4 text-center active:bg-[#F1F0EC]">
+            <Icon3D section={s.key} />
             <span className="text-[12px] font-medium leading-tight text-[#3A3A36]">{SHORT_LABEL[s.key] ?? s.label}</span>
             {waiting > 0 && <span className="absolute right-2.5 top-2.5 min-w-[18px] rounded-full bg-[#D4F26A] px-1 text-center text-[10px] font-bold leading-[18px]">{waiting}</span>}
           </Link>
@@ -611,4 +613,63 @@ function Shortcuts({ data, base }: { data: PortalOverview; base: string }) {
   );
 }
 
-const SHORT_LABEL: Partial<Record<string, string>> = { social: "Social Media", seo: "SEO & GEO", email: "Email & WhatsApp", ads: "Performance", website: "Website", invoices: "Invoices" };
+const SHORT_LABEL: Partial<Record<string, string>> = { social: "Social Media", seo: "SEO & GEO", email: "Email & WhatsApp", ads: "Ads", website: "Website", invoices: "Invoices" };
+
+/**
+ * A raised black tile with a two-tone lime glyph: a soft gradient, a top highlight and a drop shadow give it depth.
+ * Solid lime for the main shape, translucent lime for the fill behind it.
+ */
+const DUO: Partial<Record<string, React.ReactNode>> = {
+  social: (
+    <>
+      <rect x="3.5" y="3.5" width="17" height="17" rx="5" fill="#D4F26A" fillOpacity=".22" stroke="#D4F26A" strokeWidth="1.8" />
+      <circle cx="12" cy="12" r="4" fill="#D4F26A" />
+      <circle cx="12" cy="12" r="1.6" fill="#141413" />
+      <circle cx="17" cy="7" r="1.2" fill="#D4F26A" />
+    </>
+  ),
+  seo: (
+    <>
+      <circle cx="10.5" cy="10.5" r="6.5" fill="#D4F26A" fillOpacity=".22" stroke="#D4F26A" strokeWidth="1.8" />
+      <path d="M8 9.5a3 3 0 0 1 3-2.5" stroke="#D4F26A" strokeWidth="1.6" strokeLinecap="round" />
+      <path d="m15.5 15.5 4.5 4.5" stroke="#D4F26A" strokeWidth="3" strokeLinecap="round" />
+    </>
+  ),
+  email: (
+    <>
+      <rect x="3" y="5" width="18" height="14" rx="3" fill="#D4F26A" fillOpacity=".22" stroke="#D4F26A" strokeWidth="1.8" />
+      <path d="M3.8 6.5 12 12.5l8.2-6" fill="#D4F26A" stroke="#D4F26A" strokeWidth="1.8" strokeLinejoin="round" />
+    </>
+  ),
+  ads: (
+    <>
+      <path d="M3 18 9 12l4 3 7-7v12H3z" fill="#D4F26A" fillOpacity=".22" />
+      <path d="M3 17 9 11l4 3 7-7" stroke="#D4F26A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="20" cy="7" r="2" fill="#D4F26A" />
+    </>
+  ),
+  website: (
+    <>
+      <rect x="3" y="4" width="18" height="16" rx="3" fill="#D4F26A" fillOpacity=".22" stroke="#D4F26A" strokeWidth="1.8" />
+      <path d="M3 9h18V7a3 3 0 0 0-3-3H6a3 3 0 0 0-3 3z" fill="#D4F26A" />
+    </>
+  ),
+  invoices: (
+    <>
+      <path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" fill="#D4F26A" fillOpacity=".22" stroke="#D4F26A" strokeWidth="1.8" strokeLinejoin="round" />
+      <path d="M9 8h6M9 12h6" stroke="#D4F26A" strokeWidth="1.8" strokeLinecap="round" />
+      <circle cx="15" cy="16" r="1.4" fill="#D4F26A" />
+    </>
+  ),
+};
+
+function Icon3D({ section }: { section: string }) {
+  return (
+    <span className="relative flex h-12 w-12 items-center justify-center overflow-hidden rounded-[16px] bg-gradient-to-b from-[#3B3B38] to-[#0D0D0C] shadow-[0_8px_14px_-6px_rgba(17,17,17,0.55),0_2px_3px_rgba(17,17,17,0.18),inset_0_1px_0_rgba(255,255,255,0.22),inset_0_-3px_0_rgba(0,0,0,0.45)]">
+      <span aria-hidden className="absolute inset-x-1 top-0.5 h-1/2 rounded-t-[14px] bg-gradient-to-b from-white/15 to-transparent" />
+      <svg className="relative h-[26px] w-[26px] drop-shadow-[0_2px_3px_rgba(212,242,106,0.35)]" viewBox="0 0 24 24" fill="none" aria-hidden>
+        {DUO[section]}
+      </svg>
+    </span>
+  );
+}

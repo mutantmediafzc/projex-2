@@ -70,6 +70,8 @@ export default function SharedArticles({
   noun = "article",
   initialOpenId = null,
   gridOnly = false,
+  panelOnly = false,
+  onClose,
 }: {
   noun?: "article" | "campaign";
   token: string;
@@ -82,6 +84,9 @@ export default function SharedArticles({
   initialOpenId?: string | null;
   /** Client portal: articles as a card grid only, five across on wide screens. */
   gridOnly?: boolean;
+  /** Client portal Home and Approvals: only the opened article's window, over the page the client is on. */
+  panelOnly?: boolean;
+  onClose?: () => void;
 }) {
   const [openId, setOpenId] = useState<string | null>(initialOpenId);
   const articles = useMemo(() => data?.articles ?? [], [data]);
@@ -105,6 +110,21 @@ export default function SharedArticles({
   const today = dayKey(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`, now.getDate());
   const cells = monthCells(month);
   while (cells.length % 7) cells.push(null);
+
+  const panel = open && (
+    <ArticlePanel
+      token={token}
+      article={open}
+      history={(data?.feedback ?? []).filter((item) => item.blog_id === open.id)}
+      onClose={() => {
+        setOpenId(null);
+        onClose?.();
+      }}
+      onSaved={onFeedback}
+      noun={noun}
+    />
+  );
+  if (panelOnly) return <>{panel}</>;
 
   return (
     <>
@@ -197,16 +217,7 @@ export default function SharedArticles({
         )
       )}
 
-      {open && (
-        <ArticlePanel
-          token={token}
-          article={open}
-          history={(data?.feedback ?? []).filter((item) => item.blog_id === open.id)}
-          onClose={() => setOpenId(null)}
-          onSaved={onFeedback}
-          noun={noun}
-        />
-      )}
+      {panel}
     </>
   );
 }

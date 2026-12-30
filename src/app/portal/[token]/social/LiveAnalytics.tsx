@@ -168,7 +168,7 @@ function Platform({ row, before, buckets, views, extra, detail, rangeLabel, prev
   ];
   // Only the "All" view has a line per day for each figure; the content-type tabs show totals only.
   // Net follows is a plain white box: it is not charted.
-  const chartable = all ? tiles.filter((t) => t.values?.length) : [];
+  const chartable = all ? tiles.slice(0, -1).filter((t) => t.values?.length) : []; // the last box is always plain white
   // The first two charted figures start ticked (black and lime), whichever platform it is.
   const active = picked ?? chartable.slice(0, 2).map((t) => t.label);
   const tone = (label: string) => TONES[Math.max(0, chartable.findIndex((t) => t.label === label))];

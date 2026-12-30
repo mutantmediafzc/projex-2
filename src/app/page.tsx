@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import UserAvatar from "@/components/UserAvatar";
+import Odometer from "@/app/portal/[token]/Odometer";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
 import DubaiInfoPill from "@/components/DubaiInfoPill";
@@ -133,7 +134,7 @@ function Stat({
           </svg>
         </span>
       </div>
-      <p className="mt-3 text-[40px] font-semibold leading-none tracking-[-0.045em] text-[#111111]">{value}</p>
+      <p className="mt-3 text-[40px] font-semibold leading-none tracking-[-0.045em] text-[#111111]">{/\d/.test(value) ? <Odometer value={value} /> : value}</p>
       <p className={`mt-3 text-[13px] ${noteTone}`}>{note}</p>
     </Link>
   );

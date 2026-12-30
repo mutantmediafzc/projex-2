@@ -972,10 +972,15 @@ textarea::placeholder {
   .portal-odo { transition: none; }
 }
 
-/* Main area background, as in the portal: off-white with a soft lime glow top right. */
-.cream-canvas {
+/* Main area background, as in the portal: off-white with a soft lime glow top right.
+   Pinned to the screen so the sticky header's strip (.cream-canvas-fixed) matches it exactly. */
+.cream-canvas, .cream-canvas-fixed {
   background-color: #F4F3EF;
   background-image: radial-gradient(ellipse at top right, #EEF4DF 0%, rgba(244, 243, 239, 0) 45%);
+  background-attachment: fixed;
+}
+@media (max-width: 639px) {
+  .cream-canvas-fixed { background: none; }
 }
 
 /* ============================================

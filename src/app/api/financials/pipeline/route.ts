@@ -85,6 +85,7 @@ export async function GET(request: NextRequest) {
       const mine = (list: Deal[]) => list.filter((deal) => deal.assigned_user_id === id);
       const wonNow = sum(mine(wonIn(month)));
       const wonBefore = sum(mine(wonIn(shift(month, -1))));
+      const wonYear = sum(mine(won.filter((deal) => months.some((row) => row.month === wonMonth(deal)))));
       return {
         id,
         name: user?.full_name || user?.email || "Unknown",
@@ -92,13 +93,15 @@ export async function GET(request: NextRequest) {
         won: wonNow.amount,
         wonCount: wonNow.count,
         wonLastMonth: wonBefore.amount,
+        won12: wonYear.amount,
+        wonCount12: wonYear.count,
         open: weighted(mine(open)).amount,
         openCount: weighted(mine(open)).count,
         created: mine(deals.filter((deal) => dubaiMonth(deal.created_at) === month)).length,
       };
     })
-    .filter((person) => person.won || person.open || person.created)
-    .sort((a, b) => b.won - a.won || b.open - a.open);
+    .filter((person) => person.won || person.won12 || person.open || person.created)
+    .sort((a, b) => b.won12 - a.won12 || b.won - a.won || b.open - a.open);
   const unassignedWon = sum(wonIn(month).filter((deal) => !deal.assigned_user_id));
 
   return NextResponse.json({

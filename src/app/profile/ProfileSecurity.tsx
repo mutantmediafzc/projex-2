@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useRef, useCallback } from "react";
-import Image from "next/image";
+import UserAvatar from "@/components/UserAvatar";
 import { supabaseClient } from "@/lib/supabaseClient";
 
 interface ProfileState {
@@ -275,13 +275,7 @@ export default function ProfileSecurity() {
         <p className="mt-1 text-xs text-[#8F8D87]">Upload a profile photo. Supported formats: JPG, PNG, WEBP.</p>
         <div className="mt-4 flex items-center gap-6">
           <div className="relative">
-            <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-full bg-[#D4F26A] text-2xl font-semibold text-[#111111] ring-4 ring-white shadow-[0_0_0_1px_#ECEAE4]">
-              {profile.avatarUrl ? (
-                <Image src={profile.avatarUrl} alt={profile.fullName} width={96} height={96} className="h-full w-full object-cover" />
-              ) : (
-                <span>{profile.fullName.charAt(0).toUpperCase() || "U"}</span>
-              )}
-            </div>
+            <UserAvatar name={profile.fullName || "U"} url={profile.avatarUrl || null} size="h-24 w-24 text-2xl" ringed />
           </div>
           <div className="space-y-3">
             <div className="flex gap-2">

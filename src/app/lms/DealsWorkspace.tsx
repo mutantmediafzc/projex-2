@@ -1,5 +1,6 @@
 "use client";
 
+import { BoardSkeleton } from "@/components/PageSkeleton";
 import ContactDrawer from "@/components/ContactDrawer";
 import CreateTaskDrawer from "@/components/CreateTaskDrawer";
 import Breadcrumbs from "@/components/Breadcrumbs";
@@ -888,9 +889,15 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
         </div>
       )}
       {loading ? (
-        <div className="py-20 text-center text-sm text-slate-500">
-          Loading deals…
-        </div>
+        boardView === "list" ? (
+          <div className="space-y-2">
+            {Array.from({ length: 8 }, (_, index) => (
+              <div key={index} className="h-12 animate-pulse rounded-xl border border-[#ECEAE4] bg-white/60" />
+            ))}
+          </div>
+        ) : (
+          <BoardSkeleton />
+        )
       ) : boardView === "list" ? (
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
           <div className="overflow-x-auto">

@@ -67,8 +67,9 @@ export default function BoardPage() {
     );
   }
 
+  // A board opens full screen, over the sidebar and header; the back arrow returns to Boards.
   return (
-    <div className="flex h-[calc(100dvh-9rem)] min-h-[520px] flex-col overflow-hidden rounded-[24px] border border-[#ECEAE4] bg-white">
+    <div className="fixed inset-0 z-[60] flex flex-col overflow-hidden bg-white">
       {/* Header */}
       <div className="flex items-center justify-between border-b border-[#ECEAE4] bg-white px-4 py-3">
         <div className="flex items-center gap-3">

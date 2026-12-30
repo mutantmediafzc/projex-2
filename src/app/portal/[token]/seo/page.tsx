@@ -254,7 +254,7 @@ function Strategies({ shareToken, items }: { shareToken: string; items: HubStrat
               <div className="mt-2.5 flex flex-wrap gap-1.5">
                 {DELIVERABLES.filter((x) => (s.deliverables?.[x.key] ?? 0) > 0).map((x) => (
                   <span key={x.key} className="rounded-md bg-[#F4F3EF] px-2 py-0.5 text-[12px] text-[#3A3A36]">
-                    {s.deliverables![x.key]} {x.label.toLowerCase()}
+                    {s.deliverables![x.key]} {CHIP[x.key]}
                   </span>
                 ))}
               </div>
@@ -279,6 +279,7 @@ const DELIVERABLES: { key: keyof StrategyData["deliverables"]; label: string }[]
   { key: "linkedin", label: "LinkedIn articles" },
   { key: "gmb", label: "Google Business posts" },
 ];
+const CHIP: Record<string, string> = { on_page: "website articles", pr: "news releases", linkedin: "LinkedIn articles", gmb: "Google Business posts" };
 const ARTICLE_STATUS: Record<string, { label: string; cls: string }> = {
   live: { label: "Live", cls: "bg-[#E6F4DF] text-[#2F7D32]" },
   scheduled: { label: "Scheduled", cls: "bg-[#E8EDFD] text-[#2F5BD3]" },

@@ -1,5 +1,7 @@
 "use client";
 
+import RichDescription from "@/components/RichDescription";
+
 import { useState } from "react";
 import type { Invoice, InvoiceSettings } from "@/app/projects/[id]/InvoiceManagement";
 import { formatMoney } from "@/lib/money";
@@ -147,7 +149,7 @@ export default function PublicInvoice({ invoice, settings, paid }: { invoice: In
                 {items.map((item) => (
                   <tr key={item.id} className="align-top">
                     <td className="py-3 pr-4">
-                      <p className="whitespace-pre-line text-slate-800">{item.description}</p>
+                      <RichDescription text={item.description} className="text-slate-800" />
                       <p className="mt-0.5 text-xs text-slate-500 sm:hidden">{item.quantity} × {money(item.unit_price, currency)}</p>
                       {item.tax_rate != null && <p className="mt-0.5 text-xs text-slate-500">VAT {item.tax_rate}%</p>}
                     </td>

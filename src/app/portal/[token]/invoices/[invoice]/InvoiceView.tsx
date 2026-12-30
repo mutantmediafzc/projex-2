@@ -1,5 +1,7 @@
 "use client";
 
+import { richToPlain } from "@/lib/richText";
+
 import Link from "next/link";
 import { useState } from "react";
 import type { Invoice, InvoiceSettings } from "@/app/projects/[id]/InvoiceManagement";
@@ -191,7 +193,7 @@ export default function InvoiceView({ portalToken, invoice, settings, paid }: { 
         </div>
         <ul className="divide-y divide-[#F1F0EC]">
           {items.map((item) => {
-            const { title, points } = splitItem(item.description);
+            const { title, points } = splitItem(richToPlain(item.description));
             return (
               <li key={item.id} className="flex flex-col gap-3 py-4 md:flex-row md:items-start md:justify-between md:gap-8">
                 <div className="min-w-0">

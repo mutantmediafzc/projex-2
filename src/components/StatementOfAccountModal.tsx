@@ -1,5 +1,6 @@
 "use client";
 
+import DateRangePicker from "@/components/DateRangePicker";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
@@ -202,14 +203,10 @@ export default function StatementOfAccountModal({ companyId: initialCompany, com
           {companyId && (
             <>
               <div className="flex flex-wrap items-end gap-2">
-                <label className="text-xs font-medium text-slate-600">
-                  Invoice date from
-                  <input type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} className={`${field} mt-1 block`} />
-                </label>
-                <label className="text-xs font-medium text-slate-600">
-                  to
-                  <input type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} className={`${field} mt-1 block`} />
-                </label>
+                <div className="text-xs font-medium text-slate-600">
+                  Invoice dates
+                  <DateRangePicker className="mt-1 w-72" from={from} to={to} onChange={(nextFrom, nextTo) => { setFrom(nextFrom); setTo(nextTo); }} />
+                </div>
                 {(from || to) && (
                   <button type="button" onClick={() => { setFrom(""); setTo(""); }} className="h-10 px-2 text-xs font-semibold text-slate-500 hover:text-slate-800">
                     All dates
@@ -238,16 +235,17 @@ export default function StatementOfAccountModal({ companyId: initialCompany, com
               {error && <p className="text-sm text-rose-600">{error}</p>}
 
               <div className="grid gap-3 sm:grid-cols-5">
-                {[
-                  ["Invoices", String(shown.length)],
-                  ["Invoiced", formatMoney(invoiced, currency)],
-                  ["Paid", formatMoney(paid, currency)],
-                  ["Not due", formatMoney(notDue, currency)],
-                  ["Balance due", formatMoney(pastDue, currency)],
-                ].map(([label, value]) => (
-                  <div key={label} className="rounded-xl border border-slate-200 p-4">
-                    <p className="text-xs font-medium text-slate-500">{label}</p>
-                    <p className={`mt-1 text-xl font-bold ${label === "Balance due" && pastDue > 0 ? "text-rose-700" : "text-slate-900"}`}>{loading ? "…" : value}</p>
+                {([
+                  ["Invoices", String(shown.length), "#2F4AA8", invoiced ? `${formatMoney(invoiced, currency)} invoiced` : "In this period"],
+                  ["Invoiced", formatMoney(invoiced, currency), "#6B3FB8", `Across ${shown.length} invoice${shown.length === 1 ? "" : "s"}`],
+                  ["Paid", formatMoney(paid, currency), "#3B6212", invoiced ? `${Math.round((paid / invoiced) * 100)}% of invoiced` : "Nothing invoiced"],
+                  ["Not due", formatMoney(notDue, currency), "#1F6B6B", "Due later"],
+                  ["Balance due", formatMoney(pastDue, currency), "#B23A68", pastDue > 0 ? "Overdue now" : "Nothing overdue"],
+                ] as const).map(([label, value, ink, note]) => (
+                  <div key={label} className="flex flex-col rounded-[20px] border border-[#ECEAE4] bg-white px-4 py-3.5">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.14em]" style={{ color: ink }}>{label}</p>
+                    <p className={`mt-2 text-[22px] font-semibold leading-none tracking-[-0.03em] tabular-nums ${label === "Balance due" && pastDue > 0 ? "text-[#B3261E]" : "text-[#111111]"}`}>{loading ? "…" : value}</p>
+                    <p className="mt-2 truncate text-[12px] text-[#8F8D87]">{loading ? " " : note}</p>
                   </div>
                 ))}
               </div>

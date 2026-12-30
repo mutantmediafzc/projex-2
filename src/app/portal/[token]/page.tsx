@@ -7,6 +7,7 @@ import type { PortalApproval, PortalContentItem, PortalNotification, PortalPerso
 import { SECTIONS, SERVICE_KEYS, availableSections, money, usePortal, waitingFor, type PortalOverview } from "./portalData";
 import { SectionIcon } from "./icons";
 import Odometer from "./Odometer";
+import { OpenApproval } from "./OpenApproval";
 import { invoicePill, invoiceStage } from "@/lib/invoiceStage";
 import { thisMonth, useAds } from "./useAds";
 
@@ -184,7 +185,9 @@ function NothingToApprove() {
 }
 
 /** 1. What's waiting for the client. */
-function Approvals({ items, base }: { items: PortalApproval[]; base: string }) {
+function Approvals({ items }: { items: PortalApproval[]; base: string }) {
+  // Review opens the item's window right here on Home, rather than moving to its section.
+  const [open, setOpen] = useState<PortalApproval | null>(null);
   return (
     <Card className="h-full">
       <div className="flex items-center justify-between">
@@ -196,7 +199,7 @@ function Approvals({ items, base }: { items: PortalApproval[]; base: string }) {
       </div>
       <div className="mt-4 divide-y divide-[#F1F0EC]">
         {items.slice(0, 5).map((a) => (
-          <Link key={a.id} href={`${base}${a.href}`} className="flex items-center gap-4 py-3 md:-mx-2 md:rounded-xl md:px-2 md:hover:bg-[#FAFAF8]">
+          <button key={a.id} type="button" onClick={() => setOpen(a)} className="flex w-full items-center gap-4 py-3 text-left md:-mx-2 md:w-[calc(100%+1rem)] md:rounded-xl md:px-2 md:hover:bg-[#FAFAF8]">
             <Thumb src={a.thumb} service={a.service} />
             <div className="min-w-0 flex-1">
               <p className="line-clamp-2 text-[15px] font-medium leading-snug">{a.title}</p>
@@ -206,10 +209,11 @@ function Approvals({ items, base }: { items: PortalApproval[]; base: string }) {
               </p>
             </div>
             <span className="hidden h-9 shrink-0 items-center rounded-full bg-[#111111] px-4 text-[13px] font-medium text-white sm:flex">Review</span>
-          </Link>
+          </button>
         ))}
       </div>
       {items.length > 5 && <p className="pt-3 text-center text-[13px] text-[#6B6A65]">+ {items.length - 5} more in your calendars</p>}
+      {open && <OpenApproval approval={open} onClose={() => setOpen(null)} />}
     </Card>
   );
 }

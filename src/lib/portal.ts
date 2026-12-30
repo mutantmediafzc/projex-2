@@ -27,7 +27,7 @@ export type PortalNotification = {
 export type PortalStage = "production" | "waiting" | "scheduled" | "live";
 export type PortalContentItem = { id: string; service: PortalService; title: string; date: string; time: string | null; stage: PortalStage; href: string; thumb: string | null; url: string | null };
 /** Something waiting for the client's approval, with a picture when there is one. */
-export type PortalApproval = { id: string; service: PortalService; noun: string; title: string; date: string | null; calendar: string; thumb: string | null; href: string };
+export type PortalApproval = { id: string; service: PortalService; noun: string; title: string; date: string | null; calendar: string; calendarId: string; thumb: string | null; href: string };
 export type PortalPerson = { name: string; title: string | null; avatar: string | null; email: string | null };
 export type PortalContent = {
   /** The last 12 months, oldest first: items that went live, and everything planned, per month. */
@@ -167,6 +167,7 @@ export async function portalOverview(company: PortalCompany): Promise<PortalOver
         title: name.length > 90 ? `${name.slice(0, 87)}…` : name,
         date: r.scheduled_date,
         calendar: calName(r.project_id),
+        calendarId: r.project_id,
         thumb: r.image_asset_url || r.image_url || (Array.isArray(r.media_urls) ? r.media_urls.find((m) => m?.type === "image")?.url : null) || null,
         href: `/${service}?calendar=${r.project_id}${r.scheduled_date ? `&month=${r.scheduled_date.slice(0, 7)}` : ""}&open=${r.id}`,
       });

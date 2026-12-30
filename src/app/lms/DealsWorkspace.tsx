@@ -1,6 +1,7 @@
 "use client";
 
 import { BoardSkeleton } from "@/components/PageSkeleton";
+import DualScrollX from "@/components/DualScrollX";
 import ContactDrawer from "@/components/ContactDrawer";
 import CreateTaskDrawer from "@/components/CreateTaskDrawer";
 import Breadcrumbs from "@/components/Breadcrumbs";
@@ -287,8 +288,6 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
   const [newAmount, setNewAmount] = useState("");
   const [newCloseDate, setNewCloseDate] = useState("");
   const [newCreateTask, setNewCreateTask] = useState(false);
-  const boardHeaderRef = useRef<HTMLDivElement>(null);
-  const boardBodyRef = useRef<HTMLDivElement>(null);
   const [editContactId, setEditContactId] = useState<string | null>(null);
   const [taskFormOpen, setTaskFormOpen] = useState(
     () => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("task") === "new",
@@ -960,17 +959,11 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
           </div>
         </div>
       ) : (
-        <div className="overflow-hidden">
-          <div
-            ref={boardHeaderRef}
-            onScroll={(event) => {
-              if (boardBodyRef.current) {
-                boardBodyRef.current.scrollLeft = event.currentTarget.scrollLeft;
-              }
-            }}
-            className="overflow-x-auto scrollbar-hide"
-          >
-            <div className="flex min-w-max gap-3">
+        // One scroll area for the stage headers and their cards, so swiping can't pull them apart; a scrollbar sits
+        // above and below the board for mouse users.
+        <DualScrollX className="deals-board">
+          <div className="min-w-max" aria-label="Deal stages">
+            <div className="flex gap-3">
               {COLUMNS.map(([status, label], columnIndex) => (
                 <header key={status} className="w-72 shrink-0 rounded-t-[24px] border border-b-0 border-dashed border-[#E4E1DA] px-4 pb-2 pt-4" style={{ backgroundColor: columnTint(columnIndex) }}>
                   <div className="flex items-center justify-between gap-2">
@@ -992,16 +985,7 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
                 </header>
               ))}
             </div>
-          </div>
-          <div
-            ref={boardBodyRef}
-            onScroll={(event) => {
-              if (boardHeaderRef.current) boardHeaderRef.current.scrollLeft = event.currentTarget.scrollLeft;
-            }}
-            className="overflow-x-auto"
-            aria-label="Deal stages"
-          >
-            <div className="flex min-w-max items-stretch gap-3">
+            <div className="flex items-stretch gap-3">
               {COLUMNS.map(([status, label], columnIndex) => (
                 <section
                   key={status}
@@ -1133,7 +1117,7 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
               ))}
             </div>
           </div>
-        </div>
+        </DualScrollX>
       )}
       </>
       )}

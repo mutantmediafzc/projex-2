@@ -25,16 +25,9 @@ export function ApproveConfirm({ noun, when, busy, onApprove, onCancel }: { noun
   return (
     <OnTop>
     <div className="fixed inset-0 z-[70] flex items-end justify-center bg-[#111111]/40 font-[family-name:var(--font-geist)] sm:items-center sm:p-6" onClick={(e) => e.target === e.currentTarget && !busy && onCancel()}>
-      <div className="portal-sheet w-full max-w-md rounded-t-[28px] bg-white px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-12px_40px_rgba(17,17,17,0.15)] sm:rounded-[28px] sm:pt-6" role="dialog" aria-modal="true" aria-label={`Approve this ${noun}`}>
+      <div className="portal-sheet w-full rounded-t-[28px] bg-white sm:max-w-md px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-12px_40px_rgba(17,17,17,0.15)] sm:rounded-[28px] sm:pt-6" role="dialog" aria-modal="true" aria-label={`Approve this ${noun}`}>
         <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-[#E8E6E0] sm:hidden" />
-        <div className="flex items-start justify-between gap-3">
-          <h2 className="text-[19px] font-semibold tracking-[-0.02em] text-[#111111]">Approve this {noun}?</h2>
-          <button type="button" onClick={onCancel} disabled={busy} aria-label="Close" className="-mr-1 -mt-1 flex h-9 w-9 items-center justify-center rounded-full text-[#6B6A65] hover:bg-[#F4F3EF]">
-            <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
-              <path d="M6 6l12 12M18 6 6 18" />
-            </svg>
-          </button>
-        </div>
+        <h2 className="text-[19px] font-semibold tracking-[-0.02em] text-[#111111]">Approve this {noun}?</h2>
         <p className="mt-2 text-[15px] leading-relaxed text-[#55544F]">
           {when ? (
             <>

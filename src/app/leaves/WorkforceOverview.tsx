@@ -129,7 +129,7 @@ export default function WorkforceOverview() {
               <p className="text-2xl font-bold text-slate-900">{dailyPercentage}%</p>
             </div>
             <div className="mt-3 h-2 overflow-hidden rounded-full bg-orange-100">
-              <div className="h-full rounded-full bg-orange-500 transition-all" style={{ width: `${dailyPercentage}%` }} />
+              <div className="h-full rounded-full bg-brand-olive transition-all" style={{ width: `${dailyPercentage}%` }} />
             </div>
             <p className="mt-2 text-xs font-medium text-slate-600">{dailyEmployees} of {employeeCount} employees</p>
           </div>

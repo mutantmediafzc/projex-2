@@ -271,16 +271,17 @@ export default function LeaveManagement({
       value: String(balance?.annualLeaveRemaining ?? 30),
       unit: "days left",
       foot: [`${balance?.annualLeaveUsed ?? 0} used`, `${balance?.annualLeaveTotal ?? 30} a year`],
-      progress: pct(balance?.annualLeaveUsed ?? 0, balance?.annualLeaveTotal ?? 30),
-      bar: "bg-sky-500",
+      // The bar shows what is left, matching the figure above it.
+      progress: pct(balance?.annualLeaveRemaining ?? 30, balance?.annualLeaveTotal ?? 30),
+      bar: "bg-brand-olive",
     },
     {
       label: "Sick leave",
       value: String(balance?.sickLeaveRemaining ?? 90),
       unit: "days left",
       foot: [`${balance?.sickLeaveUsed ?? 0} used`, `${balance?.sickLeaveTotal ?? 90} a year`],
-      progress: pct(balance?.sickLeaveUsed ?? 0, balance?.sickLeaveTotal ?? 90),
-      bar: "bg-rose-500",
+      progress: pct(balance?.sickLeaveRemaining ?? 90, balance?.sickLeaveTotal ?? 90),
+      bar: "bg-brand-olive",
     },
     {
       label: "Lieu leave",
@@ -288,7 +289,7 @@ export default function LeaveManagement({
       unit: (balance?.lieuLeaveUsed ?? 0) === 1 ? "day approved" : "days approved",
       foot: ["Counted from approved lieu requests", ""],
       progress: 0,
-      bar: "bg-amber-500",
+      bar: "bg-brand-olive",
     },
     ...(balance && (balance.maternityLeaveEligible || balance.maternityLeaveUsed > 0)
       ? [
@@ -297,8 +298,8 @@ export default function LeaveManagement({
             value: String(Math.max(0, 90 - balance.maternityLeaveUsed)),
             unit: "days left",
             foot: [`${balance.maternityLeaveUsed} used`, "90 in total"] as [string, string],
-            progress: pct(balance.maternityLeaveUsed, 90),
-            bar: "bg-fuchsia-500",
+            progress: pct(Math.max(0, 90 - balance.maternityLeaveUsed), 90),
+            bar: "bg-brand-olive",
           },
         ]
       : []),
@@ -319,7 +320,7 @@ export default function LeaveManagement({
             unit: "",
             foot: ["", ""] as [string, string],
             progress: 0,
-            bar: "bg-amber-500",
+            bar: "bg-brand-olive",
           },
         ]),
   ];
@@ -438,7 +439,7 @@ export default function LeaveManagement({
             <p className="mt-2 text-2xl font-semibold text-slate-900">
               {stat.value} {stat.unit && <span className="text-sm font-normal text-slate-500">{stat.unit}</span>}
             </p>
-            <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-100">
+            <div className="mt-3 h-2 overflow-hidden rounded-full bg-[#F1F0EC]">
               <div className={`h-full rounded-full ${stat.bar}`} style={{ width: `${stat.progress}%` }} />
             </div>
             <div className="mt-2 flex justify-between text-xs text-slate-500">

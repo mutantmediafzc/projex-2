@@ -295,7 +295,7 @@ export default function ArticleCalendar({ client }: { client: ArticleClient }) {
                   <span className="text-base font-normal text-slate-500"> of {row.total} live</span>
                 </p>
               )}
-              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100">
+              <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#F1F0EC]">
                 <div className={`h-full rounded-full ${row.percent !== null && row.percent >= 100 ? "bg-green-500" : "bg-amber-400"}`} style={{ width: `${row.percent ?? 0}%` }} />
               </div>
               {!targetDraft && row.hasTarget && row.planned !== row.total && (

@@ -49,7 +49,7 @@ function Change({ now, was }: { now?: number | null; was?: number | null }) {
   if (now == null || was == null || was === 0) return null;
   const pct = ((now - was) / Math.abs(was)) * 100;
   if (Math.abs(pct) < 0.05) return <span className="text-[12px] text-[#8F8D87]">0%</span>;
-  return <span className={`text-[12px] font-semibold ${pct > 0 ? "text-[#2F7D32]" : "text-[#B3261E]"}`}>{`${pct > 0 ? "+" : ""}${pct.toFixed(1)}%`}</span>;
+  return <span className={`text-[12px] font-semibold ${pct > 0 ? "text-[#8DB33A]" : "text-[#B3261E]"}`}>{`${pct > 0 ? "+" : ""}${pct.toFixed(1)}%`}</span>;
 }
 
 /** Social Media Analytics, live from the connected accounts for the chosen period: what the team sees. */

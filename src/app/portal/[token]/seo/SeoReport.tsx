@@ -108,7 +108,7 @@ export function Kpi({ label, tone, now, before, shown, prev, note, spark, lowerI
       <p className={`truncate text-[11px] font-semibold uppercase tracking-[0.14em] ${INK[tone][0]}`}>{label}</p>
       <div className="mt-2 flex flex-wrap items-baseline gap-x-2">
         <span className={`font-semibold leading-none tracking-[-0.035em] ${compact ? "text-[26px]" : "text-[28px] md:text-[32px]"}`}>{value === "–" ? "–" : <Odometer value={value} />}</span>
-        {d != null && d !== 0 && <span className={`text-[12px] font-semibold ${good(d) ? "text-[#2F7D32]" : "text-[#B3261E]"}`}>{`${d > 0 ? "+" : ""}${d}%`}</span>}
+        {d != null && d !== 0 && <span className={`text-[12px] font-semibold ${good(d) ? "text-[#8DB33A]" : "text-[#B3261E]"}`}>{`${d > 0 ? "+" : ""}${d}%`}</span>}
       </div>
       <div className="mt-1.5 flex items-end justify-between gap-3">
         <p className="min-w-0 text-[12px] leading-snug text-[#8F8D87]">
@@ -185,7 +185,7 @@ export function Trend({ now, before, lowerIsBetter, children }: { now?: number |
   if (now == null || before == null || now === before) return <>{children}</>;
   const better = lowerIsBetter ? now < before : now > before;
   return (
-    <span className={`font-semibold ${better ? "text-[#2F7D32]" : "text-[#B3261E]"}`}>
+    <span className={`font-semibold ${better ? "text-[#8DB33A]" : "text-[#B3261E]"}`}>
       {children}
       <span className="ml-0.5 text-[10px]">{better ? "▲" : "▼"}</span>
     </span>
@@ -197,7 +197,7 @@ function Change({ now, before, lowerIsBetter, text }: { now?: number | null; bef
   if (now === before) return <span className="text-[#9A9893]">Same</span>;
   const better = lowerIsBetter ? now < before : now > before;
   const label = text ?? (before === 0 ? "New" : `${now > before ? "+" : ""}${(((now - before) / Math.abs(before)) * 100).toFixed(0)}%`);
-  return <span className={`text-[12px] font-semibold ${better ? "text-[#2F7D32]" : "text-[#B3261E]"}`}>{label}</span>;
+  return <span className={`text-[12px] font-semibold ${better ? "text-[#8DB33A]" : "text-[#B3261E]"}`}>{label}</span>;
 }
 
 const DIR: Record<string, { label: string; cls: string }> = {
@@ -511,7 +511,7 @@ export function AiSections({ m, notes, client, domain, id }: { m: ReportModel; n
                 ["Arabic pages", exact(sc?.arabicPages), tick(!!sc?.arabicPages, true)],
               ]}
             />
-            <Table head={["AI crawler", "Owner", ""]} rows={(crawl.ai?.crawlers ?? []).map((c) => [c.bot, c.owner, <span key="s" className={c.allowed ? "text-[#2F7D32]" : "text-[#B3261E]"}>{c.allowed ? "Allowed" : "Blocked"}</span>])} />
+            <Table head={["AI crawler", "Owner", ""]} rows={(crawl.ai?.crawlers ?? []).map((c) => [c.bot, c.owner, <span key="s" className={c.allowed ? "text-[#8DB33A]" : "text-[#B3261E]"}>{c.allowed ? "Allowed" : "Blocked"}</span>])} />
           </div>
           <Note text={notes?.aiHealth} />
         </Card>
@@ -521,7 +521,7 @@ export function AiSections({ m, notes, client, domain, id }: { m: ReportModel; n
 }
 
 function tick(ok: boolean, partial = false) {
-  return <span className={ok ? "text-[#2F7D32]" : partial ? "text-[#B4600F]" : "text-[#B3261E]"}>{ok ? "✓" : partial ? "◐" : "✗"}</span>;
+  return <span className={ok ? "text-[#8DB33A]" : partial ? "text-[#B4600F]" : "text-[#B3261E]"}>{ok ? "✓" : partial ? "◐" : "✗"}</span>;
 }
 
 function Gauge({ label, value, note }: { label: string; value?: number | null; note: string }) {

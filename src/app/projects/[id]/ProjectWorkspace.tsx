@@ -456,10 +456,11 @@ export default function ProjectWorkspace({ project: initialProject, company, con
     const ok = await save({ status: next });
     const linked = [project.social_calendar_id, project.seo_client_id, project.email_client_id].filter(Boolean) as string[];
     if (ok && linked.length) {
-      // Keep the linked Social Media and SEO & GEO clients in step: completed and cancelled projects close them, anything else keeps them active.
+      // Keep the linked Social Media and SEO & GEO clients in step: completed and cancelled projects close them,
+      // a paused project pauses them, anything else keeps them active.
       await supabaseClient
         .from("social_projects")
-        .update({ status: next === "Cancelled" || next === "Completed" ? "completed" : "active" })
+        .update({ status: next === "Cancelled" || next === "Completed" ? "completed" : next === "Paused" ? "paused" : "active" })
         .in("id", linked);
     }
   }
@@ -776,6 +777,8 @@ export default function ProjectWorkspace({ project: initialProject, company, con
               <h2 className="font-semibold text-slate-900">Current status</h2>
               {status === "Cancelled" ? (
                 <p className="mt-3 font-medium text-rose-700">Cancelled</p>
+              ) : status === "Paused" ? (
+                <p className="mt-3 font-medium text-zinc-700">Paused</p>
               ) : (
                 <>
                   <div className="mt-3 flex items-center gap-3">
@@ -823,9 +826,22 @@ export default function ProjectWorkspace({ project: initialProject, company, con
               )}
               <p className="mt-2 text-[11px] text-slate-500">The status follows the tasks: it moves to Ongoing once a task is done, and to Completed when every task is done.</p>
               {status !== "Cancelled" && (
-                <button type="button" onClick={() => void changeStatus("Cancelled")} className="mt-2 text-xs font-medium text-slate-500 hover:text-rose-600 hover:underline">
-                  Mark as cancelled
-                </button>
+                <div className="mt-2 flex flex-wrap gap-x-4">
+                  {status === "Paused" ? (
+                    <button type="button" onClick={() => void changeStatus("Ongoing")} className="text-xs font-medium text-brand-olive hover:underline">
+                      Resume as ongoing
+                    </button>
+                  ) : (
+                    status !== "Completed" && (
+                      <button type="button" onClick={() => void changeStatus("Paused")} className="text-xs font-medium text-slate-500 hover:text-slate-800 hover:underline">
+                        Pause project
+                      </button>
+                    )
+                  )}
+                  <button type="button" onClick={() => void changeStatus("Cancelled")} className="text-xs font-medium text-slate-500 hover:text-rose-600 hover:underline">
+                    Mark as cancelled
+                  </button>
+                </div>
               )}
               {status === "Cancelled" && (
                 <button type="button" onClick={() => void changeStatus("Ongoing")} className="mt-2 text-xs font-medium text-brand-olive hover:underline">

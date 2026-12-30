@@ -46,13 +46,14 @@ const PROJECT_TYPE_OPTIONS = [
   { value: "web_design", label: "Web Design & Development", color: "from-blue-500 to-cyan-500", icon: "🌐", hasCalendar: false },
 ] as const;
 
-type ViewKey = "all" | "new" | "ongoing" | "completed" | "cancelled" | "archived";
+type ViewKey = "all" | "new" | "ongoing" | "paused" | "completed" | "cancelled" | "archived";
 type SortKey = "name" | "type" | "status" | "tasks" | "progress" | "created";
 
 const VIEWS: { key: ViewKey; label: string }[] = [
   { key: "all", label: "All projects" },
   { key: "new", label: "New" },
   { key: "ongoing", label: "Ongoing" },
+  { key: "paused", label: "Paused" },
   { key: "completed", label: "Completed" },
   { key: "cancelled", label: "Cancelled" },
   { key: "archived", label: "Archived" },

@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
-/** Stages that count as a proposal on the table. */
-const PROPOSAL = ["commercial_proposal", "proposal_sent", "sign_off"];
 const CLOSED = ["won", "lost"];
+/** How much of a deal's amount counts towards the pipeline at each stage; every other stage counts nothing. */
+const WEIGHT: Record<string, number> = { for_invoicing: 1, sign_off: 1, proposal_sent: 0.5 };
+const weight = (deal: { lead_status: string | null }) => WEIGHT[deal.lead_status ?? ""] ?? 0;
 
 type Deal = { id: string; lead_status: string | null; amount: number | null; lead_status_updated_at: string | null; created_at: string; assigned_user_id: string | null };
 
@@ -15,7 +16,8 @@ const shift = (month: string, by: number) => {
 
 /**
  * GET ?month=YYYY-MM: the sales pipeline for the Revenue Tracker (Owners only).
- * - open, proposal, invoicing: open deals now; wonThisMonth: deals won in the chosen month.
+ * - open: the weighted pipeline (For invoicing and Sign off at 100%, Proposal sent at 50%, other stages 0), and
+ *   each of those stages; wonThisMonth: deals won in the chosen month.
  * - months: the twelve months ending with the chosen one, each with the value and number of deals won and created.
  * - people: for the chosen month, each salesperson's won deals, plus their open pipeline.
  * A deal's win date is when it was last moved to Won (status history), else when its stage last changed.
@@ -60,6 +62,11 @@ export async function GET(request: NextRequest) {
   const amount = (deal: Deal) => Number(deal.amount) || 0;
 
   const sum = (list: Deal[]) => ({ amount: list.reduce((total, deal) => total + amount(deal), 0), count: list.length, noAmount: list.filter((deal) => !amount(deal)).length });
+  /** The pipeline value: each deal's amount times its stage's weight; only weighted deals are counted. */
+  const weighted = (list: Deal[]) => {
+    const counted = list.filter((deal) => weight(deal) > 0);
+    return { amount: counted.reduce((total, deal) => total + amount(deal) * weight(deal), 0), count: counted.length, noAmount: counted.filter((deal) => !amount(deal)).length };
+  };
   const open = deals.filter((deal) => !CLOSED.includes(deal.lead_status ?? ""));
   const won = deals.filter((deal) => deal.lead_status === "won");
   const wonIn = (key: string) => won.filter((deal) => wonMonth(deal) === key);
@@ -78,6 +85,7 @@ export async function GET(request: NextRequest) {
       const mine = (list: Deal[]) => list.filter((deal) => deal.assigned_user_id === id);
       const wonNow = sum(mine(wonIn(month)));
       const wonBefore = sum(mine(wonIn(shift(month, -1))));
+      const wonYear = sum(mine(won.filter((deal) => months.some((row) => row.month === wonMonth(deal)))));
       return {
         id,
         name: user?.full_name || user?.email || "Unknown",
@@ -85,20 +93,24 @@ export async function GET(request: NextRequest) {
         won: wonNow.amount,
         wonCount: wonNow.count,
         wonLastMonth: wonBefore.amount,
-        open: sum(mine(open)).amount,
-        openCount: mine(open).length,
+        won12: wonYear.amount,
+        wonCount12: wonYear.count,
+        open: weighted(mine(open)).amount,
+        openCount: weighted(mine(open)).count,
         created: mine(deals.filter((deal) => dubaiMonth(deal.created_at) === month)).length,
       };
     })
-    .filter((person) => person.won || person.open || person.created)
-    .sort((a, b) => b.won - a.won || b.open - a.open);
+    .filter((person) => person.won || person.won12 || person.open || person.created)
+    .sort((a, b) => b.won12 - a.won12 || b.won - a.won || b.open - a.open);
   const unassignedWon = sum(wonIn(month).filter((deal) => !deal.assigned_user_id));
 
   return NextResponse.json({
     month,
-    open: sum(open),
-    proposal: sum(open.filter((deal) => PROPOSAL.includes(deal.lead_status ?? ""))),
-    invoicing: sum(open.filter((deal) => deal.lead_status === "for_invoicing")),
+    openDeals: open.length,
+    open: weighted(open),
+    proposal: weighted(open.filter((deal) => deal.lead_status === "proposal_sent")),
+    signOff: weighted(open.filter((deal) => deal.lead_status === "sign_off")),
+    invoicing: weighted(open.filter((deal) => deal.lead_status === "for_invoicing")),
     wonThisMonth: sum(wonIn(month)),
     months,
     people,

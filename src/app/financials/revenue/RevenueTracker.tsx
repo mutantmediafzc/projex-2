@@ -61,8 +61,6 @@ const PAY_TYPES = [
   { key: "commission", label: "Commission" },
 ] as const;
 
-/** Revenue includes VAT, so the month's target is compared with VAT added (+5%). */
-const withVat = (target: number) => Math.round(target * 1.05 * 100) / 100;
 
 const money = (value: number) => formatMoney(value, "AED", "auto");
 const monthKey = (value: string) => `${value.slice(0, 7)}-01`;
@@ -278,6 +276,7 @@ function teamCosts(stored: StoredLine[], monthId: string | null, people: Person[
   return monthCosts(stored.filter((line) => line.kind === "team_cost"), monthId, people, freshKeys);
 }
 
+/** The month's target is entered with VAT, the same basis as the invoiced revenue it is compared with. */
 function summarise(costs: CostLine[], revenue: RevenueItem[], target: number) {
   const sumCost = (kind: CostKind) => costs.filter((line) => line.kind === kind).reduce((total, line) => total + (Number(line.amount) || 0), 0);
   const counted = revenue.filter((item) => item.service);
@@ -300,7 +299,7 @@ function summarise(costs: CostLine[], revenue: RevenueItem[], target: number) {
     };
   }).sort((a, b) => b.amount - a.amount);
   return {
-    total: { teamCost, externalCost, cost: teamCost + externalCost, revenue: income - newBusiness, newBusiness, income, incomeExVat, vat: income - incomeExVat, profit: incomeExVat - (teamCost + externalCost), toGo: withVat(target) - income },
+    total: { teamCost, externalCost, cost: teamCost + externalCost, revenue: income - newBusiness, newBusiness, income, incomeExVat, vat: income - incomeExVat, profit: incomeExVat - (teamCost + externalCost), toGo: target - income },
     byService,
     unassigned: revenue.filter((item) => !item.service),
     // Costs by what they're for (Office cost, each service, or not set yet), largest first.
@@ -501,35 +500,41 @@ export default function RevenueTracker() {
     }
   }
 
+  // Everything per month, worked out once: revenue lines, operation costs and team cost lines grouped by month,
+  // then each month's totals. Every box, chart and table reads these instead of filtering the full lists again.
+  const byMonth = useMemo(() => {
+    const revenueOf = new Map<string, RevenueItem[]>();
+    for (const item of revenue) {
+      const list = revenueOf.get(item.month);
+      if (list) list.push(item);
+      else revenueOf.set(item.month, [item]);
+    }
+    const opsOf = new Map<string, CostLine[]>();
+    for (const line of operationCosts) {
+      const list = opsOf.get(line.month);
+      if (list) list.push(line);
+      else opsOf.set(line.month, [line]);
+    }
+    const teamLines = allLines.filter((line) => line.kind === "team_cost");
+    const teamOf = new Map<string, CostLine[]>();
+    const rowOf = new Map(months.map((row) => [row.month, row]));
+    for (const row of months) teamOf.set(row.month, monthCosts(teamLines, row.id, people));
+    const totals = new Map<string, ReturnType<typeof summarise>["total"]>();
+    const keys = new Set<string>([...rowOf.keys(), ...revenueOf.keys(), ...opsOf.keys()]);
+    for (const key of keys) {
+      totals.set(key, summarise([...(teamOf.get(key) ?? []), ...(opsOf.get(key) ?? [])], revenueOf.get(key) ?? [], rowOf.get(key)?.target ?? 0).total);
+    }
+    return { revenueOf, opsOf, teamOf, rowOf, totals };
+  }, [revenue, operationCosts, allLines, months, people]);
+  const emptyTotals = useMemo(() => summarise([], [], 0).total, []);
+  const totalsFor = useMemo(() => (key: string) => byMonth.totals.get(key) ?? emptyTotals, [byMonth, emptyTotals]);
+
   const trend = useMemo(() => {
     const keys = new Set(months.map((row) => row.month));
     const earliest = months[0]?.month ?? shiftMonth(currentMonth(), -5);
-    revenue.forEach((item) => {
-      if (item.month >= earliest && item.month <= currentMonth()) keys.add(item.month);
-    });
-    return [...keys].sort().reverse().map((key) => {
-      const row = months.find((item) => item.month === key);
-      const costLines = [...(row ? teamCosts(allLines, row.id, people) : []), ...operationCosts.filter((line) => line.month === key)];
-      return { month: key, target: row?.target ?? 0, ...summarise(costLines, revenue.filter((item) => item.month === key), row?.target ?? 0).total };
-    });
-  }, [months, allLines, revenue, people, operationCosts]);
-
-  // Totals for any month (revenue, costs, profit), for the boxes' trend lines and the year chart.
-  const byMonth = useMemo(() => {
-    const revenueOf = new Map<string, RevenueItem[]>();
-    revenue.forEach((item) => revenueOf.set(item.month, [...(revenueOf.get(item.month) ?? []), item]));
-    const opsOf = new Map<string, CostLine[]>();
-    operationCosts.forEach((line) => opsOf.set(line.month, [...(opsOf.get(line.month) ?? []), line]));
-    return { revenueOf, opsOf };
-  }, [revenue, operationCosts]);
-  const totalsFor = useMemo(
-    () => (key: string) => {
-      const row = months.find((item) => item.month === key);
-      const costLines = [...(row ? teamCosts(allLines, row.id, people) : []), ...(byMonth.opsOf.get(key) ?? [])];
-      return summarise(costLines, byMonth.revenueOf.get(key) ?? [], row?.target ?? 0).total;
-    },
-    [months, allLines, people, byMonth],
-  );
+    for (const key of byMonth.revenueOf.keys()) if (key >= earliest && key <= currentMonth()) keys.add(key);
+    return [...keys].sort().reverse().map((key) => ({ month: key, target: byMonth.rowOf.get(key)?.target ?? 0, ...totalsFor(key) }));
+  }, [months, byMonth, totalsFor]);
   const year = month.slice(0, 4);
   const yearView = useMemo(() => {
     const now = currentMonth();
@@ -549,20 +554,17 @@ export default function RevenueTracker() {
       profitYtd: add(totals, (t) => t.profit),
       change: revenueLastYtd > 0 ? ((revenueYtd - revenueLastYtd) / revenueLastYtd) * 100 : null,
       best: best && best.v > 0 ? { month: keys[best.i], amount: best.v } : null,
-      byService: summarise([], revenue.filter((item) => item.month.startsWith(year) && item.month <= now), 0),
+      byService: summarise([], keys.filter((key) => key <= now).flatMap((key) => byMonth.revenueOf.get(key) ?? []), 0),
       // Every cost line of the year so far, for "Costs by what they're for" across the year.
       costs12: summarise(
-        keys.filter((key) => key <= now).flatMap((key) => {
-          const row = months.find((item) => item.month === key);
-          return [...(row ? teamCosts(allLines, row.id, people) : []), ...(byMonth.opsOf.get(key) ?? [])];
-        }),
+        keys.filter((key) => key <= now).flatMap((key) => [...(byMonth.teamOf.get(key) ?? []), ...(byMonth.opsOf.get(key) ?? [])]),
         [],
         0,
       ).costsByFor,
       profit: totals.map((t) => (t ? t.profit : null)),
-      rows: keys.map((key, i) => ({ month: key, target: months.find((item) => item.month === key)?.target ?? 0, t: totals[i] })),
+      rows: keys.map((key, i) => ({ month: key, target: byMonth.rowOf.get(key)?.target ?? 0, t: totals[i] })),
     };
-  }, [year, totalsFor, revenue, months, allLines, people, byMonth]);
+  }, [year, totalsFor, byMonth]);
   const last12 = useMemo(() => Array.from({ length: 12 }, (_, i) => totalsFor(shiftMonth(month, i - 11))), [month, totalsFor]);
   const [serviceScope, setServiceScope] = useState<"year" | "month">("year");
   const [costScope, setCostScope] = useState<"year" | "month">("year");
@@ -598,7 +600,6 @@ export default function RevenueTracker() {
   }
 
   const countedRevenue = monthRevenue.filter((item) => item.service).sort((a, b) => b.amount - a.amount);
-  const carriedCount = new Set(countedRevenue.filter((item) => item.carriedKind === "unpaid").map((item) => item.invoiceId)).size;
   const revenueTerms = revenueSearch.toLowerCase().replace(/,/g, "").split(/\s+/).filter(Boolean);
   const shownRevenue = revenueTerms.length
     ? countedRevenue.filter((item) => {
@@ -667,9 +668,9 @@ export default function RevenueTracker() {
               now={summary.total.incomeExVat}
               was={prevTotals.incomeExVat}
               spark={last12.map((t) => t.incomeExVat)}
-              sub={`Before VAT · ${new Set(countedRevenue.map((item) => item.invoiceId)).size} invoices${carriedCount ? `, ${carriedCount} carried over` : ""}`}
+              sub={`${money(summary.total.income)} with 5% VAT`}
             />
-            <StatCard index={1} ink="rose" label="Costs" value={money(summary.total.cost)} now={summary.total.cost} was={prevTotals.cost} lowerIsBetter spark={last12.map((t) => t.cost)} sub={`${money(summary.total.teamCost)} team · ${money(summary.total.externalCost)} operations`} />
+            <StatCard index={1} ink="rose" label="Costs" value={money(summary.total.cost)} now={summary.total.cost} was={prevTotals.cost} lowerIsBetter spark={last12.map((t) => t.cost)} sub={`vs ${shortMonth(`${shiftMonth(month, -1)}-01`)}`} />
             <StatCard
               index={2}
               ink="green"
@@ -698,13 +699,13 @@ export default function RevenueTracker() {
               <div className="mt-auto pt-2">
                 {target > 0 && (
                   <div className="mb-2 h-2 overflow-hidden rounded-full bg-[#F1F0EC]">
-                    <div className="h-full rounded-full bg-brand-olive" style={{ width: `${Math.min(100, (summary.total.income / withVat(target)) * 100)}%` }} />
+                    <div className="h-full rounded-full bg-brand-olive" style={{ width: `${Math.min(100, (summary.total.income / target) * 100)}%` }} />
                   </div>
                 )}
                 <p className={`text-[12px] ${summary.total.toGo > 0 ? "text-[#8F8D87]" : "text-[#3B7A1E]"}`}>
                   {target <= 0
                     ? "Set a target"
-                    : `${money(withVat(target))} with VAT · ${summary.total.toGo > 0 ? `${money(summary.total.toGo)} to go` : `reached, ${money(-summary.total.toGo)} over`}`}
+                    : `${summary.total.toGo > 0 ? `${money(summary.total.toGo)} to go` : `reached, ${money(-summary.total.toGo)} over`}`}
                 </p>
               </div>
             </div>
@@ -1280,7 +1281,7 @@ type YearRow = { month: string; target: number; t: { income: number; cost: numbe
 function MonthByMonth({ year, rows, upcoming, selected, onPick }: { year: string; rows: YearRow[]; upcoming: { month: string; income: number; cost: number; profit: number; target: number }[]; selected: string; onPick: (month: string) => void }) {
   // The target total, and the revenue it is measured against, only count months that have a target.
   const total = rows.reduce(
-    (sum, row) => ({ income: sum.income + row.t!.income, cost: sum.cost + row.t!.cost, profit: sum.profit + row.t!.profit, target: sum.target + (row.target ? withVat(row.target) : 0), targeted: sum.targeted + (row.target ? row.t!.income : 0) }),
+    (sum, row) => ({ income: sum.income + row.t!.income, cost: sum.cost + row.t!.cost, profit: sum.profit + row.t!.profit, target: sum.target + (row.target ? row.target : 0), targeted: sum.targeted + (row.target ? row.t!.income : 0) }),
     { income: 0, cost: 0, profit: 0, target: 0, targeted: 0 },
   );
   const topProfit = Math.max(1, ...rows.map((row) => Math.abs(row.t!.profit)));
@@ -1336,7 +1337,7 @@ function MonthByMonth({ year, rows, upcoming, selected, onPick }: { year: string
           </tr>
         </thead>
         <tbody className="divide-y divide-[#F1F0EC]">
-          {[...rows].reverse().map((row) => line(row.month, row.month, row.t!.income, row.t!.cost, row.t!.profit, row.target ? withVat(row.target) : 0))}
+          {[...rows].reverse().map((row) => line(row.month, row.month, row.t!.income, row.t!.cost, row.t!.profit, row.target ? row.target : 0))}
           <tr className="border-t-2 border-[#ECEAE4] bg-[#F7F6F3] font-semibold">
             <td className="px-5 py-3 text-[#111111]">Total {year}</td>
             <td className="px-4 py-3 text-right tabular-nums text-[#111111]">{money(total.income)}</td>
@@ -1352,7 +1353,7 @@ function MonthByMonth({ year, rows, upcoming, selected, onPick }: { year: string
                 Upcoming · invoices already dated ahead
               </td>
             </tr>
-            {upcoming.map((row) => line(`u-${row.month}`, row.month, row.income, row.cost, row.profit, row.target ? withVat(row.target) : 0, true))}
+            {upcoming.map((row) => line(`u-${row.month}`, row.month, row.income, row.cost, row.profit, row.target ? row.target : 0, true))}
           </tbody>
         )}
       </table>
@@ -1365,12 +1366,14 @@ const shortMonth = (month: string) => new Date(`${month.slice(0, 7)}-01T00:00:00
 type PipelineStat = { amount: number; count: number; noAmount: number };
 type Pipeline = {
   month: string;
+  openDeals: number;
   open: PipelineStat;
   proposal: PipelineStat;
+  signOff: PipelineStat;
   invoicing: PipelineStat;
   wonThisMonth: PipelineStat;
   months: { month: string; won: number; wonCount: number; created: number; createdValue: number }[];
-  people: { id: string; name: string; avatar: string | null; won: number; wonCount: number; wonLastMonth: number; open: number; openCount: number; created: number }[];
+  people: { id: string; name: string; avatar: string | null; won: number; wonCount: number; wonLastMonth: number; won12: number; wonCount12: number; open: number; openCount: number; created: number }[];
   unassignedWon: PipelineStat;
 };
 
@@ -1378,30 +1381,31 @@ type Pipeline = {
 function SalesPipeline({ pipeline, month }: { pipeline: Pipeline | null; month: string }) {
   if (!pipeline) return <div className="h-[420px] animate-pulse rounded-[24px] border border-[#ECEAE4] bg-white/60" />;
   const tiles = [
-    { label: "Open pipeline", stat: pipeline.open, colour: "#111111", noun: "deals open" },
-    { label: "In proposal", stat: pipeline.proposal, colour: "#8DB33A", noun: "at proposal or sign off" },
-    { label: "Ready to invoice", stat: pipeline.invoicing, colour: "#B8B5AD", noun: "for invoicing" },
+    { label: "Pipeline value", stat: pipeline.open, colour: "#111111", noun: `of ${pipeline.openDeals} open deals counted` },
+    { label: "Proposal sent · 50%", stat: pipeline.proposal, colour: "#C9E66B", noun: "proposals sent" },
+    { label: "Sign off · 100%", stat: pipeline.signOff, colour: "#8DB33A", noun: "at sign off" },
+    { label: "Ready to invoice · 100%", stat: pipeline.invoicing, colour: "#B8B5AD", noun: "for invoicing" },
     { label: `Won · ${shortMonth(month)}`, stat: pipeline.wonThisMonth, colour: "#D4F26A", noun: "won" },
   ];
   const wonYear = pipeline.months.reduce((total, row) => total + row.won, 0);
   const wonDeals = pipeline.months.reduce((total, row) => total + row.wonCount, 0);
-  const topPerson = Math.max(1, ...pipeline.people.map((person) => person.won));
+  const topPerson = Math.max(1, ...pipeline.people.map((person) => person.won12));
   return (
     <section className="portal-rise rounded-[24px] border border-[#ECEAE4] bg-white p-5 md:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-[18px] font-semibold tracking-[-0.02em] text-[#111111]">Sales pipeline</h2>
-          <p className="text-[13px] text-[#8F8D87]">Deals from Cream&apos;s Deals board · amounts as entered on each deal</p>
+          <p className="text-[13px] text-[#8F8D87]">Deals board · amounts before VAT · For invoicing and Sign off count 100%, Proposal sent 50%, other stages 0%</p>
         </div>
         {pipeline.open.noAmount > 0 && (
           <p className="rounded-full bg-[#FDF0E3] px-3 py-1 text-[12px] font-medium text-[#B4600F]">
-            {pipeline.open.noAmount} of {pipeline.open.count} open deals have no amount yet
+            {pipeline.open.noAmount} of {pipeline.open.count} counted deals have no amount yet
           </p>
         )}
       </div>
-      <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-5">
         {tiles.map((tile, i) => {
-          const dark = i === 3;
+          const dark = i === tiles.length - 1;
           const share = pipeline.open.amount > 0 ? Math.min(100, (tile.stat.amount / pipeline.open.amount) * 100) : 0;
           return (
             <div key={tile.label} className={`rounded-[18px] px-4 py-3.5 ${dark ? "bg-[#141413] text-white" : "border border-[#ECEAE4] bg-[#F7F6F3] text-[#111111]"}`}>
@@ -1446,7 +1450,10 @@ function SalesPipeline({ pipeline, month }: { pipeline: Pipeline | null; month: 
         <div>
           <div className="flex items-baseline justify-between gap-2">
             <p className="text-[15px] font-semibold text-[#111111]">Won deals by person</p>
-            <p className="text-[12px] text-[#8F8D87]">{monthLabel(month)}</p>
+            <div className="flex shrink-0 gap-4 text-right text-[11px] uppercase tracking-[0.14em] text-[#8F8D87]">
+              <span className="w-[92px]">{shortMonth(`${month}-01`)}</span>
+              <span className="w-[92px]">12 months</span>
+            </div>
           </div>
           {pipeline.people.length === 0 ? (
             <p className="mt-4 text-sm text-[#8F8D87]">No deals assigned to anyone yet.</p>
@@ -1461,16 +1468,23 @@ function SalesPipeline({ pipeline, month }: { pipeline: Pipeline | null; month: 
                       <div className="min-w-0 flex-1">
                         <div className="flex items-baseline justify-between gap-2">
                           <p className="truncate text-[14px] font-medium text-[#111111]">{person.name}</p>
-                          <p className="shrink-0 text-[14px] font-semibold tabular-nums text-[#111111]">{money(person.won)}</p>
+                          <div className="flex shrink-0 gap-4 text-right tabular-nums">
+                            <p className="w-[92px] text-[14px] font-semibold text-[#111111]">{money(person.won)}</p>
+                            <p className="w-[92px] text-[14px] font-semibold text-[#111111]">{money(person.won12)}</p>
+                          </div>
                         </div>
                         <div className="flex items-baseline justify-between gap-2 text-[12px] text-[#8F8D87]">
-                          <span className="truncate">
-                            {person.wonCount} won · {person.openCount} open ({money(person.open)})
-                          </span>
-                          {change != null && <span className={`shrink-0 font-semibold ${change >= 0 ? "text-[#3B7A1E]" : "text-[#B3261E]"}`}>{change >= 0 ? "+" : ""}{change.toFixed(0)}%</span>}
+                          <span className="truncate">{money(person.open)} in pipeline</span>
+                          <div className="flex shrink-0 gap-4 text-right tabular-nums">
+                            <span className="w-[92px]">
+                              {person.wonCount} won
+                              {change != null && <span className={`ml-1 font-semibold ${change >= 0 ? "text-[#3B7A1E]" : "text-[#B3261E]"}`}>{change >= 0 ? "+" : ""}{change.toFixed(0)}%</span>}
+                            </span>
+                            <span className="w-[92px]">{person.wonCount12} won</span>
+                          </div>
                         </div>
                         <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[#F1F0EC]">
-                          <div className="h-full rounded-full bg-brand-olive" style={{ width: `${(person.won / topPerson) * 100}%` }} />
+                          <div className="h-full rounded-full bg-brand-olive" style={{ width: `${(person.won12 / topPerson) * 100}%` }} />
                         </div>
                       </div>
                     </div>

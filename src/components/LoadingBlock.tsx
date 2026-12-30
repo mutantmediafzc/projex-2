@@ -1,18 +1,9 @@
-/**
- * A loading box for reports, analytics and strategy pages: a sweeping shimmer with a spinner and
- * a label, so it is clear the page is fetching rather than empty.
- */
-export default function LoadingBlock({ className = "h-24", label = "Loading", showLabel = true }: { className?: string; label?: string; showLabel?: boolean }) {
+/** A loading box for reports, analytics and strategy pages, in the same pulsing-card style as PageSkeleton. */
+export default function LoadingBlock({ className = "h-24", label = "Loading" }: { className?: string; label?: string; showLabel?: boolean }) {
+  // The app's loading look (PageSkeleton): a soft pulsing card, no spinner or text.
   return (
-    <div role="status" aria-live="polite" className={`cream-shimmer flex items-center justify-center rounded-2xl ${className}`}>
-      {showLabel ? (
-        <span className="relative z-10 flex items-center gap-2.5 rounded-full bg-white/90 px-4 py-2 text-sm font-semibold text-brand-olive shadow-sm">
-          <span className="h-4 w-4 animate-spin rounded-full border-2 border-brand-olive/25 border-t-brand-olive" aria-hidden />
-          {label}…
-        </span>
-      ) : (
-        <span className="sr-only">{label}</span>
-      )}
+    <div role="status" aria-live="polite" className={`animate-pulse rounded-[24px] border border-[#ECEAE4] bg-white/60 ${className}`}>
+      <span className="sr-only">{label}</span>
     </div>
   );
 }

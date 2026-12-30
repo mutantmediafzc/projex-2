@@ -3,17 +3,19 @@
  * A request is stored in its service's own database:
  *   Social Media          -> social_posts (starts in Production), the brief in social_posts.creative_brief
  *   Performance Marketing -> ad_creatives
- *   Branding              -> branding_requests
+ *   Branding, Website Assets and App Assets -> branding_requests (request_type)
+ * New requests are Performance Marketing, Branding, Website Assets or App Assets (Social Media posts are made in the
+ * Social Media calendar). A request starts Open; the approvers approve it (choosing who creates it) or reject it.
  */
 
 export type CreativeKind = "social" | "ad" | "branding";
-export type CreativeType = "social_media" | "performance_marketing" | "branding";
+export type CreativeType = "social_media" | "performance_marketing" | "branding" | "website_assets" | "app_assets";
 
-/** Social Media workflow statuses, plus Completed for ad creatives and branding requests. */
-export type CreativeStatus = "production" | "creatives_approval" | "creative_approval" | "captions" | "final_approval" | "for_publishing" | "published" | "completed";
+/** Statuses a request can have: Open (submitted), Approved, In Progress, Completed, Rejected. */
+export type RequestStatus = "open" | "approved" | "in_progress" | "completed" | "rejected";
 
-/** Statuses an ad creative or branding request can have. */
-export type RequestStatus = "production" | "creatives_approval" | "creative_approval" | "final_approval" | "completed";
+/** Social Media workflow statuses, plus the request statuses. */
+export type CreativeStatus = "production" | "creatives_approval" | "creative_approval" | "captions" | "final_approval" | "for_publishing" | "published" | RequestStatus;
 
 export const CREATIVE_STATUSES: { value: CreativeStatus; label: string; dot: string; count: string; ring: string; card: string; pill: string }[] = [
   { value: "production", label: "Shoot", dot: "bg-orange-500", count: "bg-orange-100 text-orange-700", ring: "border-orange-300 ring-orange-300", card: "border-orange-200 bg-orange-50", pill: "bg-orange-50 text-orange-700 ring-orange-200" },
@@ -24,18 +26,29 @@ export const CREATIVE_STATUSES: { value: CreativeStatus; label: string; dot: str
   { value: "for_publishing", label: "Scheduled", dot: "bg-green-500", count: "bg-green-100 text-green-700", ring: "border-green-300 ring-green-300", card: "border-green-200 bg-green-50", pill: "bg-green-50 text-green-700 ring-green-200" },
   { value: "published", label: "Live", dot: "bg-emerald-500", count: "bg-emerald-100 text-emerald-700", ring: "border-emerald-300 ring-emerald-300", card: "border-emerald-200 bg-emerald-50", pill: "bg-emerald-50 text-emerald-700 ring-emerald-200" },
   { value: "completed", label: "Completed", dot: "bg-teal-500", count: "bg-teal-100 text-teal-700", ring: "border-teal-300 ring-teal-300", card: "border-teal-200 bg-teal-50", pill: "bg-teal-50 text-teal-700 ring-teal-200" },
+  { value: "open", label: "Open", dot: "bg-sky-500", count: "bg-sky-100 text-sky-700", ring: "border-sky-300 ring-sky-300", card: "border-sky-200 bg-sky-50", pill: "bg-blue-50 text-blue-700 ring-blue-200" },
+  { value: "approved", label: "Approved", dot: "bg-green-500", count: "bg-green-100 text-green-700", ring: "border-green-300 ring-green-300", card: "border-green-200 bg-green-50", pill: "bg-green-50 text-green-700 ring-green-200" },
+  { value: "in_progress", label: "In Progress", dot: "bg-amber-500", count: "bg-amber-100 text-amber-700", ring: "border-amber-300 ring-amber-300", card: "border-amber-200 bg-amber-50", pill: "bg-amber-50 text-amber-800 ring-amber-200" },
+  { value: "rejected", label: "Rejected", dot: "bg-rose-500", count: "bg-rose-100 text-rose-700", ring: "border-rose-300 ring-rose-300", card: "border-rose-200 bg-rose-50", pill: "bg-rose-50 text-rose-700 ring-rose-200" },
 ];
 
-export const REQUEST_STATUSES: RequestStatus[] = ["production", "creatives_approval", "creative_approval", "final_approval", "completed"];
+export const REQUEST_STATUSES: RequestStatus[] = ["open", "approved", "in_progress", "completed", "rejected"];
+/** Request statuses that belong on the client's creative calendar (approved work). */
+export const CALENDAR_REQUEST_STATUSES: RequestStatus[] = ["approved", "in_progress", "completed"];
 
 /** Finished: no longer counted as open. */
-export const DONE_STATUSES: CreativeStatus[] = ["published", "completed"];
+export const DONE_STATUSES: CreativeStatus[] = ["published", "completed", "rejected"];
 
-export const CREATIVE_TYPES: { value: CreativeType; kind: CreativeKind; label: string; dot: string; projectType: string }[] = [
-  { value: "social_media", kind: "social", label: "Social Media", dot: "bg-pink-500", projectType: "social_media_seo" },
-  { value: "performance_marketing", kind: "ad", label: "Performance Marketing", dot: "bg-orange-500", projectType: "performance_marketing" },
-  { value: "branding", kind: "branding", label: "Branding", dot: "bg-amber-500", projectType: "brand_development" },
+export const CREATIVE_TYPES: { value: CreativeType; kind: CreativeKind; label: string; dot: string; projectType: string; noun: string; prefix: string }[] = [
+  { value: "social_media", kind: "social", label: "Social Media", dot: "bg-pink-500", projectType: "social_media_seo", noun: "Social media post", prefix: "SM" },
+  { value: "performance_marketing", kind: "ad", label: "Performance Marketing", dot: "bg-orange-500", projectType: "performance_marketing", noun: "Ad creation", prefix: "AD" },
+  { value: "branding", kind: "branding", label: "Branding", dot: "bg-amber-500", projectType: "brand_development", noun: "Branding", prefix: "BR" },
+  { value: "website_assets", kind: "branding", label: "Website Assets", dot: "bg-cyan-500", projectType: "web_design", noun: "Website assets", prefix: "WA" },
+  { value: "app_assets", kind: "branding", label: "App Assets", dot: "bg-indigo-500", projectType: "app_design", noun: "App assets", prefix: "AP" },
 ];
+
+/** The types a new request can be (Social Media posts are made in the Social Media calendar). */
+export const REQUEST_TYPES = CREATIVE_TYPES.filter((type) => type.value !== "social_media");
 
 /** Project types whose clients appear under Creatives. */
 export const CREATIVE_PROJECT_TYPES = CREATIVE_TYPES.map((type) => type.projectType);
@@ -49,7 +62,12 @@ export function creativeStatusMeta(value: string | null | undefined) {
 }
 
 export function creativeTypeMeta(value: string | null | undefined) {
-  return CREATIVE_TYPES.find((type) => type.value === value || type.kind === value) ?? CREATIVE_TYPES[0];
+  return CREATIVE_TYPES.find((type) => type.value === value) ?? CREATIVE_TYPES.find((type) => type.kind === value) ?? CREATIVE_TYPES[0];
+}
+
+/** Who approves or rejects a request of this type, as a project team role: Content Creation for Performance Marketing, the Creative Team Lead for the rest. */
+export function approverRole(type: CreativeType) {
+  return type === "performance_marketing" ? "content_creator_ids" : "creative_team_lead_ids";
 }
 
 /** The creative types a project covers, from its project types. */
@@ -106,6 +124,10 @@ export function specsText(items: { format: string; quantity: number }[] | null |
 export type CreativeItem = {
   key: string;
   kind: CreativeKind;
+  /** Social Media, Performance Marketing, Branding, Website Assets or App Assets. */
+  type: CreativeType;
+  /** Requests: where an approved request is in the creative flow (Shoot to Live). */
+  stage?: CreativeStatus | null;
   id: string;
   title: string;
   status: CreativeStatus;
@@ -149,6 +171,7 @@ export function socialPostToItem(row: Record<string, unknown>): CreativeItem {
   return {
     key: `social:${row.id as string}`,
     kind: "social",
+    type: "social_media",
     id: row.id as string,
     title: (row.subject as string | null) || (row.caption as string | null) || "Untitled post",
     status: !workflow || workflow === "new" ? "production" : (workflow as CreativeStatus),
@@ -172,9 +195,11 @@ export function socialPostToItem(row: Record<string, unknown>): CreativeItem {
 export function requestToItem(kind: "ad" | "branding", row: Record<string, unknown>): CreativeItem {
   const company = one<{ id: string; name: string; logo_url: string | null }>(row.company);
   const project = one<{ id: string; name: string }>(row.project);
+  const type: CreativeType = kind === "ad" ? "performance_marketing" : ((row.request_type as CreativeType | null) ?? "branding");
   return {
     key: `${kind}:${row.id as string}`,
     kind,
+    type,
     id: row.id as string,
     title: row.title as string,
     status: row.status as CreativeStatus,
@@ -186,7 +211,8 @@ export function requestToItem(kind: "ad" | "branding", row: Record<string, unkno
     projectName: project?.name ?? null,
     socialProjectId: null,
     isRequest: true,
-    reference: `${kind === "ad" ? "AD" : "BR"}-${String(row.req_no).padStart(4, "0")}`,
+    reference: `${creativeTypeMeta(type).prefix}-${String(row.req_no).padStart(4, "0")}`,
+    stage: (row.stage as CreativeStatus | null) ?? "production",
     ownerId: (row.owner_id as string | null) ?? null,
     draftDue: (row.draft_due as string | null) ?? null,
     contentType: null,

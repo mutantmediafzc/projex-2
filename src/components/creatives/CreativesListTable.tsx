@@ -40,7 +40,7 @@ export default function CreativesListTable({ items, owners, showClient, onOpen, 
             ) : (
               items.map((item) => {
                 const statusMeta = creativeStatusMeta(item.status);
-                const typeMeta = creativeTypeMeta(item.kind);
+                const typeMeta = creativeTypeMeta(item.type);
                 const overdue = isCreativeOverdue(item);
                 return (
                   <tr key={item.key} onClick={() => onOpen(item)} className="group cursor-pointer hover:bg-slate-50">

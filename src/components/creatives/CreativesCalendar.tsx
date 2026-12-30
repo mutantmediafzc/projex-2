@@ -124,7 +124,7 @@ function CreativeCard({ item, onOpen }: { item: CreativeItem; onOpen: (item: Cre
   const image = item.kind === "social" ? ((item.raw.image_asset_url as string | null) ?? null) : null;
   const video = item.kind === "social" ? ((item.raw.video_url as string | null) ?? null) : null;
   const caption = item.kind === "social" ? ((item.raw.caption as string | null) ?? null) : null;
-  const typeLabel = creativeTypeMeta(item.kind).label;
+  const typeLabel = creativeTypeMeta(item.type).label;
 
   return (
     <div
@@ -175,7 +175,7 @@ function CreativeCard({ item, onOpen }: { item: CreativeItem; onOpen: (item: Cre
                 <path d="M21 15l-5-5L5 21" />
               </svg>
             ) : (
-              <span className={`h-2 w-2 rounded-full ${creativeTypeMeta(item.kind).dot}`} />
+              <span className={`h-2 w-2 rounded-full ${creativeTypeMeta(item.type).dot}`} />
             )}
             <span className="text-[8px] font-medium">{item.kind === "social" ? (isVideoFile(video) ? "Video" : image ? "Missing" : "No image") : `${typeLabel} request`}</span>
           </div>

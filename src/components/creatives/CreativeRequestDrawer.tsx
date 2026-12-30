@@ -9,14 +9,13 @@ import { projectTypeList } from "@/lib/projectTypes";
 import {
   BRIEF_SECTIONS,
   CREATIVE_PROJECT_TYPES,
-  CREATIVE_TYPES,
   GUIDELINE_STRICTNESS,
-  REQUEST_STATUSES,
   REQUEST_TABLE,
+  REQUEST_TYPES,
   SPEC_FORMATS,
-  briefAsNotes,
   specsText,
   creativeStatusMeta,
+  creativeTypeMeta,
   creativeTypesForProject,
   type CreativeBrief,
   type CreativeItem,
@@ -53,9 +52,11 @@ function clean(value: string | null | undefined) {
 }
 
 /**
- * Add a creative request (or edit an ad creative / branding request).
- * Social Media requests become a post in the client's Social Media calendar under Shoot;
- * Performance Marketing requests go to ad_creatives; Branding requests go to branding_requests.
+ * Add a creative request, or open one.
+ * Performance Marketing requests go to ad_creatives; Branding, Website Assets and App Assets to branding_requests.
+ * A submitted request is Open: only the requestor can change it, until it is approved or rejected. Its approvers
+ * (Content Creation for Performance Marketing, the Creative Team Lead for the rest) approve it, choosing who creates
+ * it, or reject it. Approved requests then move to In Progress and Completed.
  */
 export default function CreativeRequestDrawer({ request, companyId = null, projectId = null, date = null, campaignId = null, defaultType = null, onClose, onSaved }: Props) {
   const editing = request && request.kind !== "social" ? request : null;
@@ -68,8 +69,14 @@ export default function CreativeRequestDrawer({ request, companyId = null, proje
 
   const [company, setCompany] = useState<string>(editing?.companyId ?? companyId ?? "");
   const [project, setProject] = useState<string>(editing?.projectId ?? projectId ?? "");
-  const [type, setType] = useState<CreativeType | "">(editing ? (editing.kind === "ad" ? "performance_marketing" : "branding") : defaultType ?? "");
-  const [status, setStatus] = useState<RequestStatus>((editing?.status as RequestStatus | undefined) ?? "production");
+  const [type, setType] = useState<CreativeType | "">(editing ? editing.type : defaultType && defaultType !== "social_media" ? defaultType : "");
+  const [status] = useState<RequestStatus>((editing?.status as RequestStatus | undefined) ?? "open");
+  const requestorId = (raw.created_by as string | null) ?? null;
+  const [decision, setDecision] = useState<{ canDecide: boolean; approvers: string[]; role: string; defaultAssigned: string[] } | null>(null);
+  const [approving, setApproving] = useState(false);
+  const [assigned, setAssigned] = useState<string[]>(() => (raw.assigned_ids as string[] | null) ?? []);
+  const [rejecting, setRejecting] = useState(false);
+  const [deciding, setDeciding] = useState(false);
   const [title, setTitle] = useState(editing?.title ?? "");
   const [campaign, setCampaign] = useState<string>((raw.campaign_id as string | null) ?? campaignId ?? "");
   const [campaigns, setCampaigns] = useState<{ id: string; name: string }[]>([]);
@@ -144,10 +151,12 @@ export default function CreativeRequestDrawer({ request, companyId = null, proje
   const companyProjects = useMemo(() => projects.filter((option) => option.companyId === company), [projects, company]);
   const chosenProject = projects.find((option) => option.id === project) ?? null;
   const allowedTypes = editing
-    ? CREATIVE_TYPES.filter((option) => option.value === type)
+    ? REQUEST_TYPES.filter((option) => option.value === type)
     : chosenProject
-      ? CREATIVE_TYPES.filter((option) => chosenProject.types.includes(option.value))
-      : CREATIVE_TYPES;
+      ? REQUEST_TYPES.filter((option) => chosenProject.types.includes(option.value))
+      : REQUEST_TYPES;
+  // Only the requestor changes the brief, and only while it is Open (waiting for approval).
+  const canEdit = !editing || (status === "open" && Boolean(meId) && meId === requestorId);
 
   // Pick the only project for a client, and the only type for a project.
   useEffect(() => {
@@ -158,9 +167,10 @@ export default function CreativeRequestDrawer({ request, companyId = null, proje
 
   useEffect(() => {
     if (editing || !chosenProject) return;
-    if (type && chosenProject.types.includes(type)) return;
+    const requestable: CreativeType[] = chosenProject.types.filter((value) => value !== "social_media");
+    if (type && requestable.includes(type)) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setType(chosenProject.types.length === 1 ? chosenProject.types[0] : "");
+    setType(requestable.length === 1 ? requestable[0] : "");
   }, [editing, chosenProject, type]);
 
   // Campaigns of the chosen project, for Performance Marketing requests.
@@ -185,7 +195,47 @@ export default function CreativeRequestDrawer({ request, companyId = null, proje
   }, [project]);
 
   const companyName = companies.find((option) => option.id === company)?.name ?? null;
-  const isSocial = type === "social_media";
+  const nameOf = (id: string | null | undefined) => (id ? users.find((user) => user.id === id)?.name ?? null : null);
+
+  // Who approves an open request, and who is assigned by default when it is approved.
+  useEffect(() => {
+    if (!editing) return;
+    let alive = true;
+    void (async () => {
+      const { data: session } = await supabaseClient.auth.getSession();
+      const res = await fetch(`/api/creatives/decide?kind=${editing.kind}&id=${editing.id}`, { headers: { Authorization: `Bearer ${session.session?.access_token ?? ""}` } });
+      const body = res.ok ? await res.json().catch(() => null) : null;
+      if (alive && body) setDecision(body);
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [editing]);
+
+  async function decide(action: "approve" | "reject") {
+    if (!editing) return;
+    if (action === "approve" && !assigned.length) {
+      setError("Choose who will create it.");
+      return;
+    }
+    setDeciding(true);
+    setError(null);
+    const { data: session } = await supabaseClient.auth.getSession();
+    const res = await fetch("/api/creatives/decide", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.session?.access_token ?? ""}` },
+      body: JSON.stringify({ kind: editing.kind, id: editing.id, action, assigned }),
+    });
+    const body = (await res.json().catch(() => ({}))) as { error?: string };
+    setDeciding(false);
+    if (!res.ok) {
+      setError(body.error ?? "Could not save the decision.");
+      return;
+    }
+    onSaved();
+  }
+
+
 
   function briefPayload(): CreativeBrief {
     const payload: CreativeBrief = {
@@ -204,7 +254,7 @@ export default function CreativeRequestDrawer({ request, companyId = null, proje
     return payload;
   }
 
-  async function notifyNew(kind: "social" | "ad" | "branding", id: string) {
+  async function notifyNew(kind: "ad" | "branding", id: string) {
     // A client taken off Creatives comes back when a new request is added for it.
     void supabaseClient.from("creative_clients").update({ status: "active", updated_at: new Date().toISOString() }).eq("company_id", company).eq("status", "removed").then(() => undefined);
     const { data: session } = await supabaseClient.auth.getSession();
@@ -221,7 +271,7 @@ export default function CreativeRequestDrawer({ request, companyId = null, proje
       !project && "project",
       !type && "type",
       !title.trim() && "what we are creating",
-      !finalDue && (isSocial ? "post date" : "final deadline"),
+      !finalDue && "final deadline",
       !owner && "request owner",
     ].filter(Boolean);
     if (missing.length) {
@@ -229,53 +279,16 @@ export default function CreativeRequestDrawer({ request, companyId = null, proje
       return;
     }
     if (draftDue && draftDue > finalDue) {
-      setError(`The first draft is due after the ${isSocial ? "post date" : "final deadline"}.`);
+      setError("The first draft is due after the final deadline.");
       return;
     }
     setSaving(true);
     setError(null);
 
-    if (isSocial) {
-      // Social Media request: a new post in the client's Social Media calendar, under Shoot.
-      const { data: calendars } = await supabaseClient.from("social_projects").select("id, status").eq("company_id", company).eq("service", "social");
-      const calendar = ((calendars ?? []) as { id: string; status: string | null }[]).sort((a, b) => Number(b.status === "active") - Number(a.status === "active"))[0];
-      if (!calendar) {
-        setSaving(false);
-        setError(`${companyName ?? "This client"} has no Social Media calendar yet. Add the client under Social Media first.`);
-        return;
-      }
-      const fullBrief: CreativeBrief = { ...briefPayload(), project_id: project, owner_id: owner, draft_due: draftDue || null };
-      const ownerName = users.find((user) => user.id === owner)?.name ?? null;
-      const { data, error: insertError } = await supabaseClient
-        .from("social_posts")
-        .insert({
-          project_id: calendar.id,
-          subject: title.trim(),
-          workflow_status: "production",
-          scheduled_date: finalDue,
-          // The post's format: the first social format chosen under Specs.
-          content_type: specItems.find((item) => item.format !== "Brand Book")?.format ?? null,
-          creative_notes: briefAsNotes(fullBrief, ownerName),
-          creative_brief: fullBrief,
-          created_by_user_id: meId,
-        })
-        .select("id")
-        .single();
-      setSaving(false);
-      if (insertError || !data) {
-        setError(insertError?.message ?? "Could not add the request.");
-        return;
-      }
-      void notifyNew("social", data.id as string);
-      onSaved();
-      return;
-    }
-
     const kind = type === "performance_marketing" ? "ad" : "branding";
     const payload: Record<string, unknown> = {
       company_id: company,
       project_id: project,
-      status,
       title: title.trim(),
       brief: briefPayload(),
       draft_due: draftDue || null,
@@ -284,16 +297,20 @@ export default function CreativeRequestDrawer({ request, companyId = null, proje
       updated_at: new Date().toISOString(),
     };
     if (kind === "ad") payload.campaign_id = campaign || null;
+    else payload.request_type = type;
     const table = REQUEST_TABLE[kind];
     const result = editing
       ? await supabaseClient.from(table).update(payload).eq("id", editing.id).select("id").single()
-      : await supabaseClient.from(table).insert({ ...payload, created_by: meId }).select("id").single();
+      : await supabaseClient.from(table).insert({ ...payload, status: "open", created_by: meId }).select("id").single();
     setSaving(false);
     if (result.error || !result.data) {
       setError(result.error?.message ?? "Could not save the request.");
       return;
     }
-    if (!editing) void notifyNew(kind, result.data.id as string);
+    if (!editing) {
+      void supabaseClient.from("creative_request_history").insert({ kind, request_id: result.data.id, actor_id: meId, actor_name: users.find((user) => user.id === meId)?.name ?? null, event: "submitted", detail: null }).then(() => undefined);
+      void notifyNew(kind, result.data.id as string);
+    }
     onSaved();
   }
 
@@ -311,8 +328,8 @@ export default function CreativeRequestDrawer({ request, companyId = null, proje
 
   const label = "mb-1.5 block text-sm font-semibold text-slate-900";
   const hint = "mb-1.5 block text-xs text-slate-500";
-  const field = "h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-brand-olive focus:outline-none";
-  const area = "w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-brand-olive focus:outline-none";
+  const field = "h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-brand-olive focus:outline-none disabled:bg-[#F7F6F3] disabled:text-[#3A3A36]";
+  const area = "w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-brand-olive focus:outline-none disabled:bg-[#F7F6F3] disabled:text-[#3A3A36]";
   const chip = (on: boolean) => `rounded-full border px-3 py-1.5 text-sm font-medium ${on ? "border-brand-olive bg-brand-olive-tint text-brand-brown" : "border-slate-300 text-slate-700 hover:bg-slate-50"}`;
   const required = <span className="text-rose-600">*</span>;
 
@@ -337,6 +354,77 @@ export default function CreativeRequestDrawer({ request, companyId = null, proje
         </div>
 
         <div className="flex-1 space-y-5 overflow-y-auto px-6 py-6">
+          {editing && (
+            <section className="space-y-3 rounded-[20px] border border-[#ECEAE4] bg-[#F7F6F3] p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className={`rounded-full px-3 py-1 text-xs font-semibold ring-1 ${creativeStatusMeta(status).pill}`}>{creativeStatusMeta(status).label}</span>
+                <span className="text-xs text-[#6B6A65]">{creativeTypeMeta(type || "branding").label}</span>
+              </div>
+              {status === "open" && (
+                <p className="text-sm text-[#3A3A36]">
+                  Waiting for approval{decision ? (decision.approvers.length ? ` by ${decision.approvers.join(", ")} (${decision.role})` : `: nobody is set as ${decision.role} on this project in Team Management`) : ""}.
+                </p>
+              )}
+              {status === "rejected" && <p className="text-sm text-[#3A3A36]">Rejected{nameOf(raw.decided_by as string | null) ? ` by ${nameOf(raw.decided_by as string | null)}` : ""}{raw.decided_at ? ` on ${new Date(raw.decided_at as string).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}` : ""}.</p>}
+              {status !== "open" && status !== "rejected" && (
+                <p className="text-sm text-[#3A3A36]">
+                  Approved{nameOf(raw.decided_by as string | null) ? ` by ${nameOf(raw.decided_by as string | null)}` : ""}. Created by <strong className="font-semibold text-[#111111]">{assigned.map(nameOf).filter(Boolean).join(", ") || "nobody yet"}</strong>.
+                </p>
+              )}
+
+              {status === "open" && decision?.canDecide && !approving && !rejecting && (
+                <div className="flex gap-2">
+                  <button type="button" onClick={() => (setApproving(true), setAssigned((current) => (current.length ? current : decision.defaultAssigned)))} className="flex-1 rounded-full bg-[#111111] py-2.5 text-sm font-semibold text-white hover:opacity-90">
+                    Approve
+                  </button>
+                  <button type="button" onClick={() => setRejecting(true)} className="flex-1 rounded-full border border-[#ECEAE4] bg-white py-2.5 text-sm font-semibold text-[#111111] hover:bg-[#F1F0EC]">
+                    Reject
+                  </button>
+                </div>
+              )}
+              {approving && (
+                <div className="space-y-3 rounded-2xl bg-white p-3">
+                  <p className="text-sm font-semibold text-[#111111]">Who will create or edit it?</p>
+                  <p className="-mt-2 text-xs text-[#6B6A65]">The project&apos;s Creative people are picked for you. Change it if needed.</p>
+                  <div className="flex max-h-48 flex-wrap gap-2 overflow-y-auto">
+                    {users.map((user) => {
+                      const on = assigned.includes(user.id);
+                      return (
+                        <button key={user.id} type="button" onClick={() => setAssigned((current) => (on ? current.filter((id) => id !== user.id) : [...current, user.id]))} className={chip(on)}>
+                          {user.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="flex gap-2">
+                    <button type="button" disabled={deciding} onClick={() => setApproving(false)} className="flex-1 rounded-full border border-[#ECEAE4] py-2 text-sm font-semibold text-[#111111] hover:bg-[#F7F6F3]">
+                      Cancel
+                    </button>
+                    <button type="button" disabled={deciding || !assigned.length} onClick={() => void decide("approve")} className="flex-1 rounded-full bg-[#111111] py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50">
+                      {deciding ? "Approving…" : "Approve request"}
+                    </button>
+                  </div>
+                </div>
+              )}
+              {rejecting && (
+                <div className="space-y-3 rounded-2xl bg-white p-3">
+                  <p className="text-sm font-semibold text-[#111111]">Reject this request?</p>
+                  <p className="-mt-2 text-xs text-[#6B6A65]">The requestor and Traffic are told it was rejected.</p>
+                  <div className="flex gap-2">
+                    <button type="button" disabled={deciding} onClick={() => setRejecting(false)} className="flex-1 rounded-full border border-[#ECEAE4] py-2 text-sm font-semibold text-[#111111] hover:bg-[#F7F6F3]">
+                      Cancel
+                    </button>
+                    <button type="button" disabled={deciding} onClick={() => void decide("reject")} className="flex-1 rounded-full bg-rose-600 py-2 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-50">
+                      {deciding ? "Rejecting…" : "Reject request"}
+                    </button>
+                  </div>
+                </div>
+              )}
+              {!canEdit && <p className="text-xs text-[#8F8D87]">{status === "open" ? "Only the person who made the request can change it." : "The brief can no longer be changed."}</p>}
+            </section>
+          )}
+
+          <fieldset disabled={!canEdit} className="contents">
           {!editing && (
             <>
               <div>
@@ -381,9 +469,11 @@ export default function CreativeRequestDrawer({ request, companyId = null, proje
                 </button>
               ))}
             </div>
-            {isSocial && <span className="mt-1.5 block text-xs text-slate-500">Adds a post to this client&apos;s Social Media calendar under Shoot.</span>}
-            {type === "performance_marketing" && !editing && <span className="mt-1.5 block text-xs text-slate-500">Adds an ad creative to this client&apos;s Performance Marketing project.</span>}
-            {type === "branding" && !editing && <span className="mt-1.5 block text-xs text-slate-500">Adds a branding request to this client&apos;s Branding project.</span>}
+            {type && !editing && (
+              <span className="mt-1.5 block text-xs text-slate-500">
+                Goes to the project&apos;s {type === "performance_marketing" ? "Content Creation" : "Creative Team Lead"} people to approve. Once approved, it is added to the client&apos;s creative calendar.
+              </span>
+            )}
           </div>
 
           <label className="block">
@@ -405,18 +495,7 @@ export default function CreativeRequestDrawer({ request, companyId = null, proje
             </label>
           )}
 
-          {!isSocial && (
-            <label className="block">
-              <span className={label}>Status</span>
-              <select value={status} onChange={(event) => setStatus(event.target.value as RequestStatus)} className={field}>
-                {REQUEST_STATUSES.map((value) => (
-                  <option key={value} value={value}>
-                    {creativeStatusMeta(value).label}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
+
 
           <div className="grid grid-cols-2 gap-3">
             <label className="block">
@@ -425,7 +504,7 @@ export default function CreativeRequestDrawer({ request, companyId = null, proje
             </label>
             <label className="block">
               <span className={label}>
-                {isSocial ? "Post date" : "Final due"} {required}
+                Final due {required}
               </span>
               <input type="date" value={finalDue} onChange={(event) => setFinalDue(event.target.value)} className={field} />
             </label>
@@ -576,13 +655,14 @@ export default function CreativeRequestDrawer({ request, companyId = null, proje
             </section>
           ))}
 
-          <p className="rounded-lg bg-brand-cream/60 px-3 py-2 text-xs text-slate-600">Fill in as much as you can, to prevent multiple revisions later.</p>
+          {canEdit && <p className="rounded-lg bg-brand-cream/60 px-3 py-2 text-xs text-slate-600">Fill in as much as you can, to prevent multiple revisions later.</p>}
+          </fieldset>
 
           {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
         </div>
 
         <div className="flex items-center justify-between gap-3 border-t border-slate-200 px-6 py-4">
-          {editing ? (
+          {editing && canEdit ? (
             confirmDelete ? (
               <div className="flex items-center gap-2 text-sm">
                 <span className="text-slate-700">Delete this request?</span>
@@ -599,13 +679,15 @@ export default function CreativeRequestDrawer({ request, companyId = null, proje
               </button>
             )
           ) : (
-            <button type="button" onClick={onClose} className="rounded-full px-4 py-2 text-sm font-semibold text-brand-olive hover:bg-brand-olive-tint">
-              Cancel
+            <button type="button" onClick={onClose} className="rounded-full px-4 py-2 text-sm font-semibold text-[#111111] hover:bg-[#F7F6F3]">
+              {editing ? "Close" : "Cancel"}
             </button>
           )}
-          <button type="button" onClick={() => void save()} disabled={saving} className="rounded-full bg-brand-brown px-6 py-2.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-60">
-            {saving ? "Saving..." : editing ? "Save" : "Add request"}
-          </button>
+          {canEdit && (
+            <button type="button" onClick={() => void save()} disabled={saving} className="rounded-full bg-brand-brown px-6 py-2.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-60">
+              {saving ? "Saving..." : editing ? "Save changes" : "Submit request"}
+            </button>
+          )}
         </div>
       </div>
     </div>,

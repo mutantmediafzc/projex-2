@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { supabaseClient } from "@/lib/supabaseClient";
 import CampaignDrawer from "@/components/performance/CampaignDrawer";
 import CreativeRequestDrawer from "@/components/creatives/CreativeRequestDrawer";
+import RequestModal from "@/components/creatives/RequestModal";
 import CampaignAnalytics from "@/components/performance/CampaignAnalytics";
 import LoadingBlock from "@/components/LoadingBlock";
 import { CAMPAIGN_SELECT, STATUS_PILL, campaignStatus, money, objectiveMeta, platformMeta, totalBudget, type AdCampaign } from "@/lib/campaigns";
@@ -200,7 +201,16 @@ function CampaignView({ projectId, campaignId }: { projectId: string; campaignId
         />
       )}
 
-      {creativeDrawer && (
+      {creativeDrawer?.item && !["open", "rejected"].includes(creativeDrawer.item.status) ? (
+        <RequestModal
+          item={creativeDrawer.item}
+          onClose={() => setCreativeDrawer(null)}
+          onSaved={() => {
+            setCreativeDrawer(null);
+            void load();
+          }}
+        />
+      ) : creativeDrawer && (
         <CreativeRequestDrawer
           request={creativeDrawer.item}
           companyId={campaign.project?.company?.id ?? null}

@@ -1,12 +1,13 @@
 "use client";
 
 import { Suspense, useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { projectTypeList } from "@/lib/projectTypes";
 import CreativeRequestDrawer from "@/components/creatives/CreativeRequestDrawer";
+import RequestModal from "@/components/creatives/RequestModal";
 import FilterPopover from "@/components/FilterPopover";
 import { loadCreativeItems } from "@/lib/creativesData";
 import RequestsTable from "@/components/creatives/RequestsTable";
@@ -53,16 +54,21 @@ function ClientLogo({ client }: { client: Client }) {
 
 function CreativesList() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [clients, setClients] = useState<Client[]>([]);
   const [items, setItems] = useState<CreativeItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
-  const [tab, setTab] = useState<TabKey>("active");
+  // ?tab=requests&request=<kind>:<id> (from a notification) opens that request.
+  const [tab, setTab] = useState<TabKey>(() => (searchParams.get("tab") === "requests" || searchParams.get("request") ? "requests" : "active"));
   const [types, setTypes] = useState<string[]>([]);
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<CreativeItem | null>(null);
+  const [opened, setOpened] = useState<CreativeItem | null>(null);
+  // Open and Rejected requests open the request form; approved ones open the window with the brief.
+  const openRequest = (item: CreativeItem) => (item.status === "open" || item.status === "rejected" ? setEditing(item) : setOpened(item));
 
   useEffect(() => {
     let alive = true;
@@ -90,6 +96,9 @@ function CreativesList() {
       });
       setClients([...map.values()]);
       setItems(requestsRes.items);
+      const asked = searchParams.get("request");
+      const match = asked ? requestsRes.items.find((item) => item.key === asked) : null;
+      if (match && match.kind !== "social") openRequest(match);
       setLoading(false);
     }
     void load();
@@ -190,7 +199,7 @@ function CreativesList() {
             selected={types}
             onChange={setTypes}
           />
-          <p className="text-sm text-slate-500">{tab === "requests" ? "Every request the team has made, newest first." : "Clients with a Branding, Social Media or Performance Marketing project."}</p>
+          <p className="text-sm text-slate-500">{tab === "requests" ? "Every request the team has made, newest first." : "Clients with a Branding, Social Media, Performance Marketing, Website or App project."}</p>
         </div>
         <div className="relative">
           <svg className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
@@ -218,7 +227,7 @@ function CreativesList() {
           onOpen={(item) => {
             // Social requests live in the client's calendar; ad and branding requests open their form here.
             if (item.kind === "social") router.push(item.companyId ? `/creatives/${item.companyId}` : "/creatives");
-            else setEditing(item);
+            else openRequest(item);
           }}
         />
       ) : (
@@ -323,6 +332,17 @@ function CreativesList() {
           </table>
         </div>
       </div>
+      )}
+
+      {opened && (
+        <RequestModal
+          item={opened}
+          onClose={() => setOpened(null)}
+          onSaved={() => {
+            setOpened(null);
+            void loadCreativeItems().then(({ items: loaded }) => setItems(loaded));
+          }}
+        />
       )}
 
       {editing && (

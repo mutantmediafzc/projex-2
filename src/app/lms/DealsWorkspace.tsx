@@ -216,6 +216,8 @@ function pipelineLabel(lead: Lead) {
 function formatAmount(amount: number) {
   return sharedFormatMoney(amount, "AED", 2);
 }
+/** Deal amounts are entered before VAT; the board shows them with 5% VAT added. */
+const withDealVat = (amount: number) => Math.round(amount * 1.05 * 100) / 100;
 function relativeDue(date: string | null) {
   if (!date) return "No due date";
   const dueDate = new Date(date);
@@ -952,7 +954,7 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
                         </td>
                         <td className="whitespace-nowrap border-b border-slate-100 px-4 py-3 text-slate-700">{statusLabel(lead.lead_status)}</td>
                         <td className="whitespace-nowrap border-b border-slate-100 px-4 py-3 text-slate-700">{lead.contact?.name || <span className="text-slate-400">--</span>}</td>
-                        <td className="whitespace-nowrap border-b border-slate-100 px-4 py-3 text-slate-700">{formatAmount(Number(lead.amount || 0))}</td>
+                        <td className="whitespace-nowrap border-b border-slate-100 px-4 py-3 text-slate-700">{formatAmount(withDealVat(Number(lead.amount || 0)))}</td>
                         <td className="whitespace-nowrap border-b border-slate-100 px-4 py-3 text-slate-700">{ownerName(users, lead.assigned_user_id) || <span className="text-slate-400">Unassigned</span>}</td>
                         <td className="whitespace-nowrap border-b border-slate-100 px-4 py-3">
                           {nextTask ? (
@@ -997,7 +999,7 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
                   <div className="mt-1.5 flex items-center justify-between text-xs text-slate-500">
                     <span>Est. revenue</span>
                     <span className="font-medium text-slate-700">
-                      {formatAmount(grouped[status].reduce((total, lead) => total + Number(lead.amount || 0), 0))}
+                      {formatAmount(withDealVat(grouped[status].reduce((total, lead) => total + Number(lead.amount || 0), 0)))}
                     </span>
                   </div>
                 </header>
@@ -1057,7 +1059,7 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
                                 <span className="truncate">{lead.contact.name}</span>
                               </span>
                             )}
-                            <p className="pt-1 text-[20px] font-semibold tracking-[-0.03em] text-[#111111]">{formatAmount(Number(lead.amount || 0))}</p>
+                            <p className="pt-1 text-[20px] font-semibold tracking-[-0.03em] text-[#111111]" title={`${formatAmount(Number(lead.amount || 0))} before VAT`}>{formatAmount(withDealVat(Number(lead.amount || 0)))}</p>
                             {owner && <p className="truncate text-xs text-slate-500">{owner}</p>}
                             {lead.close_date && (
                               <p className="text-xs text-slate-400">Close date: {new Date(lead.close_date).toLocaleDateString("en-GB")}</p>
@@ -1334,7 +1336,7 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
                   </select>
                 </label>
                 <label className="block text-xs font-medium text-slate-600">
-                  Amount
+                  Amount before VAT (⃃)
                   <div className="relative mt-1.5">
                     <input
                       type="number"
@@ -1785,7 +1787,7 @@ function DealDetailView({
                   <p className="mt-1 text-slate-900">{leadName(deal)}</p>
                 </div>
                 <label className="block">
-                  <span className="text-xs text-slate-500">Amount (⃃)</span>
+                  <span className="text-xs text-slate-500">Amount before VAT (⃃)</span>
                   <input
                     key={`${deal.id}-${deal.amount}`}
                     type="number"
@@ -1872,7 +1874,7 @@ function DealDetailView({
               <p className="mt-2 text-xs text-slate-500">
                 In the current stage for <strong className="text-slate-700">{dayLabel(daysInStage)}</strong> and open for <strong className="text-slate-700">{dayLabel(daysOpen)}</strong>.
               </p>
-              <p className="text-xs text-slate-500">Estimated revenue: {formatAmount(Number(deal.amount || 0))}</p>
+              <p className="text-xs text-slate-500">Estimated revenue: {formatAmount(withDealVat(Number(deal.amount || 0)))} with VAT</p>
               <label className="mt-3 inline-flex items-center gap-2 text-sm text-slate-700">
                 Change stage
                 <select

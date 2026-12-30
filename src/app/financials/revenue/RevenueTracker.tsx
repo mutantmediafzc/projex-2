@@ -1394,7 +1394,7 @@ function SalesPipeline({ pipeline, month }: { pipeline: Pipeline | null; month: 
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-[18px] font-semibold tracking-[-0.02em] text-[#111111]">Sales pipeline</h2>
-          <p className="text-[13px] text-[#8F8D87]">Deals board · For invoicing and Sign off count 100%, Proposal sent 50%, other stages 0%</p>
+          <p className="text-[13px] text-[#8F8D87]">Deals board · amounts before VAT · For invoicing and Sign off count 100%, Proposal sent 50%, other stages 0%</p>
         </div>
         {pipeline.open.noAmount > 0 && (
           <p className="rounded-full bg-[#FDF0E3] px-3 py-1 text-[12px] font-medium text-[#B4600F]">

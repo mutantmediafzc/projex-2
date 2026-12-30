@@ -559,7 +559,7 @@ export default function ProfileSecurity() {
             <p className="mt-2 text-center text-[10px] text-[#8F8D87]">Drag to reposition • Use slider to zoom</p>
             <div className="mt-3">
               <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#8F8D87]">Zoom</label>
-              <input type="range" min="0.25" max="3" step="0.05" value={zoom} onChange={(e) => setZoom(parseFloat(e.target.value))} className="mt-1 w-full accent-[#8DB33A]" />
+              <input type="range" min="1" max="3" step="0.05" value={zoom} onChange={(e) => setZoom(parseFloat(e.target.value))} className="mt-1 w-full accent-[#8DB33A]" />
             </div>
             <div className="mt-4 flex justify-end gap-2">
               <button onClick={() => { setShowCropModal(false); setSelectedImage(null); }} className="h-10 rounded-full border border-[#ECEAE4] bg-white px-4 text-sm font-medium text-[#111111] hover:bg-[#F7F6F3]">Cancel</button>

@@ -92,14 +92,14 @@ export function NavList({ variant = "desktop" }: NavListProps) {
     return (
       <nav className="relative mt-1 flex-1 space-y-1 text-sm">
         {[1, 2, 3, 4, 5, 6].map((i) => (
-          <div key={i} className="h-7 rounded-lg bg-slate-100 animate-pulse" />
+          <div key={i} className="h-8 rounded-xl bg-[#F4F3EF] animate-pulse" />
         ))}
       </nav>
     );
   }
 
   return (
-    <nav className="cream-nav relative mt-1 flex-1 space-y-2 overflow-y-auto text-sm" aria-label="Main">
+    <nav className="cream-nav relative mt-3 flex-1 space-y-4 overflow-y-auto text-sm" aria-label="Main">
       {groups.map((group) => {
         const containsActive = group.items.some((item) => isNavLinkActive(item, pathname));
         const isOpen = containsActive || !collapsed.includes(group.id);
@@ -110,7 +110,7 @@ export function NavList({ variant = "desktop" }: NavListProps) {
               type="button"
               onClick={() => toggleGroup(group.id)}
               aria-expanded={isOpen}
-              className="cream-nav-group-label flex w-full items-center justify-between rounded-md px-2.5 py-1 font-label text-[10px] uppercase tracking-wide text-brand-olive hover:text-brand-brown"
+              className="cream-nav-group-label flex w-full items-center justify-between rounded-md px-3 pb-1.5 text-[11px] font-medium uppercase tracking-[0.14em] text-[#8F8D87] hover:text-[#111111]"
             >
               <span>{group.label}</span>
               <NavIcon
@@ -128,18 +128,18 @@ export function NavList({ variant = "desktop" }: NavListProps) {
                     href={item.href}
                     title={item.label}
                     aria-current={active ? "page" : undefined}
-                    className={`cream-nav-link flex items-center gap-2.5 rounded-lg px-2.5 font-medium transition-colors ${
-                      isMobile ? "py-2.5 text-[14px]" : "py-1.5 text-[13px]"
+                    className={`cream-nav-link flex items-center gap-3 rounded-xl px-3 transition-colors ${
+                      isMobile ? "py-2.5 text-[14px]" : "py-2 text-[13.5px]"
                     } ${
                       active
-                        ? "bg-brand-olive text-brand-cream"
-                        : "text-brand-body hover:bg-brand-cream hover:text-brand-brown"
+                        ? "bg-[#111111] font-medium text-white"
+                        : "text-[#3A3A36] hover:bg-[#F4F3EF] hover:text-[#111111]"
                     }`}
                   >
                     <NavIcon
                       name={item.icon}
                       size={isMobile ? 18 : 16}
-                      className={`shrink-0 ${active ? "text-brand-cream" : "text-brand-olive"}`}
+                      className="shrink-0"
                     />
                     <span className="cream-nav-text truncate">{item.label}</span>
                   </Link>
@@ -151,11 +151,11 @@ export function NavList({ variant = "desktop" }: NavListProps) {
                   onClick={() => void logOut()}
                   disabled={loggingOut}
                   title="Log out"
-                  className={`cream-nav-link flex w-full items-center gap-2.5 rounded-lg px-2.5 font-medium text-brand-body transition-colors hover:bg-brand-cream hover:text-brand-brown disabled:opacity-50 ${
-                    isMobile ? "py-2.5 text-[14px]" : "py-1.5 text-[13px]"
+                  className={`cream-nav-link flex w-full items-center gap-3 rounded-xl px-3 text-[#3A3A36] transition-colors hover:bg-[#F4F3EF] hover:text-[#111111] disabled:opacity-50 ${
+                    isMobile ? "py-2.5 text-[14px]" : "py-2 text-[13.5px]"
                   }`}
                 >
-                  <NavIcon name="logout" size={isMobile ? 18 : 16} className="shrink-0 text-brand-olive" />
+                  <NavIcon name="logout" size={isMobile ? 18 : 16} className="shrink-0" />
                   <span className="cream-nav-text truncate">{loggingOut ? "Logging out" : "Log out"}</span>
                 </button>
               )}

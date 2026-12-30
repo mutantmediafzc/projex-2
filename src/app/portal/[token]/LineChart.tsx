@@ -64,8 +64,8 @@ export default function LineChart({ labels, tips, series, height = 240, ownScale
     <div ref={box} className="relative w-full select-none">
       <svg width={width} height={height} className="block overflow-visible" onMouseLeave={() => setHover(null)}>
         <defs>
-          {series.map((s) => (
-            <linearGradient key={s.key} id={`${uid}-${s.key}`} x1="0" x2="0" y1="0" y2="1">
+          {series.map((s, si) => (
+            <linearGradient key={s.key} id={`${uid}-g${si}`} x1="0" x2="0" y1="0" y2="1">
               <stop offset="0" stopColor={s.color} stopOpacity={series.length > 1 ? 0.12 : 0.22} />
               <stop offset="1" stopColor={s.color} stopOpacity="0" />
             </linearGradient>
@@ -103,7 +103,7 @@ export default function LineChart({ labels, tips, series, height = 240, ownScale
           const base = low(s) < 0 ? y(s, 0) : P.top + (s.invert ? 0 : h);
           return (
             <g key={s.key}>
-              {pts.length > 1 && <path d={`${line} L ${pts[pts.length - 1][0]} ${base} L ${pts[0][0]} ${base} Z`} fill={`url(#${uid}-${s.key})`} className="portal-fade" />}
+              {pts.length > 1 && <path d={`${line} L ${pts[pts.length - 1][0]} ${base} L ${pts[0][0]} ${base} Z`} fill={`url(#${uid}-g${si})`} className="portal-fade" />}
               <path d={line} fill="none" stroke={s.color} strokeWidth={si === 0 ? 2.4 : 2} strokeLinecap="round" strokeLinejoin="round" pathLength={100} className="portal-draw" />
               {marks &&
                 pts.map(([px, py]) => <circle key={px} cx={px} cy={py} r={4.5} fill="#fff" stroke={s.color} strokeWidth={2} className="portal-fade" />)}

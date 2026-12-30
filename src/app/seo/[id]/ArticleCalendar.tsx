@@ -317,15 +317,15 @@ export default function ArticleCalendar({ client }: { client: ArticleClient }) {
               type="button"
               onClick={() => setStatusFilter(active ? "all" : item.key)}
               title={item.hint}
-              className={`inline-flex items-center gap-3 rounded-2xl border bg-white px-3.5 py-2.5 text-left transition-colors ${
+              className={`inline-flex items-center gap-2 rounded-full border bg-white py-1 pl-3 pr-1.5 text-left transition-colors ${
                 active ? "border-brand-olive ring-1 ring-inset ring-brand-olive" : "border-slate-200 hover:border-slate-300"
               }`}
             >
-              <span className="flex items-center gap-2 whitespace-nowrap text-sm text-slate-700">
-                <span className={`h-2 w-2 shrink-0 rounded-full ${item.dot}`} />
+              <span className="flex items-center gap-1.5 whitespace-nowrap text-[13px] text-slate-700">
+                <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${item.dot}`} />
                 {item.label}
               </span>
-              <span className={`rounded-full px-2 py-0.5 text-sm font-semibold ring-1 ring-inset ${item.chip}`}>{count}</span>
+              <span className={`min-w-[1.375rem] rounded-full px-1.5 text-center text-[11px] font-semibold leading-[1.375rem] ring-1 ring-inset ${item.chip}`}>{count}</span>
             </button>
           );
         })}

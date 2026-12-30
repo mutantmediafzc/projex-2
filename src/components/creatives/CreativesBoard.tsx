@@ -208,13 +208,13 @@ export default function CreativesBoard({ companyId = null }: Props) {
               key={status.value}
               type="button"
               onClick={() => setStatuses(active ? [] : [status.value])}
-              className={`inline-flex items-center gap-3 rounded-2xl border bg-white px-3.5 py-2.5 text-left transition-colors ${active ? `${status.ring} ring-1 ring-inset` : "border-slate-200 hover:border-slate-300"}`}
+              className={`inline-flex items-center gap-2 rounded-full border bg-white py-1 pl-3 pr-1.5 text-left transition-colors ${active ? `${status.ring} ring-1 ring-inset` : "border-slate-200 hover:border-slate-300"}`}
             >
-              <span className="flex items-center gap-2 whitespace-nowrap text-sm text-slate-700">
-                <span className={`h-2 w-2 shrink-0 rounded-full ${status.dot}`} />
+              <span className="flex items-center gap-1.5 whitespace-nowrap text-[13px] text-slate-700">
+                <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${status.dot}`} />
                 {status.label}
               </span>
-              <span className={`rounded-full px-2 py-0.5 text-sm font-semibold ${status.count}`}>{count}</span>
+              <span className={`min-w-[1.375rem] rounded-full px-1.5 text-center text-[11px] font-semibold leading-[1.375rem] ${status.count}`}>{count}</span>
             </button>
           );
         })}

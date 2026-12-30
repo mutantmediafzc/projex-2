@@ -9,12 +9,12 @@ import { SectionIcon } from "./icons";
 import NotificationCenter from "./NotificationCenter";
 
 // Pages that lay out their own title (with tabs beside it), so the shell doesn't add one.
-const OWN_HEADING: PortalSection[] = ["home", "social", "seo", "email", "ads", "website", "invoices", "approvals", "services", "settings"];
+const OWN_HEADING: PortalSection[] = ["home", "social", "seo", "email", "ads", "website", "invoices", "receipts", "approvals", "services", "settings"];
 
 const NAV_GROUPS: { label: string; keys: PortalSection[] }[] = [
   { label: "Overview", keys: ["home"] },
   { label: "Services", keys: ["social", "seo", "email", "ads", "website"] },
-  { label: "Finance", keys: ["invoices"] },
+  { label: "Finance", keys: ["invoices", "receipts"] },
   { label: "Account", keys: ["settings"] },
 ];
 
@@ -26,6 +26,7 @@ const SUBTITLE: Record<PortalSection, (waiting: number) => string> = {
   ads: () => "Spend, leads and results for each month",
   website: () => "Progress on your website and app projects",
   invoices: () => "Your invoices and quotes",
+  receipts: () => "Receipts for your payments",
   approvals: () => "Everything waiting for you",
   services: () => "Everything we do for you",
   settings: () => "Your account",
@@ -36,7 +37,7 @@ const DOCK: { key: PortalSection; label: string; covers: PortalSection[] }[] = [
   { key: "home", label: "Home", covers: ["home"] },
   { key: "approvals", label: "Approvals", covers: ["approvals"] },
   { key: "services", label: "Services", covers: ["services", ...SERVICE_KEYS] },
-  { key: "invoices", label: "Finance", covers: ["invoices"] },
+  { key: "invoices", label: "Finance", covers: ["invoices", "receipts"] },
   { key: "settings", label: "Settings", covers: ["settings"] },
 ];
 
@@ -84,7 +85,7 @@ export default function PortalShell({ token, children }: { token: string; childr
 
   const base = `/portal/${token}`;
   const segment = pathname.slice(base.length).split("/")[1] ?? "";
-  const current: PortalSection = (["social", "seo", "email", "ads", "website", "invoices", "approvals", "services", "settings"].includes(segment) ? segment : "home") as PortalSection;
+  const current: PortalSection = (["social", "seo", "email", "ads", "website", "invoices", "receipts", "approvals", "services", "settings"].includes(segment) ? segment : "home") as PortalSection;
   const sections = availableSections(data);
   const pathOf = (key: PortalSection) => SECTIONS.find((s) => s.key === key)?.path ?? "";
   const title = sections.find((s) => s.key === current)?.label ?? "Home";

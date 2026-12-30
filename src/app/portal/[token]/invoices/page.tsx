@@ -35,12 +35,11 @@ function PortalInvoices() {
   const next = open.filter((x) => x.stage === "soon" || x.stage === "upcoming").sort((a, b) => (a.i.dueDate ?? "").localeCompare(b.i.dueDate ?? ""))[0] ?? null;
   const count = (stages: string[]) => open.filter((x) => stages.includes(x.stage)).length;
   const urgent = count(["overdue"]) ? { n: count(["overdue"]), words: "overdue" } : count(["due"]) ? { n: count(["due"]), words: "due today" } : count(["soon"]) ? { n: count(["soon"]), words: "due in the next 2 days" } : due.length ? { n: due.length, words: "upcoming" } : null;
-  const tabs = hasQuotes
-    ? [
-        { key: "invoice" as const, label: "Invoices" },
-        { key: "quote" as const, label: "Quotes" },
-      ]
-    : [];
+  const hasReceipts = (data?.receipts ?? []).length > 0;
+  const tabs: { key: "invoice" | "quote" | "receipts"; label: string }[] =
+    hasQuotes || hasReceipts
+      ? [{ key: "invoice", label: "Invoices" }, ...(hasQuotes ? [{ key: "quote" as const, label: "Quotes" }] : []), ...(hasReceipts ? [{ key: "receipts" as const, label: "Receipts" }] : [])]
+      : [];
 
   return (
     <div className="w-full px-4 pb-4 md:px-6 md:pt-6 lg:px-8">
@@ -60,7 +59,7 @@ function PortalInvoices() {
         }
         tabs={tabs}
         active={tab}
-        onTab={(t) => router.replace(t === "quote" ? `${pathname}?tab=quote` : pathname, { scroll: false })}
+        onTab={(t) => (t === "receipts" ? router.push(`/portal/${token}/receipts`) : router.replace(t === "quote" ? `${pathname}?tab=quote` : pathname, { scroll: false }))}
       />
       <TabBody id={tab}>
         <div className="space-y-4">

@@ -6,6 +6,7 @@ import type { Invoice, InvoiceSettings } from "@/app/projects/[id]/InvoiceManage
 import { formatMoney } from "@/lib/money";
 import { MUTANT_BANK } from "@/lib/mutantBank";
 import Odometer from "../../Odometer";
+import { usePortal } from "../../portalData";
 import { invoicePill, invoiceStage } from "@/lib/invoiceStage";
 
 const date = (v: string | null | undefined) => {
@@ -33,6 +34,8 @@ function Kicker({ children, dark = false }: { children: React.ReactNode; dark?: 
 /** The portal's invoice and quote page: the same content as the shared invoice, in the portal's design. */
 export default function InvoiceView({ portalToken, invoice, settings, paid }: { portalToken: string; invoice: Invoice; settings: InvoiceSettings | null; paid: number }) {
   const [downloading, setDownloading] = useState(false);
+  const { data: portal } = usePortal();
+  const receipts = (portal?.receipts ?? []).filter((r) => r.invoiceNumber === invoice.invoice_number);
   const isQuote = invoice.invoice_type === "quote";
   const noun = isQuote ? "Quote" : "Invoice";
   const currency = invoice.currency || "AED";
@@ -130,6 +133,24 @@ export default function InvoiceView({ portalToken, invoice, settings, paid }: { 
           ))}
         </div>
       </div>
+
+      {receipts.length > 0 && (
+        <Card>
+          <Kicker>{receipts.length === 1 ? "Receipt" : "Receipts"}</Kicker>
+          <div className="mt-2 divide-y divide-[#F1F0EC]">
+            {receipts.map((r) => (
+              <Link key={r.id} href={`/portal/${portalToken}/receipts/${r.id}`} className="flex items-center gap-3 py-3">
+                <div className="min-w-0 flex-1">
+                  <p className="text-[15px] font-semibold">{r.number}</p>
+                  <p className="text-[13px] text-[#8F8D87]">Paid {date(r.date) ?? ""}{r.method ? ` · ${r.method}` : ""}</p>
+                </div>
+                <p className="text-[17px] font-semibold tracking-[-0.02em]">{money(r.amount)}</p>
+                <span className="text-[13px] font-medium text-[#3B6212]">View</span>
+              </Link>
+            ))}
+          </div>
+        </Card>
+      )}
 
       {invoice.status === "cancelled" && <Card className="bg-[#F7F6F3] text-[14px] text-[#55544F]">This {noun.toLowerCase()} has been cancelled.</Card>}
 

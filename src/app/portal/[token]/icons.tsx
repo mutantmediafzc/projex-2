@@ -54,6 +54,12 @@ const PATHS: Record<PortalSection, React.ReactNode> = {
       <path d="M9 8h6M9 12h6" />
     </>
   ),
+  receipts: (
+    <>
+      <path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" />
+      <path d="m9 11 2 2 4-4" />
+    </>
+  ),
 };
 
 export function SectionIcon({ section, className = "h-6 w-6" }: { section: PortalSection; className?: string }) {

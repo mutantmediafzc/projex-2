@@ -6,7 +6,7 @@ import type { PortalOverview, PortalService } from "@/lib/portal";
 
 export type { PortalOverview };
 
-export type PortalSection = "home" | PortalService | "ads" | "website" | "invoices" | "approvals" | "services" | "settings";
+export type PortalSection = "home" | PortalService | "ads" | "website" | "invoices" | "receipts" | "approvals" | "services" | "settings";
 
 export const SECTIONS: { key: PortalSection; label: string; path: string }[] = [
   { key: "home", label: "Home", path: "" },
@@ -16,6 +16,7 @@ export const SECTIONS: { key: PortalSection; label: string; path: string }[] = [
   { key: "ads", label: "Performance Marketing", path: "/ads" },
   { key: "website", label: "Website Development", path: "/website" },
   { key: "invoices", label: "Invoices", path: "/invoices" },
+  { key: "receipts", label: "Receipts", path: "/receipts" },
   { key: "approvals", label: "Approvals", path: "/approvals" },
   { key: "services", label: "Services", path: "/services" },
   { key: "settings", label: "Settings", path: "/settings" },
@@ -25,7 +26,7 @@ export const SECTIONS: { key: PortalSection; label: string; path: string }[] = [
 export const SERVICE_KEYS: PortalSection[] = ["social", "seo", "email", "ads", "website"];
 
 /** Short names for the phone tab bar. */
-export const SHORT: Record<PortalSection, string> = { home: "Home", social: "Social", seo: "SEO", email: "Email", ads: "Ads", website: "Website", invoices: "Finance", approvals: "Approvals", services: "Services", settings: "Settings" };
+export const SHORT: Record<PortalSection, string> = { home: "Home", social: "Social", seo: "SEO", email: "Email", ads: "Ads", website: "Website", invoices: "Finance", receipts: "Receipts", approvals: "Approvals", services: "Services", settings: "Settings" };
 
 type Ctx = { token: string; data: PortalOverview | null; error: string | null; reload: () => void };
 export const PortalContext = createContext<Ctx>({ token: "", data: null, error: null, reload: () => {} });
@@ -39,6 +40,7 @@ export function availableSections(data: PortalOverview | null) {
     if (s.key === "social" || s.key === "seo" || s.key === "email") return data.calendars.some((c) => c.service === s.key);
     if (s.key === "ads") return data.ads.length > 0;
     if (s.key === "website") return data.websites.length > 0;
+    if (s.key === "receipts") return (data.receipts ?? []).length > 0;
     return data.invoices.length > 0;
   });
 }

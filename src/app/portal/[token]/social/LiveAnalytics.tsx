@@ -12,7 +12,7 @@ type Post = { id: string; url: string | null; caption: string; image: string | n
 type Row = { platform: string; metrics: Metrics; top_posts: Post[]; error: string | null };
 type Breakdown = { kind: "ads" | "followers"; a: number; b: number; series: { a: number[]; b: number[] } };
 type TypeTotals = Partial<Record<"post" | "carousel" | "reel" | "story", { views?: number; interactions?: number; reach?: number }>>;
-type Extra = Partial<Record<"reach" | "engagement" | "net_followers" | "watch_minutes", number[]>>;
+type Extra = Partial<Record<"reach" | "engagement" | "watch_minutes", number[]>>;
 type Live = {
   platforms: string[];
   from: string;
@@ -133,7 +133,7 @@ export default function LiveAnalytics({ shareToken, projectId, range }: { shareT
 function Platform({ row, before, buckets, views, extra, detail, rangeLabel, prev }: { row: Row; before?: Row; buckets: { from: string; to: string }[]; views?: number[]; extra?: Extra; detail?: { breakdowns: Breakdown[]; types?: TypeTotals }; rangeLabel: string; prev: string }) {
   const [type, setType] = useState<(typeof TYPE_TABS)[number]["key"]>("all");
   const [pick, setSplit] = useState<"none" | "ads" | "followers">("none");
-  const [active, setActive] = useState<string[]>(["Views", "Viewers"]);
+  const [picked, setActive] = useState<string[] | null>(null);
   const m = row.metrics ?? {};
   const p = before?.metrics ?? {};
   const types = detail?.types;
@@ -154,16 +154,20 @@ function Platform({ row, before, buckets, views, extra, detail, rangeLabel, prev
   const all = type === "all";
   const tiles: { label: string; now?: number | null; was?: number | null; show: (v?: number | null) => string; hint: string; values?: number[] }[] = [
     { label: "Views", now: all ? m.views : typed("views"), was: all ? p.views : undefined, show: compact, hint: "How many times your content was played or displayed", values: views },
-    { label: "Viewers", now: all ? m.reach : typed("reach"), was: all ? p.reach : undefined, show: compact, hint: "Unique accounts that saw your content", values: extra?.reach },
+    // YouTube gives no unique-viewer figure, so the box is left out rather than shown empty.
+    ...(row.platform === "youtube" && m.reach == null ? [] : [{ label: "Viewers", now: all ? m.reach : typed("reach"), was: all ? p.reach : undefined, show: compact, hint: "Unique accounts that saw your content", values: extra?.reach }]),
     { label: "Content interactions", now: all ? m.engagement : typed("interactions"), was: all ? p.engagement : undefined, show: compact, hint: "Reactions, comments, shares and saves", values: extra?.engagement },
     ...(m.watch_minutes != null ? [{ label: "Watch time", now: m.watch_minutes, was: p.watch_minutes, show: minutes, hint: "Total time people watched your videos", values: extra?.watch_minutes }] : []),
-    ...(all ? [{ label: "Net follows", now: m.net_followers, was: p.net_followers, show: (v?: number | null) => (v == null ? "–" : `${v > 0 ? "+" : ""}${compact(v)}`), hint: "Follows minus unfollows", values: extra?.net_followers }] : []),
+    ...(all ? [{ label: "Net follows", now: m.net_followers, was: p.net_followers, show: (v?: number | null) => (v == null ? "–" : `${v > 0 ? "+" : ""}${compact(v)}`), hint: "Follows minus unfollows" }] : []),
   ];
   // Only the "All" view has a line per day for each figure; the content-type tabs show totals only.
+  // Net follows is a plain white box: it is not charted.
   const chartable = all ? tiles.filter((t) => t.values?.length) : [];
+  // The first two charted figures start ticked (black and lime), whichever platform it is.
+  const active = picked ?? chartable.slice(0, 2).map((t) => t.label);
   const tone = (label: string) => TONES[Math.max(0, chartable.findIndex((t) => t.label === label))];
   const ticked = chartable.filter((t) => active.includes(t.label));
-  const toggle = (label: string) => setActive((list) => (list.includes(label) ? (list.length > 1 ? list.filter((x) => x !== label) : list) : [...list, label]));
+  const toggle = (label: string) => setActive(active.includes(label) ? (active.length > 1 ? active.filter((x) => x !== label) : active) : [...active, label]);
   const lines: Line[] = views
     ? [
         { key: "total", label: "Views", color: COLORS.total, values: views, bold: true },

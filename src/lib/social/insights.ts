@@ -559,7 +559,7 @@ async function youtubeViewsSeries(conn: Connection, list: SeriesBucket[]) {
 }
 
 /** The other figures per bucket, for the Analytics tiles that can be charted together. */
-export type ExtraSeries = Partial<Record<"reach" | "engagement" | "net_followers" | "watch_minutes", number[]>>;
+export type ExtraSeries = Partial<Record<"reach" | "engagement" | "watch_minutes", number[]>>;
 
 /** A Facebook Page daily metric added up into the buckets. */
 async function facebookMetricSeries(conn: Connection, list: SeriesBucket[], metric: string) {
@@ -578,45 +578,40 @@ async function facebookMetricSeries(conn: Connection, list: SeriesBucket[], metr
 }
 
 async function facebookExtraSeries(conn: Connection, list: SeriesBucket[]): Promise<ExtraSeries> {
-  const [reach, engagement, follows, unfollows] = await Promise.all([
+  const [reach, engagement] = await Promise.all([
     attempt(() => facebookMetricSeries(conn, list, "page_total_media_view_unique")),
     attempt(() => facebookMetricSeries(conn, list, "page_post_engagements")),
-    attempt(() => facebookMetricSeries(conn, list, "page_daily_follows_unique")),
-    attempt(() => facebookMetricSeries(conn, list, "page_daily_unfollows_unique")),
   ]);
-  return { reach, engagement, net_followers: follows ? follows.map((f, i) => f - (unfollows?.[i] ?? 0)) : undefined };
+  return { reach, engagement };
 }
 
 async function instagramExtraSeries(conn: Connection, list: SeriesBucket[]): Promise<ExtraSeries> {
-  const per = (metric: string, breakdown?: string) =>
+  const per = (metric: string) =>
     attempt(() =>
       inBatches(list, 8, async (b) => {
         const r = dayRange(b.from, b.to);
         if (r.until <= r.since) return 0;
-        const t = await instagramTotals(conn.instagram_id!, conn.page_token!, metric, r.since, r.until, breakdown);
-        return breakdown ? (t.parts.FOLLOWER ?? 0) - (t.parts.NON_FOLLOWER ?? 0) : t.total;
+        return (await instagramTotals(conn.instagram_id!, conn.page_token!, metric, r.since, r.until)).total;
       }),
     );
-  const [reach, engagement, net] = await Promise.all([per("reach"), per("total_interactions"), per("follows_and_unfollows", "follow_type")]);
-  return { reach, engagement, net_followers: net };
+  const [reach, engagement] = await Promise.all([per("reach"), per("total_interactions")]);
+  return { reach, engagement };
 }
 
 async function youtubeExtraSeries(conn: Connection, list: SeriesBucket[]): Promise<ExtraSeries> {
   const token = await youtubeToken(conn);
-  const q = new URLSearchParams({ ids: "channel==MINE", startDate: list[0].from, endDate: list[list.length - 1].to, metrics: "estimatedMinutesWatched,likes,comments,shares,subscribersGained,subscribersLost", dimensions: "day", sort: "day" });
+  const q = new URLSearchParams({ ids: "channel==MINE", startDate: list[0].from, endDate: list[list.length - 1].to, metrics: "estimatedMinutesWatched,likes,comments,shares", dimensions: "day", sort: "day" });
   const res = await fetch(`https://youtubeanalytics.googleapis.com/v2/reports?${q}`, { headers: { Authorization: `Bearer ${token}` } });
   const data = (await res.json().catch(() => ({}))) as { rows?: (string | number)[][] };
   const watch = list.map(() => 0);
   const engagement = list.map(() => 0);
-  const net = list.map(() => 0);
-  for (const [day, minutes, likes, comments, shares, gained, lost] of data.rows ?? []) {
+  for (const [day, minutes, likes, comments, shares] of data.rows ?? []) {
     const i = bucketOf(list, String(day));
     if (i < 0) continue;
     watch[i] += Number(minutes) || 0;
     engagement[i] += (Number(likes) || 0) + (Number(comments) || 0) + (Number(shares) || 0);
-    net[i] += (Number(gained) || 0) - (Number(lost) || 0);
   }
-  return data.rows ? { watch_minutes: watch, engagement, net_followers: net } : {};
+  return data.rows ? { watch_minutes: watch, engagement } : {};
 }
 
 /** Views per day (or per week or fortnight for long periods) for each connected platform. */

@@ -1080,3 +1080,17 @@ textarea::placeholder {
   border-bottom: 0;
   margin-bottom: 0.5rem;
 }
+
+/* Report cards, as on the client portal: cards float up in turn, sparklines draw in from the left. */
+@keyframes portal-rise {
+  from { opacity: 0; transform: translateY(26px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes portal-draw { from { stroke-dasharray: 0 100; } to { stroke-dasharray: 100 100; } }
+@keyframes portal-fade { from { opacity: 0; } to { opacity: 1; } }
+.portal-rise { animation: portal-rise 620ms cubic-bezier(0.22, 1, 0.36, 1) backwards; animation-delay: var(--rise-delay, 0ms); }
+.portal-draw { stroke-dasharray: 100 100; animation: portal-draw 1200ms cubic-bezier(0.16, 1, 0.3, 1) 200ms both; }
+.portal-fade { animation: portal-fade 700ms ease-out 500ms both; }
+@media (prefers-reduced-motion: reduce) {
+  .portal-rise, .portal-draw, .portal-fade { animation: none; }
+}

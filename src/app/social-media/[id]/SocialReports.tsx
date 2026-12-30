@@ -5,8 +5,10 @@ import { useRouter } from "next/navigation";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { liveTitle } from "@/lib/seoReportTitle";
 import { throughDay } from "@/lib/socialStrategy";
-import { PLATFORM_NAMES, TOTAL_FIGURES, monthLabel, shiftMonth, socialReportTitle, totalFigures } from "@/lib/socialStrategy";
+import { PLATFORM_NAMES, monthLabel, shiftMonth, socialReportTitle, totalFigures } from "@/lib/socialStrategy";
 import LoadingBlock from "@/components/LoadingBlock";
+import { Kpi, compactNum } from "@/app/portal/[token]/seo/SeoReport";
+import { Chevron } from "@/app/portal/[token]/ui";
 
 type ReportRow = { month: string; title: string | null; status: "draft" | "published"; generated_at: string | null };
 type FigureRow = { month: string; platform: string; metrics: Record<string, number | null>; fetched_at: string };
@@ -15,7 +17,6 @@ const thisMonth = () => {
   const d = new Date(Date.now() + 4 * 3_600_000);
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
 };
-const fmt = (v: number | undefined, signed?: boolean) => (v == null ? "—" : `${signed && v > 0 ? "+" : ""}${Math.round(v).toLocaleString("en-GB")}`);
 
 /** Reports tab: every social media report created for this client, one per month covering all its platforms. */
 export default function SocialReports({ projectId, clientName }: { projectId: string; clientName: string }) {
@@ -108,20 +109,33 @@ export default function SocialReports({ projectId, clientName }: { projectId: st
         <div className="rounded-[24px] border border-[#ECEAE4] bg-white p-8 text-center text-sm text-[#6B6A65]">No reports yet.</div>
       ) : (
         <div className="space-y-3">
-          {reports.map((report) => {
+          {reports.map((report, index) => {
             const month = report.month.slice(0, 7);
             const rows = figures.filter((f) => f.month === month);
             const now = totalFigures(rows);
             const before = totalFigures(figures.filter((f) => f.month === shiftMonth(month, -1)));
             const platforms = [...new Set(rows.map((r) => PLATFORM_NAMES[r.platform] ?? r.platform))];
             const pulled = maxPulled[month];
+            const openHref = `/social-media/${projectId}/report/${month}`;
+            const prev = new Date(`${shiftMonth(month, -1)}-01T00:00:00`).toLocaleDateString("en-GB", { month: "short" });
+            const series = Array.from({ length: 6 }, (_, i) => totalFigures(figures.filter((f) => f.month === shiftMonth(month, i - 5))));
             const title = liveTitle(report.title, socialReportTitle(clientName, month), month, pulled ? throughDay(pulled, month) : null);
             return (
-              <div key={report.month} className="rounded-[26px] border border-[#ECEAE4] bg-white p-5 transition-shadow hover:shadow-[0_10px_32px_rgba(17,17,17,0.07)] md:p-6">
-                <div className="flex flex-wrap items-start justify-between gap-3">
+              // The client portal's report card: title with Latest, four figures with sparklines; click to open.
+              <div
+                key={report.month}
+                role="link"
+                tabIndex={0}
+                onClick={() => router.push(openHref)}
+                onKeyDown={(event) => event.key === "Enter" && router.push(openHref)}
+                className="portal-rise group block w-full cursor-pointer rounded-[26px] border border-[#ECEAE4] bg-white p-4 text-left transition-shadow hover:shadow-[0_10px_32px_rgba(17,17,17,0.07)] md:p-6"
+                style={{ "--rise-delay": `${index * 70}ms` } as React.CSSProperties}
+              >
+                <div className="flex items-start gap-4">
                   <div className="min-w-0 flex-1">
                     {renaming?.month === report.month ? (
                       <form
+                        onClick={(event) => event.stopPropagation()}
                         className="flex max-w-xl gap-2"
                         onSubmit={(event) => {
                           event.preventDefault();
@@ -138,8 +152,14 @@ export default function SocialReports({ projectId, clientName }: { projectId: st
                       </form>
                     ) : (
                       <div className="flex items-center gap-2">
-                        <p className="text-[17px] font-semibold tracking-[-0.01em] text-[#111111] md:text-[19px]">{title}</p>
-                        <button type="button" aria-label="Rename report" onClick={() => setRenaming({ month: report.month, title })} className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700">
+                        <p className="flex items-center gap-2 text-[17px] font-semibold tracking-[-0.01em] text-[#111111] md:text-[19px]">
+                          {title}
+                          {index === 0 && <span className="rounded-md bg-[#D4F26A] px-2 py-0.5 text-[11px] font-semibold text-[#111111]">Latest</span>}
+                        </p>
+                        <button type="button" aria-label="Rename report" onClick={(event) => {
+                            event.stopPropagation();
+                            setRenaming({ month: report.month, title });
+                          }} className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700">
                           <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                             <path d="M12 20h9" />
                             <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
@@ -153,12 +173,9 @@ export default function SocialReports({ projectId, clientName }: { projectId: st
                         {report.status === "published" ? "Published to client" : report.generated_at ? "Written, not published" : "Not written yet"}
                       </span>
                     </p>
-                    <p className="text-xs text-slate-500">{platforms.length ? platforms.join(", ") : "No figures pulled yet"}</p>
+                    <p className="mt-0.5 text-[13px] text-[#8F8D87]">{platforms.length ? platforms.join(", ") : "No figures pulled yet"}</p>
                   </div>
-                  <div className="flex items-center gap-4 text-sm">
-                    <a href={`/social-media/${projectId}/report/${month}`} className="flex h-9 items-center rounded-full bg-[#111111] px-4 font-medium text-white hover:opacity-90">
-                      Open report
-                    </a>
+                  <div className="flex shrink-0 items-center gap-3 text-sm" onClick={(event) => event.stopPropagation()}>
                     {confirmDelete === report.month ? (
                       <>
                         <span className="text-slate-600">Delete this report?</span>
@@ -170,31 +187,27 @@ export default function SocialReports({ projectId, clientName }: { projectId: st
                         </button>
                       </>
                     ) : (
-                      <button type="button" onClick={() => setConfirmDelete(report.month)} className="font-semibold text-slate-500 hover:text-rose-600">
+                      <button type="button" onClick={() => setConfirmDelete(report.month)} className="text-[13px] font-medium text-[#8F8D87] hover:text-rose-600">
                         Delete
                       </button>
                     )}
+                    <Chevron />
                   </div>
                 </div>
                 {rows.length > 0 && (
-                  <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-                    {TOTAL_FIGURES.map((item) => {
-                      const value = now[item.key];
-                      const prev = before[item.key];
-                      const change = value != null && prev != null && item.key !== "followers_total" ? value - prev : null;
-                      return (
-                        <div key={item.key} className="rounded-[18px] bg-[#F7F6F3] p-3.5">
-                          <p className="text-[11px] font-semibold uppercase leading-tight tracking-[0.12em] text-[#8F8D87]">{item.label}</p>
-                          <p className="mt-2 text-[22px] font-semibold leading-none tracking-[-0.03em] text-[#111111]">{fmt(value, item.signed)}</p>
-                          {change !== null && change !== 0 && (
-                            <p className={`mt-1.5 text-[11px] font-semibold ${change > 0 ? "text-[#8DB33A]" : "text-[#B3261E]"}`}>
-                              {change > 0 ? "+" : ""}
-                              {Math.round(change).toLocaleString("en-GB")} vs last month
-                            </p>
-                          )}
-                        </div>
-                      );
-                    })}
+                  <div className="mt-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
+                    <Kpi compact label="Views" tone="blue" now={now.views ?? null} before={before.views ?? null} prev={prev} spark={series.map((t) => t.views)} />
+                    <Kpi compact label="Reach" tone="blue" now={now.reach ?? null} before={before.reach ?? null} prev={prev} spark={series.map((t) => t.reach)} />
+                    <Kpi compact label="Engagement" tone="purple" now={now.engagement ?? null} before={before.engagement ?? null} prev={prev} spark={series.map((t) => t.engagement)} />
+                    <Kpi
+                      compact
+                      label="New followers"
+                      tone="teal"
+                      now={now.net_followers ?? null}
+                      shown={now.net_followers == null ? "–" : `${now.net_followers > 0 ? "+" : ""}${compactNum(now.net_followers)}`}
+                      note={before.net_followers == null ? "Gained, minus anyone who left" : `${before.net_followers > 0 ? "+" : ""}${compactNum(before.net_followers)} in ${prev}`}
+                      spark={series.map((t) => t.net_followers)}
+                    />
                   </div>
                 )}
               </div>

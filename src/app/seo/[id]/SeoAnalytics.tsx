@@ -334,7 +334,7 @@ const TILE_TONE: Record<GscMetric, { bg: string; light: boolean }> = {
 function MetricTiles({ tiles, active, onToggle, days, prev, extra }: { tiles: Tile[]; active: GscMetric[]; onToggle: (k: GscMetric) => void; days: GscDay[]; prev: string; extra?: React.ReactNode }) {
   return (
     <div className="overflow-hidden rounded-[24px] border border-[#ECEAE4] bg-white p-3 md:p-4">
-      <div className={`grid grid-cols-2 gap-2 ${extra ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}>
+      <div className={`grid grid-cols-2 gap-2 ${tiles.length + (extra ? 1 : 0) > 4 ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}>
         {tiles.map((t) => {
           const m = GSC_METRICS.find((x) => x.key === t.key)!;
           const on = active.includes(t.key);
@@ -599,8 +599,16 @@ export default function SeoAnalytics({ projectId }: { projectId: string }) {
             {error && <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>}
             {loading && !data ? (
               <div className="space-y-4">
-                <LoadingBlock className="h-[380px]" label="Loading Search Console and Analytics" />
-                <LoadingBlock className="h-64" showLabel={false} />
+                <div className="h-6 w-72 animate-pulse rounded-lg bg-white/70" />
+                <div className="rounded-[24px] border border-[#ECEAE4] bg-white/60 p-3 md:p-4">
+                  <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+                    {[0, 1, 2, 3].map((i) => (
+                      <div key={i} className="h-[104px] animate-pulse rounded-[18px] bg-[#F1F0EC]" />
+                    ))}
+                  </div>
+                  <div className="mt-4 h-[240px] animate-pulse rounded-[18px] bg-[#F7F6F3]" />
+                </div>
+                <LoadingBlock className="h-64" label="Loading Search Console and Analytics" />
               </div>
             ) : data && !data.connected.gsc && !data.connected.ga4 ? (
               <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">

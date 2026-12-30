@@ -84,17 +84,17 @@ export default function CampaignAnalytics({ campaign, onLinksSaved }: { campaign
         <>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-sm text-slate-600">
+              <p className="text-[13px] text-[#6B6A65]">
                 {formatDay(range.from)} to {formatDay(range.to)} · changes compared with the {prevLabel}
               </p>
-              <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+              <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#8F8D87]">
                 {links.map((l) => (
                   <span key={`${l.platform}-${l.account_id}`} className="flex items-center gap-1.5">
                     <span className="scale-75">{platformLogo(l.platform)}</span>
                     {l.account_name} · {l.campaigns.length} {l.campaigns.length === 1 ? "campaign" : "campaigns"}
                   </span>
                 ))}
-                <button type="button" onClick={() => setLinking(true)} className="font-semibold text-brand-olive hover:underline">
+                <button type="button" onClick={() => setLinking(true)} className="font-semibold text-[#111111] hover:underline">
                   Change linked campaigns
                 </button>
               </p>
@@ -118,7 +118,7 @@ export default function CampaignAnalytics({ campaign, onLinksSaved }: { campaign
                   key={p}
                   type="button"
                   onClick={() => setView(p)}
-                  className={`flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold ${shown === p ? "border-brand-olive bg-brand-olive-tint text-brand-brown" : "border-slate-300 bg-white text-slate-700 hover:border-slate-400"}`}
+                  className={`flex h-10 items-center gap-2 rounded-full border px-4 text-[13px] font-medium ${shown === p ? "border-[#D4F26A] bg-[#D4F26A] text-[#111111]" : "border-[#ECEAE4] bg-white text-[#111111] hover:bg-[#F7F6F3]"}`}
                 >
                   {p === "all" ? (
                     "All platforms"
@@ -133,13 +133,23 @@ export default function CampaignAnalytics({ campaign, onLinksSaved }: { campaign
           )}
 
           {loading && !cur ? (
-            <LoadingBlock className="h-[420px]" label="Loading figures from Meta and Google Ads" />
+            <div className="space-y-4" role="status" aria-label="Loading figures from Meta and Google Ads">
+              <div className="rounded-[24px] border border-[#ECEAE4] bg-white/60 p-3 md:p-4">
+                <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+                  {[0, 1, 2, 3].map((i) => (
+                    <div key={i} className="h-[104px] animate-pulse rounded-[18px] bg-[#F1F0EC]" />
+                  ))}
+                </div>
+                <div className="mt-4 h-[260px] animate-pulse rounded-[18px] bg-[#F7F6F3]" />
+              </div>
+              <LoadingBlock className="h-24" label="Loading figures from Meta and Google Ads" />
+            </div>
           ) : cur ? (
             <div className={`space-y-4 transition-opacity ${loading ? "opacity-60" : ""}`}>
               <AdsPerformance totals={cur.totals} prev={prevTotals} days={cur.days} currency={currency} objective={campaign.objective} prevLabel={prevLabel} />
 
-              <div className="rounded-2xl border border-slate-200 bg-white">
-                <h3 className="border-b border-slate-200 px-5 py-3 font-semibold text-slate-900">By platform</h3>
+              <div className="overflow-hidden rounded-[24px] border border-[#ECEAE4] bg-white">
+                <h3 className="border-b border-[#ECEAE4] px-5 py-4 text-[17px] font-semibold tracking-[-0.01em] text-[#111111]">By platform</h3>
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead>
@@ -186,17 +196,17 @@ export default function CampaignAnalytics({ campaign, onLinksSaved }: { campaign
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-slate-200 bg-white">
-                <h3 className="border-b border-slate-200 px-5 py-3 font-semibold text-slate-900">Ad sets</h3>
+              <div className="overflow-hidden rounded-[24px] border border-[#ECEAE4] bg-white">
+                <h3 className="border-b border-[#ECEAE4] px-5 py-4 text-[17px] font-semibold tracking-[-0.01em] text-[#111111]">Ad sets</h3>
                 <AdsetsTable rows={cur.adsets ?? []} currency={currency} objective={campaign.objective} />
               </div>
-              <div className="rounded-2xl border border-slate-200 bg-white">
-                <h3 className="border-b border-slate-200 px-5 py-3 font-semibold text-slate-900">Ads</h3>
+              <div className="overflow-hidden rounded-[24px] border border-[#ECEAE4] bg-white">
+                <h3 className="border-b border-[#ECEAE4] px-5 py-4 text-[17px] font-semibold tracking-[-0.01em] text-[#111111]">Ads</h3>
                 <AdsTable ads={cur.ads} currency={currency} objective={campaign.objective} />
               </div>
             </div>
           ) : all ? (
-            <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-10 text-center">
+            <div className="rounded-[24px] border border-dashed border-[#DCD9D2] bg-white px-6 py-10 text-center">
               <p className="text-sm text-slate-600">No {shown === "google" ? "Google Ads" : "Meta"} campaigns are linked to this campaign yet.</p>
               <button type="button" onClick={() => setLinking(true)} className="mt-3 text-sm font-semibold text-brand-olive hover:underline">
                 Link {shown === "google" ? "Google Ads" : "Meta"} campaigns

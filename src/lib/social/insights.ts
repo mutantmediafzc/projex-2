@@ -619,7 +619,6 @@ export async function rangeSeries(projectId: string, from: string, to: string) {
   const list = buckets(from, to);
   const platforms = await reportPlatforms(projectId);
   const series: Partial<Record<ReportedPlatform, number[]>> = {};
-  const extra: Partial<Record<ReportedPlatform, ExtraSeries>> = {};
   await Promise.all(
     platforms.map(async ({ platform, conn }) => {
       const pull =
@@ -633,13 +632,34 @@ export async function rangeSeries(projectId: string, from: string, to: string) {
       if (!pull) return;
       const values = await attempt(() => pull(conn, list));
       if (values) series[platform] = values;
+    }),
+  );
+  return { buckets: list, series };
+}
+
+/**
+ * Viewers, interactions and watch time per bucket, for the Analytics tiles that chart together. Fetched
+ * separately, after the figures have shown, because Instagram needs one request per day for each.
+ */
+export async function rangeExtraSeries(projectId: string, from: string, to: string) {
+  const list = buckets(from, to);
+  const platforms = await reportPlatforms(projectId);
+  const extra: Partial<Record<ReportedPlatform, ExtraSeries>> = {};
+  await Promise.all(
+    platforms.map(async ({ platform, conn }) => {
       const more =
-        platform === "facebook" ? facebookExtraSeries : platform === "instagram" && conn.instagram_id && conn.page_token ? instagramExtraSeries : platform === "youtube" ? youtubeExtraSeries : null;
+        platform === "facebook" && conn.facebook_page_id && conn.page_token
+          ? facebookExtraSeries
+          : platform === "instagram" && conn.instagram_id && conn.page_token
+            ? instagramExtraSeries
+            : platform === "youtube"
+              ? youtubeExtraSeries
+              : null;
       const got = more ? await attempt(() => more(conn, list)) : undefined;
       if (got) extra[platform] = got;
     }),
   );
-  return { buckets: list, series, extra };
+  return extra;
 }
 
 // ---------- Analytics tab: breakdowns (Meta's "Content overview") ----------

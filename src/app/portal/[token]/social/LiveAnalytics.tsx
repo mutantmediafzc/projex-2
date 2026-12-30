@@ -19,7 +19,7 @@ type Live = {
   to: string;
   current: Row[];
   previous: Row[];
-  series?: { buckets: { from: string; to: string }[]; series: Partial<Record<string, number[]>>; extra?: Partial<Record<string, Extra>> };
+  series?: { buckets: { from: string; to: string }[]; series: Partial<Record<string, number[]>> };
   detail?: Partial<Record<string, { breakdowns: Breakdown[]; types?: TypeTotals }>>;
 };
 
@@ -74,17 +74,23 @@ export default function LiveAnalytics({ shareToken, projectId, range }: { shareT
   const span = range ?? lastDaysDubai(days);
   const key = `${shareToken ?? projectId}:${span.from}:${span.to}`;
   const [cache, setCache] = useState<Record<string, { data: Live | null; error: string | null }>>({});
+  const [extras, setExtras] = useState<Record<string, Partial<Record<string, Extra>>>>({});
   useEffect(() => {
     if (cache[key]) return;
     let alive = true;
     const { from, to } = span;
-    const load = async () => {
+    const load = async (part = "") => {
       if (projectId) {
         const { data: session } = await supabaseClient.auth.getSession();
-        return fetch(`/api/social-media/${projectId}/analytics?from=${from}&to=${to}`, { headers: { Authorization: `Bearer ${session.session?.access_token ?? ""}` } });
+        return fetch(`/api/social-media/${projectId}/analytics?from=${from}&to=${to}${part}`, { headers: { Authorization: `Bearer ${session.session?.access_token ?? ""}` } });
       }
-      return fetch(`/api/share/calendar/${encodeURIComponent(shareToken ?? "")}/social-analytics?from=${from}&to=${to}`, { cache: "no-store" });
+      return fetch(`/api/share/calendar/${encodeURIComponent(shareToken ?? "")}/social-analytics?from=${from}&to=${to}${part}`, { cache: "no-store" });
     };
+    // The extra chart lines (viewers, interactions, watch time) come on their own request so the figures show first.
+    load("&part=extra")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((body: { extra?: Partial<Record<string, Extra>> } | null) => alive && setExtras((e) => ({ ...e, [key]: body?.extra ?? {} })))
+      .catch(() => alive && setExtras((e) => ({ ...e, [key]: {} })));
     load()
       .then(async (r) => ({ ok: r.ok, body: await r.json().catch(() => ({})) }))
       .then(({ ok, body }) => alive && setCache((c) => ({ ...c, [key]: { data: ok ? (body as Live) : null, error: ok ? null : ((body as { error?: string }).error ?? "Couldn't load the figures.") } })))
@@ -117,7 +123,7 @@ export default function LiveAnalytics({ shareToken, projectId, range }: { shareT
         <>
           {rows.map((row, i) => (
             <div key={row.platform} className="portal-rise space-y-4 md:space-y-5" style={{ "--rise-delay": `${i * 90}ms` } as React.CSSProperties}>
-              <Platform row={row} before={data.previous.find((r) => r.platform === row.platform)} buckets={data.series?.buckets ?? []} views={data.series?.series[row.platform]} extra={data.series?.extra?.[row.platform]} detail={data.detail?.[row.platform]} rangeLabel={rangeLabel} prev={prev} />
+              <Platform row={row} before={data.previous.find((r) => r.platform === row.platform)} buckets={data.series?.buckets ?? []} views={data.series?.series[row.platform]} extra={extras[key]?.[row.platform]} detail={data.detail?.[row.platform]} rangeLabel={rangeLabel} prev={prev} />
             </div>
           ))}
           <p className="text-[12px] text-[#8F8D87]">

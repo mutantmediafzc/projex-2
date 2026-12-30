@@ -111,6 +111,7 @@ function Stat({
   icon,
   tile,
   circle,
+  tint,
 }: {
   href: string;
   label: string;
@@ -120,10 +121,12 @@ function Stat({
   icon: keyof typeof STAT_ICONS;
   tile: string;
   circle: string;
+  /** Card background, the pale shade of the icon's colour (the same tints as the Deals columns). */
+  tint: string;
 }) {
   return (
     /* Bond-style headline card: a coloured kicker, the big number, the note. The icon sits small on the right. */
-    <Link href={href} className={`${card} relative block transition-shadow hover:shadow-[0_10px_32px_rgba(17,17,17,0.07)]`}>
+    <Link href={href} style={{ backgroundColor: tint }} className={`${card} relative block transition-shadow hover:shadow-[0_10px_32px_rgba(17,17,17,0.07)]`}>
       <div className="flex items-start justify-between gap-3">
         <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#2F4AA8]">{label}</p>
         <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${circle} text-[#111111]`} data-tile={tile}>
@@ -371,19 +374,21 @@ export default function DashboardPage() {
           href="/tasks"
           icon="tasks"
           tile="bg-brand-olive"
-          circle="bg-brand-olive-tint/60"
+          circle="bg-[#E2EFCF]"
+          tint="#F2F8EA"
           label="My open tasks"
           value={loading ? "-" : String(myStats.open)}
           note={myStats.overdue > 0 ? `${myStats.overdue} overdue` : "None overdue"}
           noteTone={myStats.overdue > 0 ? "font-semibold text-rose-600" : "text-slate-500"}
         />
-        <Stat href="/tasks" icon="today" tile="bg-amber-500" circle="bg-amber-100/70" label="Due today" value={loading ? "-" : String(myStats.dueToday)} note={`${myStats.dueWeek} due in the next 7 days`} />
-        <Stat href="/projects" icon="projects" tile="bg-blue-500" circle="bg-blue-100/70" label="Ongoing projects" value={loading ? "-" : String(projectStats.ongoing)} note={`${projectStats.fresh} new, not started`} />
+        <Stat href="/tasks" icon="today" tile="bg-amber-500" circle="bg-[#F8EBC0]" tint="#FCF7E6" label="Due today" value={loading ? "-" : String(myStats.dueToday)} note={`${myStats.dueWeek} due in the next 7 days`} />
+        <Stat href="/projects" icon="projects" tile="bg-blue-500" circle="bg-[#DCE4F7]" tint="#EFF2FB" label="Ongoing projects" value={loading ? "-" : String(projectStats.ongoing)} note={`${projectStats.fresh} new, not started`} />
         <Stat
           href="/lms"
           icon="deals"
           tile="bg-orange-500"
-          circle="bg-orange-100/70"
+          circle="bg-[#F7E1D8]"
+          tint="#FCF4F1"
           label="Open deals"
           value={deals ? String(deals.openDeals) : "-"}
           note={deals ? `${deals.newThisWeek} new in the last 7 days · ${deals.myOpenDeals} yours` : "Loading..."}

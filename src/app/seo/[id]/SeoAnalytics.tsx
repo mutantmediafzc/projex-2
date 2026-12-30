@@ -212,7 +212,7 @@ function GscTable({ cur, active, source = "search" }: { cur: Result["current"]; 
               key={t.key}
               type="button"
               onClick={() => pick(t.key)}
-              className={`shrink-0 rounded-full px-4 py-2 text-[13px] font-medium transition-colors ${tab === t.key ? "bg-[#D4F26A] text-[#111111]" : "border border-[#ECEAE4] bg-white text-[#111111] hover:bg-[#F7F6F3]"}`}
+              className={`shrink-0 rounded-lg px-3 py-1.5 text-[13px] font-medium transition-all ${tab === t.key ? "bg-[#7CB342] text-white shadow-lg shadow-[#7CB342]/25" : "bg-white text-[#55544F] shadow-sm hover:bg-[#F7F6F3] hover:text-[#111111]"}`}
             >
               {t.label}
             </button>
@@ -425,7 +425,7 @@ function SectionNav({ value, onChange }: { value: Section; onChange: (s: Section
           key={s.key}
           type="button"
           onClick={() => onChange(s.key)}
-          className={`h-10 shrink-0 rounded-full px-5 text-sm font-medium transition-colors ${value === s.key ? "bg-[#D4F26A] text-[#111111]" : "border border-[#ECEAE4] bg-white text-[#111111] hover:bg-[#F7F6F3]"}`}
+          className={`shrink-0 rounded-lg px-4 py-2 text-sm font-medium transition-all ${value === s.key ? "bg-[#7CB342] text-white shadow-lg shadow-[#7CB342]/25" : "bg-white text-[#55544F] shadow-sm hover:bg-[#F7F6F3] hover:text-[#111111]"}`}
         >
           {s.label}
         </button>

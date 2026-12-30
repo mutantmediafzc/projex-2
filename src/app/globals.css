@@ -988,27 +988,41 @@ textarea::placeholder {
    These rules restyle existing markup only; nothing on a page changes what it shows or does.
    ============================================ */
 
-/* Tabs: every underline tab bar becomes the portal's pill tabs (white with a hairline, lime when selected). */
+/* Tabs: every underline tab bar becomes the Employee Dashboard's tabs: white raised buttons with a soft
+   shadow, and the selected one green with white text and a green glow. */
 :where(div, nav):has(> :is(button, a, span).\-mb-px.border-b-2) {
   border-bottom-color: transparent !important;
   gap: 0.5rem !important;
-  padding-bottom: 0.25rem;
+  padding-bottom: 0.5rem;
 }
 :is(button, a, span).\-mb-px.border-b-2 {
   margin-bottom: 0 !important;
-  border: 1px solid #ECEAE4 !important;
-  border-radius: 9999px;
+  border: 0 !important;
+  border-radius: 0.5rem;
   background: #ffffff;
-  color: #111111 !important;
-  padding: 0.5rem 1.05rem !important;
+  color: #55544F !important;
+  padding: 0.5rem 1rem !important;
   font-weight: 500;
+  box-shadow: 0 1px 2px rgba(17, 17, 17, 0.06), 0 1px 3px rgba(17, 17, 17, 0.04);
+  transition: background-color 150ms, color 150ms, box-shadow 150ms;
 }
 :is(button, a).\-mb-px.border-b-2:hover {
   background: #F7F6F3;
+  color: #111111 !important;
 }
 :is(button, a, span).\-mb-px.border-b-2.border-brand-olive {
-  background: #D4F26A !important;
-  border-color: #D4F26A !important;
+  background: #7CB342 !important;
+  color: #ffffff !important;
+  box-shadow: 0 10px 15px -3px rgba(124, 179, 66, 0.25), 0 4px 6px -4px rgba(124, 179, 66, 0.25);
+}
+:is(button, a, span).\-mb-px.border-b-2.border-brand-olive :is(span, svg) {
+  color: rgba(255, 255, 255, 0.85) !important;
+}
+/* Status filters with a count (Active 19, Paused 1…): the same look, smaller. */
+:is(button, a, span).\-mb-px.border-b-2:has(> span) {
+  padding: 0.3125rem 0.75rem !important;
+  font-size: 13px !important;
+  line-height: 1.25rem;
 }
 /* In pop-ups the tab row sits right under a header: give it breathing room above and below, and smaller pills. */
 .fixed :where(div, nav):has(> :is(button, a, span).\-mb-px.border-b-2) {

@@ -61,8 +61,6 @@ const PAY_TYPES = [
   { key: "commission", label: "Commission" },
 ] as const;
 
-/** Revenue includes VAT, so the month's target is compared with VAT added (+5%). */
-const withVat = (target: number) => Math.round(target * 1.05 * 100) / 100;
 
 const money = (value: number) => formatMoney(value, "AED", "auto");
 const monthKey = (value: string) => `${value.slice(0, 7)}-01`;
@@ -278,6 +276,7 @@ function teamCosts(stored: StoredLine[], monthId: string | null, people: Person[
   return monthCosts(stored.filter((line) => line.kind === "team_cost"), monthId, people, freshKeys);
 }
 
+/** The month's target is entered with VAT, the same basis as the invoiced revenue it is compared with. */
 function summarise(costs: CostLine[], revenue: RevenueItem[], target: number) {
   const sumCost = (kind: CostKind) => costs.filter((line) => line.kind === kind).reduce((total, line) => total + (Number(line.amount) || 0), 0);
   const counted = revenue.filter((item) => item.service);
@@ -300,7 +299,7 @@ function summarise(costs: CostLine[], revenue: RevenueItem[], target: number) {
     };
   }).sort((a, b) => b.amount - a.amount);
   return {
-    total: { teamCost, externalCost, cost: teamCost + externalCost, revenue: income - newBusiness, newBusiness, income, incomeExVat, vat: income - incomeExVat, profit: incomeExVat - (teamCost + externalCost), toGo: withVat(target) - income },
+    total: { teamCost, externalCost, cost: teamCost + externalCost, revenue: income - newBusiness, newBusiness, income, incomeExVat, vat: income - incomeExVat, profit: incomeExVat - (teamCost + externalCost), toGo: target - income },
     byService,
     unassigned: revenue.filter((item) => !item.service),
     // Costs by what they're for (Office cost, each service, or not set yet), largest first.
@@ -700,13 +699,13 @@ export default function RevenueTracker() {
               <div className="mt-auto pt-2">
                 {target > 0 && (
                   <div className="mb-2 h-2 overflow-hidden rounded-full bg-[#F1F0EC]">
-                    <div className="h-full rounded-full bg-brand-olive" style={{ width: `${Math.min(100, (summary.total.income / withVat(target)) * 100)}%` }} />
+                    <div className="h-full rounded-full bg-brand-olive" style={{ width: `${Math.min(100, (summary.total.income / target) * 100)}%` }} />
                   </div>
                 )}
                 <p className={`text-[12px] ${summary.total.toGo > 0 ? "text-[#8F8D87]" : "text-[#3B7A1E]"}`}>
                   {target <= 0
                     ? "Set a target"
-                    : `${money(withVat(target))} with VAT · ${summary.total.toGo > 0 ? `${money(summary.total.toGo)} to go` : `reached, ${money(-summary.total.toGo)} over`}`}
+                    : `${summary.total.toGo > 0 ? `${money(summary.total.toGo)} to go` : `reached, ${money(-summary.total.toGo)} over`}`}
                 </p>
               </div>
             </div>
@@ -1282,7 +1281,7 @@ type YearRow = { month: string; target: number; t: { income: number; cost: numbe
 function MonthByMonth({ year, rows, upcoming, selected, onPick }: { year: string; rows: YearRow[]; upcoming: { month: string; income: number; cost: number; profit: number; target: number }[]; selected: string; onPick: (month: string) => void }) {
   // The target total, and the revenue it is measured against, only count months that have a target.
   const total = rows.reduce(
-    (sum, row) => ({ income: sum.income + row.t!.income, cost: sum.cost + row.t!.cost, profit: sum.profit + row.t!.profit, target: sum.target + (row.target ? withVat(row.target) : 0), targeted: sum.targeted + (row.target ? row.t!.income : 0) }),
+    (sum, row) => ({ income: sum.income + row.t!.income, cost: sum.cost + row.t!.cost, profit: sum.profit + row.t!.profit, target: sum.target + (row.target ? row.target : 0), targeted: sum.targeted + (row.target ? row.t!.income : 0) }),
     { income: 0, cost: 0, profit: 0, target: 0, targeted: 0 },
   );
   const topProfit = Math.max(1, ...rows.map((row) => Math.abs(row.t!.profit)));
@@ -1338,7 +1337,7 @@ function MonthByMonth({ year, rows, upcoming, selected, onPick }: { year: string
           </tr>
         </thead>
         <tbody className="divide-y divide-[#F1F0EC]">
-          {[...rows].reverse().map((row) => line(row.month, row.month, row.t!.income, row.t!.cost, row.t!.profit, row.target ? withVat(row.target) : 0))}
+          {[...rows].reverse().map((row) => line(row.month, row.month, row.t!.income, row.t!.cost, row.t!.profit, row.target ? row.target : 0))}
           <tr className="border-t-2 border-[#ECEAE4] bg-[#F7F6F3] font-semibold">
             <td className="px-5 py-3 text-[#111111]">Total {year}</td>
             <td className="px-4 py-3 text-right tabular-nums text-[#111111]">{money(total.income)}</td>
@@ -1354,7 +1353,7 @@ function MonthByMonth({ year, rows, upcoming, selected, onPick }: { year: string
                 Upcoming · invoices already dated ahead
               </td>
             </tr>
-            {upcoming.map((row) => line(`u-${row.month}`, row.month, row.income, row.cost, row.profit, row.target ? withVat(row.target) : 0, true))}
+            {upcoming.map((row) => line(`u-${row.month}`, row.month, row.income, row.cost, row.profit, row.target ? row.target : 0, true))}
           </tbody>
         )}
       </table>

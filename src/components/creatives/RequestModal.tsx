@@ -254,7 +254,8 @@ export default function RequestModal({
           </button>
         </div>
 
-        {/* Creative flow */}
+        {/* Creative flow: on the creative calendar only, not in the request window */}
+        {mode === "calendar" && (
         <div className="shrink-0 border-b border-slate-200 bg-brand-cream/40 px-5 py-3">
           <ol className="flex items-start gap-1 overflow-x-auto overflow-y-hidden pb-1 scrollbar-hide">
             {STAGE_ORDER.map((step, index) => {
@@ -289,6 +290,7 @@ export default function RequestModal({
             })}
           </ol>
         </div>
+        )}
 
         {/* The request: its status, the approval step (Open), and editing for the requestor */}
         {mode === "request" && (

@@ -119,13 +119,13 @@ export default function RequestsTable({
             <thead>
               <tr>
                 <th className={`${th} min-w-[260px]`}>Request</th>
+                <th className={th}>Status</th>
                 <th className={th}>Client</th>
                 <th className={th}>Type</th>
                 <th className={th}>Requested by</th>
                 <th className={th}>Assigned to</th>
                 <th className={th}>Draft due</th>
                 <th className={th}>Final due</th>
-                <th className={th}>Status</th>
               </tr>
             </thead>
             <tbody>
@@ -158,6 +158,9 @@ export default function RequestsTable({
                           {[item.reference, created ? `Requested ${formatDate(created)}` : null].filter(Boolean).join(" · ")}
                         </span>
                       </td>
+                      <td className={td}>
+                        <span className={`whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ${status.pill}`}>{status.label}</span>
+                      </td>
                       <td className={`${td} whitespace-nowrap`}>
                         {item.companyId ? (
                           <Link href={`/creatives/${item.companyId}`} onClick={(event) => event.stopPropagation()} className="text-slate-800 hover:text-brand-olive hover:underline">
@@ -174,14 +177,11 @@ export default function RequestsTable({
                         </span>
                       </td>
                       <td className={`${td} text-slate-700`}>{person(requesterId(item))}</td>
-                      <td className={`${td} text-slate-700`}>{person(item.ownerId)}</td>
+                      <td className={`${td} text-slate-700`}>{((item.raw.assigned_ids as string[] | null) ?? []).length ? ((item.raw.assigned_ids as string[]).map((id) => <span key={id} className="block">{person(id)}</span>)) : <span className="text-slate-400">Not yet</span>}</td>
                       <td className={`${td} whitespace-nowrap ${draftLate ? "font-semibold text-rose-600" : "text-slate-700"}`}>{formatDate(item.draftDue)}</td>
                       <td className={`${td} whitespace-nowrap ${overdue ? "font-semibold text-rose-600" : "text-slate-700"}`}>
                         {formatDate(item.date)}
                         {overdue && <span className="block text-xs font-medium">Overdue</span>}
-                      </td>
-                      <td className={td}>
-                        <span className={`whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ${status.pill}`}>{status.label}</span>
                       </td>
                     </tr>
                   );

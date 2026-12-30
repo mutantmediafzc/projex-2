@@ -233,9 +233,10 @@ export default function NotificationCenter() {
               {groups.map((g) => (
                 <div key={g.label} className="pt-4">
                   <p className="px-1 pb-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#8F8D87] md:px-2">{g.label}</p>
-                  <div className="divide-y divide-[#F1F0EC]">
+                  {/* Phone: each item on its own soft grey card. Desktop: rows split by hairlines. */}
+                  <div className="mt-1 space-y-2 md:mt-0 md:space-y-0 md:divide-y md:divide-[#F1F0EC]">
                     {g.list.map((n) => (
-                      <button key={n.id} type="button" onClick={() => go(n)} className="flex w-full items-center gap-3.5 px-1 py-3.5 text-left active:bg-[#FAFAF8] md:rounded-xl md:px-2 md:hover:bg-[#FAFAF8]">
+                      <button key={n.id} type="button" onClick={() => go(n)} className="flex w-full items-center gap-3.5 rounded-[18px] bg-[#F7F6F3] px-3.5 py-3.5 text-left active:bg-[#F1F0EC] md:rounded-xl md:bg-transparent md:px-2 md:hover:bg-[#FAFAF8]">
                         <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${KIND[n.kind].tone}`}>
                           <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                             {KIND[n.kind].icon}

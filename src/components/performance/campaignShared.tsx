@@ -6,6 +6,7 @@ import { creativeStatusMeta, formatCreativeDate, isCreativeOverdue, specsText, t
 import type { Totals } from "@/lib/ads/types";
 import { adsApi, compact } from "@/components/performance/adsShared";
 import { dubaiToday } from "@/components/PeriodPicker";
+import { formatMoney } from "@/lib/money";
 
 /** Pieces shared by a client's campaign list and a campaign's own page. */
 
@@ -58,7 +59,10 @@ export function CampaignPreview({ campaign }: { campaign: AdCampaign }) {
 
   if (!linked) return <span className="whitespace-nowrap text-xs text-slate-400">Not linked to ads yet</span>;
   if (!started || totals === "error") return null;
-  const items: { label: string; value: number | null }[] = [
+  const currency = (campaign.ad_links ?? []).find((l) => l.currency)?.currency ?? "AED";
+  // Total spend so far comes first, then results.
+  const items: { label: string; value: number | null; money?: boolean }[] = [
+    { label: "Spend", value: totals ? totals.spend : null, money: true },
     { label: campaign.objective === "messaging" ? "Conversations" : "Leads", value: totals ? (campaign.objective === "messaging" ? totals.messages : totals.leads) : null },
     { label: "Reach", value: totals ? totals.reach : null },
     { label: "Clicks", value: totals ? totals.clicks : null },
@@ -67,7 +71,7 @@ export function CampaignPreview({ campaign }: { campaign: AdCampaign }) {
     <span className="flex items-center gap-5">
       {items.map((item) => (
         <span key={item.label} className="min-w-[3.5rem] text-right">
-          <span className={`block text-base font-semibold tabular-nums text-slate-900 ${totals ? "" : "cream-shimmer h-5 w-12 rounded text-transparent"}`}>{totals ? compact(item.value) : "0"}</span>
+          <span className={`block text-base font-semibold tabular-nums text-slate-900 ${totals ? "" : "cream-shimmer h-5 w-12 rounded text-transparent"}`}>{totals ? (item.money ? formatMoney(item.value ?? 0, currency, 0) : compact(item.value)) : "0"}</span>
           <span className="block text-[11px] text-slate-500">{item.label}</span>
         </span>
       ))}

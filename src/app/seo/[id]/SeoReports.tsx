@@ -152,7 +152,7 @@ export default function SeoReports({ projectId, clientName }: { projectId: strin
             const month = report.report_month.slice(0, 7);
             const websiteClicks = ["whatsapp_clicks", "email_clicks", "call_clicks", "address_clicks", "social_clicks"].reduce((sum, key) => sum + (Number(data[key as MetricKey]) || 0), 0);
             return (
-              <div key={report.id} className="rounded-2xl border border-slate-200 bg-white p-5">
+              <div key={report.id} className="rounded-[26px] border border-[#ECEAE4] bg-white p-5 transition-shadow hover:shadow-[0_10px_32px_rgba(17,17,17,0.07)] md:p-6">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
                     {renaming?.id === report.id ? (
@@ -173,7 +173,7 @@ export default function SeoReports({ projectId, clientName }: { projectId: strin
                       </form>
                     ) : (
                       <div className="flex items-center gap-2">
-                        <p className="text-base font-semibold text-slate-900">{liveTitle(data.title, `${monthLabel(month)} report`, month)}</p>
+                        <p className="text-[17px] font-semibold tracking-[-0.01em] text-[#111111] md:text-[19px]">{liveTitle(data.title, `${monthLabel(month)} report`, month)}</p>
                         <button type="button" aria-label="Rename report" onClick={() => setRenaming({ id: report.id, title: data.title || defaultTitle(clientName, month) })} className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700">
                           <PencilIcon />
                         </button>
@@ -189,7 +189,7 @@ export default function SeoReports({ projectId, clientName }: { projectId: strin
                   </div>
                   <div className="flex items-center gap-4 text-sm">
                     {(data.generated || data.report_url) && (
-                      <a href={data.generated ? `/seo/${projectId}/report/${month}` : (data.report_url as string)} className="font-semibold text-brand-olive hover:underline">
+                      <a href={data.generated ? `/seo/${projectId}/report/${month}` : (data.report_url as string)} className="flex h-9 items-center rounded-full bg-[#111111] px-4 font-medium text-white hover:opacity-90">
                         Open report
                       </a>
                     )}
@@ -206,7 +206,7 @@ export default function SeoReports({ projectId, clientName }: { projectId: strin
                     ) : (
                       <>
                         {data.generated && (
-                          <a href={`/seo/${projectId}/report/${month}`} className="font-semibold text-brand-olive hover:underline">
+                          <a href={`/seo/${projectId}/report/${month}`} className="flex h-9 items-center rounded-full bg-[#111111] px-4 font-medium text-white hover:opacity-90">
                             Edit
                           </a>
                         )}
@@ -223,11 +223,11 @@ export default function SeoReports({ projectId, clientName }: { projectId: strin
                     const before = previous?.[item.key];
                     const change = typeof value === "number" && typeof before === "number" ? value - before : null;
                     return (
-                      <div key={item.key} className="rounded-xl border border-slate-200 p-3">
-                        <p className="text-lg font-bold text-slate-900">{formatNumber(value)}</p>
-                        <p className="text-[11px] leading-tight text-slate-600">{item.label}</p>
+                      <div key={item.key} className="rounded-[18px] bg-[#F7F6F3] p-3.5">
+                        <p className="text-[11px] font-semibold uppercase leading-tight tracking-[0.12em] text-[#8F8D87]">{item.label}</p>
+                        <p className="mt-2 text-[22px] font-semibold leading-none tracking-[-0.03em] text-[#111111]">{formatNumber(value)}</p>
                         {change !== null && change !== 0 && (
-                          <p className={`mt-1 text-[11px] font-semibold ${change > 0 ? "text-green-700" : "text-rose-600"}`}>
+                          <p className={`mt-1.5 text-[11px] font-semibold ${change > 0 ? "text-[#8DB33A]" : "text-[#B3261E]"}`}>
                             {change > 0 ? "+" : ""}
                             {change.toLocaleString("en-GB")} vs last month
                           </p>

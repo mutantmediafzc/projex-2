@@ -1,6 +1,13 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { formatTime12 } from "@/lib/social/time";
+
+/** Shows its content on top of the whole page (outside the side window), so it sits in the middle of the screen. */
+function OnTop({ children }: { children: React.ReactNode }) {
+  return typeof document === "undefined" ? null : createPortal(children, document.body);
+}
 
 /** What's being approved, as the client reads it: "post", "article", "news release" or "campaign". */
 export type ApproveNoun = "post" | "article" | "news release" | "campaign";
@@ -16,7 +23,8 @@ const verb = (noun: ApproveNoun) => (noun === "campaign" ? "sent" : noun === "po
 /** Step 1: a sheet that says what approving will do, with Approve and Cancel. */
 export function ApproveConfirm({ noun, when, busy, onApprove, onCancel }: { noun: ApproveNoun; when: string | null; busy: boolean; onApprove: () => void; onCancel: () => void }) {
   return (
-    <div className="fixed inset-0 z-[70] flex items-end justify-center bg-[#111111]/40 sm:items-center sm:p-6" onClick={(e) => e.target === e.currentTarget && !busy && onCancel()}>
+    <OnTop>
+    <div className="fixed inset-0 z-[70] flex items-end justify-center bg-[#111111]/40 font-[family-name:var(--font-geist)] sm:items-center sm:p-6" onClick={(e) => e.target === e.currentTarget && !busy && onCancel()}>
       <div className="portal-sheet w-full max-w-md rounded-t-[28px] bg-white px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-12px_40px_rgba(17,17,17,0.15)] sm:rounded-[28px] sm:pt-6" role="dialog" aria-modal="true" aria-label={`Approve this ${noun}`}>
         <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-[#E8E6E0] sm:hidden" />
         <div className="flex items-start justify-between gap-3">
@@ -46,6 +54,7 @@ export function ApproveConfirm({ noun, when, busy, onApprove, onCancel }: { noun
         </div>
       </div>
     </div>
+    </OnTop>
   );
 }
 
@@ -53,7 +62,8 @@ export function ApproveConfirm({ noun, when, busy, onApprove, onCancel }: { noun
 export function ApproveDone({ noun, name, title, kind, when, onBack }: { noun: ApproveNoun; name: string; title: string; kind: string | null; when: string | null; onBack: () => void }) {
   const Noun = noun.charAt(0).toUpperCase() + noun.slice(1);
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-[#111111]/40 sm:p-6">
+    <OnTop>
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-[#111111]/40 font-[family-name:var(--font-geist)] sm:p-6">
       <div className="portal-sheet flex h-full w-full flex-col bg-white px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[max(2.5rem,env(safe-area-inset-top))] sm:h-auto sm:max-w-md sm:rounded-[28px] sm:py-8" role="dialog" aria-modal="true" aria-label="Approved">
         <div className="flex flex-1 flex-col items-center justify-center text-center sm:flex-none">
           {/* A check in a soft ring, with a few dots around it */}
@@ -95,6 +105,70 @@ export function ApproveDone({ noun, name, title, kind, when, onBack }: { noun: A
           Back
         </button>
       </div>
+    </div>
+    </OnTop>
+  );
+}
+
+/**
+ * Who is approving: a list of the client's people (from their company in Cream), with "Someone else" to type a
+ * name. Falls back to a plain name box when the company has no people yet.
+ */
+export function NamePicker({ token, value, onChange, className }: { token: string; value: string; onChange: (v: string) => void; className: string }) {
+  const [people, setPeople] = useState<string[] | null>(null);
+  const [open, setOpen] = useState(false);
+  const [typing, setTyping] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let alive = true;
+    fetch(`/api/share/calendar/${encodeURIComponent(token)}/people`)
+      .then((r) => r.json())
+      .then((b: { people?: string[] }) => alive && setPeople(b.people ?? []))
+      .catch(() => alive && setPeople([]));
+    return () => {
+      alive = false;
+    };
+  }, [token]);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: PointerEvent) => box.current && !box.current.contains(e.target as Node) && setOpen(false);
+    document.addEventListener("pointerdown", close, true);
+    return () => document.removeEventListener("pointerdown", close, true);
+  }, [open]);
+
+  const known = people ?? [];
+  if (!known.length || typing || (value && !known.includes(value) && !open)) {
+    return (
+      <div className="flex gap-2">
+        <input value={value} onChange={(e) => onChange(e.target.value)} placeholder="Your name" className={`${className} min-w-0 flex-1`} />
+        {known.length > 0 && (
+          <button type="button" onClick={() => (setTyping(false), onChange(""), setOpen(true))} className="shrink-0 rounded-lg px-3 text-sm font-medium text-slate-600 hover:bg-slate-100">
+            Pick from list
+          </button>
+        )}
+      </div>
+    );
+  }
+  return (
+    <div ref={box} className="relative">
+      <button type="button" onClick={() => setOpen((v) => !v)} className={`${className} flex w-full items-center justify-between text-left`}>
+        <span className={value ? "" : "text-slate-400"}>{value || "Who's reviewing?"}</span>
+        <svg className="h-4 w-4 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </button>
+      {open && (
+        <div className="absolute inset-x-0 bottom-full z-20 mb-2 max-h-64 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-[0_18px_48px_rgba(17,17,17,0.14)]">
+          {known.map((n) => (
+            <button key={n} type="button" onClick={() => (onChange(n), setOpen(false))} className={`block w-full rounded-xl px-3 py-2 text-left text-sm ${n === value ? "bg-[#D4F26A] text-[#111111]" : "text-slate-800 hover:bg-slate-50"}`}>
+              {n}
+            </button>
+          ))}
+          <button type="button" onClick={() => (setTyping(true), onChange(""), setOpen(false))} className="block w-full rounded-xl px-3 py-2 text-left text-sm text-slate-500 hover:bg-slate-50">
+            Someone else…
+          </button>
+        </div>
+      )}
     </div>
   );
 }

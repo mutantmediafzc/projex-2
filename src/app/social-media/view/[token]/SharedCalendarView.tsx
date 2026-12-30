@@ -5,7 +5,7 @@ import { formatTime12 } from "@/lib/social/time";
 import Image from "next/image";
 import { assetPreviewSrc, fallBackToFullImage } from "@/lib/dropbox";
 import MediaCarousel, { postMedia, type MediaItem } from "@/components/MediaCarousel";
-import { ApproveConfirm, ApproveDone, whenText } from "./ApproveSheets";
+import { ApproveConfirm, ApproveDone, NamePicker, whenText } from "./ApproveSheets";
 import SharedArticles, { type ArticleFeedback, type SharedArticle } from "./SharedArticles";
 import { DashboardTab, ReportsTab, StrategyTab } from "./SeoHubTabs";
 
@@ -690,7 +690,7 @@ function PostPanel({
                     className="w-full resize-y rounded-lg border border-slate-300 px-3 py-2 text-sm leading-relaxed text-slate-900 focus:border-brand-olive focus:outline-none"
                   />
                   {!name.trim() && (
-                    <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" className="h-10 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
+                    <NamePicker token={token} value={name} onChange={setName} className="h-10 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
                   )}
                   {captionError && <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700">{captionError}</p>}
                   <div className="flex justify-end gap-2">
@@ -775,7 +775,7 @@ function PostPanel({
 
         {!isLive && !approved && (
           <div className="space-y-3 border-t border-slate-200 px-5 py-4">
-            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" className="h-10 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
+            <NamePicker token={token} value={name} onChange={setName} className="h-10 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
             <textarea
               value={comment}
               onChange={(e) => setComment(e.target.value)}

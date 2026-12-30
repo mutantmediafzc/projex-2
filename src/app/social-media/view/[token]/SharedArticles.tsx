@@ -5,7 +5,7 @@ import { formatTime12 } from "@/lib/social/time";
 import { assetPreviewSrc, fallBackToFullImage } from "@/lib/dropbox";
 import { articleKind, dayKey, monthCells, monthLabel, type Faq } from "@/lib/seoArticles";
 import { channelLabel } from "@/lib/emailCampaigns";
-import { ApproveConfirm, ApproveDone, whenText, type ApproveNoun } from "./ApproveSheets";
+import { ApproveConfirm, ApproveDone, NamePicker, whenText, type ApproveNoun } from "./ApproveSheets";
 
 export type SharedArticle = {
   id: string;
@@ -435,7 +435,7 @@ function ArticlePanel({
         {article.status !== "live" && (
           <div className="space-y-3 border-t border-slate-200 px-5 py-4">
             <div className="grid gap-2 sm:grid-cols-2">
-              <input value={name} onChange={(event) => setName(event.target.value)} placeholder="Your name" className="h-10 rounded-lg border border-slate-300 px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
+              <NamePicker token={token} value={name} onChange={setName} className="h-10 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
               <input value={comment} onChange={(event) => setComment(event.target.value)} placeholder="Comment (needed for changes)" className="h-10 rounded-lg border border-slate-300 px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
             </div>
             {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700">{error}</p>}

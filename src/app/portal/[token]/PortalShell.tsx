@@ -90,7 +90,6 @@ export default function PortalShell({ token, children }: { token: string; childr
   const title = sections.find((s) => s.key === current)?.label ?? "Home";
   const approvalsCount = data?.approvals.length ?? 0;
   const waitingTotal = waitingFor(data, "home");
-  const firstApproval = data?.notifications.find((n) => n.kind === "approval") ?? null;
   // The client's own time of day (only once data is in, so the server and browser render alike).
   const hour = data ? new Date().getHours() : 12;
   const greeting = data ? (hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening") : " ";
@@ -190,14 +189,6 @@ export default function PortalShell({ token, children }: { token: string; childr
                 <span className="font-medium">{title}</span>
               </p>
               <NotificationCenter />
-              {firstApproval && (
-                <Link href={`${base}${firstApproval.href}`} className="hidden h-11 items-center gap-2 rounded-full bg-[#111111] px-5 text-sm font-medium text-white hover:opacity-90 md:flex">
-                  <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                    <path d="m5 12 5 5 9-10" />
-                  </svg>
-                  Review {waitingTotal}
-                </Link>
-              )}
               <Link href={`${base}/settings`} title="Company profile" aria-label="Company profile" className="hidden rounded-full transition-opacity hover:opacity-80 md:block">
                 {logo}
               </Link>

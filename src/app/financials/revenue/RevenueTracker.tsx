@@ -11,6 +11,7 @@ import { COUNTED_EXPENSE_STATUSES, EXPENSE_STATUS_STYLE, expenseStatusLabel } fr
 import InvoicePdfModal from "@/app/projects/[id]/InvoicePdfModal";
 import LineChart from "@/app/portal/[token]/LineChart";
 import { Spark } from "@/app/portal/[token]/seo/SeoReport";
+import UserAvatar from "@/components/UserAvatar";
 import InvoiceEditModal from "@/app/projects/[id]/InvoiceEditModal";
 import type { Invoice as ManagedInvoice, InvoiceSettings } from "@/app/projects/[id]/InvoiceManagement";
 
@@ -565,19 +566,26 @@ export default function RevenueTracker() {
   const last12 = useMemo(() => Array.from({ length: 12 }, (_, i) => totalsFor(shiftMonth(month, i - 11))), [month, totalsFor]);
   const [serviceScope, setServiceScope] = useState<"year" | "month">("year");
   const [costScope, setCostScope] = useState<"year" | "month">("year");
-  const [pipeline, setPipeline] = useState<Pipeline | null>(null);
+  const [pipelines, setPipelines] = useState<Record<string, Pipeline>>({});
+  const pipeline = pipelines[month.slice(0, 7)] ?? null;
   useEffect(() => {
-    if (!isSuperAdmin) return;
+    if (!isSuperAdmin || pipelines[month.slice(0, 7)]) return;
     let alive = true;
+    const key = month.slice(0, 7);
     void (async () => {
       const { data: session } = await supabaseClient.auth.getSession();
-      const res = await fetch("/api/financials/pipeline", { headers: { Authorization: `Bearer ${session.session?.access_token ?? ""}` } });
-      if (alive && res.ok) setPipeline((await res.json()) as Pipeline);
+      const res = await fetch(`/api/financials/pipeline?month=${key}`, { headers: { Authorization: `Bearer ${session.session?.access_token ?? ""}` } });
+      if (alive && res.ok) {
+        const body = (await res.json()) as Pipeline;
+        setPipelines((current) => ({ ...current, [key]: body }));
+      }
     })();
     return () => {
       alive = false;
     };
-  }, [isSuperAdmin]);
+    // The cache is read, not watched: a new month is what triggers a load.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isSuperAdmin, month]);
 
   if (roleLoading) return <div className="h-40 animate-pulse rounded-2xl bg-white" />;
   if (!isSuperAdmin) {
@@ -758,34 +766,47 @@ export default function RevenueTracker() {
                   </div>
                 </div>
                 <div className="mt-5 border-t border-[#ECEAE4] pt-5">
-                  <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#8F8D87]">Sales pipeline</p>
-                    {pipeline && pipeline.open.noAmount > 0 && <p className="text-[12px] text-[#8F8D87]">{pipeline.open.noAmount} of {pipeline.open.count} open deals have no amount yet</p>}
-                  </div>
-                  <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                    {([
-                      ["Open pipeline", pipeline?.open, "#111111", "deals open"],
-                      ["In proposal", pipeline?.proposal, "#8DB33A", "at proposal or sign off"],
-                      ["Ready to invoice", pipeline?.invoicing, "#B8B5AD", "for invoicing"],
-                      ["Won this month", pipeline?.wonThisMonth, "#D4F26A", "won"],
-                    ] as const).map(([label, stat, colour, noun], i) => {
-                      const dark = i === 3;
-                      const share = stat && pipeline && pipeline.open.amount > 0 ? Math.min(100, (stat.amount / pipeline.open.amount) * 100) : 0;
-                      return (
-                        <div key={label} className={`rounded-[18px] px-4 py-3.5 ${dark ? "bg-[#141413] text-white" : "border border-[#ECEAE4] bg-[#F7F6F3] text-[#111111]"}`}>
-                          <p className={`flex items-center gap-2 text-[13px] font-medium ${dark ? "text-white/80" : "text-[#55544F]"}`}>
-                            <span className="h-2 w-2 rounded-[3px]" style={{ background: colour }} />
-                            {label}
-                          </p>
-                          <p className="mt-2 text-[22px] font-semibold leading-none tracking-[-0.03em] tabular-nums">{stat ? money(stat.amount) : "–"}</p>
-                          <p className={`mt-1 text-[12px] ${dark ? "text-white/60" : "text-[#8F8D87]"}`}>{stat ? `${stat.count} ${noun}` : " "}</p>
-                          <div className={`mt-3 h-1.5 overflow-hidden rounded-full ${dark ? "bg-white/15" : "bg-[#E8E6E0]"}`}>
-                            <div className="h-full rounded-full" style={{ width: `${i === 0 ? (stat ? 100 : 0) : share}%`, background: colour }} />
-                          </div>
+                  {(() => {
+                    const sum = (pick: (t: (typeof last12)[number]) => number) => last12.reduce((total, t) => total + pick(t), 0);
+                    const income = sum((t) => t.income);
+                    const incomeExVat = sum((t) => t.incomeExVat);
+                    const fresh = sum((t) => t.newBusiness);
+                    const existing = sum((t) => t.revenue);
+                    const cost = sum((t) => t.cost);
+                    const profit = sum((t) => t.profit);
+                    const tiles = [
+                      { label: "Existing clients", value: existing, note: `${income ? Math.round((existing / income) * 100) : 0}% of revenue`, bar: income ? existing / income : 0, colour: "#111111" },
+                      { label: "New clients", value: fresh, note: `${income ? Math.round((fresh / income) * 100) : 0}% of revenue`, bar: income ? fresh / income : 0, colour: "#8DB33A" },
+                      { label: "Costs", value: cost, note: `${money(sum((t) => t.teamCost))} team · ${money(sum((t) => t.externalCost))} ops`, bar: incomeExVat ? Math.min(1, cost / incomeExVat) : 0, colour: "#B8B5AD" },
+                      { label: "Profit", value: profit, note: incomeExVat ? `${Math.round((profit / incomeExVat) * 100)}% margin` : "No revenue", bar: incomeExVat ? Math.max(0, profit / incomeExVat) : 0, colour: "#D4F26A" },
+                    ];
+                    return (
+                      <>
+                        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+                          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#8F8D87]">Last 12 months</p>
+                          <p className="text-[12px] text-[#8F8D87]">{monthLabel(shiftMonth(month, -11))} to {monthLabel(month)} · revenue incl. VAT, profit excl. VAT</p>
                         </div>
-                      );
-                    })}
-                  </div>
+                        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                          {tiles.map((tile, i) => {
+                            const dark = i === 3;
+                            return (
+                              <div key={tile.label} className={`rounded-[18px] px-4 py-3.5 ${dark ? "bg-[#141413] text-white" : "border border-[#ECEAE4] bg-[#F7F6F3] text-[#111111]"}`}>
+                                <p className={`flex items-center gap-2 text-[13px] font-medium ${dark ? "text-white/80" : "text-[#55544F]"}`}>
+                                  <span className="h-2 w-2 rounded-[3px]" style={{ background: tile.colour }} />
+                                  {tile.label}
+                                </p>
+                                <p className={`mt-2 text-[22px] font-semibold leading-none tracking-[-0.03em] tabular-nums ${!dark && tile.value < 0 ? "text-[#B3261E]" : ""}`}>{money(tile.value)}</p>
+                                <p className={`mt-1 truncate text-[12px] ${dark ? "text-white/60" : "text-[#8F8D87]"}`}>{tile.note}</p>
+                                <div className={`mt-3 h-1.5 overflow-hidden rounded-full ${dark ? "bg-white/15" : "bg-[#E8E6E0]"}`}>
+                                  <div className="h-full rounded-full" style={{ width: `${Math.round(tile.bar * 100)}%`, background: tile.colour }} />
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </>
+                    );
+                  })()}
                 </div>
               </section>
 
@@ -859,6 +880,8 @@ export default function RevenueTracker() {
               </div>
             </section>
           )}
+
+          {tab === "overview" && <SalesPipeline pipeline={pipeline} month={month} />}
 
           {tab === "overview" && (
             <div className="grid gap-4 xl:grid-cols-2">
@@ -1340,7 +1363,128 @@ function MonthByMonth({ year, rows, upcoming, selected, onPick }: { year: string
 const shortMonth = (month: string) => new Date(`${month.slice(0, 7)}-01T00:00:00`).toLocaleDateString("en-GB", { month: "short" });
 
 type PipelineStat = { amount: number; count: number; noAmount: number };
-type Pipeline = { open: PipelineStat; proposal: PipelineStat; invoicing: PipelineStat; wonThisMonth: PipelineStat };
+type Pipeline = {
+  month: string;
+  open: PipelineStat;
+  proposal: PipelineStat;
+  invoicing: PipelineStat;
+  wonThisMonth: PipelineStat;
+  months: { month: string; won: number; wonCount: number; created: number; createdValue: number }[];
+  people: { id: string; name: string; avatar: string | null; won: number; wonCount: number; wonLastMonth: number; open: number; openCount: number; created: number }[];
+  unassignedWon: PipelineStat;
+};
+
+/** The sales pipeline: deals open now, won deals over twelve months, and each salesperson's won deals for the month. */
+function SalesPipeline({ pipeline, month }: { pipeline: Pipeline | null; month: string }) {
+  if (!pipeline) return <div className="h-[420px] animate-pulse rounded-[24px] border border-[#ECEAE4] bg-white/60" />;
+  const tiles = [
+    { label: "Open pipeline", stat: pipeline.open, colour: "#111111", noun: "deals open" },
+    { label: "In proposal", stat: pipeline.proposal, colour: "#8DB33A", noun: "at proposal or sign off" },
+    { label: "Ready to invoice", stat: pipeline.invoicing, colour: "#B8B5AD", noun: "for invoicing" },
+    { label: `Won · ${shortMonth(month)}`, stat: pipeline.wonThisMonth, colour: "#D4F26A", noun: "won" },
+  ];
+  const wonYear = pipeline.months.reduce((total, row) => total + row.won, 0);
+  const wonDeals = pipeline.months.reduce((total, row) => total + row.wonCount, 0);
+  const topPerson = Math.max(1, ...pipeline.people.map((person) => person.won));
+  return (
+    <section className="portal-rise rounded-[24px] border border-[#ECEAE4] bg-white p-5 md:p-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-[18px] font-semibold tracking-[-0.02em] text-[#111111]">Sales pipeline</h2>
+          <p className="text-[13px] text-[#8F8D87]">Deals from Cream&apos;s Deals board · amounts as entered on each deal</p>
+        </div>
+        {pipeline.open.noAmount > 0 && (
+          <p className="rounded-full bg-[#FDF0E3] px-3 py-1 text-[12px] font-medium text-[#B4600F]">
+            {pipeline.open.noAmount} of {pipeline.open.count} open deals have no amount yet
+          </p>
+        )}
+      </div>
+      <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {tiles.map((tile, i) => {
+          const dark = i === 3;
+          const share = pipeline.open.amount > 0 ? Math.min(100, (tile.stat.amount / pipeline.open.amount) * 100) : 0;
+          return (
+            <div key={tile.label} className={`rounded-[18px] px-4 py-3.5 ${dark ? "bg-[#141413] text-white" : "border border-[#ECEAE4] bg-[#F7F6F3] text-[#111111]"}`}>
+              <p className={`flex items-center gap-2 text-[13px] font-medium ${dark ? "text-white/80" : "text-[#55544F]"}`}>
+                <span className="h-2 w-2 rounded-[3px]" style={{ background: tile.colour }} />
+                {tile.label}
+              </p>
+              <p className="mt-2 text-[22px] font-semibold leading-none tracking-[-0.03em] tabular-nums">{money(tile.stat.amount)}</p>
+              <p className={`mt-1 text-[12px] ${dark ? "text-white/60" : "text-[#8F8D87]"}`}>
+                {tile.stat.count} {tile.noun}
+              </p>
+              <div className={`mt-3 h-1.5 overflow-hidden rounded-full ${dark ? "bg-white/15" : "bg-[#E8E6E0]"}`}>
+                <div className="h-full rounded-full" style={{ width: `${i === 0 ? (tile.stat.count ? 100 : 0) : share}%`, background: tile.colour }} />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <p className="text-[15px] font-semibold text-[#111111]">Won deals · last 12 months</p>
+            <p className="text-[12px] text-[#8F8D87]">
+              {money(wonYear)} from {wonDeals} deals
+            </p>
+          </div>
+          <div className="mt-3">
+            <LineChart
+              labels={pipeline.months.map((row) => shortMonth(`${row.month}-01`))}
+              tips={pipeline.months.map((row) => `${monthLabel(`${row.month}-01`)} · ${row.wonCount} won, ${row.created} new deals`)}
+              height={240}
+              ownScale
+              series={[
+                { key: "won", label: "Won", color: "#111111", values: pipeline.months.map((row) => row.won), format: money },
+                { key: "created", label: "New deals", color: "#8DB33A", values: pipeline.months.map((row) => row.created), dashed: true },
+              ]}
+              legend
+            />
+          </div>
+        </div>
+        <div>
+          <div className="flex items-baseline justify-between gap-2">
+            <p className="text-[15px] font-semibold text-[#111111]">Won deals by person</p>
+            <p className="text-[12px] text-[#8F8D87]">{monthLabel(month)}</p>
+          </div>
+          {pipeline.people.length === 0 ? (
+            <p className="mt-4 text-sm text-[#8F8D87]">No deals assigned to anyone yet.</p>
+          ) : (
+            <ul className="mt-3 divide-y divide-[#F1F0EC]">
+              {pipeline.people.map((person) => {
+                const change = person.wonLastMonth ? ((person.won - person.wonLastMonth) / person.wonLastMonth) * 100 : null;
+                return (
+                  <li key={person.id} className="py-2.5">
+                    <div className="flex items-center gap-3">
+                      <UserAvatar name={person.name} url={person.avatar} size="h-9 w-9 text-xs" ringed />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-baseline justify-between gap-2">
+                          <p className="truncate text-[14px] font-medium text-[#111111]">{person.name}</p>
+                          <p className="shrink-0 text-[14px] font-semibold tabular-nums text-[#111111]">{money(person.won)}</p>
+                        </div>
+                        <div className="flex items-baseline justify-between gap-2 text-[12px] text-[#8F8D87]">
+                          <span className="truncate">
+                            {person.wonCount} won · {person.openCount} open ({money(person.open)})
+                          </span>
+                          {change != null && <span className={`shrink-0 font-semibold ${change >= 0 ? "text-[#3B7A1E]" : "text-[#B3261E]"}`}>{change >= 0 ? "+" : ""}{change.toFixed(0)}%</span>}
+                        </div>
+                        <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[#F1F0EC]">
+                          <div className="h-full rounded-full bg-brand-olive" style={{ width: `${(person.won / topPerson) * 100}%` }} />
+                        </div>
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {pipeline.unassignedWon.count > 0 && <p className="mt-2 text-[12px] text-[#8F8D87]">{pipeline.unassignedWon.count} won deals ({money(pipeline.unassignedWon.amount)}) have no one assigned.</p>}
+        </div>
+      </div>
+    </section>
+  );
+}
 
 const STAT_INK = { blue: "#2F4AA8", green: "#3B6212", rose: "#B23A68", teal: "#1F6B6B" } as const;
 

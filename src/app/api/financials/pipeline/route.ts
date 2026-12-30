@@ -5,10 +5,20 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 const PROPOSAL = ["commercial_proposal", "proposal_sent", "sign_off"];
 const CLOSED = ["won", "lost"];
 
+type Deal = { id: string; lead_status: string | null; amount: number | null; lead_status_updated_at: string | null; created_at: string; assigned_user_id: string | null };
+
+const shift = (month: string, by: number) => {
+  const [y, m] = month.split("-").map(Number);
+  const d = new Date(Date.UTC(y, m - 1 + by, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+};
+
 /**
- * GET: the sales pipeline in figures for the Revenue Tracker (Owners only): open deals and their value, the deals at
- * proposal stage, those ready to invoice, and deals won this month. Deals have no row access for the browser, so
- * the totals are worked out here.
+ * GET ?month=YYYY-MM: the sales pipeline for the Revenue Tracker (Owners only).
+ * - open, proposal, invoicing: open deals now; wonThisMonth: deals won in the chosen month.
+ * - months: the twelve months ending with the chosen one, each with the value and number of deals won and created.
+ * - people: for the chosen month, each salesperson's won deals, plus their open pipeline.
+ * A deal's win date is when it was last moved to Won (status history), else when its stage last changed.
  */
 export async function GET(request: NextRequest) {
   const token = request.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
@@ -18,30 +28,80 @@ export async function GET(request: NextRequest) {
   const { data: me } = await supabaseAdmin.from("users").select("role").eq("id", auth.user.id).maybeSingle();
   if (me?.role !== "owner") return NextResponse.json({ error: "Owners only." }, { status: 403 });
 
-  const rows: { lead_status: string | null; amount: number | null; lead_status_updated_at: string | null }[] = [];
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dubai", year: "numeric", month: "2-digit" }).format(new Date());
+  const asked = request.nextUrl.searchParams.get("month") ?? "";
+  const month = /^\d{4}-\d{2}$/.test(asked) ? asked : today;
+
+  const deals: Deal[] = [];
   for (let from = 0; ; from += 1000) {
     const { data, error } = await supabaseAdmin
       .from("campaign_form_submissions")
-      .select("lead_status, amount, lead_status_updated_at")
+      .select("id, lead_status, amount, lead_status_updated_at, created_at, assigned_user_id")
       .order("created_at")
       .range(from, from + 999);
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-    rows.push(...(data ?? []));
+    deals.push(...((data ?? []) as Deal[]));
     if (!data || data.length < 1000) break;
   }
+  const wonIds = deals.filter((deal) => deal.lead_status === "won").map((deal) => deal.id);
+  const wonAt = new Map<string, string>();
+  for (let i = 0; i < wonIds.length; i += 300) {
+    const { data } = await supabaseAdmin
+      .from("campaign_lead_status_history")
+      .select("submission_id, changed_at")
+      .eq("to_status", "won")
+      .in("submission_id", wonIds.slice(i, i + 300));
+    for (const row of (data ?? []) as { submission_id: string; changed_at: string }[]) {
+      if (!wonAt.has(row.submission_id) || row.changed_at > wonAt.get(row.submission_id)!) wonAt.set(row.submission_id, row.changed_at);
+    }
+  }
+  const dubaiMonth = (iso: string | null | undefined) => (iso ? new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dubai", year: "numeric", month: "2-digit" }).format(new Date(iso)) : "");
+  const wonMonth = (deal: Deal) => dubaiMonth(wonAt.get(deal.id) ?? deal.lead_status_updated_at);
+  const amount = (deal: Deal) => Number(deal.amount) || 0;
 
-  const month = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dubai", year: "numeric", month: "2-digit" }).format(new Date());
-  const sum = (list: typeof rows) => ({
-    amount: list.reduce((total, row) => total + (Number(row.amount) || 0), 0),
-    count: list.length,
-    noAmount: list.filter((row) => !Number(row.amount)).length,
+  const sum = (list: Deal[]) => ({ amount: list.reduce((total, deal) => total + amount(deal), 0), count: list.length, noAmount: list.filter((deal) => !amount(deal)).length });
+  const open = deals.filter((deal) => !CLOSED.includes(deal.lead_status ?? ""));
+  const won = deals.filter((deal) => deal.lead_status === "won");
+  const wonIn = (key: string) => won.filter((deal) => wonMonth(deal) === key);
+
+  const months = Array.from({ length: 12 }, (_, i) => shift(month, i - 11)).map((key) => {
+    const w = wonIn(key);
+    const created = deals.filter((deal) => dubaiMonth(deal.created_at) === key);
+    return { month: key, won: w.reduce((t, d) => t + amount(d), 0), wonCount: w.length, created: created.length, createdValue: created.reduce((t, d) => t + amount(d), 0) };
   });
-  const open = rows.filter((row) => !CLOSED.includes(row.lead_status ?? ""));
-  const wonThisMonth = rows.filter((row) => row.lead_status === "won" && (row.lead_status_updated_at ?? "").slice(0, 7) === month);
+
+  const ids = [...new Set(deals.map((deal) => deal.assigned_user_id).filter((id): id is string => Boolean(id)))];
+  const { data: users } = ids.length ? await supabaseAdmin.from("users").select("id, full_name, email, avatar_url").in("id", ids) : { data: [] };
+  const people = ids
+    .map((id) => {
+      const user = (users ?? []).find((row) => row.id === id) as { full_name: string | null; email: string | null; avatar_url: string | null } | undefined;
+      const mine = (list: Deal[]) => list.filter((deal) => deal.assigned_user_id === id);
+      const wonNow = sum(mine(wonIn(month)));
+      const wonBefore = sum(mine(wonIn(shift(month, -1))));
+      return {
+        id,
+        name: user?.full_name || user?.email || "Unknown",
+        avatar: user?.avatar_url ?? null,
+        won: wonNow.amount,
+        wonCount: wonNow.count,
+        wonLastMonth: wonBefore.amount,
+        open: sum(mine(open)).amount,
+        openCount: mine(open).length,
+        created: mine(deals.filter((deal) => dubaiMonth(deal.created_at) === month)).length,
+      };
+    })
+    .filter((person) => person.won || person.open || person.created)
+    .sort((a, b) => b.won - a.won || b.open - a.open);
+  const unassignedWon = sum(wonIn(month).filter((deal) => !deal.assigned_user_id));
+
   return NextResponse.json({
+    month,
     open: sum(open),
-    proposal: sum(open.filter((row) => PROPOSAL.includes(row.lead_status ?? ""))),
-    invoicing: sum(open.filter((row) => row.lead_status === "for_invoicing")),
-    wonThisMonth: sum(wonThisMonth),
+    proposal: sum(open.filter((deal) => PROPOSAL.includes(deal.lead_status ?? ""))),
+    invoicing: sum(open.filter((deal) => deal.lead_status === "for_invoicing")),
+    wonThisMonth: sum(wonIn(month)),
+    months,
+    people,
+    unassignedWon,
   });
 }

@@ -602,12 +602,12 @@ function Shortcuts({ data, base }: { data: PortalOverview; base: string }) {
       {items.map((s) => {
         const waiting = waitingFor(data, s.key);
         return (
-          <Link key={s.key} href={`${base}${s.path}`} className="relative flex flex-col items-center gap-2 rounded-[22px] bg-[#F7F6F3] px-2 py-4 text-center active:bg-[#F1F0EC]">
-            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white text-[#111111] shadow-[0_1px_4px_rgba(17,17,17,0.06)]">
+          <Link key={s.key} href={`${base}${s.path}`} className="relative flex flex-col items-center gap-2 rounded-[22px] bg-[#111111] px-2 py-4 text-center active:bg-[#2A2A28]">
+            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#D4F26A] text-[#111111]">
               <SectionIcon section={s.key} className="h-[22px] w-[22px]" />
             </span>
-            <span className="text-[12px] font-medium leading-tight text-[#3A3A36]">{SHORT_LABEL[s.key] ?? s.label}</span>
-            {waiting > 0 && <span className="absolute right-2.5 top-2.5 min-w-[18px] rounded-full bg-[#D4F26A] px-1 text-center text-[10px] font-bold leading-[18px]">{waiting}</span>}
+            <span className="text-[12px] font-medium leading-tight text-white">{SHORT_LABEL[s.key] ?? s.label}</span>
+            {waiting > 0 && <span className="absolute right-2.5 top-2.5 min-w-[18px] rounded-full bg-white px-1 text-center text-[10px] font-bold leading-[18px] text-[#111111]">{waiting}</span>}
           </Link>
         );
       })}

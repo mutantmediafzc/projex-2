@@ -506,9 +506,7 @@ textarea::placeholder {
 @media (max-width: 640px) {
   button,
   a[href],
-  label[for],
-  input[type="checkbox"],
-  input[type="radio"] {
+  label[for] {
     min-height: 44px;
     min-width: 44px;
   }

@@ -3,6 +3,7 @@
 import { Document, Page, Text, View, StyleSheet, PDFViewer, Image } from "@react-pdf/renderer";
 import type { Invoice, InvoiceSettings } from "./InvoiceManagement";
 import { pdfMoney } from "@/lib/pdfMoney";
+import { richBlocks } from "@/lib/richText";
 import { MUTANT_BANK } from "@/lib/mutantBank";
 
 const MUTANT = {
@@ -219,7 +220,23 @@ function InvoiceDocument({ invoice, settings }: { invoice: Invoice; settings?: I
           </View>
           {items.map((item, index) => (
             <View key={index} style={styles.tableRow}>
-              <Text style={[styles.tableCell, invoice.is_payment_breakdown_invoice ? { width: "100%" } : styles.descCol]}>{item.description}{item.tax_rate != null ? `\nVAT: ${item.tax_rate}%` : ""}</Text>
+              <View style={invoice.is_payment_breakdown_invoice ? { width: "100%" } : styles.descCol}>
+                {richBlocks(item.description).map((block, b) => (
+                  <View key={b} style={{ flexDirection: "row" }}>
+                    {block.kind !== "p" && <Text style={[styles.tableCell, { width: 12 }]}>{block.kind === "bullet" ? "•" : `${block.n}.`}</Text>}
+                    <Text style={[styles.tableCell, { flex: 1 }]}>
+                      {block.runs.length
+                        ? block.runs.map((run, r) => (
+                            <Text key={r} style={{ fontFamily: run.bold ? (run.italic ? "Helvetica-BoldOblique" : "Helvetica-Bold") : run.italic ? "Helvetica-Oblique" : "Helvetica", textDecoration: run.underline ? "underline" : "none" }}>
+                              {run.text}
+                            </Text>
+                          ))
+                        : " "}
+                    </Text>
+                  </View>
+                ))}
+                {item.tax_rate != null && <Text style={styles.tableCell}>VAT: {item.tax_rate}%</Text>}
+              </View>
               {!invoice.is_payment_breakdown_invoice && (
                 <>
                   <Text style={[styles.tableCell, styles.qtyCol]}>{item.quantity}</Text>

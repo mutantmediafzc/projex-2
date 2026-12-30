@@ -5,6 +5,7 @@ import Link from "next/link";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
 import { formatMoney } from "@/lib/money";
+import { richToPlain } from "@/lib/richText";
 import { INVOICE_SERVICES, serviceLabel, type RevenueTeam } from "@/lib/invoiceServices";
 import { COUNTED_EXPENSE_STATUSES, EXPENSE_STATUS_STYLE, expenseStatusLabel } from "@/lib/expenses";
 import InvoicePdfModal from "@/app/projects/[id]/InvoicePdfModal";
@@ -197,7 +198,7 @@ async function fetchAll() {
         invoiceNumber: invoice.invoice_number,
         client: invoice.client_name,
         month: share.month,
-        description: (item.description || "").split("\n")[0].trim(),
+        description: richToPlain(item.description).split("\n")[0].trim(),
         service: item.service,
         amount: Math.round(share.amount * (amount / linesTotal) * 100) / 100,
         exVat: Math.round(share.amount * (amount / linesTotal) * exVatRatio(invoice) * 100) / 100,
@@ -548,10 +549,22 @@ export default function RevenueTracker() {
       change: revenueLastYtd > 0 ? ((revenueYtd - revenueLastYtd) / revenueLastYtd) * 100 : null,
       best: best && best.v > 0 ? { month: keys[best.i], amount: best.v } : null,
       byService: summarise([], revenue.filter((item) => item.month.startsWith(year) && item.month <= now), 0),
+      // Every cost line of the year so far, for "Costs by what they're for" across the year.
+      costs12: summarise(
+        keys.filter((key) => key <= now).flatMap((key) => {
+          const row = months.find((item) => item.month === key);
+          return [...(row ? teamCosts(allLines, row.id, people) : []), ...(byMonth.opsOf.get(key) ?? [])];
+        }),
+        [],
+        0,
+      ).costsByFor,
+      profit: totals.map((t) => (t ? t.profit : null)),
+      rows: keys.map((key, i) => ({ month: key, target: months.find((item) => item.month === key)?.target ?? 0, t: totals[i] })),
     };
-  }, [year, totalsFor, revenue]);
+  }, [year, totalsFor, revenue, months, allLines, people, byMonth]);
   const last12 = useMemo(() => Array.from({ length: 12 }, (_, i) => totalsFor(shiftMonth(month, i - 11))), [month, totalsFor]);
   const [serviceScope, setServiceScope] = useState<"year" | "month">("year");
+  const [costScope, setCostScope] = useState<"year" | "month">("year");
   const [pipeline, setPipeline] = useState<Pipeline | null>(null);
   useEffect(() => {
     if (!isSuperAdmin) return;
@@ -847,32 +860,53 @@ export default function RevenueTracker() {
             </section>
           )}
 
-          {tab === "overview" && summary.costsByFor.length > 0 && (
-            <section className="rounded-2xl border border-slate-200 bg-white p-5">
-              <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-                <h2 className="text-sm font-semibold text-slate-900">Costs by what they&apos;re for</h2>
-                <p className="text-xs text-slate-500">Share of {money(summary.total.cost)}, salaries, commissions and operation costs</p>
-              </div>
-              <div className="space-y-3">
-                {summary.costsByFor.map((row) => (
-                  <div key={row.key ?? "none"}>
-                    <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
-                      <span className={`font-medium ${row.key ? "text-slate-900" : "text-slate-500"}`}>{row.label}</span>
-                      <span className="tabular-nums text-slate-900">
-                        <span className="font-semibold">{money(row.amount)}</span>
-                        <span className="ml-2 inline-block w-10 text-right text-slate-500">{Math.round(row.share * 100)}%</span>
-                      </span>
-                    </div>
-                    <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-100">
-                      <div className={`h-full rounded-full ${row.key ? "bg-brand-brown" : "bg-slate-300"}`} style={{ width: `${Math.max(1, row.share * 100)}%` }} />
-                    </div>
-                  </div>
-                ))}
-              </div>
-              {summary.costsByFor.some((row) => !row.key) && (
-                <p className="mt-3 text-xs text-slate-500">Pick &quot;What is it for?&quot; on each line in Operation costs to fill in &quot;Not set&quot;.</p>
-              )}
-            </section>
+          {tab === "overview" && (
+            <div className="grid gap-4 xl:grid-cols-2">
+              <section className="portal-rise rounded-[24px] border border-[#ECEAE4] bg-white p-5 md:p-6">
+                {(() => {
+                  const rows = costScope === "year" ? yearView.costs12 : summary.costsByFor;
+                  const total = costScope === "year" ? yearView.costYtd : summary.total.cost;
+                  return (
+                    <>
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <h2 className="text-[18px] font-semibold tracking-[-0.02em] text-[#111111]">Costs by what they&apos;re for</h2>
+                          <p className="text-[13px] text-[#8F8D87]">{money(total)} · salaries, commissions and operation costs</p>
+                        </div>
+                        <ScopeSwitch value={costScope} onChange={setCostScope} year={year} month={shortMonth(month)} />
+                      </div>
+                      {rows.length === 0 ? (
+                        <p className="mt-6 text-sm text-[#8F8D87]">No costs entered yet.</p>
+                      ) : (
+                        <div className="mt-5 space-y-3">
+                          {rows.map((row) => (
+                            <div key={row.key ?? "none"}>
+                              <div className="flex items-baseline justify-between gap-3 text-[14px]">
+                                <span className={`font-medium ${row.key ? "text-[#111111]" : "text-[#8F8D87]"}`}>{row.label}</span>
+                                <span className="tabular-nums text-[#111111]">
+                                  <span className="font-semibold">{money(row.amount)}</span>
+                                  <span className="ml-2 inline-block w-9 text-right text-[12px] text-[#8F8D87]">{Math.round(row.share * 100)}%</span>
+                                </span>
+                              </div>
+                              <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[#F1F0EC]">
+                                <div className="h-full rounded-full bg-[#55544F]" style={{ width: `${Math.max(1, row.share * 100)}%` }} />
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      {rows.some((row) => !row.key) && <p className="mt-4 text-[12px] text-[#8F8D87]">Pick &quot;What is it for?&quot; on each line in Operation costs to fill in &quot;Not set&quot;.</p>}
+                    </>
+                  );
+                })()}
+              </section>
+
+              <section className="portal-rise rounded-[24px] border border-[#ECEAE4] bg-white p-5 md:p-6" style={{ "--rise-delay": "80ms" } as React.CSSProperties}>
+                <h2 className="text-[18px] font-semibold tracking-[-0.02em] text-[#111111]">Profit by month</h2>
+                <p className="text-[13px] text-[#8F8D87]">{year} · revenue before VAT, less costs</p>
+                <ProfitBars months={yearView.keys} values={yearView.profit} selected={month} onPick={goTo} />
+              </section>
+            </div>
           )}
 
           {tab === "team_cost" && lines.length === 0 && !dirty && previousMonth && (
@@ -993,34 +1027,14 @@ export default function RevenueTracker() {
         </>
       )}
 
-      {tab === "overview" && trend.length > 0 && (
-        <section className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
-          <h2 className="border-b border-slate-200 bg-slate-50 px-5 py-3 text-sm font-semibold text-slate-900">Month by month</h2>
-          <table className="w-full min-w-[640px] text-sm">
-            <thead>
-              <tr className="border-b border-slate-100 text-left text-xs font-semibold text-slate-500">
-                <th className="px-5 py-2.5">Month</th>
-                <th className="px-4 py-2.5 text-right">Revenue incl. VAT</th>
-                <th className="px-4 py-2.5 text-right">Costs</th>
-                <th className="px-4 py-2.5 text-right">Profit excl. VAT</th>
-                <th className="px-4 py-2.5 text-right">Target incl. VAT</th>
-                <th className="px-5 py-2.5 text-right">Of target</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {trend.map((row) => (
-                <tr key={row.month} onClick={() => goTo(row.month)} className={`cursor-pointer hover:bg-brand-cream/50 ${row.month === month ? "bg-brand-olive-tint/40" : ""}`}>
-                  <td className="px-5 py-2.5 font-medium text-slate-900">{monthLabel(row.month)}</td>
-                  <td className="px-4 py-2.5 text-right tabular-nums">{money(row.income)}</td>
-                  <td className="px-4 py-2.5 text-right tabular-nums">{row.cost ? money(row.cost) : "-"}</td>
-                  <td className={`px-4 py-2.5 text-right tabular-nums ${row.profit < 0 ? "text-rose-600" : "text-brand-olive"}`}>{row.cost ? money(row.profit) : "-"}</td>
-                  <td className="px-4 py-2.5 text-right tabular-nums">{row.target ? money(withVat(row.target)) : "-"}</td>
-                  <td className="px-5 py-2.5 text-right tabular-nums">{row.target ? `${Math.round((row.income / withVat(row.target)) * 100)}%` : "-"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
+      {tab === "overview" && (
+        <MonthByMonth
+          year={year}
+          rows={yearView.rows.filter((row) => row.t)}
+          upcoming={trend.filter((row) => row.month > currentMonth() && row.income > 0).sort((x, y) => x.month.localeCompare(y.month))}
+          selected={month}
+          onPick={goTo}
+        />
       )}
       {viewInvoice && <InvoicePdfModal invoice={viewInvoice} settings={invoiceSettings} onClose={() => setViewInvoice(null)} />}
       {editInvoice && (
@@ -1185,6 +1199,137 @@ function StatusBadge({ status }: { status: string }) {
     <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${STATUS_COLOURS[status] || "bg-slate-100 text-slate-600"}`}>
       {label.charAt(0).toUpperCase() + label.slice(1)}
     </span>
+  );
+}
+
+/** Year / month switch for the overview cards. */
+function ScopeSwitch({ value, onChange, year, month }: { value: "year" | "month"; onChange: (v: "year" | "month") => void; year: string; month: string }) {
+  return (
+    <div className="flex shrink-0 rounded-full bg-[#F4F3EF] p-0.5 text-[12px] font-medium">
+      {(["year", "month"] as const).map((scope) => (
+        <button key={scope} type="button" onClick={() => onChange(scope)} className={`rounded-full px-3 py-1 ${value === scope ? "bg-white text-[#111111] shadow-sm" : "text-[#6B6A65]"}`}>
+          {scope === "year" ? year : month}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Profit for each month of the year: green bars up for a profit, red bars down for a loss. */
+function ProfitBars({ months: keys, values, selected, onPick }: { months: string[]; values: (number | null)[]; selected: string; onPick: (month: string) => void }) {
+  const top = Math.max(1, ...values.map((v) => Math.abs(v ?? 0)));
+  const hasLoss = values.some((v) => (v ?? 0) < 0);
+  const hasProfit = values.some((v) => (v ?? 0) > 0);
+  const up = hasLoss && hasProfit ? 50 : hasLoss ? 0 : 100;
+  return (
+    <div className="mt-5">
+      <div className="relative flex h-[220px] items-stretch gap-1.5">
+        <div className="pointer-events-none absolute inset-x-0 border-t border-[#DCD9D2]" style={{ top: `${up}%` }} />
+        {keys.map((key, i) => {
+          const v = values[i];
+          const h = v == null ? 0 : (Math.abs(v) / top) * (hasLoss && hasProfit ? 50 : 100);
+          return (
+            <button key={key} type="button" onClick={() => onPick(key)} title={v == null ? monthLabel(key) : `${monthLabel(key)}: ${money(v)}`} className="group relative flex-1 rounded-md hover:bg-[#F7F6F3] disabled:cursor-default" disabled={v == null}>
+              {v != null && (
+                <span
+                  className={`absolute inset-x-1 rounded-[5px] ${v >= 0 ? "bg-[#8DB33A]" : "bg-[#E06C7F]"} ${key === selected ? "ring-2 ring-[#111111] ring-offset-1" : ""}`}
+                  style={v >= 0 ? { bottom: `${100 - up}%`, height: `${Math.max(1, h)}%` } : { top: `${up}%`, height: `${Math.max(1, h)}%` }}
+                />
+              )}
+            </button>
+          );
+        })}
+      </div>
+      <div className="mt-2 flex gap-1.5">
+        {keys.map((key) => (
+          <span key={key} className={`flex-1 text-center text-[11px] ${key === selected ? "font-semibold text-[#111111]" : "text-[#8F8D87]"}`}>
+            {shortMonth(key)}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+type YearRow = { month: string; target: number; t: { income: number; cost: number; profit: number } | null };
+
+/** Month by month for the year: revenue, costs, profit with a bar, and the target with its progress; a total row; future months apart. */
+function MonthByMonth({ year, rows, upcoming, selected, onPick }: { year: string; rows: YearRow[]; upcoming: { month: string; income: number; cost: number; profit: number; target: number }[]; selected: string; onPick: (month: string) => void }) {
+  const total = rows.reduce((sum, row) => ({ income: sum.income + row.t!.income, cost: sum.cost + row.t!.cost, profit: sum.profit + row.t!.profit, target: sum.target + (row.target ? withVat(row.target) : 0) }), { income: 0, cost: 0, profit: 0, target: 0 });
+  const topProfit = Math.max(1, ...rows.map((row) => Math.abs(row.t!.profit)));
+  const line = (key: string, month: string, income: number, cost: number, profit: number, target: number, muted = false) => (
+    <tr key={key} onClick={() => onPick(month)} className={`cursor-pointer transition-colors hover:bg-[#F7F6F3] ${month === selected ? "bg-[#F4F8EA]" : ""} ${muted ? "text-[#8F8D87]" : ""}`}>
+      <td className="px-5 py-3 font-medium text-[#111111]">
+        {monthLabel(month)}
+        {month === selected && <span className="ml-2 rounded-full bg-[#D4F26A] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#111111]">Selected</span>}
+      </td>
+      <td className="px-4 py-3 text-right tabular-nums text-[#111111]">{money(income)}</td>
+      <td className="px-4 py-3 text-right tabular-nums text-[#55544F]">{cost ? money(cost) : "–"}</td>
+      <td className="px-4 py-3">
+        {cost ? (
+          <div className="flex items-center justify-end gap-3">
+            <span className="hidden h-1.5 w-20 overflow-hidden rounded-full bg-[#F1F0EC] sm:block">
+              <span className={`block h-full rounded-full ${profit < 0 ? "bg-[#E06C7F]" : "bg-[#8DB33A]"}`} style={{ width: `${Math.max(3, (Math.abs(profit) / topProfit) * 100)}%` }} />
+            </span>
+            <span className={`w-28 text-right font-semibold tabular-nums ${profit < 0 ? "text-[#B3261E]" : "text-[#3B6212]"}`}>{money(profit)}</span>
+          </div>
+        ) : (
+          <span className="block text-right text-[#8F8D87]">–</span>
+        )}
+      </td>
+      <td className="px-5 py-3">
+        {target ? (
+          <div className="flex items-center justify-end gap-3">
+            <span className="hidden text-[12px] text-[#8F8D87] md:inline">{money(target)}</span>
+            <span className="h-1.5 w-20 overflow-hidden rounded-full bg-[#F1F0EC]">
+              <span className="block h-full rounded-full bg-brand-olive" style={{ width: `${Math.min(100, (income / target) * 100)}%` }} />
+            </span>
+            <span className="w-10 text-right text-[12px] font-semibold tabular-nums text-[#111111]">{Math.round((income / target) * 100)}%</span>
+          </div>
+        ) : (
+          <span className="block text-right text-[#8F8D87]">–</span>
+        )}
+      </td>
+    </tr>
+  );
+  return (
+    <section className="portal-rise overflow-x-auto rounded-[24px] border border-[#ECEAE4] bg-white">
+      <div className="px-5 pb-2 pt-5 md:px-6">
+        <h2 className="text-[18px] font-semibold tracking-[-0.02em] text-[#111111]">Month by month</h2>
+        <p className="text-[13px] text-[#8F8D87]">{year} · revenue incl. VAT, profit excl. VAT · click a month to open it</p>
+      </div>
+      <table className="w-full min-w-[720px] text-[14px]">
+        <thead>
+          <tr className="border-b border-[#ECEAE4] text-left">
+            <th className="px-5 py-2.5">Month</th>
+            <th className="px-4 py-2.5 text-right">Revenue</th>
+            <th className="px-4 py-2.5 text-right">Costs</th>
+            <th className="px-4 py-2.5 text-right">Profit</th>
+            <th className="px-5 py-2.5 text-right">Target</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-[#F1F0EC]">
+          {[...rows].reverse().map((row) => line(row.month, row.month, row.t!.income, row.t!.cost, row.t!.profit, row.target ? withVat(row.target) : 0))}
+          <tr className="border-t-2 border-[#ECEAE4] bg-[#F7F6F3] font-semibold">
+            <td className="px-5 py-3 text-[#111111]">Total {year}</td>
+            <td className="px-4 py-3 text-right tabular-nums text-[#111111]">{money(total.income)}</td>
+            <td className="px-4 py-3 text-right tabular-nums text-[#111111]">{money(total.cost)}</td>
+            <td className={`px-4 py-3 text-right tabular-nums ${total.profit < 0 ? "text-[#B3261E]" : "text-[#3B6212]"}`}>{money(total.profit)}</td>
+            <td className="px-5 py-3 text-right tabular-nums text-[#111111]">{total.target ? `${money(total.target)} · ${Math.round((total.income / total.target) * 100)}%` : "–"}</td>
+          </tr>
+        </tbody>
+        {upcoming.length > 0 && (
+          <tbody className="divide-y divide-[#F1F0EC]">
+            <tr>
+              <td colSpan={5} className="px-5 pb-1 pt-5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#8F8D87]">
+                Upcoming · invoices already dated ahead
+              </td>
+            </tr>
+            {upcoming.map((row) => line(`u-${row.month}`, row.month, row.income, row.cost, row.profit, row.target ? withVat(row.target) : 0, true))}
+          </tbody>
+        )}
+      </table>
+    </section>
   );
 }
 

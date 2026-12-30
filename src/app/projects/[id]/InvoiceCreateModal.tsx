@@ -1,5 +1,8 @@
 "use client";
 
+import RichTextEditor from "@/components/RichTextEditor";
+import { isBlankRich, plainToRich, richToPlain } from "@/lib/richText";
+
 import { useState, useEffect, useRef } from "react";
 import { calculateInvoiceTotals } from "@/lib/invoiceTax";
 import { supabaseClient } from "@/lib/supabaseClient";
@@ -212,7 +215,7 @@ export default function InvoiceCreateModal({ projectId, projectName, clientName,
       setFormError(paymentBreakdownError);
       return;
     }
-    if (formItems.some((item) => item.description.trim() && !item.service)) {
+    if (formItems.some((item) => richToPlain(item.description).trim() && !item.service)) {
       setFormError("Choose a service for every line item. It feeds the revenue breakdown in the Revenue Tracker.");
       return;
     }
@@ -257,7 +260,7 @@ export default function InvoiceCreateModal({ projectId, projectName, clientName,
 
       if (error) throw error;
 
-      const itemsToInsert = formItems.filter(item => item.description.trim()).map((item, index) => ({
+      const itemsToInsert = formItems.filter(item => richToPlain(item.description).trim()).map((item, index) => ({
         invoice_id: invoice.id,
         description: item.description,
         quantity: item.quantity,
@@ -277,7 +280,7 @@ export default function InvoiceCreateModal({ projectId, projectName, clientName,
         .filter((item) => item.amount > 0)
         .map((item, index) => ({
           invoice_id: invoice.id,
-          description: item.description.trim() || "Payment installment",
+          description: richToPlain(item.description).trim() || "Payment installment",
           amount: Number(item.amount.toFixed(2)),
           due_date: item.due_date || null,
           status: item.status,
@@ -432,13 +435,9 @@ export default function InvoiceCreateModal({ projectId, projectName, clientName,
                     )}
                   </div>
                   <label className="mb-1 block text-xs font-semibold text-slate-600">Description</label>
-                  <textarea
-                    placeholder="Item description..."
-                    value={item.description}
-                    onChange={(e) => updateItem(index, "description", e.target.value)}
-                    rows={Math.min(14, Math.max(4, item.description.split("\n").length + 1))}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none py-2 resize-y"
-                  />
+                  <div className="invoice-rich overflow-hidden rounded-lg border border-slate-300 bg-white">
+                    <RichTextEditor value={plainToRich(item.description)} onChange={(html) => updateItem(index, "description", isBlankRich(html) ? "" : html)} placeholder="Item description..." minHeight="140px" />
+                  </div>
                   <div className="mt-3 grid grid-cols-[96px_160px_minmax(0,1fr)] items-end gap-3">
                     <div>
                       <label className="mb-1 block text-xs font-semibold text-slate-600">Qty</label>

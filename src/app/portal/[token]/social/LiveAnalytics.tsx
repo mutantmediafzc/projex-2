@@ -12,13 +12,14 @@ type Post = { id: string; url: string | null; caption: string; image: string | n
 type Row = { platform: string; metrics: Metrics; top_posts: Post[]; error: string | null };
 type Breakdown = { kind: "ads" | "followers"; a: number; b: number; series: { a: number[]; b: number[] } };
 type TypeTotals = Partial<Record<"post" | "carousel" | "reel" | "story", { views?: number; interactions?: number; reach?: number }>>;
+type Extra = Partial<Record<"reach" | "engagement" | "net_followers" | "watch_minutes", number[]>>;
 type Live = {
   platforms: string[];
   from: string;
   to: string;
   current: Row[];
   previous: Row[];
-  series?: { buckets: { from: string; to: string }[]; series: Partial<Record<string, number[]>> };
+  series?: { buckets: { from: string; to: string }[]; series: Partial<Record<string, number[]>>; extra?: Partial<Record<string, Extra>> };
   detail?: Partial<Record<string, { breakdowns: Breakdown[]; types?: TypeTotals }>>;
 };
 
@@ -44,6 +45,14 @@ const TYPE_TABS: { key: "all" | "posts" | "stories" | "reels"; label: string; ki
 ];
 const BREAKDOWN_LABEL = { ads: { menu: "Organic and ads", a: "From organic", b: "From ads" }, followers: { menu: "Followers", a: "From non-followers", b: "From followers" } };
 const COLORS = { total: CHART_GREEN, a: "#1F1F1C", b: "#B8B5AD" };
+/** Ticked tiles take these, in order, and the same colour draws their line. */
+const TONES = [
+  { bg: "#141413", light: true, line: "#141413" },
+  { bg: "#D4F26A", light: false, line: "#8DB33A" },
+  { bg: "#6B6A65", light: true, line: "#8F8D87" },
+  { bg: "#D9D7D0", light: false, line: "#B8B5AD" },
+  { bg: "#E3F1F1", light: false, line: "#1F6B6B" },
+];
 const ORDER = ["facebook", "instagram", "tiktok", "youtube", "linkedin"];
 
 function Change({ now, was }: { now?: number | null; was?: number | null }) {
@@ -108,7 +117,7 @@ export default function LiveAnalytics({ shareToken, projectId, range }: { shareT
         <>
           {rows.map((row, i) => (
             <div key={row.platform} className="portal-rise space-y-4 md:space-y-5" style={{ "--rise-delay": `${i * 90}ms` } as React.CSSProperties}>
-              <Platform row={row} before={data.previous.find((r) => r.platform === row.platform)} buckets={data.series?.buckets ?? []} views={data.series?.series[row.platform]} detail={data.detail?.[row.platform]} rangeLabel={rangeLabel} />
+              <Platform row={row} before={data.previous.find((r) => r.platform === row.platform)} buckets={data.series?.buckets ?? []} views={data.series?.series[row.platform]} extra={data.series?.extra?.[row.platform]} detail={data.detail?.[row.platform]} rangeLabel={rangeLabel} prev={prev} />
             </div>
           ))}
           <p className="text-[12px] text-[#8F8D87]">
@@ -121,9 +130,10 @@ export default function LiveAnalytics({ shareToken, projectId, range }: { shareT
 }
 
 /** One platform's content overview: figures, views over the period with a breakdown, and the top content. */
-function Platform({ row, before, buckets, views, detail, rangeLabel }: { row: Row; before?: Row; buckets: { from: string; to: string }[]; views?: number[]; detail?: { breakdowns: Breakdown[]; types?: TypeTotals }; rangeLabel: string }) {
+function Platform({ row, before, buckets, views, extra, detail, rangeLabel, prev }: { row: Row; before?: Row; buckets: { from: string; to: string }[]; views?: number[]; extra?: Extra; detail?: { breakdowns: Breakdown[]; types?: TypeTotals }; rangeLabel: string; prev: string }) {
   const [type, setType] = useState<(typeof TYPE_TABS)[number]["key"]>("all");
-  const [split, setSplit] = useState<"none" | "ads" | "followers">("none");
+  const [pick, setSplit] = useState<"none" | "ads" | "followers">("none");
+  const [active, setActive] = useState<string[]>(["Views", "Viewers"]);
   const m = row.metrics ?? {};
   const p = before?.metrics ?? {};
   const types = detail?.types;
@@ -136,16 +146,24 @@ function Platform({ row, before, buckets, views, detail, rangeLabel }: { row: Ro
           return v == null ? sum : (sum ?? 0) + v;
         }, undefined);
   const available = detail?.breakdowns ?? [];
+  // The ticked tiles already chart total views, so the views card below shows a breakdown only.
+  const split = pick === "none" ? (available[0]?.kind ?? "none") : pick;
   const breakdown = available.find((b) => b.kind === split);
   const name = PLATFORM_NAMES[row.platform] ?? row.platform;
 
-  const tiles: { label: string; now?: number | null; was?: number | null; show: (v?: number | null) => string; hint: string }[] = [
-    { label: "Views", now: type === "all" ? m.views : typed("views"), was: type === "all" ? p.views : undefined, show: compact, hint: "How many times your content was played or displayed" },
-    { label: "Viewers", now: type === "all" ? m.reach : typed("reach"), was: type === "all" ? p.reach : undefined, show: compact, hint: "Unique accounts that saw your content" },
-    { label: "Content interactions", now: type === "all" ? m.engagement : typed("interactions"), was: type === "all" ? p.engagement : undefined, show: compact, hint: "Reactions, comments, shares and saves" },
-    ...(m.watch_minutes != null ? [{ label: "Watch time", now: m.watch_minutes, was: p.watch_minutes, show: minutes, hint: "Total time people watched your videos" }] : []),
-    ...(type === "all" ? [{ label: "Net follows", now: m.net_followers, was: p.net_followers, show: (v?: number | null) => (v == null ? "–" : `${v > 0 ? "+" : ""}${compact(v)}`), hint: "Follows minus unfollows" }] : []),
+  const all = type === "all";
+  const tiles: { label: string; now?: number | null; was?: number | null; show: (v?: number | null) => string; hint: string; values?: number[] }[] = [
+    { label: "Views", now: all ? m.views : typed("views"), was: all ? p.views : undefined, show: compact, hint: "How many times your content was played or displayed", values: views },
+    { label: "Viewers", now: all ? m.reach : typed("reach"), was: all ? p.reach : undefined, show: compact, hint: "Unique accounts that saw your content", values: extra?.reach },
+    { label: "Content interactions", now: all ? m.engagement : typed("interactions"), was: all ? p.engagement : undefined, show: compact, hint: "Reactions, comments, shares and saves", values: extra?.engagement },
+    ...(m.watch_minutes != null ? [{ label: "Watch time", now: m.watch_minutes, was: p.watch_minutes, show: minutes, hint: "Total time people watched your videos", values: extra?.watch_minutes }] : []),
+    ...(all ? [{ label: "Net follows", now: m.net_followers, was: p.net_followers, show: (v?: number | null) => (v == null ? "–" : `${v > 0 ? "+" : ""}${compact(v)}`), hint: "Follows minus unfollows", values: extra?.net_followers }] : []),
   ];
+  // Only the "All" view has a line per day for each figure; the content-type tabs show totals only.
+  const chartable = all ? tiles.filter((t) => t.values?.length) : [];
+  const tone = (label: string) => TONES[Math.max(0, chartable.findIndex((t) => t.label === label))];
+  const ticked = chartable.filter((t) => active.includes(t.label));
+  const toggle = (label: string) => setActive((list) => (list.includes(label) ? (list.length > 1 ? list.filter((x) => x !== label) : list) : [...list, label]));
   const lines: Line[] = views
     ? [
         { key: "total", label: "Views", color: COLORS.total, values: views, bold: true },
@@ -183,19 +201,64 @@ function Platform({ row, before, buckets, views, detail, rangeLabel }: { row: Ro
           <p className="mt-5 rounded-2xl bg-[#F7F6F3] px-4 py-6 text-center text-[13px] text-[#8F8D87]">{row.error}</p>
         ) : (
           <>
-            <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-              {tiles.map((t) => (
-                <div key={t.label} title={t.hint} className="rounded-[18px] bg-[#F7F6F3] px-4 py-3.5">
-                  <p className="text-[13px] font-medium text-[#55544F]">{t.label}</p>
-                  <p className="mt-2 flex flex-wrap items-baseline gap-x-2">
-                    <span className="text-[28px] font-semibold leading-none tracking-[-0.035em]">{t.show(t.now)}</span>
-                    <Change now={t.now} was={t.was} />
-                  </p>
-                </div>
-              ))}
+            <div className={`mt-5 grid grid-cols-2 gap-2 ${tiles.length > 4 ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}>
+              {tiles.map((t) => {
+                const canChart = chartable.includes(t);
+                const on = canChart && active.includes(t.label);
+                const c = tone(t.label);
+                const light = on && c.light;
+                const diff = t.now != null && t.was != null ? t.now - t.was : null;
+                const change =
+                  diff === null ? " " : Math.abs(diff) < 0.5 ? `Same as ${prev}` : `${diff > 0 ? "▲" : "▼"} ${t.show(Math.abs(diff)).replace(/^\+/, "")} vs ${prev}`;
+                const body = (
+                  <>
+                    <span className="flex items-center gap-2 text-[13px] font-medium">
+                      {canChart && (
+                        <span
+                          className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-[5px] border-2 text-[10px] leading-none ${on ? (light ? "border-white bg-white" : "border-[#111111] bg-[#111111]") : "border-[#B8B5AD]"}`}
+                          style={on ? { color: light ? c.bg : "#FFFFFF" } : undefined}
+                        >
+                          {on ? "✓" : ""}
+                        </span>
+                      )}
+                      {t.label}
+                    </span>
+                    <span className="mt-2 block text-[28px] font-semibold leading-none tracking-[-0.035em]">{t.show(t.now)}</span>
+                    <span className={`mt-2 block text-[12px] ${light ? "text-white/75" : on ? "text-[#3A3A36]" : "text-[#8F8D87]"}`}>{change}</span>
+                  </>
+                );
+                return canChart ? (
+                  <button
+                    key={t.label}
+                    type="button"
+                    title={t.hint}
+                    onClick={() => toggle(t.label)}
+                    aria-pressed={on}
+                    className={`rounded-[18px] px-4 py-3.5 text-left transition-colors ${light ? "text-white" : "text-[#111111]"} ${on ? "" : "bg-[#F7F6F3] hover:bg-[#F1F0EC]"}`}
+                    style={on ? { background: c.bg } : undefined}
+                  >
+                    {body}
+                  </button>
+                ) : (
+                  <div key={t.label} title={t.hint} className="rounded-[18px] border border-[#ECEAE4] px-4 py-3.5 text-[#111111]">
+                    {body}
+                  </div>
+                );
+              })}
             </div>
 
-            {type === "all" && lines.length > 0 && <ViewsCard lines={lines} buckets={buckets} total={m.views} before={p.views} viewers={m.reach} viewersBefore={p.reach} available={available} split={split} onSplit={setSplit} side={side} rangeLabel={rangeLabel} />}
+            {ticked.length > 0 && (
+              <div className="mt-4 px-1">
+                <LineChart
+                  labels={buckets.map((b) => short(b.from))}
+                  tips={buckets.map((b) => (b.from === b.to ? short(b.from) : `${short(b.from)} to ${short(b.to)}`))}
+                  ownScale
+                  series={ticked.map((t) => ({ key: t.label, label: t.label, color: tone(t.label).line, values: t.values!, format: (v: number) => t.show(v) }))}
+                />
+              </div>
+            )}
+
+            {type === "all" && breakdown && lines.length > 1 && <ViewsCard lines={lines} buckets={buckets} total={m.views} before={p.views} viewers={m.reach} viewersBefore={p.reach} available={available} split={split} onSplit={setSplit} side={side} rangeLabel={rangeLabel} />}
           </>
         )}
       </Card>
@@ -269,7 +332,7 @@ function ViewsCard({
     <div className="mt-6">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <p className="text-[17px] font-semibold tracking-[-0.02em]">Views</p>
+          <p className="text-[17px] font-semibold tracking-[-0.02em]">Where views came from</p>
           <p className="text-[13px] text-[#8F8D87]">{daily ? "Per day" : "Per week"} · {rangeLabel}</p>
         </div>
         <div className="text-right">
@@ -281,15 +344,15 @@ function ViewsCard({
       </div>
       {available.length > 0 && (
         <div className="mt-4 flex flex-wrap gap-1.5">
-          {(["none", ...available.map((b) => b.kind)] as const).map((k) => (
+          {available.map((b) => b.kind).map((k) => (
             <button key={k} type="button" onClick={() => onSplit(k)} className={`h-8 rounded-full px-3.5 text-[12px] font-medium ${split === k ? "bg-[#111111] text-white" : "border border-[#ECEAE4] bg-white hover:bg-[#F7F6F3]"}`}>
-              {k === "none" ? "Total views" : BREAKDOWN_LABEL[k].menu}
+              {BREAKDOWN_LABEL[k].menu}
             </button>
           ))}
         </div>
       )}
       <div className="mt-4">
-        <LineChart labels={buckets.map((b) => short(b.from))} tips={buckets.map(label)} series={lines.map((l) => ({ key: l.key, label: l.label, color: l.color, values: l.values }))} legend />
+        <LineChart labels={buckets.map((b) => short(b.from))} tips={buckets.map(label)} series={lines.slice(1).map((l) => ({ key: l.key, label: l.label, color: l.color, values: l.values }))} legend />
       </div>
       <ChartStats
         items={[

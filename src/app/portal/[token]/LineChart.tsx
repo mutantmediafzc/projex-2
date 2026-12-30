@@ -40,13 +40,23 @@ export default function LineChart({ labels, tips, series, height = 240, ownScale
   const x = (i: number) => P.left + (count <= 1 ? w / 2 : (i / (count - 1)) * w);
   const maxOf = (s: ChartSeries) => nice(Math.max(0, ...s.values.map((v) => v ?? 0)));
   const shared = nice(Math.max(0, ...series.flatMap((s) => s.values.map((v) => v ?? 0))));
+  // Figures can dip below zero (net follows, say): the scale then runs from a rounded minimum.
+  const floor = (vals: (number | null)[]) => {
+    const least = Math.min(0, ...vals.map((v) => v ?? 0));
+    return least < 0 ? -nice(-least) : 0;
+  };
+  const minOf = (s: ChartSeries) => floor(s.values);
+  const sharedMin = floor(series.flatMap((s) => s.values));
   const top = (s: ChartSeries) => (ownScale ? maxOf(s) : shared);
+  const low = (s: ChartSeries) => (ownScale ? minOf(s) : sharedMin);
   const y = (s: ChartSeries, v: number) => {
     const t = top(s);
-    const r = t ? v / t : 0;
+    const lo = low(s);
+    const r = t - lo ? (v - lo) / (t - lo) : 0;
     return P.top + (s.invert ? r : 1 - r) * h;
   };
   const axis = series[0] ? top(series[0]) : 1;
+  const axisLow = series[0] ? low(series[0]) : 0;
   const step = Math.max(1, Math.ceil(count / Math.max(2, Math.floor(w / 90))));
   const marks = count <= 12;
 
@@ -69,7 +79,7 @@ export default function LineChart({ labels, tips, series, height = 240, ownScale
               <line x1={P.left} x2={P.left + w} y1={gy} y2={gy} stroke="#E4E2DC" strokeDasharray={f === 0 ? undefined : "3 4"} />
               {showAxis && (
                 <text x={P.left - 10} y={gy + 4} textAnchor="end" className="fill-[#8F8D87] text-[11px]">
-                  {tick(axis * (series[0]?.invert ? 1 - f : f))}
+                  {tick(axisLow + (axis - axisLow) * (series[0]?.invert ? 1 - f : f))}
                 </text>
               )}
             </g>
@@ -90,7 +100,7 @@ export default function LineChart({ labels, tips, series, height = 240, ownScale
           // Missing points (a day with no position, say) are skipped rather than drawn at zero.
           const pts = s.values.flatMap((v, i) => (v == null ? [] : [[x(i), y(s, v)] as [number, number]]));
           const line = smooth(pts);
-          const base = P.top + (s.invert ? 0 : h);
+          const base = low(s) < 0 ? y(s, 0) : P.top + (s.invert ? 0 : h);
           return (
             <g key={s.key}>
               {pts.length > 1 && <path d={`${line} L ${pts[pts.length - 1][0]} ${base} L ${pts[0][0]} ${base} Z`} fill={`url(#${uid}-${s.key})`} className="portal-fade" />}

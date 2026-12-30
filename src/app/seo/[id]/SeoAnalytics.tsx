@@ -334,7 +334,7 @@ const TILE_TONE: Record<GscMetric, { bg: string; light: boolean }> = {
 function MetricTiles({ tiles, active, onToggle, days, prev, extra }: { tiles: Tile[]; active: GscMetric[]; onToggle: (k: GscMetric) => void; days: GscDay[]; prev: string; extra?: React.ReactNode }) {
   return (
     <div className="overflow-hidden rounded-[24px] border border-[#ECEAE4] bg-white p-3 md:p-4">
-      <div className={`grid grid-cols-2 gap-2 ${extra ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}>
+      <div className={`grid grid-cols-2 gap-2 ${tiles.length + (extra ? 1 : 0) > 4 ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}>
         {tiles.map((t) => {
           const m = GSC_METRICS.find((x) => x.key === t.key)!;
           const on = active.includes(t.key);

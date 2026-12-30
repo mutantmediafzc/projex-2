@@ -613,7 +613,7 @@ function Shortcuts({ data, base }: { data: PortalOverview; base: string }) {
   );
 }
 
-const SHORT_LABEL: Partial<Record<string, string>> = { social: "Social Media", seo: "SEO & GEO", email: "Email & WhatsApp", ads: "Performance", website: "Website", invoices: "Invoices" };
+const SHORT_LABEL: Partial<Record<string, string>> = { social: "Social Media", seo: "SEO & GEO", email: "Email & WhatsApp", ads: "Ads", website: "Website", invoices: "Invoices" };
 
 /**
  * A raised black tile with a two-tone lime glyph: a soft gradient, a top highlight and a drop shadow give it depth.

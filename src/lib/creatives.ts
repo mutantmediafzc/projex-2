@@ -70,9 +70,13 @@ export function approverRole(type: CreativeType) {
   return type === "performance_marketing" ? "content_creator_ids" : "creative_team_lead_ids";
 }
 
-/** The creative types a project covers, from its project types. */
-export function creativeTypesForProject(projectTypes: string[]) {
-  return CREATIVE_TYPES.filter((type) => projectTypes.includes(type.projectType)).map((type) => type.value);
+/** Website and App projects only count for Creatives while they are running (not Completed or Cancelled). */
+const RUNNING_ONLY = ["web_design", "app_design"];
+
+/** The creative types a project covers, from its project types (and its status, for Website and App projects). */
+export function creativeTypesForProject(projectTypes: string[], status?: string | null) {
+  const finished = status === "Completed" || status === "Cancelled";
+  return CREATIVE_TYPES.filter((type) => projectTypes.includes(type.projectType) && !(finished && RUNNING_ONLY.includes(type.projectType))).map((type) => type.value);
 }
 
 /** The brief saved with every request. */

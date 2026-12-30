@@ -41,7 +41,7 @@ function CampaignView({ projectId, campaignId }: { projectId: string; campaignId
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
-  const [creativeDrawer, setCreativeDrawer] = useState<{ item: CreativeItem | null } | null>(null);
+  const [creativeDrawer, setCreativeDrawer] = useState<{ item: CreativeItem | null; editForm?: boolean } | null>(null);
 
   const load = useCallback(async () => {
     const [projectRes, campaignRes, creativesRes, names] = await Promise.all([
@@ -201,9 +201,11 @@ function CampaignView({ projectId, campaignId }: { projectId: string; campaignId
         />
       )}
 
-      {creativeDrawer?.item && !["open", "rejected"].includes(creativeDrawer.item.status) ? (
+      {creativeDrawer?.item && !creativeDrawer.editForm ? (
         <RequestModal
           item={creativeDrawer.item}
+          mode={["open", "rejected"].includes(creativeDrawer.item.status) ? "request" : "calendar"}
+          onEdit={() => setCreativeDrawer({ ...creativeDrawer, editForm: true })}
           onClose={() => setCreativeDrawer(null)}
           onSaved={() => {
             setCreativeDrawer(null);

@@ -13,10 +13,10 @@ async function caller(request: NextRequest) {
 
 const kindOf = (value: unknown) => (["ad", "branding"] as const).find((k) => k === value) ?? null;
 
-/** May this person approve or reject it: one of its approvers, or a Super Admin when the project has none. */
+/** May this person approve or reject it: one of its approvers, or an Owner or Super Admin. */
 async function mayDecide(userId: string, approvers: string[]) {
   if (approvers.includes(userId)) return true;
-  return approvers.length === 0 && (await isSuperAdmin(userId));
+  return isSuperAdmin(userId);
 }
 
 /** GET ?kind=&id=: whether the signed-in person can approve it, who approves it, and who is assigned by default. */
@@ -29,9 +29,13 @@ export async function GET(request: NextRequest) {
   const found = await loadRequest(kind, id);
   if (!found) return NextResponse.json({ error: "Request not found." }, { status: 404 });
   const [approvers, creatives] = await Promise.all([approversFor(found.row.project_id, found.type), defaultCreatives(found.row.project_id)]);
+  // "View as": an Owner previewing someone sees the request as that person would (whether they can approve it).
+  const asId = request.nextUrl.searchParams.get("as");
+  const previewing = asId && asId !== user.id && (await isSuperAdmin(user.id)) ? asId : null;
   const { data: names } = approvers.length ? await supabaseAdmin.from("users").select("id, full_name").in("id", approvers) : { data: [] };
   return NextResponse.json({
-    canDecide: await mayDecide(user.id, approvers),
+    canDecide: previewing ? approvers.includes(previewing) || (await isSuperAdmin(previewing)) : await mayDecide(user.id, approvers),
+    isApprover: approvers.includes(previewing ?? user.id),
     approvers: (names ?? []).map((u) => (u.full_name as string | null) ?? "Someone"),
     role: found.type === "performance_marketing" ? "Content Creation" : "Creative Team Lead",
     defaultAssigned: creatives,

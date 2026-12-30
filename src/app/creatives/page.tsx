@@ -6,13 +6,13 @@ import Link from "next/link";
 import Image from "next/image";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { projectTypeList } from "@/lib/projectTypes";
+import { normaliseProjectStatus } from "@/lib/projectStatus";
 import CreativeRequestDrawer from "@/components/creatives/CreativeRequestDrawer";
 import RequestModal from "@/components/creatives/RequestModal";
 import FilterPopover from "@/components/FilterPopover";
 import { loadCreativeItems } from "@/lib/creativesData";
 import RequestsTable from "@/components/creatives/RequestsTable";
 import {
-  CREATIVE_PROJECT_TYPES,
   CREATIVE_STATUSES,
   CREATIVE_TYPES,
   creativeTypesForProject,
@@ -67,14 +67,14 @@ function CreativesList() {
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<CreativeItem | null>(null);
   const [opened, setOpened] = useState<CreativeItem | null>(null);
-  // Open and Rejected requests open the request form; approved ones open the window with the brief.
-  const openRequest = (item: CreativeItem) => (item.status === "open" || item.status === "rejected" ? setEditing(item) : setOpened(item));
+  // Requests open in the request window (status, approval, brief); the requestor edits an Open one in the form.
+  const openRequest = (item: CreativeItem) => setOpened(item);
 
   useEffect(() => {
     let alive = true;
     async function load() {
       const [projectsRes, requestsRes, statusRes] = await Promise.all([
-        supabaseClient.from("projects").select("id, project_type, project_types, is_archived, company:companies(id, name, logo_url)").eq("is_archived", false),
+        supabaseClient.from("projects").select("id, status, project_type, project_types, is_archived, company:companies(id, name, logo_url)").eq("is_archived", false),
         loadCreativeItems(),
         supabaseClient.from("creative_clients").select("company_id, status"),
       ]);
@@ -84,13 +84,14 @@ function CreativesList() {
       const map = new Map<string, Client>();
       ((projectsRes.data ?? []) as Record<string, unknown>[]).forEach((row) => {
         const types = projectTypeList(row as { project_types?: string[] | null; project_type?: string | null });
-        if (!types.some((value) => CREATIVE_PROJECT_TYPES.includes(value))) return;
+        const creativeTypes = creativeTypesForProject(types, normaliseProjectStatus(row.status as string | null));
+        if (!creativeTypes.length) return;
         const company = (Array.isArray(row.company) ? row.company[0] : row.company) as { id: string; name: string; logo_url: string | null } | null;
         if (!company) return;
         // Clients whose Creatives calendar was deleted stay off the list.
         if (clientStatus.get(company.id) === "removed") return;
         const entry = map.get(company.id) ?? { ...company, types: new Set<CreativeType>(), projects: 0, status: (clientStatus.get(company.id) as CreativeClientStatus | undefined) ?? "active" };
-        creativeTypesForProject(types).forEach((type) => entry.types.add(type));
+        creativeTypes.forEach((type) => entry.types.add(type));
         entry.projects += 1;
         map.set(company.id, entry);
       });
@@ -337,6 +338,11 @@ function CreativesList() {
       {opened && (
         <RequestModal
           item={opened}
+          mode="request"
+          onEdit={() => {
+            setEditing(opened);
+            setOpened(null);
+          }}
           onClose={() => setOpened(null)}
           onSaved={() => {
             setOpened(null);

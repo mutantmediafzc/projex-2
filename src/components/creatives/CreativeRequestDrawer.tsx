@@ -6,9 +6,9 @@ import { supabaseClient } from "@/lib/supabaseClient";
 import SearchSelect from "@/components/SearchSelect";
 import DropboxChooseButton from "@/components/DropboxChooseButton";
 import { projectTypeList } from "@/lib/projectTypes";
+import { normaliseProjectStatus } from "@/lib/projectStatus";
 import {
   BRIEF_SECTIONS,
-  CREATIVE_PROJECT_TYPES,
   GUIDELINE_STRICTNESS,
   REQUEST_TABLE,
   REQUEST_TYPES,
@@ -116,7 +116,7 @@ export default function CreativeRequestDrawer({ request, companyId = null, proje
     let alive = true;
     async function load() {
       const [projectsRes, usersRes, auth] = await Promise.all([
-        supabaseClient.from("projects").select("id, name, project_type, project_types, is_archived, company_id, company:companies(id, name)").eq("is_archived", false).order("name"),
+        supabaseClient.from("projects").select("id, name, status, project_type, project_types, is_archived, company_id, company:companies(id, name)").eq("is_archived", false).order("name"),
         supabaseClient.from("users").select("id, full_name, email").or("is_active.is.null,is_active.eq.true").order("full_name"),
         supabaseClient.auth.getUser(),
       ]);
@@ -124,10 +124,11 @@ export default function CreativeRequestDrawer({ request, companyId = null, proje
       const options: ProjectOption[] = [];
       ((projectsRes.data ?? []) as Record<string, unknown>[]).forEach((row) => {
         const types = projectTypeList(row as { project_types?: string[] | null; project_type?: string | null });
-        if (!types.some((value) => CREATIVE_PROJECT_TYPES.includes(value))) return;
+        const creativeTypes = creativeTypesForProject(types, normaliseProjectStatus(row.status as string | null));
+        if (!creativeTypes.length) return;
         const companyRow = (Array.isArray(row.company) ? row.company[0] : row.company) as { id: string; name: string } | null;
         if (!companyRow) return;
-        options.push({ id: row.id as string, name: row.name as string, companyId: companyRow.id, companyName: companyRow.name, types: creativeTypesForProject(types) });
+        options.push({ id: row.id as string, name: row.name as string, companyId: companyRow.id, companyName: companyRow.name, types: creativeTypes });
       });
       setProjects(options);
       setUsers(((usersRes.data ?? []) as { id: string; full_name: string | null; email: string | null }[]).map((user) => ({ id: user.id, name: user.full_name || user.email || "Unknown" })));

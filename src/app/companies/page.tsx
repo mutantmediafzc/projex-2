@@ -8,6 +8,7 @@ import { COUNTRY_NAMES } from "@/lib/countries";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
+import { useUserRole } from "@/app/profile/hooks/useUserRole";
 import { supabaseClient } from "@/lib/supabaseClient";
 import RequireAdmin from "@/components/RequireAdmin";
 import MergeCompaniesModal from "@/components/MergeCompaniesModal";
@@ -198,6 +199,8 @@ const HEADER_ALIASES: Record<string, keyof CompanyDraft> = {
 };
 
 export default function CompaniesPage() {
+  // Exporting companies is for Owners only.
+  const { isOwner } = useUserRole();
   const [companies, setCompanies] = useState<CompanyRow[]>([]);
   const [contacts, setContacts] = useState<ContactLite[]>([]);
   const [loading, setLoading] = useState(true);
@@ -634,9 +637,11 @@ export default function CompaniesPage() {
                     Merge
                   </button>
                 )}
-                <button type="button" onClick={() => exportCsv(selectedCompanies)} className="font-semibold text-brand-olive hover:underline">
-                  Export CSV
-                </button>
+                {isOwner && (
+                  <button type="button" onClick={() => exportCsv(selectedCompanies)} className="font-semibold text-brand-olive hover:underline">
+                    Export CSV
+                  </button>
+                )}
                 <button type="button" onClick={() => setSelected(new Set())} className="text-slate-500 hover:underline">
                   Clear
                 </button>
@@ -646,7 +651,7 @@ export default function CompaniesPage() {
                 <span className="rounded-full bg-slate-100 px-2.5 py-0.5 font-medium text-slate-700">
                   {loading ? "…" : `${filtered.length.toLocaleString("en-GB")} ${filtered.length === 1 ? "company" : "companies"}`}
                 </span>
-                {filtered.length > 0 && (
+                {isOwner && filtered.length > 0 && (
                   <button type="button" onClick={() => exportCsv(filtered)} className="font-semibold text-brand-olive hover:underline">
                     Export CSV
                   </button>

@@ -5,7 +5,7 @@ import { formatTime12 } from "@/lib/social/time";
 import Image from "next/image";
 import { assetPreviewSrc, fallBackToFullImage } from "@/lib/dropbox";
 import MediaCarousel, { postMedia, type MediaItem } from "@/components/MediaCarousel";
-import { ApproveConfirm, ApproveDone, NamePicker, whenText } from "./ApproveSheets";
+import { ApproveConfirm, ApproveDone, ChangesSheet, NamePicker, whenText } from "./ApproveSheets";
 import SharedArticles, { type ArticleFeedback, type SharedArticle } from "./SharedArticles";
 import { DashboardTab, ReportsTab, StrategyTab } from "./SeoHubTabs";
 
@@ -554,6 +554,7 @@ function PostPanel({
   // Approve asks first (what approving does and when it goes out), then shows a thank-you screen.
   const [confirming, setConfirming] = useState(false);
   const [approvedDone, setApprovedDone] = useState(false);
+  const [asking, setAsking] = useState(false);
   const [editingCaption, setEditingCaption] = useState(false);
   const [captionDraft, setCaptionDraft] = useState(post.caption ?? "");
   const [captionBusy, setCaptionBusy] = useState(false);
@@ -775,15 +776,6 @@ function PostPanel({
 
         {!isLive && !approved && (
           <div className="space-y-3 border-t border-slate-200 px-5 py-4">
-            <NamePicker token={token} value={name} onChange={setName} className="h-10 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
-            <textarea
-              value={comment}
-              onChange={(e) => setComment(e.target.value)}
-              rows={3}
-              placeholder="Comment (needed for changes)"
-              className="w-full resize-y rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none"
-            />
-            {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700">{error}</p>}
             {saved && <p className="rounded-lg bg-green-50 px-3 py-2 text-xs text-green-800">{saved}</p>}
             <div className="flex gap-2">
               {reviewAgain && (
@@ -791,35 +783,47 @@ function PostPanel({
                   Cancel
                 </button>
               )}
-              <button type="button" disabled={busy} onClick={() => void send("changes_requested")} className="flex-1 rounded-full border border-slate-300 bg-white py-2.5 text-sm font-semibold text-slate-900 hover:bg-slate-50 disabled:opacity-50">
+              <button type="button" disabled={busy} onClick={() => (setError(null), setAsking(true))} className="flex-1 rounded-full border border-slate-300 bg-white py-2.5 text-sm font-semibold text-slate-900 hover:bg-slate-50 disabled:opacity-50">
                 Request changes
               </button>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => {
-                  setError(null);
-                  if (!name.trim()) return setError("Add your name first.");
-                  setConfirming(true);
-                }}
-                className="flex-1 rounded-full bg-brand-brown py-2.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
-              >
-                {busy ? "Sending..." : "Approve"}
+              <button type="button" disabled={busy} onClick={() => (setError(null), setConfirming(true))} className="flex-1 rounded-full bg-brand-brown py-2.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50">
+                Approve
               </button>
             </div>
           </div>
         )}
       </aside>
+      {asking && (
+        <ChangesSheet
+          token={token}
+          name={name}
+          onName={setName}
+          comment={comment}
+          onComment={setComment}
+          noun="post"
+          busy={busy}
+          error={error}
+          onCancel={() => setAsking(false)}
+          onSend={async () => {
+            if (await send("changes_requested")) setAsking(false);
+          }}
+        />
+      )}
       {confirming && (
         <ApproveConfirm
+          token={token}
+          name={name}
+          onName={setName}
           noun="post"
           when={whenText(post.scheduled_date, post.scheduled_time)}
           busy={busy}
+          error={error}
           onCancel={() => setConfirming(false)}
           onApprove={async () => {
-            const ok = await send("approved");
-            setConfirming(false);
-            if (ok) setApprovedDone(true);
+            if (await send("approved")) {
+              setConfirming(false);
+              setApprovedDone(true);
+            }
           }}
         />
       )}

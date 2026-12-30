@@ -18,10 +18,11 @@ export function whenText(date: string | null | undefined, time: string | null | 
   const day = new Date(`${date.slice(0, 10)}T00:00:00`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   return time ? `${day} at ${formatTime12(time)}` : day;
 }
+const sheetInput = "h-12 w-full rounded-[14px] border border-[#ECEAE4] bg-white px-3.5 text-[15px] text-[#111111] outline-none placeholder:text-[#B8B5AD] focus:border-[#111111]";
 const verb = (noun: ApproveNoun) => (noun === "campaign" ? "sent" : noun === "post" ? "posted" : "published");
 
 /** Step 1: a sheet that says what approving will do, with Approve and Cancel. */
-export function ApproveConfirm({ noun, when, busy, onApprove, onCancel }: { noun: ApproveNoun; when: string | null; busy: boolean; onApprove: () => void; onCancel: () => void }) {
+export function ApproveConfirm({ token, name, onName, noun, when, busy, error, onApprove, onCancel }: { token: string; name: string; onName: (v: string) => void; noun: ApproveNoun; when: string | null; busy: boolean; error?: string | null; onApprove: () => void; onCancel: () => void }) {
   return (
     <OnTop>
     <div className="fixed inset-0 z-[70] flex items-end justify-center bg-[#111111]/40 font-[family-name:var(--font-geist)] sm:items-center sm:p-6" onClick={(e) => e.target === e.currentTarget && !busy && onCancel()}>
@@ -37,11 +38,16 @@ export function ApproveConfirm({ noun, when, busy, onApprove, onCancel }: { noun
             <>Approving this {noun} lets the team schedule it to be {verb(noun)}.</>
           )}
         </p>
+        <div className="mt-4">
+          <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#8F8D87]">Who&apos;s approving?</p>
+          <NamePicker token={token} value={name} onChange={onName} down className={sheetInput} />
+        </div>
+        {error && <p className="mt-3 rounded-xl bg-[#FDE8E4] px-3 py-2 text-[13px] text-[#B3261E]">{error}</p>}
         <div className="mt-6 grid grid-cols-2 gap-3">
           <button type="button" onClick={onCancel} disabled={busy} className="h-12 rounded-full border border-[#ECEAE4] bg-white text-[15px] font-medium text-[#111111] hover:bg-[#F7F6F3] disabled:opacity-50">
             Cancel
           </button>
-          <button type="button" onClick={onApprove} disabled={busy} className="h-12 rounded-full bg-[#111111] text-[15px] font-medium text-white hover:opacity-90 disabled:opacity-60">
+          <button type="button" onClick={onApprove} disabled={busy || !name.trim()} className="h-12 rounded-full bg-[#111111] text-[15px] font-medium text-white hover:opacity-90 disabled:opacity-40">
             {busy ? "Approving…" : "Approve"}
           </button>
         </div>
@@ -107,7 +113,7 @@ export function ApproveDone({ noun, name, title, kind, when, onBack }: { noun: A
  * Who is approving: a list of the client's people (from their company in Cream), with "Someone else" to type a
  * name. Falls back to a plain name box when the company has no people yet.
  */
-export function NamePicker({ token, value, onChange, className }: { token: string; value: string; onChange: (v: string) => void; className: string }) {
+export function NamePicker({ token, value, onChange, className, down = false }: { token: string; value: string; onChange: (v: string) => void; className: string; down?: boolean }) {
   const [people, setPeople] = useState<string[] | null>(null);
   const [open, setOpen] = useState(false);
   const [typing, setTyping] = useState(false);
@@ -151,7 +157,7 @@ export function NamePicker({ token, value, onChange, className }: { token: strin
         </svg>
       </button>
       {open && (
-        <div className="absolute inset-x-0 bottom-full z-20 mb-2 max-h-64 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-[0_18px_48px_rgba(17,17,17,0.14)]">
+        <div className={`absolute inset-x-0 z-20 max-h-56 ${down ? "top-full mt-2" : "bottom-full mb-2"} overflow-y-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-[0_18px_48px_rgba(17,17,17,0.14)]`}>
           {known.map((n) => (
             <button key={n} type="button" onClick={() => (onChange(n), setOpen(false))} className={`block w-full rounded-xl px-3 py-2 text-left text-sm ${n === value ? "bg-[#D4F26A] text-[#111111]" : "text-slate-800 hover:bg-slate-50"}`}>
               {n}
@@ -163,5 +169,39 @@ export function NamePicker({ token, value, onChange, className }: { token: strin
         </div>
       )}
     </div>
+  );
+}
+
+/** Request changes: who is asking and what should change, in the same sheet as Approve. */
+export function ChangesSheet({ token, name, onName, comment, onComment, noun, busy, error, onSend, onCancel }: { token: string; name: string; onName: (v: string) => void; comment: string; onComment: (v: string) => void; noun: ApproveNoun; busy: boolean; error?: string | null; onSend: () => void; onCancel: () => void }) {
+  return (
+    <OnTop>
+      <div className="fixed inset-0 z-[70] flex items-end justify-center bg-[#111111]/40 font-[family-name:var(--font-geist)] sm:items-center sm:p-6" onClick={(e) => e.target === e.currentTarget && !busy && onCancel()}>
+        <div className="portal-sheet w-full rounded-t-[28px] bg-white px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-12px_40px_rgba(17,17,17,0.15)] sm:max-w-md sm:rounded-[28px] sm:pt-6" role="dialog" aria-modal="true" aria-label="Request changes">
+          <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-[#E8E6E0] sm:hidden" />
+          <h2 className="text-[19px] font-semibold tracking-[-0.02em] text-[#111111]">Request changes</h2>
+          <p className="mt-1 text-[15px] text-[#55544F]">Tell the team what to change on this {noun}.</p>
+          <div className="mt-4 space-y-3">
+            <div>
+              <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#8F8D87]">Who&apos;s asking?</p>
+              <NamePicker token={token} value={name} onChange={onName} down className={sheetInput} />
+            </div>
+            <div>
+              <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#8F8D87]">What should change?</p>
+              <textarea value={comment} onChange={(e) => onComment(e.target.value)} rows={4} placeholder="For example: use the second photo and shorten the caption" className="w-full resize-none rounded-[14px] border border-[#ECEAE4] bg-white px-3.5 py-3 text-[15px] text-[#111111] outline-none placeholder:text-[#B8B5AD] focus:border-[#111111]" />
+            </div>
+          </div>
+          {error && <p className="mt-3 rounded-xl bg-[#FDE8E4] px-3 py-2 text-[13px] text-[#B3261E]">{error}</p>}
+          <div className="mt-6 grid grid-cols-2 gap-3">
+            <button type="button" onClick={onCancel} disabled={busy} className="h-12 rounded-full border border-[#ECEAE4] bg-white text-[15px] font-medium text-[#111111] hover:bg-[#F7F6F3] disabled:opacity-50">
+              Cancel
+            </button>
+            <button type="button" onClick={onSend} disabled={busy || !name.trim() || !comment.trim()} className="h-12 rounded-full bg-[#111111] text-[15px] font-medium text-white hover:opacity-90 disabled:opacity-40">
+              {busy ? "Sending…" : "Send"}
+            </button>
+          </div>
+        </div>
+      </div>
+    </OnTop>
   );
 }

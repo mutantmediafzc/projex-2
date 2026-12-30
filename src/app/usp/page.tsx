@@ -327,14 +327,6 @@ const FEATURES: Feature[] = [
     ],
   },
   {
-    id: "chat-colton",
-    name: "Chat with Colton (AI Assistant)",
-    description: "AI-powered assistant for project queries, task suggestions, and general help.",
-    category: "ai",
-    status: "working",
-    icon: <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 8V4H8"/><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4v4"/><path d="M12 8h8"/><circle cx="8" cy="16" r="6"/></svg>,
-  },
-  {
     id: "support-chat",
     name: "Support Chat",
     description: "Built-in support chat widget for user assistance and issue reporting.",

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { requestUser } from "@/lib/requestUser";
 
-const FIELDS = "username, full_name, job_title, email, mobile, linkedin_url";
+const FIELDS = "username, full_name, job_title, email, mobile, linkedin_url, avatar_url";
 
 /** The signed-in user's own directory details. */
 export async function GET(request: NextRequest) {
@@ -21,6 +21,7 @@ function clean(value: unknown, max: number) {
 /**
  * Updates the signed-in user's own name, job title, mobile and LinkedIn.
  * A changed name regenerates the username (first name + last name, lower case).
+ * The profile photo is saved here too, so the photo shown across Cream (users.avatar_url) is the one just uploaded.
  */
 export async function PATCH(request: NextRequest) {
   const user = await requestUser(request);
@@ -55,6 +56,14 @@ export async function PATCH(request: NextRequest) {
       }
     }
     update.linkedin_url = linkedin;
+  }
+
+  if (body.avatar_url === null) update.avatar_url = null;
+  else if (typeof body.avatar_url === "string") {
+    // Only photos in this project's user-avatar bucket.
+    const base = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/user-avatar/`;
+    if (!body.avatar_url.startsWith(base)) return NextResponse.json({ error: "That photo could not be saved." }, { status: 400 });
+    update.avatar_url = body.avatar_url.slice(0, 500);
   }
 
   const fullName = clean(body.full_name, 120);

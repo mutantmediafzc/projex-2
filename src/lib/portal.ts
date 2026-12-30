@@ -13,6 +13,11 @@ export type PortalCompany = { id: string; name: string; logoUrl: string | null }
 export type PortalService = "social" | "seo" | "email";
 export type PortalCalendar = { id: string; service: PortalService; name: string; token: string; waiting: number; brandColor: string | null };
 export type PortalProject = { id: string; name: string; status: string | null; token: string | null; done: number; total: number };
+/** A receipt's number as the client sees it; older payments stored a long id, so those show as REC-<invoice number>. */
+export function receiptNumber(stored: string | null | undefined, invoiceNumber: string) {
+  return !stored || /[0-9a-f]{8}-[0-9a-f]{4}-/i.test(stored) ? `REC-${invoiceNumber}` : stored;
+}
+
 /** A payment received against one of the client's invoices, shown as a receipt. */
 export type PortalReceipt = { id: string; number: string; invoiceNumber: string; invoiceToken: string; amount: number; currency: string; date: string | null; method: string | null };
 export type PortalInvoice = { number: string; type: "invoice" | "quote"; status: string; issueDate: string | null; dueDate: string | null; total: number; currency: string; token: string };
@@ -233,7 +238,7 @@ export async function portalOverview(company: PortalCompany): Promise<PortalOver
   for (const p of (paymentRows ?? []) as { id: string; invoice_id: string; receipt_number: string | null; amount: number | null; payment_date: string | null; payment_method: string | null }[]) {
     const inv = billed.find((r) => r.id === p.invoice_id);
     if (!inv) continue;
-    receiptList.push({ id: p.id, number: p.receipt_number || `REC-${inv.invoice_number}`, invoiceNumber: inv.invoice_number, invoiceToken: inv.share_token, amount: Number(p.amount) || 0, currency: inv.currency || "AED", date: p.payment_date, method: p.payment_method });
+    receiptList.push({ id: p.id, number: receiptNumber(p.receipt_number, inv.invoice_number), invoiceNumber: inv.invoice_number, invoiceToken: inv.share_token, amount: Number(p.amount) || 0, currency: inv.currency || "AED", date: p.payment_date, method: p.payment_method });
   }
 
   // Payment received: a thank-you once finance marks an invoice paid (for 30 days after the payment).

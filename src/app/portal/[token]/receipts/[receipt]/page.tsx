@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
-import { findPortal } from "@/lib/portal";
+import { findPortal, receiptNumber } from "@/lib/portal";
 import { loadSharedInvoice } from "@/app/public/invoice/[token]/load";
 import type { Payment } from "@/app/projects/[id]/PaymentModal";
 import ReceiptView from "./ReceiptView";
@@ -24,7 +24,7 @@ export default async function PortalReceipt({ params }: { params: Promise<{ toke
   const found = await loadSharedInvoice(inv.share_token as string);
   if (!found) notFound();
   const { data: all } = await supabaseAdmin.from("invoice_payments").select("*").eq("invoice_id", payment.invoice_id).order("payment_date");
-  const toPayment = (p: Record<string, unknown>) => ({ ...(p as unknown as Payment), amount: Number(p.amount) || 0 });
+  const toPayment = (p: Record<string, unknown>) => ({ ...(p as unknown as Payment), amount: Number(p.amount) || 0, receipt_number: receiptNumber(p.receipt_number as string | null, found.invoice.invoice_number) });
 
   return <ReceiptView portalToken={token} invoiceToken={inv.share_token as string} invoice={found.invoice} settings={found.settings} payment={toPayment(payment)} allPayments={(all ?? []).map(toPayment)} />;
 }

@@ -60,7 +60,7 @@ type DealCounts = { openDeals: number; myOpenDeals: number; newThisWeek: number;
 
 const DAY_MS = 86_400_000;
 const TASK_SOURCES = ["operations", "admin"];
-const card = "rounded-2xl border border-slate-200 bg-white p-5";
+const card = "rounded-[24px] border border-[#ECEAE4] bg-white p-5 md:p-6";
 
 /** Midnight today, local time (module helper keeps render pure). */
 function startOfToday() {
@@ -120,20 +120,20 @@ function Stat({
   circle: string;
 }) {
   return (
-    <Link href={href} className={`${card} relative block overflow-hidden transition-colors hover:border-brand-olive`}>
-      <span aria-hidden className={`pointer-events-none absolute -right-6 -top-6 h-20 w-20 rounded-full ${circle}`} />
-      <div className="relative flex items-center gap-3">
-        <span className={`flex h-9 w-9 items-center justify-center rounded-xl text-white ${tile}`}>
-          <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    /* Bond-style headline card: a coloured kicker, the big number, the note. The icon sits small on the right. */
+    <Link href={href} className={`${card} relative block transition-shadow hover:shadow-[0_10px_32px_rgba(17,17,17,0.07)]`}>
+      <div className="flex items-start justify-between gap-3">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#2F4AA8]">{label}</p>
+        <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${circle} text-[#111111]`} data-tile={tile}>
+          <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             {STAT_ICONS[icon].map((d) => (
               <path key={d} d={d} />
             ))}
           </svg>
         </span>
-        <p className="text-sm font-medium text-slate-700">{label}</p>
       </div>
-      <p className="relative mt-3 text-3xl font-semibold text-slate-900">{value}</p>
-      <p className={`relative mt-1 text-xs ${noteTone}`}>{note}</p>
+      <p className="mt-3 text-[40px] font-semibold leading-none tracking-[-0.045em] text-[#111111]">{value}</p>
+      <p className={`mt-3 text-[13px] ${noteTone}`}>{note}</p>
     </Link>
   );
 }
@@ -392,8 +392,8 @@ export default function DashboardPage() {
         {/* My tasks */}
         <section className={card}>
           <div className="flex items-center justify-between gap-3">
-            <h2 className="font-semibold text-slate-900">My tasks</h2>
-            <Link href="/tasks" className="text-sm font-semibold text-brand-olive hover:underline">
+            <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-[#111111]">My tasks</h2>
+            <Link href="/tasks" className="text-[13px] font-medium text-[#3B6E1F] hover:underline">
               Open To Do
             </Link>
           </div>
@@ -457,8 +457,8 @@ export default function DashboardPage() {
           {/* Today's meetings */}
           <section className={card}>
             <div className="flex items-center justify-between gap-3">
-              <h2 className="font-semibold text-slate-900">Today&apos;s meetings</h2>
-              <Link href="/appointments" className="text-sm font-semibold text-brand-olive hover:underline">
+              <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-[#111111]">Today&apos;s meetings</h2>
+              <Link href="/appointments" className="text-[13px] font-medium text-[#3B6E1F] hover:underline">
                 Calendar
               </Link>
             </div>
@@ -487,8 +487,8 @@ export default function DashboardPage() {
           {/* Projects coming due */}
           <section className={card}>
             <div className="flex items-center justify-between gap-3">
-              <h2 className="font-semibold text-slate-900">Ongoing projects</h2>
-              <Link href="/projects" className="text-sm font-semibold text-brand-olive hover:underline">
+              <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-[#111111]">Ongoing projects</h2>
+              <Link href="/projects" className="text-[13px] font-medium text-[#3B6E1F] hover:underline">
                 All projects
               </Link>
             </div>
@@ -534,10 +534,10 @@ export default function DashboardPage() {
         <section className={card}>
           <div className="flex items-center justify-between gap-3">
             <div>
-              <h2 className="font-semibold text-slate-900">Team workload</h2>
+              <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-[#111111]">Team workload</h2>
               <p className="text-xs text-slate-500">Deal and project tasks per person. Notifications are not counted.</p>
             </div>
-            <Link href="/tasks" className="text-sm font-semibold text-brand-olive hover:underline">
+            <Link href="/tasks" className="text-[13px] font-medium text-[#3B6E1F] hover:underline">
               Open To Do
             </Link>
           </div>
@@ -549,7 +549,7 @@ export default function DashboardPage() {
             <div className="mt-4 overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="text-left text-xs font-semibold uppercase tracking-wide text-slate-900">
+                  <tr className="text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-[#8F8D87]">
                     <th className="border-b border-slate-200 py-2 pr-4">Person</th>
                     <th className="border-b border-slate-200 px-4 py-2">Open</th>
                     <th className="border-b border-slate-200 px-4 py-2">Overdue</th>
@@ -564,7 +564,7 @@ export default function DashboardPage() {
                       <td className="border-b border-slate-100 px-4 py-2.5 text-slate-700">{row.open}</td>
                       <td className={`border-b border-slate-100 px-4 py-2.5 ${row.overdue > 0 ? "font-semibold text-rose-600" : "text-slate-400"}`}>{row.overdue}</td>
                       <td className="border-b border-slate-100 px-4 py-2.5 text-slate-700">{row.dueWeek}</td>
-                      <td className={`border-b border-slate-100 px-4 py-2.5 ${row.doneWeek > 0 ? "text-green-700" : "text-slate-400"}`}>{row.doneWeek}</td>
+                      <td className={`border-b border-slate-100 px-4 py-2.5 ${row.doneWeek > 0 ? "font-semibold text-[#5E9330]" : "text-slate-400"}`}>{row.doneWeek}</td>
                     </tr>
                   ))}
                 </tbody>

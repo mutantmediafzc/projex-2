@@ -10,11 +10,13 @@ import CreativeRequestDrawer from "@/components/creatives/CreativeRequestDrawer"
 import PostModal from "@/app/social-media/[id]/PostModal";
 import { loadCreativeItems, loadUserNames } from "@/lib/creativesData";
 import {
+  CALENDAR_REQUEST_STATUSES,
   CREATIVE_STATUSES,
   CREATIVE_TYPES,
   creativePeriod,
   creativeTypeMeta,
   type CreativeItem,
+  type RequestStatus,
 } from "@/lib/creatives";
 
 type Props = {
@@ -48,7 +50,8 @@ export default function CreativesBoard({ companyId = null }: Props) {
 
   const load = useCallback(async () => {
     const [{ items: loaded, error: loadError }, names] = await Promise.all([loadCreativeItems({ companyId }), loadUserNames()]);
-    setItems(loaded);
+    // The calendar shows social posts and approved requests; Open and Rejected requests stay under Requests.
+    setItems(loaded.filter((item) => item.kind === "social" || CALENDAR_REQUEST_STATUSES.includes(item.status as RequestStatus)));
     setError(loadError);
     setOwners(names);
     setLoading(false);
@@ -74,15 +77,15 @@ export default function CreativesBoard({ companyId = null }: Props) {
       items.filter(
         (item) =>
           (!statuses.length || statuses.includes(item.status)) &&
-          (!types.length || types.includes(creativeTypeMeta(item.kind).value)) &&
+          (!types.length || types.includes(creativeTypeMeta(item.type).value)) &&
           (!clients.length || (item.companyId && clients.includes(item.companyId))),
       ),
     [items, statuses, types, clients],
   );
 
-  const typeOptions = CREATIVE_TYPES.map((type) => ({ value: type.value, label: type.label, dot: type.dot, count: items.filter((item) => item.kind === type.kind).length }));
+  const typeOptions = CREATIVE_TYPES.map((type) => ({ value: type.value, label: type.label, dot: type.dot, count: items.filter((item) => item.type === type.value).length }));
   // Social media has no Completed stage, so it is left out of the cards and the filter.
-  const boardStatuses = CREATIVE_STATUSES.filter((status) => status.value !== "completed");
+  const boardStatuses = CREATIVE_STATUSES.filter((status) => !["completed", "open", "rejected"].includes(status.value));
   const monthKey = `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, "0")}`;
   // The list shows the month picked in the header, like the calendar.
   const listItems = useMemo(() => visible.filter((item) => item.date?.startsWith(monthKey)), [visible, monthKey]);

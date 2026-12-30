@@ -105,7 +105,8 @@ export default function AccountsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
-  const [categoryFilter, setCategoryFilter] = useState<string>("open");
+  const [scope, setScope] = useState<"open" | "all">("open");
+  const [categoryFilter, setCategoryFilter] = useState<string>("");
   const [statementFor, setStatementFor] = useState<{ companyId: string; view: boolean } | null>(null);
 
   useEffect(() => {
@@ -201,8 +202,8 @@ export default function AccountsPage() {
 
   const filteredRows = useMemo(() => {
     let result = rows;
-    if (categoryFilter === "open") result = result.filter((row) => row.openCount > 0);
-    else if (categoryFilter) result = result.filter((row) => row.account?.client_category === categoryFilter);
+    if (scope === "open") result = result.filter((row) => row.openCount > 0);
+    if (categoryFilter) result = result.filter((row) => row.account?.client_category === categoryFilter);
     const term = search.trim().toLowerCase();
     if (term) {
       result = result.filter((row) =>
@@ -210,7 +211,7 @@ export default function AccountsPage() {
       );
     }
     return result;
-  }, [rows, search, categoryFilter]);
+  }, [rows, search, scope, categoryFilter]);
 
   const accounts = rows.map((row) => row.account).filter((a): a is AccountClient => !!a);
   const noMoa = rows.filter((row) => row.moa !== "signed").length;
@@ -220,9 +221,9 @@ export default function AccountsPage() {
     <RequireAdmin>
     <div className="space-y-4">
       {/* Header */}
-      <div>
+      <div className="flex items-baseline gap-3">
         <h1 className="text-2xl font-semibold text-slate-900">Accounts</h1>
-        <p className="mt-1 text-sm text-slate-500">Account statements for every client with invoices: open invoices, monthly fees and MOA status.</p>
+        <span className="text-lg text-slate-400">{loading ? "" : rows.length.toLocaleString("en-GB")}</span>
       </div>
 
       {/* Summary */}
@@ -246,28 +247,52 @@ export default function AccountsPage() {
 
       {statementFor && <StatementOfAccountModal companyId={statementFor.companyId} startViewing={statementFor.view} onClose={() => setStatementFor(null)} />}
 
+      {/* View tabs */}
+      <div className="flex gap-1 border-b border-slate-200">
+        {([
+          ["open", "Open", rows.filter((row) => row.openCount > 0).length],
+          ["all", "All", rows.length],
+        ] as const).map(([key, label, count]) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setScope(key)}
+            className={`-mb-px border-b-2 px-3 py-2 text-sm font-medium ${scope === key ? "border-brand-olive text-brand-olive" : "border-transparent text-slate-500 hover:text-slate-800"}`}
+          >
+            {label} <span className="text-slate-400">{loading ? "" : count}</span>
+          </button>
+        ))}
+      </div>
+
       {/* Filters */}
       <div className="flex flex-wrap items-center gap-2">
-        <input
-          type="text"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search clients, industries or contracts"
-          className="h-9 w-full rounded-full border border-slate-300 bg-white px-4 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none sm:w-72"
-        />
-        <div className="flex flex-wrap gap-1.5">
-          {([["open", "Open"], ["", "All"], ["active_retainer", "Retainers"], ["project_based", "Project based"]] as const).map(([value, label]) => (
-            <button
-              key={value || "all"}
-              type="button"
-              onClick={() => setCategoryFilter(value)}
-              className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${categoryFilter === value ? "border-brand-olive bg-brand-olive text-white" : "border-slate-300 bg-white text-slate-700 hover:border-slate-400"}`}
-            >
-              {label}
-            </button>
-          ))}
+        <select
+          value={categoryFilter}
+          onChange={(e) => setCategoryFilter(e.target.value)}
+          className="h-9 max-w-64 rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-900"
+          aria-label="Filter by account type"
+        >
+          <option value="">All accounts</option>
+          <option value="active_retainer">Retainer</option>
+          <option value="project_based">One-time project</option>
+        </select>
+        <div className="ml-auto flex items-center gap-3">
+          <span className="text-xs text-slate-500">{filteredRows.length} of {rows.length} clients</span>
+          <div className="relative">
+            <svg className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+              <circle cx="11" cy="11" r="8" />
+              <path d="m21 21-4.35-4.35" />
+            </svg>
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search"
+              aria-label="Search clients, industries or contracts"
+              className="h-9 w-64 rounded-lg border border-slate-300 bg-white pl-9 pr-3 text-sm text-slate-900 placeholder-slate-400 focus:border-brand-olive focus:outline-none"
+            />
+          </div>
         </div>
-        <span className="ml-auto text-xs text-slate-500">{filteredRows.length} of {rows.length} clients</span>
       </div>
 
       {/* Content */}
@@ -277,8 +302,8 @@ export default function AccountsPage() {
         <div className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</div>
       ) : filteredRows.length === 0 ? (
         <div className="flex h-40 flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white text-center">
-          <p className="text-sm font-semibold text-slate-800">{search || categoryFilter ? (categoryFilter === "open" && !search ? "No open invoices" : "No clients found") : "No clients yet"}</p>
-          <p className="mt-1 text-xs text-slate-500">{search || categoryFilter ? "Try another search or filter." : "Clients show here once they have an invoice."}</p>
+          <p className="text-sm font-semibold text-slate-800">{search || categoryFilter || scope === "open" ? (scope === "open" && !search && !categoryFilter ? "No open invoices" : "No clients found") : "No clients yet"}</p>
+          <p className="mt-1 text-xs text-slate-500">{search || categoryFilter || scope === "open" ? "Try another search or filter." : "Clients show here once they have an invoice."}</p>
         </div>
       ) : (
         <ClientTable rows={filteredRows} onStatement={(companyId, view) => setStatementFor({ companyId, view })} />

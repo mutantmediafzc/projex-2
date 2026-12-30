@@ -11,7 +11,6 @@ import EditableCalendarName from "@/components/EditableCalendarName";
 import CampaignCalendar from "./CampaignCalendar";
 import EmailKpis from "./EmailKpis";
 import EmailReports from "./EmailReports";
-import ClientAccess from "@/app/social-media/[id]/ClientAccess";
 import StrategyLinkManager from "@/app/social-media/[id]/StrategyLinkManager";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
 
@@ -36,7 +35,6 @@ const TABS = [
   { id: "articles", label: "Campaigns", icon: CalendarIcon },
   { id: "analytics", label: "Strategies & KPIs", icon: ChartIcon },
   { id: "quarterly", label: "Reports", icon: ReportIcon },
-  { id: "client", label: "Share Calendar", icon: LinkIcon },
 ];
 
 function CalendarIcon() {
@@ -55,15 +53,6 @@ function ChartIcon() {
       <path d="M18 17V9" />
       <path d="M13 17V5" />
       <path d="M8 17v-3" />
-    </svg>
-  );
-}
-
-function LinkIcon() {
-  return (
-    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
-      <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
     </svg>
   );
 }
@@ -366,7 +355,6 @@ export default function EmailClientPage({ params }: { params: Promise<{ id: stri
           </div>
         )}
         {activeTab === "quarterly" && <EmailReports projectId={project.id} />}
-        {activeTab === "client" && <ClientAccess projectId={project.id} projectName={clientName} viewPath="/email-whatsapp/view" itemNoun="campaign" />}
       </div>
 
       {/* Delete Confirmation Modal */}

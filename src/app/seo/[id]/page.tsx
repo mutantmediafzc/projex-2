@@ -15,7 +15,6 @@ import SeoReports from "./SeoReports";
 import TechnicalChecks from "./TechnicalChecks";
 import SeoSettings from "./SeoSettings";
 import WebsiteConnection from "./WebsiteConnection";
-import ClientAccess from "@/app/social-media/[id]/ClientAccess";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
 
 type SocialProject = {
@@ -331,8 +330,6 @@ export default function SeoClientPage({ params }: { params: Promise<{ id: string
             </section>
             <WebsiteConnection clientId={project.id} canManage={isAdmin || isSuperAdmin} />
             <SeoSettings clientId={project.id} />
-            {/* The client's shared link: Strategy, Calendar and Reports */}
-            <ClientAccess projectId={project.id} projectName={clientName} viewPath="/seo/view" itemNoun="article" />
           </div>
         )}
       </div>

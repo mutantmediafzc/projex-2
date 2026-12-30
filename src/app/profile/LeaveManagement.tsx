@@ -421,10 +421,10 @@ export default function LeaveManagement({
         {drawer}
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {Array.from({ length: 4 }).map((_, index) => (
-            <div key={index} className="h-[124px] animate-pulse rounded-2xl border border-slate-200 bg-white" />
+            <div key={index} className="h-[124px] animate-pulse rounded-[24px] border border-[#ECEAE4] bg-white" />
           ))}
         </div>
-        <div className="h-48 animate-pulse rounded-2xl border border-slate-200 bg-white" />
+        <div className="h-48 animate-pulse rounded-[24px] border border-[#ECEAE4] bg-white" />
       </div>
     );
   }
@@ -434,9 +434,9 @@ export default function LeaveManagement({
       {/* Balances */}
       <div className={`grid gap-3 sm:grid-cols-2 ${stats.length > 5 ? "xl:grid-cols-3" : stats.length > 4 ? "xl:grid-cols-5" : "xl:grid-cols-4"}`}>
         {stats.map((stat) => (
-          <div key={stat.label} className="rounded-2xl border border-slate-200 bg-white p-5">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{stat.label}</p>
-            <p className="mt-2 text-2xl font-semibold text-slate-900">
+          <div key={stat.label} className="portal-rise rounded-[24px] border border-[#ECEAE4] bg-white p-5">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#8F8D87]">{stat.label}</p>
+            <p className="mt-2 text-[28px] font-semibold leading-none tracking-[-0.03em] text-[#111111]">
               {stat.value} {stat.unit && <span className="text-sm font-normal text-slate-500">{stat.unit}</span>}
             </p>
             <div className="mt-3 h-2 overflow-hidden rounded-full bg-[#F1F0EC]">
@@ -472,7 +472,7 @@ export default function LeaveManagement({
 
       {/* AI Recommendation */}
       {includeRecommendation && recommendation && (
-        <div className="rounded-2xl border border-slate-200 bg-white p-5">
+        <div className="rounded-[24px] border border-[#ECEAE4] bg-white p-5">
           <p className="text-sm font-semibold text-slate-900">Leave suggestion</p>
           <p className="mt-1 text-sm text-slate-600">{recommendation.recommendation}</p>
           <p className="mt-2 text-xs text-slate-500">
@@ -484,7 +484,7 @@ export default function LeaveManagement({
       {success && <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{success}</p>}
 
       {/* Leave history */}
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+      <div className="overflow-hidden rounded-[24px] border border-[#ECEAE4] bg-white">
         <div className="flex items-center justify-between gap-3 px-5 py-4">
           <h2 className="font-semibold text-slate-900">Leave history</h2>
           {!controlled && (

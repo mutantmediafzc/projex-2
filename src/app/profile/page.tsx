@@ -5,12 +5,10 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import DashboardOverview from "./DashboardOverview";
 import LeaveManagement from "./LeaveManagement";
 import ProfileSecurity from "./ProfileSecurity";
-import AdminLeavePortal from "./AdminLeavePortal";
-import { useUserRole } from "./hooks/useUserRole";
 
-type TabId = "dashboard" | "leave" | "profile" | "admin";
+type TabId = "dashboard" | "leave" | "profile";
 
-const TAB_IDS: TabId[] = ["dashboard", "leave", "profile", "admin"];
+const TAB_IDS: TabId[] = ["dashboard", "leave", "profile"];
 
 export default function ProfilePage() {
   return (
@@ -28,11 +26,7 @@ function ProfilePageContent() {
   const requested = searchParams.get("tab") as TabId | null;
   const activeTab: TabId = requested && TAB_IDS.includes(requested) ? requested : "dashboard";
   const setActiveTab = (tab: TabId) => router.replace(tab === "dashboard" ? pathname : `${pathname}?tab=${tab}`, { scroll: false });
-  const { hasHrAccess } = useUserRole();
-
-  const isAdmin = hasHrAccess;
-
-  const tabs: { id: TabId; label: string; icon: React.ReactNode; adminOnly?: boolean }[] = [
+  const tabs: { id: TabId; label: string; icon: React.ReactNode }[] = [
     {
       id: "dashboard",
       label: "Dashboard",
@@ -67,41 +61,25 @@ function ProfilePageContent() {
         </svg>
       ),
     },
-    {
-      id: "admin",
-      label: "Admin Portal",
-      adminOnly: true,
-      icon: (
-        <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-          <path d="m9 12 2 2 4-4" />
-        </svg>
-      ),
-    },
   ];
 
-  const visibleTabs = tabs.filter((tab) => !tab.adminOnly || isAdmin);
-
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Page Header */}
       <div>
-        <h1 className="text-xl font-semibold text-slate-900">Employee Dashboard</h1>
-        <p className="text-sm text-slate-500">
-          Manage your tasks, leave requests, and profile settings
-        </p>
+        <h1 className="text-2xl font-semibold text-slate-900">Employee Dashboard</h1>
+        <p className="mt-1 text-sm text-slate-500">Manage your tasks, leave requests, and profile settings</p>
       </div>
 
-      {/* Tab Navigation */}
-      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
-        {visibleTabs.map((tab) => (
+      {/* Tab Navigation: the same tabs as every other page */}
+      <div className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-slate-200 scrollbar-hide">
+        {tabs.map((tab) => (
           <button
             key={tab.id}
+            type="button"
             onClick={() => setActiveTab(tab.id)}
-            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-all ${
-              activeTab === tab.id
-                ? "bg-gradient-to-r from-violet-500 to-purple-500 text-white shadow-lg shadow-violet-500/25"
-                : "bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 shadow-sm"
+            className={`-mb-px flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-medium transition-colors ${
+              activeTab === tab.id ? "border-brand-olive text-brand-olive" : "border-transparent text-slate-500 hover:text-slate-800"
             }`}
           >
             {tab.icon}
@@ -115,7 +93,6 @@ function ProfilePageContent() {
         {activeTab === "dashboard" && <DashboardOverview />}
         {activeTab === "leave" && <LeaveManagement />}
         {activeTab === "profile" && <ProfileSecurity />}
-        {activeTab === "admin" && isAdmin && <AdminLeavePortal />}
       </div>
     </div>
   );

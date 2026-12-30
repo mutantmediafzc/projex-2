@@ -10,7 +10,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { supabaseClient } from "@/lib/supabaseClient";
 import EditableCalendarName from "@/components/EditableCalendarName";
 import ContentCalendar from "./ContentCalendar";
-import ClientAccess from "./ClientAccess";
 import SocialSettings from "./SocialSettings";
 import SocialReports from "./SocialReports";
 import SocialAnalytics from "./SocialAnalytics";
@@ -489,8 +488,6 @@ export default function SocialProjectPage({ params }: { params: Promise<{ id: st
                   )}
             </section>
             <SocialSettings projectId={project.id} clientName={clientName} />
-            {/* The client's shared calendar link */}
-            <ClientAccess projectId={project.id} projectName={clientName} />
           </div>
         )}
         {activeTab === "quarterly" && (

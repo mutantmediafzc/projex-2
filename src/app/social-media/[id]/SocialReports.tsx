@@ -105,7 +105,7 @@ export default function SocialReports({ projectId, clientName }: { projectId: st
       {loading ? (
         <LoadingBlock label="Loading reports" />
       ) : reports.length === 0 ? (
-        <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">No reports yet.</div>
+        <div className="rounded-[24px] border border-[#ECEAE4] bg-white p-8 text-center text-sm text-[#6B6A65]">No reports yet.</div>
       ) : (
         <div className="space-y-3">
           {reports.map((report) => {
@@ -117,7 +117,7 @@ export default function SocialReports({ projectId, clientName }: { projectId: st
             const pulled = maxPulled[month];
             const title = liveTitle(report.title, socialReportTitle(clientName, month), month, pulled ? throughDay(pulled, month) : null);
             return (
-              <div key={report.month} className="rounded-2xl border border-slate-200 bg-white p-5">
+              <div key={report.month} className="rounded-[26px] border border-[#ECEAE4] bg-white p-5 transition-shadow hover:shadow-[0_10px_32px_rgba(17,17,17,0.07)] md:p-6">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
                     {renaming?.month === report.month ? (
@@ -138,7 +138,7 @@ export default function SocialReports({ projectId, clientName }: { projectId: st
                       </form>
                     ) : (
                       <div className="flex items-center gap-2">
-                        <p className="text-base font-semibold text-slate-900">{title}</p>
+                        <p className="text-[17px] font-semibold tracking-[-0.01em] text-[#111111] md:text-[19px]">{title}</p>
                         <button type="button" aria-label="Rename report" onClick={() => setRenaming({ month: report.month, title })} className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700">
                           <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                             <path d="M12 20h9" />
@@ -156,7 +156,7 @@ export default function SocialReports({ projectId, clientName }: { projectId: st
                     <p className="text-xs text-slate-500">{platforms.length ? platforms.join(", ") : "No figures pulled yet"}</p>
                   </div>
                   <div className="flex items-center gap-4 text-sm">
-                    <a href={`/social-media/${projectId}/report/${month}`} className="font-semibold text-brand-olive hover:underline">
+                    <a href={`/social-media/${projectId}/report/${month}`} className="flex h-9 items-center rounded-full bg-[#111111] px-4 font-medium text-white hover:opacity-90">
                       Open report
                     </a>
                     {confirmDelete === report.month ? (
@@ -183,11 +183,11 @@ export default function SocialReports({ projectId, clientName }: { projectId: st
                       const prev = before[item.key];
                       const change = value != null && prev != null && item.key !== "followers_total" ? value - prev : null;
                       return (
-                        <div key={item.key} className="rounded-xl border border-slate-200 p-3">
-                          <p className="text-lg font-bold text-slate-900">{fmt(value, item.signed)}</p>
-                          <p className="text-[11px] leading-tight text-slate-600">{item.label}</p>
+                        <div key={item.key} className="rounded-[18px] bg-[#F7F6F3] p-3.5">
+                          <p className="text-[11px] font-semibold uppercase leading-tight tracking-[0.12em] text-[#8F8D87]">{item.label}</p>
+                          <p className="mt-2 text-[22px] font-semibold leading-none tracking-[-0.03em] text-[#111111]">{fmt(value, item.signed)}</p>
                           {change !== null && change !== 0 && (
-                            <p className={`mt-1 text-[11px] font-semibold ${change > 0 ? "text-green-700" : "text-rose-600"}`}>
+                            <p className={`mt-1.5 text-[11px] font-semibold ${change > 0 ? "text-[#8DB33A]" : "text-[#B3261E]"}`}>
                               {change > 0 ? "+" : ""}
                               {Math.round(change).toLocaleString("en-GB")} vs last month
                             </p>

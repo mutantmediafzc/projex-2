@@ -162,13 +162,12 @@ export default function HeaderSearch() {
   return (
     <div ref={containerRef} className="relative w-full z-[100]">
       <form onSubmit={handleSubmit} className="relative w-full group">
-        <div className="pointer-events-none absolute inset-0 rounded-full bg-brand-gold/30 opacity-0 blur-sm transition duration-300 group-hover:opacity-100" />
-        <div className="relative flex h-9 sm:h-10 items-center gap-2 rounded-full border border-slate-200/80 bg-white/90 pl-2 pr-1.5 text-[12px] text-slate-600 shadow-[0_10px_30px_rgba(15,23,42,0.12)] backdrop-blur">
-          <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-gold text-[10px] text-white shadow-sm">
+        <div className="relative flex h-10 items-center gap-2 rounded-full border border-[#ECEAE4] bg-[#F7F6F3] pl-3 pr-1.5 text-[12px] text-[#6B6A65] transition-colors focus-within:border-[#DCD9D2] focus-within:bg-white">
+          <div className="flex h-5 w-5 shrink-0 items-center justify-center text-[#8F8D87]">
             {loading ? (
-              <div className="h-3 w-3 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+              <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-[#ECEAE4] border-t-[#111111]" />
             ) : (
-              <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                 <circle cx="11" cy="11" r="6" />
                 <path d="m16 16 4 4" />
               </svg>
@@ -180,11 +179,11 @@ export default function HeaderSearch() {
             onChange={(e) => setValue(e.target.value)}
             onFocus={() => results.length > 0 && setShowDropdown(true)}
             placeholder="Search people, companies, projects and invoices..."
-            className="w-full border-0 bg-transparent text-[13px] text-slate-800 placeholder:text-slate-400 focus:outline-none"
+            className="w-full border-0 bg-transparent text-[14px] text-[#111111] placeholder:text-[#9A9893] focus:outline-none"
           />
           <button
             type="submit"
-            className="hidden sm:inline-flex h-7 items-center rounded-full bg-brand-brown px-3.5 text-[11px] font-semibold text-white shadow-sm hover:opacity-90"
+            className="hidden sm:inline-flex h-7 items-center rounded-full bg-[#111111] px-3.5 text-[12px] font-medium text-white hover:opacity-90"
           >
             Search
           </button>
@@ -193,7 +192,7 @@ export default function HeaderSearch() {
 
       {/* Live search dropdown */}
       {showDropdown && (
-        <div className="absolute left-0 right-0 top-full z-[9999] mt-2 max-h-80 overflow-y-auto overflow-x-hidden rounded-xl border border-brand-hairline bg-white shadow-2xl">
+        <div className="absolute left-0 right-0 top-full z-[9999] mt-2 max-h-80 overflow-y-auto overflow-x-hidden rounded-[20px] border border-[#ECEAE4] bg-white shadow-[0_18px_48px_rgba(17,17,17,0.12)]">
           {results.map((result) => (
             <Link
               key={`${result.type}-${result.id}`}

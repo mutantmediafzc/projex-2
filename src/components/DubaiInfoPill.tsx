@@ -112,7 +112,7 @@ export default function DubaiInfoPill() {
   }, []);
 
   return (
-    <div className="mb-1 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-amber-50 to-sky-50 px-3 py-1 text-[11px] font-medium text-slate-700 shadow-sm">
+    <div className="mb-1 inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#8F8D87]">
       <span className="flex items-center gap-1">
         <svg
           className="h-3 w-3 text-amber-500"
@@ -126,7 +126,7 @@ export default function DubaiInfoPill() {
           <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 1 1 16 0Z" />
           <circle cx="12" cy="10" r="3" />
         </svg>
-        <span className="font-semibold text-amber-700">Today in Dubai</span>
+        <span className="font-semibold text-[#8F8D87]">Today in Dubai</span>
       </span>
       <span className="text-slate-400">•</span>
       <span className="text-slate-600">{date}</span>

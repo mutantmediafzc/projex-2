@@ -133,8 +133,8 @@ export const NOTIFICATION_DEFINITIONS: NotificationDefinition[] = [
   {
     key: "creative.request",
     group: "Creatives",
-    label: "New creative request",
-    description: "Someone used + Add request on Creatives.",
+    label: "Creative requests (Traffic)",
+    description: "Traffic: told when a creative request is approved or rejected, and when a project has nobody set to approve one. Approvals go to the project's Content Creation (Performance Marketing) or Creative Team Lead (Branding, Website and App Assets).",
     people: true,
     defaults: { enabled: true, roles: [], audiences: [] },
     defaultPeopleNames: ["Raven Peralta"],

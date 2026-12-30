@@ -42,7 +42,7 @@ export function MobileMenuButton() {
     <button
       type="button"
       onClick={open}
-      className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200/80 bg-white/80 text-slate-500 shadow-sm transition-all hover:bg-slate-50 hover:text-slate-700 sm:hidden"
+      className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-white text-[#111111] shadow-[0_8px_28px_rgba(17,17,17,0.14)] sm:hidden"
       aria-label="Open navigation menu"
     >
       <svg

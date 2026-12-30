@@ -3,11 +3,12 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { notifyUsers } from "@/lib/notify";
 import { formatCreativeDate } from "@/lib/creatives";
 import { getNotificationSetting, onlyActive } from "@/lib/notificationSettingsServer";
+import { approversFor, loadRequest, trafficFor } from "@/lib/creativeApprovals";
 
 type Kind = "social" | "ad" | "branding";
 const KIND_LABEL: Record<Kind, string> = { social: "Social Media", ad: "Performance Marketing", branding: "Branding" };
 
-/** Signed-in: tells the creative traffic coordinator (Raven) that a new creative request was added. */
+/** Signed-in: a new creative request was submitted. Requests go to their approvers; older social requests to Traffic. */
 export async function POST(request: NextRequest) {
   const token = request.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
   if (!token) return NextResponse.json({ error: "Sign in again." }, { status: 401 });
@@ -40,22 +41,33 @@ export async function POST(request: NextRequest) {
     companyName = company?.name ?? companyName;
     link = project ? `/social-media/${project.id}` : "/creatives";
   } else {
-    const { data } = await supabaseAdmin
-      .from(kind === "ad" ? "ad_creatives" : "branding_requests")
-      .select("id, title, final_due, company_id, project_id, company:companies(name)")
-      .eq("id", id)
-      .maybeSingle();
-    if (!data) return NextResponse.json({ error: "Request not found." }, { status: 404 });
-    const company = (Array.isArray(data.company) ? data.company[0] : data.company) as { name?: string } | null;
-    title = data.title as string;
-    due = data.final_due as string;
-    companyId = data.company_id as string;
-    companyName = company?.name ?? companyName;
-    link = `/projects/${data.project_id as string}`;
+    // Performance Marketing, Branding, Website Assets and App Assets requests go to their approvers.
+    const found = await loadRequest(kind, id);
+    if (!found) return NextResponse.json({ error: "Request not found." }, { status: 404 });
+    const { row, type, client, noun } = found;
+    const [approvers, meRes] = await Promise.all([approversFor(row.project_id, type), supabaseAdmin.from("users").select("full_name").eq("id", user.id).maybeSingle()]);
+    const by = (meRes.data?.full_name as string | null) ?? null;
+    // Nobody in the approver role on this project: Traffic is told, so someone can set one up.
+    const recipients = approvers.length ? approvers : await trafficFor(row.project_id);
+    const role = type === "performance_marketing" ? "Content Creation" : "Creative Team Lead";
+    const sent = await notifyUsers(
+      recipients,
+      {
+        name: `${noun} request for ${client}: approve or reject`,
+        content: `${by ?? "Someone"} submitted "${row.title}" for ${client}.${approvers.length ? " Open it to approve or reject it." : ` Nobody is set as ${role} on this project in Team Management, so it can't be approved yet.`}`,
+        source: "creative",
+        link: `/creatives?tab=requests&request=${kind}:${id}`,
+        createdByName: by,
+        priority: "high",
+      },
+      { exclude: user.id },
+    );
+    return NextResponse.json({ sent });
   }
+
   if (!link && companyId) link = `/creatives/${companyId}`;
 
-  // Who: Settings > Notification settings > New creative request (Raven by default).
+  // Who: Settings > Notification settings > Creative requests (Raven by default).
   const setting = await getNotificationSetting("creative.request");
   if (!setting.enabled) return NextResponse.json({ sent: 0 });
   const [recipients, meRes] = await Promise.all([onlyActive(setting.user_ids), supabaseAdmin.from("users").select("full_name").eq("id", user.id).maybeSingle()]);

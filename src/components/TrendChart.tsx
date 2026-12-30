@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { smooth, smoothArea } from "@/lib/smoothPath";
 
 export type TrendLine = { key: string; label: string; color: string; values: number[]; bold?: boolean };
 
@@ -26,7 +27,7 @@ export default function TrendChart({ title, buckets, lines, actions }: { title: 
   const ticks = [0, Math.floor((n - 1) / 2), n - 1];
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5">
+    <div className="rounded-[24px] border border-[#ECEAE4] bg-white p-5">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm font-semibold text-slate-900">
           {title} <span className="font-normal text-slate-500">· per {size === 1 ? "day" : `${size} days`}</span>
@@ -54,7 +55,7 @@ export default function TrendChart({ title, buckets, lines, actions }: { title: 
         >
           {[0, 0.25, 0.5, 0.75, 1].map((f) => (
             <g key={f}>
-              <line x1={L} x2={W - 12} y1={y(yMax * f)} y2={y(yMax * f)} stroke="#e2e8f0" strokeDasharray={f ? "3 4" : undefined} />
+              <line x1={L} x2={W - 12} y1={y(yMax * f)} y2={y(yMax * f)} stroke="#ECEAE4" strokeDasharray={f ? "3 4" : undefined} />
               <text x={L - 8} y={y(yMax * f) + 4} textAnchor="end" className="fill-slate-400 text-[11px]">
                 {Math.round(yMax * f).toLocaleString("en-GB", { notation: "compact" })}
               </text>
@@ -66,20 +67,22 @@ export default function TrendChart({ title, buckets, lines, actions }: { title: 
             </text>
           ))}
           {shown.map((l) => (
-            <polyline
-              key={l.key}
-              fill="none"
-              stroke={l.color}
-              strokeWidth={l.bold ? 2.5 : 1.75}
-              strokeLinejoin="round"
-              strokeLinecap="round"
-              opacity={l.bold ? 1 : 0.85}
-              points={l.values.map((v, i) => `${x(i)},${y(v)}`).join(" ")}
-            />
+            <g key={l.key}>
+              {l.bold && <path d={smoothArea(l.values.map((v, i) => [x(i), y(v)] as [number, number]), H - B)} fill={l.color} opacity={0.1} />}
+              <path
+                d={smooth(l.values.map((v, i) => [x(i), y(v)] as [number, number]))}
+                fill="none"
+                stroke={l.color}
+                strokeWidth={l.bold ? 2.5 : 1.75}
+                strokeLinejoin="round"
+                strokeLinecap="round"
+                opacity={l.bold ? 1 : 0.85}
+              />
+            </g>
           ))}
           {hover !== null && (
             <g>
-              <line x1={x(hover)} x2={x(hover)} y1={12} y2={H - B} stroke="#94a3b8" />
+              <line x1={x(hover)} x2={x(hover)} y1={12} y2={H - B} stroke="#DCD9D2" strokeDasharray="3 3" />
               {shown.map((l) => (
                 <circle key={l.key} cx={x(hover)} cy={y(l.values[hover] ?? 0)} r={3.5} fill="#fff" stroke={l.color} strokeWidth={2} />
               ))}

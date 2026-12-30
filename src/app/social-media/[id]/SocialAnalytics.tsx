@@ -1,13 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { supabaseClient } from "@/lib/supabaseClient";
 import { formatDay } from "@/components/DateRangePicker";
 import { lastDays } from "@/components/PeriodPicker";
 import GscPeriodPicker from "@/components/GscPeriodPicker";
 import { PLATFORM_NAMES } from "@/lib/socialStrategy";
 import { PLATFORM_ICONS } from "./socialMediaUtils";
-import LoadingBlock from "@/components/LoadingBlock";
+import PortalSocialAnalytics from "@/app/portal/[token]/social/LiveAnalytics";
 
 /**
  * Live analytics per platform, laid out like Meta Business Suite's "Content overview":
@@ -230,300 +229,19 @@ export function KindIcon({ kind }: { kind?: Kind }) {
   );
 }
 
-function PlatformOverview({
-  row,
-  before,
-  buckets,
-  views,
-  detail,
-  rangeLabel,
-}: {
-  row: Row;
-  before?: Row;
-  buckets: { from: string; to: string }[];
-  views?: number[];
-  detail?: { breakdowns: Breakdown[]; types?: TypeTotals };
-  rangeLabel: string;
-}) {
-  const [type, setType] = useState<(typeof TYPE_TABS)[number]["key"]>("all");
-  const [split, setSplit] = useState<"none" | "ads" | "followers">("none");
-  const [menu, setMenu] = useState(false);
-  const m = row.metrics ?? {};
-  const p = before?.metrics ?? {};
-  const types = detail?.types;
-  const tab = TYPE_TABS.find((t) => t.key === type)!;
-  const typed = (key: "views" | "interactions" | "reach") =>
-    type === "all" || !types ? undefined : tab.kinds.reduce<number | undefined>((sum, k) => {
-      const v = types[k as keyof TypeTotals]?.[key];
-      return v == null ? sum : (sum ?? 0) + v;
-    }, undefined);
-  const breakdown = detail?.breakdowns.find((b) => b.kind === split);
-  const available = detail?.breakdowns ?? [];
-
-  const tiles: { label: string; now?: number | null; was?: number | null; show: (v?: number | null) => string; hint: string }[] = [
-    { label: "Views", now: type === "all" ? m.views : typed("views"), was: type === "all" ? p.views : undefined, show: compact, hint: "How many times your content was played or displayed" },
-    { label: "Viewers", now: type === "all" ? m.reach : typed("reach"), was: type === "all" ? p.reach : undefined, show: compact, hint: "Unique accounts that saw your content" },
-    { label: "Content interactions", now: type === "all" ? m.engagement : typed("interactions"), was: type === "all" ? p.engagement : undefined, show: compact, hint: "Reactions, comments, shares and saves" },
-    ...(m.watch_minutes != null ? [{ label: "Watch time", now: m.watch_minutes, was: p.watch_minutes, show: minutes, hint: "Total time people watched your videos" }] : []),
-    ...(type === "all" ? [{ label: "Net follows", now: m.net_followers, was: p.net_followers, show: (v?: number | null) => (v == null ? "–" : `${v > 0 ? "+" : ""}${compact(v)}`), hint: "Follows minus unfollows" }] : []),
-  ];
-
-  const lines: Line[] = views
-    ? [
-        { key: "total", label: "Views", color: COLORS.total, values: views, bold: true },
-        ...(breakdown
-          ? [
-              { key: "a", label: BREAKDOWN_LABEL[breakdown.kind].a, color: COLORS.a, values: breakdown.series.a },
-              { key: "b", label: BREAKDOWN_LABEL[breakdown.kind].b, color: COLORS.b, values: breakdown.series.b },
-            ]
-          : []),
-      ]
-    : [];
-  const showTypeTabs = Boolean(types);
-  const posts = row.top_posts.filter((post) => type === "all" || tab.kinds.includes(post.kind ?? "post"));
-
-  return (
-    <div className="space-y-4">
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h3 className="flex items-center gap-2.5 text-lg font-semibold text-slate-900">
-            <span className="flex h-7 w-7 items-center justify-center">{platformLogo(row.platform)}</span>
-            {PLATFORM_NAMES[row.platform] ?? row.platform} · Content overview
-          </h3>
-          {available.length > 0 && (
-            <div className="relative">
-              <button type="button" onClick={() => setMenu((v) => !v)} className="flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800 hover:bg-slate-50">
-                Breakdown: {split === "none" ? "None" : BREAKDOWN_LABEL[split].menu} <span className="text-xs">▾</span>
-              </button>
-              {menu && (
-                <div className="absolute right-0 z-20 mt-1 w-60 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg">
-                  {(["none", ...available.map((b) => b.kind)] as const).map((k) => (
-                    <button
-                      key={k}
-                      type="button"
-                      onClick={() => {
-                        setSplit(k);
-                        setMenu(false);
-                      }}
-                      className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm ${split === k ? "bg-[#e7f3ff]" : "hover:bg-slate-50"}`}
-                    >
-                      <span className={`flex h-4 w-4 items-center justify-center rounded-full border-2 ${split === k ? "border-[#0866ff]" : "border-slate-400"}`}>
-                        {split === k && <span className="h-2 w-2 rounded-full bg-[#0866ff]" />}
-                      </span>
-                      {k === "none" ? "No breakdown" : BREAKDOWN_LABEL[k].menu}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-
-        {showTypeTabs && (
-          <div className="mt-4 flex gap-1">
-            {TYPE_TABS.map((t) => (
-              <button
-                key={t.key}
-                type="button"
-                onClick={() => setType(t.key)}
-                className={`rounded-lg px-4 py-2 text-sm font-medium ${type === t.key ? "bg-[#e7f3ff] text-[#0866ff]" : "text-slate-700 hover:bg-slate-100"}`}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
-        )}
-
-        {row.error ? (
-          <p className="mt-5 text-sm text-amber-700">{row.error}</p>
-        ) : (
-          <>
-            <div className="mt-5 flex flex-wrap gap-x-10 gap-y-4">
-              {tiles.map((t, i) => (
-                <div key={t.label} className={`min-w-[9rem] rounded-lg px-3 py-2 ${i === 0 ? "border-2 border-[#0866ff]" : ""}`} title={t.hint}>
-                  <p className="text-sm font-semibold text-slate-800">{t.label}</p>
-                  <p className="mt-1 flex items-baseline gap-2">
-                    <span className="text-3xl tabular-nums text-slate-900">{t.show(t.now)}</span>
-                    <Change now={t.now} was={t.was} />
-                  </p>
-                </div>
-              ))}
-            </div>
-
-            {type === "all" && lines.length > 0 && (
-              <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_15rem]">
-                <ViewsChart buckets={buckets} lines={lines} />
-                <div className="space-y-4 lg:border-l lg:border-slate-200 lg:pl-6">
-                  <div>
-                    <p className="text-base font-semibold text-slate-900">Views breakdown</p>
-                    <p className="text-xs text-slate-500">{rangeLabel}</p>
-                  </div>
-                  <div>
-                    <p className="text-sm font-semibold text-slate-800">Total</p>
-                    <p className="flex items-baseline gap-2">
-                      <span className="text-2xl tabular-nums text-slate-900">{n(m.views)}</span>
-                      <Change now={m.views} was={p.views} />
-                    </p>
-                  </div>
-                  {(breakdown ?? available[0]) &&
-                    (() => {
-                      const b = breakdown ?? available[0];
-                      return (
-                        <>
-                          <div>
-                            <p className="text-sm font-semibold text-slate-800">{BREAKDOWN_LABEL[b.kind].a}</p>
-                            <p className="text-2xl tabular-nums text-slate-900">{n(b.a)}</p>
-                          </div>
-                          <div className="border-b border-slate-200 pb-4">
-                            <p className="text-sm font-semibold text-slate-800">{BREAKDOWN_LABEL[b.kind].b}</p>
-                            <p className="text-2xl tabular-nums text-slate-900">{n(b.b)}</p>
-                          </div>
-                        </>
-                      );
-                    })()}
-                  <div>
-                    <p className="text-sm font-semibold text-slate-800">Viewers</p>
-                    <p className="flex items-baseline gap-2">
-                      <span className="text-2xl tabular-nums text-slate-900">{n(m.reach)}</span>
-                      <Change now={m.reach} was={p.reach} />
-                    </p>
-                  </div>
-                </div>
-              </div>
-            )}
-          </>
-        )}
-      </div>
-
-      {posts.length > 0 && (
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
-          <h3 className="mb-4 flex items-center gap-2.5 text-lg font-semibold text-slate-900">
-            <span className="flex h-7 w-7 items-center justify-center">{platformLogo(row.platform)}</span>
-            Top content by views
-          </h3>
-          <div className="flex gap-3 overflow-x-auto pb-1">
-            {posts.map((post) => (
-              <a
-                key={post.id}
-                href={post.url ?? undefined}
-                target="_blank"
-                rel="noreferrer"
-                className="group w-44 shrink-0"
-                title={post.caption}
-              >
-                <span className="relative block aspect-[4/5] overflow-hidden rounded-lg bg-slate-100">
-                  {post.image ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={post.image} alt="" className="h-full w-full object-cover transition-transform group-hover:scale-[1.02]" />
-                  ) : (
-                    <span className="flex h-full items-center justify-center">{platformLogo(row.platform)}</span>
-                  )}
-                  <KindIcon kind={post.kind} />
-                </span>
-                <span className="mt-2 block text-sm font-semibold tabular-nums text-slate-900">{post.views != null ? `${n(post.views)} views` : "–"}</span>
-                <span className="block text-xs text-slate-500">
-                  {post.date ? formatDay(post.date.slice(0, 10)) : ""}
-                  {post.engagement != null ? ` · ${n(post.engagement)} interactions` : ""}
-                </span>
-              </a>
-            ))}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ── Page ─────────────────────────────────────────────────────────────────────
-
-/** Live figures from the connected accounts for any period, compared with the same number of days before it. */
 export default function SocialAnalytics({ projectId }: { projectId: string }) {
+  // The client portal's Analytics design, with Cream's own date range picker (up to 12 months).
   const [range, setRange] = useState(() => lastDays(30));
-  const [data, setData] = useState<Result | null>(null);
-  const [cache, setCache] = useState<Record<string, Result>>({});
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    const cacheKey = `${range.from}_${range.to}`;
-    const hit = cache[cacheKey];
-    let cancelled = false;
-    void (async () => {
-      if (hit) {
-        setData(hit);
-        return;
-      }
-      setLoading(true);
-      setError(null);
-      try {
-        const { data: session } = await supabaseClient.auth.getSession();
-        const res = await fetch(`/api/social-media/${projectId}/analytics?from=${range.from}&to=${range.to}`, {
-          headers: { Authorization: `Bearer ${session.session?.access_token ?? ""}` },
-        });
-        const body = (await res.json().catch(() => ({}))) as Result & { error?: string };
-        if (!res.ok) throw new Error(body.error ?? "Couldn't read the figures.");
-        if (cancelled) return;
-        setData(body);
-        setCache((c) => ({ ...c, [cacheKey]: body }));
-      } catch (e) {
-        if (!cancelled) setError(e instanceof Error ? e.message : "Couldn't read the figures.");
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-    // The cache is read, not watched: a new range is what triggers a load.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [projectId, range.from, range.to]);
-
-  const days = data ? Math.round((Date.parse(`${data.to}T00:00:00Z`) - Date.parse(`${data.from}T00:00:00Z`)) / DAY) + 1 : 0;
-  const rangeLabel = data ? (data.from === data.to ? formatDay(data.from) : `${formatDay(data.from)} – ${formatDay(data.to)}`) : "";
-  const order = useMemo(() => ["facebook", "instagram", "tiktok", "youtube"], []);
-  const rows = [...(data?.current ?? [])].sort((a, b) => order.indexOf(a.platform) - order.indexOf(b.platform));
-
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h2 className="text-xl font-semibold text-slate-900">Analytics</h2>
-          <p className="text-sm text-slate-500">
-            Live from the connected accounts{data ? ` · ${rangeLabel}, changes compared with the previous ${days === 1 ? "day" : `${days} days`}` : ""}
-          </p>
+          <h2 className="text-[22px] font-semibold tracking-[-0.02em] text-[#111111]">Analytics</h2>
+          <p className="text-sm text-[#6B6A65]">Live from the connected accounts</p>
         </div>
         <GscPeriodPicker value={range} onChange={setRange} initial="30" longest={12} />
       </div>
-
-      {error && <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>}
-
-      {loading && !data ? (
-        <div className="space-y-4">
-          <LoadingBlock className="h-[420px]" label="Loading analytics from the connected accounts" />
-          <LoadingBlock className="h-64" showLabel={false} />
-        </div>
-      ) : data && !data.platforms.length ? (
-        <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
-          No accounts are connected yet. Connect them in the Settings tab to see figures here.
-        </div>
-      ) : data ? (
-        <div className={`space-y-8 transition-opacity ${loading ? "opacity-50" : ""}`}>
-          {rows.map((row) => (
-            <PlatformOverview
-              key={row.platform}
-              row={row}
-              before={data.previous.find((r) => r.platform === row.platform)}
-              buckets={data.series?.buckets ?? []}
-              views={data.series?.series[row.platform]}
-              detail={data.detail?.[row.platform]}
-              rangeLabel={rangeLabel}
-            />
-          ))}
-          <p className="text-xs text-slate-500">
-            Viewers are unique accounts, so they can&apos;t be added up across days: Facebook shows its own daily, weekly or 28-day figure, whichever fits the period best. Today&apos;s figures fill in through the day.
-          </p>
-        </div>
-      ) : null}
+      <PortalSocialAnalytics projectId={projectId} range={range} />
     </div>
   );
 }

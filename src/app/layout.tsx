@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import PageEnter from "@/components/PageEnter";
+import MobileDock from "@/components/MobileDock";
 import { Geist, Inter, Instrument_Serif, DM_Mono } from "next/font/google";
 import Image from "next/image";
 import "./globals.css";
@@ -131,7 +132,7 @@ export default function RootLayout({
               <RequireAuth>
                 <div className="flex h-full flex-col">
                   <ShellHeader>
-                    <header className="relative z-[9999] flex items-center justify-between gap-2 border-b border-brand-hairline bg-white/80 px-3 py-2.5 sm:mx-3 sm:mt-3 sm:gap-4 sm:rounded-[22px] sm:border sm:px-4 sm:py-2.5 md:px-5 app-shell-header">
+                    <header className="relative z-[9999] flex items-center justify-between gap-2 px-4 pt-3 sm:mx-3 sm:mt-3 sm:gap-4 sm:rounded-[22px] sm:border sm:border-brand-hairline sm:bg-white/80 sm:px-4 sm:py-2.5 md:px-5 app-shell-header">
                       <div className="flex items-center gap-2 sm:gap-4 shrink-0">
                         {/* Mobile menu button */}
                         <MobileMenuButton />
@@ -148,8 +149,11 @@ export default function RootLayout({
                       </div>
                     </header>
                   </ShellHeader>
+                  <ShellHeader>
+                    <MobileDock />
+                  </ShellHeader>
                   <ViewAsBanner />
-                  <div className="relative z-0 flex-1 px-3 py-3 sm:px-4 sm:py-4 md:px-6 lg:px-8">
+                  <div className="relative z-0 flex-1 px-3 pb-28 pt-3 sm:px-4 sm:py-4 md:px-6 lg:px-8">
                     <AccessGate>
                       <PageEnter>{children}</PageEnter>
                     </AccessGate>

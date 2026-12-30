@@ -156,8 +156,8 @@ export default function ContactDrawer({ contactId = null, companyId = null, onCl
   const name = draft ? [draft.first_name, draft.last_name].filter(Boolean).join(" ") : "";
 
   return createPortal(
-    <div className="fixed inset-0 z-[99999] flex justify-end bg-black/30" onClick={(event) => event.target === event.currentTarget && onClose()}>
-      <div role="dialog" aria-label={contactId ? "Edit contact" : "Create a contact"} className="flex h-full w-full max-w-md flex-col bg-white shadow-2xl">
+    <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/40 sm:p-6" onClick={(event) => event.target === event.currentTarget && onClose()}>
+      <div role="dialog" aria-label={contactId ? "Edit contact" : "Create a contact"} className="flex h-full w-full max-w-md flex-col overflow-hidden bg-white shadow-2xl sm:h-auto sm:max-h-[92vh] sm:rounded-[24px]">
         <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
           <h2 className="text-lg font-semibold text-slate-900">{contactId ? name || "Contact" : "Create a contact"}</h2>
           <button type="button" onClick={onClose} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100" aria-label="Close">

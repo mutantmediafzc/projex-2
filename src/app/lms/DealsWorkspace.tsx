@@ -24,6 +24,9 @@ import { DEAL_STAGES, LOST_REASONS, type DealStage } from "@/lib/dealStages";
 const COLUMNS = DEAL_STAGES;
 type LeadStatus = DealStage;
 // Brand stage colour for each deal column (Mutant Leads pipeline stages).
+// Bond-style pipeline: each column sits on its own soft tint.
+const COLUMN_TINTS = ["#F7F4FB", "#FBF5FB", "#FCF7E6", "#FCF4F1", "#EFF2FB", "#F2F8EA", "#F6F5F2"];
+const columnTint = (index: number) => COLUMN_TINTS[index % COLUMN_TINTS.length];
 const COLUMN_STAGE: Record<LeadStatus, PipelineStageKey> = {
   discovery: "discovery",
   for_audit: "for_audit",
@@ -788,13 +791,13 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
         {/* Toolbar */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="flex rounded-lg bg-slate-100 p-1">
+            <div className="flex rounded-full border border-[#ECEAE4] bg-white p-1">
               {(["cards", "list"] as const).map((mode) => (
                 <button
                   key={mode}
                   type="button"
                   onClick={() => setBoardView(mode)}
-                  className={`rounded-md px-3 py-1 text-sm font-medium ${boardView === mode ? "bg-white text-brand-brown shadow-sm" : "text-slate-500 hover:text-slate-800"}`}
+                  className={`rounded-full px-4 py-1.5 text-sm font-medium ${boardView === mode ? "bg-[#111111] text-white" : "text-[#6B6A65] hover:text-[#111111]"}`}
                 >
                   {mode === "cards" ? "Cards" : "List"}
                 </button>
@@ -950,7 +953,7 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
           </div>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+        <div className="overflow-hidden">
           <div
             ref={boardHeaderRef}
             onScroll={(event) => {
@@ -960,11 +963,11 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
             }}
             className="overflow-x-auto scrollbar-hide"
           >
-            <div className="flex min-w-max">
-              {COLUMNS.map(([status, label]) => (
-                <header key={status} className="w-72 shrink-0 border-r border-slate-200 bg-white px-4 py-3 last:border-r-0">
+            <div className="flex min-w-max gap-3">
+              {COLUMNS.map(([status, label], columnIndex) => (
+                <header key={status} className="w-72 shrink-0 rounded-t-[24px] border border-b-0 border-dashed border-[#E4E1DA] px-4 pb-2 pt-4" style={{ backgroundColor: columnTint(columnIndex) }}>
                   <div className="flex items-center justify-between gap-2">
-                    <h2 className="flex min-w-0 items-center gap-2 text-sm font-semibold text-slate-900">
+                    <h2 className="flex min-w-0 items-center gap-2 text-[15px] font-semibold text-[#111111]">
                       <span
                         className="h-2 w-2 shrink-0 rounded-full"
                         style={{ backgroundColor: PIPELINE_STAGES[COLUMN_STAGE[status]].background }}
@@ -988,15 +991,16 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
             onScroll={(event) => {
               if (boardHeaderRef.current) boardHeaderRef.current.scrollLeft = event.currentTarget.scrollLeft;
             }}
-            className="overflow-x-auto border-t border-slate-200"
+            className="overflow-x-auto"
             aria-label="Deal stages"
           >
-            <div className="flex min-w-max items-stretch">
-              {COLUMNS.map(([status, label]) => (
+            <div className="flex min-w-max items-stretch gap-3">
+              {COLUMNS.map(([status, label], columnIndex) => (
                 <section
                   key={status}
                   aria-label={label}
-                  className="w-72 shrink-0 border-r border-slate-200 bg-slate-50/80 p-3 last:border-r-0"
+                  className="w-72 shrink-0 rounded-b-[24px] border border-t-0 border-dashed border-[#E4E1DA] p-3"
+                  style={{ backgroundColor: columnTint(columnIndex) }}
                   onDragOver={(event) => event.preventDefault()}
                   onDrop={() => draggedId && moveLead(draggedId, status)}
                 >
@@ -1022,11 +1026,11 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
                               openDeal();
                             }
                           }}
-                          className="block w-full cursor-grab overflow-hidden rounded-xl border border-slate-200 bg-white text-left shadow-sm transition-colors hover:border-brand-olive/50"
+                          className="block w-full cursor-grab overflow-hidden rounded-[18px] border border-[#EFEDE8] bg-white text-left shadow-[0_1px_2px_rgba(17,17,17,0.04)] transition-shadow hover:shadow-[0_10px_28px_rgba(17,17,17,0.08)]"
                         >
                           <div className="space-y-1.5 p-3.5">
                             <div className="flex items-start justify-between gap-2">
-                              <span className="text-sm font-medium leading-snug text-slate-900">{leadName(lead)}</span>
+                              <span className="text-[14px] font-semibold leading-snug text-[#111111]">{leadName(lead)}</span>
                               <span
                                 title={lead.form_slug}
                                 className="inline-flex max-w-24 shrink-0 items-center rounded-full border border-brand-hairline px-1.5 py-0.5 text-[10px] font-medium uppercase text-brand-muted"
@@ -1044,7 +1048,7 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
                                 <span className="truncate">{lead.contact.name}</span>
                               </span>
                             )}
-                            <p className="text-xs text-slate-600">{formatAmount(Number(lead.amount || 0))}</p>
+                            <p className="pt-1 text-[20px] font-semibold tracking-[-0.03em] text-[#111111]">{formatAmount(Number(lead.amount || 0))}</p>
                             {owner && <p className="truncate text-xs text-slate-500">{owner}</p>}
                             {lead.close_date && (
                               <p className="text-xs text-slate-400">Close date: {new Date(lead.close_date).toLocaleDateString("en-GB")}</p>

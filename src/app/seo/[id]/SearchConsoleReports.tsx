@@ -49,15 +49,15 @@ function useView<T>(projectId: string, query: string | null) {
 
 export function Panel({ title, note, action, children }: { title: string; note?: React.ReactNode; action?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 px-5 py-4">
+    <div className="overflow-hidden rounded-[24px] border border-[#ECEAE4] bg-white">
+      <div className="flex flex-wrap items-start justify-between gap-3 px-5 pb-2 pt-5 md:px-6">
         <div>
-          <p className="text-base font-semibold text-slate-900">{title}</p>
-          {note && <p className="mt-0.5 text-xs text-slate-500">{note}</p>}
+          <p className="text-[17px] font-semibold tracking-[-0.015em] text-[#111111]">{title}</p>
+          {note && <p className="mt-0.5 text-[13px] text-[#6B6A65]">{note}</p>}
         </div>
         {action}
       </div>
-      <div className="p-5">{children}</div>
+      <div className="px-5 pb-5 pt-3 md:px-6">{children}</div>
     </div>
   );
 }
@@ -163,9 +163,9 @@ export function UrlInspection({ projectId }: { projectId: string }) {
           value={url}
           onChange={(e) => setUrl(e.target.value)}
           placeholder="Inspect any URL on this site, e.g. https://www.example.com/page"
-          className="min-w-0 flex-1 rounded-full border border-slate-200 bg-white px-4 py-2.5 text-sm outline-none focus:border-[#4285F4]"
+          className="min-w-0 flex-1 rounded-full border border-slate-200 bg-white px-4 py-2.5 text-sm outline-none focus:border-[#111111]"
         />
-        <button type="submit" disabled={busy || !url.trim()} className="rounded-full bg-[#1a73e8] px-5 py-2 text-sm font-semibold text-white disabled:opacity-50">
+        <button type="submit" disabled={busy || !url.trim()} className="rounded-full bg-[#111111] px-5 py-2 text-sm font-semibold text-white disabled:opacity-50">
           {busy ? "Inspecting…" : "Inspect"}
         </button>
       </form>
@@ -176,7 +176,7 @@ export function UrlInspection({ projectId }: { projectId: string }) {
           note={result.url}
           action={
             result.link ? (
-              <a href={result.link} target="_blank" rel="noreferrer" className="text-xs font-semibold text-[#1a73e8] hover:underline">
+              <a href={result.link} target="_blank" rel="noreferrer" className="text-xs font-semibold text-[#3B6E1F] hover:underline">
                 Open in Search Console
               </a>
             ) : undefined
@@ -319,7 +319,7 @@ function FragmentRows({ group, open, onToggle }: { group: PagesData["groups"][nu
             <ul className="max-h-64 space-y-1 overflow-y-auto text-xs">
               {group.urls.map((u) => (
                 <li key={u}>
-                  <a href={u} target="_blank" rel="noreferrer" className="break-all text-slate-700 hover:text-[#1a73e8] hover:underline">
+                  <a href={u} target="_blank" rel="noreferrer" className="break-all text-slate-700 hover:text-[#3B6E1F] hover:underline">
                     {u}
                   </a>
                 </li>
@@ -380,7 +380,7 @@ export function SitemapsReport({ projectId }: { projectId: string }) {
               {rows.map((s) => (
                 <tr key={s.path} className="border-b border-slate-100 last:border-0">
                   <td className="max-w-[22rem] truncate py-2.5 pr-3">
-                    <a href={s.path} target="_blank" rel="noreferrer" className="text-slate-800 hover:text-[#1a73e8] hover:underline" title={s.path}>
+                    <a href={s.path} target="_blank" rel="noreferrer" className="text-slate-800 hover:text-[#3B6E1F] hover:underline" title={s.path}>
                       {path(s.path)}
                     </a>
                   </td>

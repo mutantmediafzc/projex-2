@@ -43,7 +43,7 @@ export default function GscPeriodPicker({
   const moreActive = more.find((m) => m.id === active);
 
   const segment = (on: boolean) =>
-    `flex items-center gap-1.5 px-3.5 py-1.5 text-sm transition-colors ${on ? "bg-[#c2e7ff] font-medium text-slate-900" : "text-slate-700 hover:bg-slate-50"}`;
+    `flex h-8 items-center gap-1.5 rounded-full px-3.5 text-sm transition-colors ${on ? "bg-[#111111] font-medium text-white" : "text-[#6B6A65] hover:text-[#111111]"}`;
 
   function apply() {
     const pick = more.find((m) => m.id === choice)!;
@@ -55,7 +55,7 @@ export default function GscPeriodPicker({
 
   return (
     <>
-      <div className="flex shrink-0 divide-x divide-slate-300 overflow-hidden rounded-lg border border-slate-300 bg-white">
+      <div className="flex shrink-0 items-center gap-0.5 rounded-full border border-[#ECEAE4] bg-white p-1">
         {QUICK.map((q) => (
           <button
             key={q.id}
@@ -66,8 +66,7 @@ export default function GscPeriodPicker({
             }}
             className={segment(active === q.id)}
           >
-            {active === q.id && <span aria-hidden>✓</span>}
-            {q.label}
+                        {q.label}
           </button>
         ))}
         <button
@@ -86,13 +85,13 @@ export default function GscPeriodPicker({
 
       {open && (
         <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/40 p-4" onClick={() => setOpen(false)}>
-          <div className="w-full max-w-lg rounded-3xl bg-white p-7 shadow-xl" onClick={(e) => e.stopPropagation()}>
-            <h3 className="text-2xl text-slate-900">Date range</h3>
+          <div className="w-full max-w-lg rounded-[24px] bg-white p-7 shadow-xl" onClick={(e) => e.stopPropagation()}>
+            <h3 className="text-[22px] font-semibold tracking-[-0.02em] text-[#111111]">Date range</h3>
             <div className="mt-6 space-y-4">
               {more.map((m) => (
                 <label key={m.id} className="flex cursor-pointer items-center gap-4 text-base text-slate-800">
-                  <span className={`flex h-5 w-5 items-center justify-center rounded-full border-2 ${choice === m.id ? "border-[#1a73e8]" : "border-slate-500"}`}>
-                    {choice === m.id && <span className="h-2.5 w-2.5 rounded-full bg-[#1a73e8]" />}
+                  <span className={`flex h-5 w-5 items-center justify-center rounded-full border-2 ${choice === m.id ? "border-[#111111]" : "border-slate-500"}`}>
+                    {choice === m.id && <span className="h-2.5 w-2.5 rounded-full bg-[#111111]" />}
                   </span>
                   <input type="radio" name="gsc-range" className="sr-only" checked={choice === m.id} onChange={() => setChoice(m.id)} />
                   {m.label}
@@ -105,10 +104,10 @@ export default function GscPeriodPicker({
               )}
             </div>
             <div className="mt-8 flex justify-end gap-3">
-              <button type="button" onClick={() => setOpen(false)} className="rounded-full px-5 py-2 text-sm font-semibold text-[#1a73e8] hover:bg-blue-50">
+              <button type="button" onClick={() => setOpen(false)} className="rounded-full px-5 py-2 text-sm font-semibold text-[#3B6E1F] hover:bg-[#F7F6F3]">
                 Cancel
               </button>
-              <button type="button" onClick={apply} className="rounded-full bg-[#1a73e8] px-6 py-2 text-sm font-semibold text-white hover:opacity-90">
+              <button type="button" onClick={apply} className="rounded-full bg-[#111111] px-6 py-2 text-sm font-semibold text-white hover:opacity-90">
                 Apply
               </button>
             </div>

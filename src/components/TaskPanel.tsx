@@ -381,10 +381,10 @@ export default function TaskPanel({ taskId, onClose, onStatusChange, onSave, dea
   if (typeof document === "undefined") return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-[99999] flex justify-end bg-black/30" onClick={(event) => event.target === event.currentTarget && onClose()}>
-      <div className="flex h-full w-full max-w-lg flex-col bg-white shadow-2xl sm:rounded-l-2xl" role="dialog" aria-label="Task">
+    <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/40 sm:p-6" onClick={(event) => event.target === event.currentTarget && onClose()}>
+      <div className="flex h-full w-full max-w-lg flex-col overflow-hidden bg-white shadow-2xl sm:h-auto sm:max-h-[92vh] sm:rounded-[24px]" role="dialog" aria-label="Task">
         {/* Header */}
-        <div className="flex items-start justify-between gap-3 bg-brand-olive-tint px-6 py-5 sm:rounded-tl-2xl">
+        <div className="flex items-start justify-between gap-3 bg-brand-olive-tint px-6 py-5">
           <div className="min-w-0">
             <h2 className="text-xl font-semibold text-slate-900">Task</h2>
             {linked && (

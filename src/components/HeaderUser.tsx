@@ -99,7 +99,7 @@ export default function HeaderUser() {
   }
 
   const avatar = (size: string) => (
-    <span className={`flex ${size} shrink-0 items-center justify-center overflow-hidden rounded-lg bg-brand-olive text-[11px] font-bold text-white`}>
+    <span className={`flex ${size} shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#EEF6E2] text-[11px] font-bold text-[#3B6E1F]`}>
       {userInfo.avatarUrl ? (
         <Image src={userInfo.avatarUrl} alt={userInfo.fullName} width={40} height={40} className="h-full w-full object-cover" />
       ) : (
@@ -117,11 +117,11 @@ export default function HeaderUser() {
         onClick={() => setOpen((value) => !value)}
         aria-haspopup="menu"
         aria-expanded={open}
-        className={`flex h-9 items-center gap-2 rounded-xl border bg-white pl-1.5 pr-2 transition-colors sm:h-10 sm:pr-3 ${
-          open ? "border-brand-olive" : "border-brand-hairline hover:border-slate-300"
+        className={`flex h-10 items-center gap-2 rounded-full border bg-white pl-1 pr-2 transition-colors sm:pr-3 ${
+          open ? "border-[#DCD9D2]" : "border-[#ECEAE4] hover:bg-[#F7F6F3]"
         }`}
       >
-        {avatar("h-7 w-7")}
+        {avatar("h-8 w-8")}
         <span className="hidden max-w-[140px] truncate text-sm font-semibold text-slate-900 md:block">{userInfo.displayName}</span>
         <svg className={`h-4 w-4 text-slate-400 transition-transform ${open ? "rotate-180" : ""}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
           <path d="m6 9 6 6 6-6" />

@@ -142,9 +142,9 @@ export default function CampaignDrawer({ campaign, projectId = null, onClose, on
   const field = "h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-brand-olive focus:outline-none";
 
   return createPortal(
-    <div className="fixed inset-0 z-[99999] flex justify-end bg-black/30" onClick={(event) => event.target === event.currentTarget && onClose()}>
-      <div role="dialog" aria-label={campaign ? campaign.name : "New campaign"} className="flex h-full w-full max-w-lg flex-col bg-white shadow-2xl sm:rounded-l-2xl">
-        <div className="flex items-start justify-between gap-3 bg-brand-olive-tint px-6 py-5 sm:rounded-tl-2xl">
+    <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/40 sm:p-6" onClick={(event) => event.target === event.currentTarget && onClose()}>
+      <div role="dialog" aria-label={campaign ? campaign.name : "New campaign"} className="flex h-full w-full max-w-lg flex-col overflow-hidden bg-white shadow-2xl sm:h-auto sm:max-h-[92vh] sm:rounded-[24px]">
+        <div className="flex items-start justify-between gap-3 bg-brand-olive-tint px-6 py-5">
           <div className="min-w-0">
             <h2 className="truncate text-xl font-semibold text-slate-900">{campaign ? campaign.name : "New campaign"}</h2>
             {status && <span className={`mt-1.5 inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ${STATUS_PILL[status]}`}>{status}</span>}

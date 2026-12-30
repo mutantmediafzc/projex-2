@@ -47,7 +47,7 @@ export default function RequestsTable({
     const term = search.trim().toLowerCase();
     return items
       .filter((item) => item.isRequest)
-      .filter((item) => !types.length || types.includes(creativeTypeMeta(item.kind).value))
+      .filter((item) => !types.length || types.includes(creativeTypeMeta(item.type).value))
       .filter(
         (item) =>
           !term ||
@@ -145,10 +145,10 @@ export default function RequestsTable({
                 </tr>
               ) : (
                 visible.map((item) => {
-                  const type = creativeTypeMeta(item.kind);
+                  const type = creativeTypeMeta(item.type);
                   const status = creativeStatusMeta(item.status);
                   const overdue = isCreativeOverdue(item);
-                  const draftLate = !!item.draftDue && item.draftDue < today && item.status === "production";
+                  const draftLate = !!item.draftDue && item.draftDue < today && (item.status === "open" || item.status === "approved");
                   const created = requestedOn(item);
                   return (
                     <tr key={item.key} onClick={() => onOpen(item)} className="cursor-pointer hover:bg-slate-50">

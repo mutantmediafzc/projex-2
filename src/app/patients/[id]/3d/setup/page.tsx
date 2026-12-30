@@ -177,7 +177,7 @@ export default function Patient3DSetupPage() {
           : "";
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/40 px-4 py-6">
+    <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-slate-900/40 px-4 py-6">
       <div className="w-full max-w-xl rounded-2xl bg-white shadow-2xl">
         {step === "select" ? (
           <div className="p-6">

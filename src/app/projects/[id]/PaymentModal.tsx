@@ -156,35 +156,35 @@ export default function PaymentModal({ invoice, payments, onClose, onSaved }: Pr
             <>
               {/* Amount */}
               <div>
-                <label className="mb-1 block text-sm font-medium text-slate-700">Payment amount ({invoice.currency})</label>
+                <label className="mb-1.5 block text-xs font-medium text-slate-600">Payment amount ({invoice.currency})</label>
                 <input
                   type="number"
                   min="0.01"
                   step="0.01"
                   value={amount}
                   onChange={e => setAmount(e.target.value)}
-                  className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none"
+                  className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none"
                 />
               </div>
 
               {/* Date */}
               <div>
-                <label className="mb-1 block text-sm font-medium text-slate-700">Payment date</label>
+                <label className="mb-1.5 block text-xs font-medium text-slate-600">Payment date</label>
                 <input
                   type="date"
                   value={date}
                   onChange={e => setDate(e.target.value)}
-                  className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none"
+                  className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none"
                 />
               </div>
 
               {/* Method */}
               <div>
-                <label className="mb-1 block text-sm font-medium text-slate-700">Payment method</label>
+                <label className="mb-1.5 block text-xs font-medium text-slate-600">Payment method</label>
                 <select
                   value={method}
                   onChange={e => setMethod(e.target.value)}
-                  className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none"
+                  className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none"
                 >
                   <option>Bank Transfer</option>
                   <option>Cash</option>
@@ -197,19 +197,19 @@ export default function PaymentModal({ invoice, payments, onClose, onSaved }: Pr
 
               {/* Reference */}
               <div>
-                <label className="mb-1 block text-sm font-medium text-slate-700">Reference / transaction ID <span className="font-normal text-slate-400">(optional)</span></label>
+                <label className="mb-1.5 block text-xs font-medium text-slate-600">Reference / transaction ID <span className="font-normal text-slate-400">(optional)</span></label>
                 <input
                   type="text"
                   value={reference}
                   onChange={e => setReference(e.target.value)}
                   placeholder="e.g. TXN-12345"
-                  className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none"
+                  className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none"
                 />
               </div>
 
               {/* Notes */}
               <div>
-                <label className="mb-1 block text-sm font-medium text-slate-700">Notes <span className="font-normal text-slate-400">(optional)</span></label>
+                <label className="mb-1.5 block text-xs font-medium text-slate-600">Notes <span className="font-normal text-slate-400">(optional)</span></label>
                 <textarea
                   value={notes}
                   onChange={e => setNotes(e.target.value)}

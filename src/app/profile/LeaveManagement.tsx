@@ -324,8 +324,8 @@ export default function LeaveManagement({
         ]),
   ];
 
-  const label = "mb-1.5 block text-sm font-semibold text-slate-900";
-  const field = "h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-brand-olive focus:outline-none";
+  const label = "mb-1.5 block text-xs font-medium text-slate-600";
+  const field = "h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-brand-olive focus:outline-none";
   const th = "whitespace-nowrap border-b border-slate-200 px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-900";
   const td = "border-b border-slate-100 px-4 py-3";
 
@@ -334,17 +334,17 @@ export default function LeaveManagement({
     showForm &&
         typeof document !== "undefined" &&
         createPortal(
-          <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/40 sm:p-6" onClick={(event) => event.target === event.currentTarget && setShowForm(false)}>
-            <form onSubmit={handleSubmit} role="dialog" aria-label="File a leave" className="flex h-full w-full max-w-md flex-col overflow-hidden bg-white shadow-2xl sm:h-auto sm:max-h-[92vh] sm:rounded-[24px]">
-              <div className="flex items-center justify-between bg-brand-olive-tint px-6 py-5">
-                <h2 className="text-xl font-semibold text-slate-900">File a leave</h2>
+          <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/30 sm:p-6" onClick={(event) => event.target === event.currentTarget && setShowForm(false)}>
+            <form onSubmit={handleSubmit} role="dialog" aria-label="File a leave" className="flex h-full w-full max-w-md flex-col overflow-hidden bg-white shadow-2xl sm:h-auto sm:max-h-[92vh] sm:rounded-2xl">
+              <div className="flex items-center justify-between border-b border-slate-200 bg-white px-5 py-3.5">
+                <h2 className="text-lg font-semibold text-slate-900">File a leave</h2>
                 <button type="button" onClick={() => setShowForm(false)} aria-label="Close" className="rounded-lg p-1.5 text-slate-600 hover:bg-white/60">
                   <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
                     <path d="M18 6 6 18M6 6l12 12" />
                   </svg>
                 </button>
               </div>
-              <div className="flex-1 space-y-5 overflow-y-auto px-6 py-6">
+              <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5">
                 {hasHrAccess && (
                   <label className="block">
                     <span className={label}>File leave for</span>
@@ -400,7 +400,7 @@ export default function LeaveManagement({
                 </label>
                 {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
               </div>
-              <div className="flex justify-end gap-3 border-t border-slate-200 px-6 py-4">
+              <div className="flex justify-end gap-3 border-t border-slate-200 px-5 py-3">
                 <button type="button" onClick={() => setShowForm(false)} className="rounded-full border border-slate-300 bg-white px-5 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50">
                   Cancel
                 </button>

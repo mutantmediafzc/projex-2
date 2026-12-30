@@ -320,14 +320,14 @@ export default function InvoiceCreateModal({ projectId, projectName, clientName,
             <div className="space-y-4">
               {/* Company Search Dropdown */}
               <div ref={companyRef} className="relative">
-                <label className="mb-1 block text-sm font-medium text-slate-700">Company <span className="font-normal text-slate-500">(required)</span></label>
+                <label className="mb-1.5 block text-xs font-medium text-slate-600">Company <span className="font-normal text-slate-500">(required)</span></label>
                 <input
                   type="text"
                   value={companySearch}
                   onChange={(e) => { setCompanySearch(e.target.value); setShowCompanyDropdown(true); }}
                   onFocus={() => setShowCompanyDropdown(true)}
                   placeholder="Search companies..."
-                  className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none"
+                  className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none"
                 />
                 {showCompanyDropdown && filteredCompanies.length > 0 && (
                   <div className="absolute z-20 mt-1 max-h-48 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-xl">
@@ -353,7 +353,7 @@ export default function InvoiceCreateModal({ projectId, projectName, clientName,
 
 <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="mb-1 block text-sm font-medium text-slate-700">Legal name</label>
+                  <label className="mb-1.5 block text-xs font-medium text-slate-600">Legal name</label>
                   <input type="text" value={formClientName} readOnly tabIndex={-1} title="Comes from the company you choose above" className="h-11 w-full cursor-not-allowed rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm text-slate-500 focus:outline-none" />
                   {legalNameMissing ? (
                     <p className="mt-1 text-xs text-amber-700">No legal name saved for this company, so its name is used. Add the legal name in Companies.</p>
@@ -362,12 +362,12 @@ export default function InvoiceCreateModal({ projectId, projectName, clientName,
                   )}
                 </div>
                 <div>
-                  <label className="mb-1 block text-sm font-medium text-slate-700">Contact name</label>
+                  <label className="mb-1.5 block text-xs font-medium text-slate-600">Contact name</label>
                   <select
                     value={formContactName}
                     onChange={(e) => handleContactNameChange(e.target.value)}
                     disabled={companyContacts.length === 0 && !formContactName}
-                    className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-brand-olive focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400"
+                    className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-brand-olive focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400"
                   >
                     <option value="">{companyContacts.length ? "Select a contact" : formClientName ? "No contacts for this company" : "Choose a company first"}</option>
                     {formContactName && !companyContacts.some((contact) => contact.name === formContactName) && <option value={formContactName}>{formContactName}</option>}
@@ -376,16 +376,16 @@ export default function InvoiceCreateModal({ projectId, projectName, clientName,
                   {companyContacts.length === 0 && formClientName && <p className="mt-1 text-xs text-slate-500">Add contacts to the company in Companies.</p>}
                 </div>
                 <div>
-                  <label className="mb-1 block text-sm font-medium text-slate-700">Email</label>
-                  <input type="email" value={formClientEmail} onChange={(e) => setFormClientEmail(e.target.value)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
+                  <label className="mb-1.5 block text-xs font-medium text-slate-600">Email</label>
+                  <input type="email" value={formClientEmail} onChange={(e) => setFormClientEmail(e.target.value)} className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
                 </div>
                 <div>
-                  <label className="mb-1 block text-sm font-medium text-slate-700">Phone</label>
-                  <input type="text" value={formClientPhone} onChange={(e) => setFormClientPhone(e.target.value)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
+                  <label className="mb-1.5 block text-xs font-medium text-slate-600">Phone</label>
+                  <input type="text" value={formClientPhone} onChange={(e) => setFormClientPhone(e.target.value)} className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
                 </div>
                 <div className="col-span-2">
-                  <label className="mb-1 block text-sm font-medium text-slate-700">Address</label>
-                  <input type="text" value={formClientAddress} onChange={(e) => setFormClientAddress(e.target.value)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
+                  <label className="mb-1.5 block text-xs font-medium text-slate-600">Address</label>
+                  <input type="text" value={formClientAddress} onChange={(e) => setFormClientAddress(e.target.value)} className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
                 </div>
               </div>
             </div>
@@ -395,12 +395,12 @@ export default function InvoiceCreateModal({ projectId, projectName, clientName,
             <h4 className="mb-3 text-base font-semibold text-slate-900">Dates</h4>
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="mb-1 block text-sm font-medium text-slate-700">Issue date</label>
-                <input type="date" value={formIssueDate} onChange={(e) => setFormIssueDate(e.target.value)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
+                <label className="mb-1.5 block text-xs font-medium text-slate-600">Issue date</label>
+                <input type="date" value={formIssueDate} onChange={(e) => setFormIssueDate(e.target.value)} className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
               </div>
               <div>
-                <label className="mb-1 block text-sm font-medium text-slate-700">{type === "quote" ? "Valid until" : "Due date"}</label>
-                <input type="date" value={formDueDate} onChange={(e) => setFormDueDate(e.target.value)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
+                <label className="mb-1.5 block text-xs font-medium text-slate-600">{type === "quote" ? "Valid until" : "Due date"}</label>
+                <input type="date" value={formDueDate} onChange={(e) => setFormDueDate(e.target.value)} className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
               </div>
             </div>
           </div>
@@ -442,11 +442,11 @@ export default function InvoiceCreateModal({ projectId, projectName, clientName,
                   <div className="mt-3 grid grid-cols-[96px_160px_minmax(0,1fr)] items-end gap-3">
                     <div>
                       <label className="mb-1 block text-xs font-semibold text-slate-600">Qty</label>
-                      <input type="number" value={item.quantity} onChange={(e) => updateItem(index, "quantity", parseFloat(e.target.value) || 0)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none text-center" />
+                      <input type="number" value={item.quantity} onChange={(e) => updateItem(index, "quantity", parseFloat(e.target.value) || 0)} className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none text-center" />
                     </div>
                     <div>
                       <label className="mb-1 block text-xs font-semibold text-slate-600">Price</label>
-                      <input type="number" value={item.unit_price} onChange={(e) => updateItem(index, "unit_price", parseFloat(e.target.value) || 0)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none text-right" />
+                      <input type="number" value={item.unit_price} onChange={(e) => updateItem(index, "unit_price", parseFloat(e.target.value) || 0)} className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none text-right" />
                     </div>
                     <div className="text-right">
                       <label className="mb-1 block text-xs font-semibold text-slate-600">Amount</label>
@@ -461,8 +461,8 @@ export default function InvoiceCreateModal({ projectId, projectName, clientName,
           <div className="grid grid-cols-2 gap-4">
             <p className="text-xs text-slate-500">5% VAT is added to the total. Discounts are shared across the items.</p>
             <div>
-              <label className="mb-1 block text-sm font-medium text-slate-700">Discount</label>
-              <input type="number" value={formDiscount} onChange={(e) => setFormDiscount(parseFloat(e.target.value) || 0)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
+              <label className="mb-1.5 block text-xs font-medium text-slate-600">Discount</label>
+              <input type="number" value={formDiscount} onChange={(e) => setFormDiscount(parseFloat(e.target.value) || 0)} className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
             </div>
           </div>
 
@@ -531,7 +531,7 @@ export default function InvoiceCreateModal({ projectId, projectName, clientName,
           </div>
 
           <div>
-            <label className="mb-1 block text-sm font-medium text-slate-700">Notes</label>
+            <label className="mb-1.5 block text-xs font-medium text-slate-600">Notes</label>
             <textarea value={formNotes} onChange={(e) => setFormNotes(e.target.value)} rows={3} className="w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none py-2" />
           </div>
         </div>

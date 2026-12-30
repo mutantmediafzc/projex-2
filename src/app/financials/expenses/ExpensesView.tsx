@@ -21,8 +21,8 @@ type Tab = "all" | "mine";
 const TAB = "-mb-px border-b-2 px-3 py-2.5 text-sm font-medium transition-colors";
 const TAB_ON = "border-brand-olive text-brand-olive";
 const TAB_OFF = "border-transparent text-slate-500 hover:text-slate-800";
-const LABEL = "mb-1 block text-sm font-medium text-slate-700";
-const FIELD = "h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none";
+const LABEL = "mb-1.5 block text-xs font-medium text-slate-600";
+const FIELD = "h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none";
 const FILTER = "h-9 rounded-full border border-slate-300 bg-white px-3 text-sm text-slate-800 focus:border-brand-olive focus:outline-none";
 const PILL = "rounded-full px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-50";
 

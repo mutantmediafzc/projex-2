@@ -3116,7 +3116,7 @@ export default function PatientActivityCard({
       </div>
 
       {noteModalOpen ? (
-        <div className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-slate-900/40 backdrop-blur-sm py-6 sm:py-8">
+        <div className="fixed inset-0 z-[99999] flex items-start justify-center overflow-y-auto bg-slate-900/40 backdrop-blur-sm py-6 sm:py-8">
           <div className="w-full max-w-md max-h-[calc(100vh-3rem)] overflow-y-auto rounded-2xl border border-slate-200/80 bg-white/95 p-4 text-xs shadow-[0_24px_60px_rgba(15,23,42,0.65)]">
             <h2 className="text-sm font-semibold text-slate-900">New note</h2>
             <p className="mt-1 text-[11px] text-slate-500">
@@ -3198,7 +3198,7 @@ export default function PatientActivityCard({
       ) : null}
 
       {createTaskModalOpen ? (
-        <div className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-slate-900/40 backdrop-blur-sm py-6 sm:py-8">
+        <div className="fixed inset-0 z-[99999] flex items-start justify-center overflow-y-auto bg-slate-900/40 backdrop-blur-sm py-6 sm:py-8">
           <div className="w-full max-w-md max-h-[calc(100vh-3rem)] overflow-y-auto rounded-2xl border border-slate-200/80 bg-white/95 p-4 text-xs shadow-[0_24px_60px_rgba(15,23,42,0.65)]">
             <h2 className="text-sm font-semibold text-slate-900">
               {editTask ? "Edit Task" : "Create Task"}
@@ -3330,7 +3330,7 @@ export default function PatientActivityCard({
       ) : null}
 
       {dealModalOpen ? (
-        <div className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-slate-900/40 backdrop-blur-sm py-6 sm:py-8">
+        <div className="fixed inset-0 z-[99999] flex items-start justify-center overflow-y-auto bg-slate-900/40 backdrop-blur-sm py-6 sm:py-8">
           <div className="w-full max-w-2xl max-h-[calc(100vh-3rem)] overflow-y-auto rounded-2xl border border-slate-200/80 bg-white/95 p-4 text-xs shadow-[0_24px_60px_rgba(15,23,42,0.65)]">
             <div className="flex items-start justify-between gap-2">
               <h2 className="text-sm font-semibold text-slate-900">
@@ -3516,7 +3516,7 @@ export default function PatientActivityCard({
       ) : null}
 
       {viewEmail ? (
-        <div className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-slate-900/40 backdrop-blur-sm py-6 sm:py-8">
+        <div className="fixed inset-0 z-[99999] flex items-start justify-center overflow-y-auto bg-slate-900/40 backdrop-blur-sm py-6 sm:py-8">
           <div className="w-full max-w-lg max-h-[calc(100vh-3rem)] overflow-y-auto rounded-2xl border border-slate-200/80 bg-white/95 p-4 text-xs shadow-[0_24px_60px_rgba(15,23,42,0.65)]">
             <div className="flex items-start justify-between gap-2">
               <div className="space-y-1">
@@ -3644,7 +3644,7 @@ export default function PatientActivityCard({
       ) : null}
 
       {emailModalOpen ? (
-        <div className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-slate-900/40 backdrop-blur-sm py-6 sm:py-8">
+        <div className="fixed inset-0 z-[99999] flex items-start justify-center overflow-y-auto bg-slate-900/40 backdrop-blur-sm py-6 sm:py-8">
           <div className="w-full max-w-lg max-h-[calc(100vh-3rem)] overflow-y-auto rounded-2xl border border-slate-200/80 bg-white/95 p-4 text-xs shadow-[0_24px_60px_rgba(15,23,42,0.65)]">
             <h2 className="text-sm font-semibold text-slate-900">Compose email</h2>
             <p className="mt-1 text-[11px] text-slate-500">

@@ -18,9 +18,9 @@ import {
 } from "@/lib/calendarEvent";
 import TimeField from "@/components/TimeField";
 
-const LABEL = "mb-1 block text-sm font-medium text-slate-700";
+const LABEL = "mb-1.5 block text-xs font-medium text-slate-600";
 const FIELD =
-  "h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none";
+  "h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none";
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 type Props = {
@@ -424,7 +424,7 @@ export default function EventEditor({ event, initialDate, initialTime, staff, cu
           )}
         </div>
 
-        <div className="flex items-center justify-end gap-2 border-t border-slate-200 px-6 py-4">
+        <div className="flex items-center justify-end gap-2 border-t border-slate-200 px-5 py-3">
           <button type="button" onClick={onClose} disabled={saving} className="h-10 rounded-full border border-slate-300 bg-white px-5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">
             Cancel
           </button>

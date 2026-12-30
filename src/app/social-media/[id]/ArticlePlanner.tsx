@@ -186,13 +186,13 @@ function ArticleModal({ article, projectId, onClose, onSaved }: { article: Artic
             {/* Main Content */}
             <div className="lg:col-span-2 space-y-5">
               <div>
-                <label className="mb-1.5 block text-sm font-medium text-slate-700">Title</label>
+                <label className="mb-1.5 block text-xs font-medium text-slate-600">Title</label>
                 <input type="text" value={title} onChange={(e) => setTitle(e.target.value)}
                   className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm focus:border-pink-300 focus:outline-none focus:ring-2 focus:ring-pink-500/20" placeholder="Article title" />
               </div>
 
               <div>
-                <label className="mb-1.5 block text-sm font-medium text-slate-700">Content (Markdown)</label>
+                <label className="mb-1.5 block text-xs font-medium text-slate-600">Content (Markdown)</label>
                 <textarea value={bodyMarkdown} onChange={(e) => setBodyMarkdown(e.target.value)} rows={16}
                   className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-mono focus:border-pink-300 focus:outline-none focus:ring-2 focus:ring-pink-500/20 resize-none"
                   placeholder="# Introduction&#10;&#10;Write your article content here using Markdown..." />
@@ -202,7 +202,7 @@ function ArticleModal({ article, projectId, onClose, onSaved }: { article: Artic
             {/* Sidebar */}
             <div className="space-y-5">
               <div>
-                <label className="mb-1.5 block text-sm font-medium text-slate-700">Status</label>
+                <label className="mb-1.5 block text-xs font-medium text-slate-600">Status</label>
                 <select value={status} onChange={(e) => setStatus(e.target.value as Article["status"])}
                   className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm focus:border-pink-300 focus:outline-none focus:ring-2 focus:ring-pink-500/20">
                   <option value="draft">Draft</option>
@@ -213,7 +213,7 @@ function ArticleModal({ article, projectId, onClose, onSaved }: { article: Artic
               </div>
 
               <div>
-                <label className="mb-1.5 block text-sm font-medium text-slate-700">Content Pillar</label>
+                <label className="mb-1.5 block text-xs font-medium text-slate-600">Content Pillar</label>
                 <select value={contentPillar} onChange={(e) => setContentPillar(e.target.value)}
                   className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm focus:border-pink-300 focus:outline-none focus:ring-2 focus:ring-pink-500/20">
                   <option value="">Select a pillar</option>
@@ -222,7 +222,7 @@ function ArticleModal({ article, projectId, onClose, onSaved }: { article: Artic
               </div>
 
               <div>
-                <label className="mb-1.5 block text-sm font-medium text-slate-700">Schedule Date</label>
+                <label className="mb-1.5 block text-xs font-medium text-slate-600">Schedule Date</label>
                 <input type="datetime-local" value={scheduledDate} onChange={(e) => setScheduledDate(e.target.value)}
                   className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm focus:border-pink-300 focus:outline-none focus:ring-2 focus:ring-pink-500/20" />
               </div>

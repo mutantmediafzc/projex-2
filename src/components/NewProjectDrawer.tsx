@@ -109,15 +109,15 @@ export default function NewProjectDrawer({ company = null, contacts: givenContac
     onCreated({ ...row, company: Array.isArray(row.company) ? row.company[0] ?? null : row.company });
   }
 
-  const label = "mb-1.5 block text-sm font-semibold text-slate-900";
-  const field = "h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-brand-olive focus:outline-none";
+  const label = "mb-1.5 block text-xs font-medium text-slate-600";
+  const field = "h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-brand-olive focus:outline-none";
 
   return createPortal(
-    <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/40 sm:p-6" onClick={(event) => event.target === event.currentTarget && onClose()}>
-      <div role="dialog" aria-label="Create a project" className="flex h-full w-full max-w-lg flex-col overflow-hidden bg-white shadow-2xl sm:h-auto sm:max-h-[92vh] sm:rounded-[24px]">
-        <div className="flex items-center justify-between bg-brand-olive-tint px-6 py-5">
+    <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/30 sm:p-6" onClick={(event) => event.target === event.currentTarget && onClose()}>
+      <div role="dialog" aria-label="Create a project" className="flex h-full w-full max-w-lg flex-col overflow-hidden bg-white shadow-2xl sm:h-auto sm:max-h-[92vh] sm:rounded-2xl">
+        <div className="flex items-center justify-between border-b border-slate-200 bg-white px-5 py-3.5">
           <div>
-            <h2 className="text-xl font-semibold text-slate-900">Create a project</h2>
+            <h2 className="text-lg font-semibold text-slate-900">Create a project</h2>
             {company && <p className="mt-0.5 text-sm text-slate-600">For {company.name}</p>}
           </div>
           <button type="button" onClick={onClose} aria-label="Close" className="rounded-lg p-1.5 text-slate-600 hover:bg-white/60">
@@ -127,7 +127,7 @@ export default function NewProjectDrawer({ company = null, contacts: givenContac
           </button>
         </div>
 
-        <div className="flex-1 space-y-5 overflow-y-auto px-6 py-6">
+        <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5">
           {!company && (
             <div>
               <span className={label}>
@@ -241,8 +241,8 @@ export default function NewProjectDrawer({ company = null, contacts: givenContac
           {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
         </div>
 
-        <div className="flex items-center justify-between border-t border-slate-200 px-6 py-4">
-          <button type="button" onClick={onClose} className="rounded-full px-4 py-2 text-sm font-semibold text-brand-olive hover:bg-brand-olive-tint">
+        <div className="flex shrink-0 items-center justify-end gap-2 border-t border-slate-200 px-5 py-3">
+          <button type="button" onClick={onClose} className="rounded-full border border-slate-300 bg-white px-5 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50">
             Cancel
           </button>
           <button

@@ -82,7 +82,7 @@ export default function EmailKpis({ projectId }: { projectId: string }) {
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-xl font-semibold text-slate-900">Strategies &amp; KPIs</h2>
+          <h2 className="text-lg font-semibold text-slate-900">Strategies &amp; KPIs</h2>
           <p className="text-sm text-slate-500">Campaigns we send each period and the goals we report against.</p>
         </div>
         <button

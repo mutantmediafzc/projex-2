@@ -698,9 +698,9 @@ export default function TodoPage() {
       {/* Create task (portalled so it sits above the app header) */}
       {draft &&
         createPortal(
-          <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/40 sm:p-6" onClick={(event) => event.target === event.currentTarget && setDraft(null)}>
-            <div className="flex h-full w-full max-w-md flex-col overflow-hidden bg-white shadow-2xl sm:h-auto sm:max-h-[92vh] sm:rounded-[24px]">
-              <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
+          <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/30 sm:p-6" onClick={(event) => event.target === event.currentTarget && setDraft(null)}>
+            <div className="flex h-full w-full max-w-md flex-col overflow-hidden bg-white shadow-2xl sm:h-auto sm:max-h-[92vh] sm:rounded-2xl">
+              <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
                 <h2 className="text-lg font-semibold text-slate-900">Create a task</h2>
                 <button type="button" onClick={() => setDraft(null)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100" aria-label="Close">
                   ×
@@ -708,7 +708,7 @@ export default function TodoPage() {
               </div>
               <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
                 <label className="block">
-                  <span className="mb-1 block text-sm font-medium text-slate-700">Task name *</span>
+                  <span className="mb-1.5 block text-xs font-medium text-slate-600">Task name *</span>
                   <input
                     value={draft.name}
                     onChange={(event) => setDraft({ ...draft, name: event.target.value })}
@@ -717,7 +717,7 @@ export default function TodoPage() {
                   />
                 </label>
                 <label className="block">
-                  <span className="mb-1 block text-sm font-medium text-slate-700">Project</span>
+                  <span className="mb-1.5 block text-xs font-medium text-slate-600">Project</span>
                   <select
                     value={draft.projectId}
                     onChange={(event) => setDraft({ ...draft, projectId: event.target.value })}
@@ -734,7 +734,7 @@ export default function TodoPage() {
                 </label>
                 <div className="grid grid-cols-2 gap-3">
                   <label className="block">
-                    <span className="mb-1 block text-sm font-medium text-slate-700">Due date</span>
+                    <span className="mb-1.5 block text-xs font-medium text-slate-600">Due date</span>
                     <input
                       type="date"
                       value={draft.due}
@@ -743,7 +743,7 @@ export default function TodoPage() {
                     />
                   </label>
                   <label className="block">
-                    <span className="mb-1 block text-sm font-medium text-slate-700">Priority</span>
+                    <span className="mb-1.5 block text-xs font-medium text-slate-600">Priority</span>
                     <select
                       value={draft.priority}
                       onChange={(event) => setDraft({ ...draft, priority: event.target.value as TaskPriority })}
@@ -757,7 +757,7 @@ export default function TodoPage() {
                 </div>
                 {isAdmin && (
                   <label className="block">
-                    <span className="mb-1 block text-sm font-medium text-slate-700">Assign to</span>
+                    <span className="mb-1.5 block text-xs font-medium text-slate-600">Assign to</span>
                     <select
                       value={draft.assigneeId}
                       onChange={(event) => setDraft({ ...draft, assigneeId: event.target.value })}
@@ -775,7 +775,7 @@ export default function TodoPage() {
                   </label>
                 )}
                 <label className="block">
-                  <span className="mb-1 block text-sm font-medium text-slate-700">Notes</span>
+                  <span className="mb-1.5 block text-xs font-medium text-slate-600">Notes</span>
                   <textarea
                     value={draft.content}
                     onChange={(event) => setDraft({ ...draft, content: event.target.value })}
@@ -785,7 +785,7 @@ export default function TodoPage() {
                 </label>
                 {saveError && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{saveError}</p>}
               </div>
-              <div className="flex justify-end gap-2 border-t border-slate-200 px-6 py-4">
+              <div className="flex justify-end gap-2 border-t border-slate-200 px-5 py-3">
                 <button type="button" onClick={() => setDraft(null)} className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50">
                   Cancel
                 </button>

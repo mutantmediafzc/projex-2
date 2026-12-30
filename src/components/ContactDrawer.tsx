@@ -156,9 +156,9 @@ export default function ContactDrawer({ contactId = null, companyId = null, onCl
   const name = draft ? [draft.first_name, draft.last_name].filter(Boolean).join(" ") : "";
 
   return createPortal(
-    <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/40 sm:p-6" onClick={(event) => event.target === event.currentTarget && onClose()}>
-      <div role="dialog" aria-label={contactId ? "Edit contact" : "Create a contact"} className="flex h-full w-full max-w-md flex-col overflow-hidden bg-white shadow-2xl sm:h-auto sm:max-h-[92vh] sm:rounded-[24px]">
-        <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
+    <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/30 sm:p-6" onClick={(event) => event.target === event.currentTarget && onClose()}>
+      <div role="dialog" aria-label={contactId ? "Edit contact" : "Create a contact"} className="flex h-full w-full max-w-md flex-col overflow-hidden bg-white shadow-2xl sm:h-auto sm:max-h-[92vh] sm:rounded-2xl">
+        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
           <h2 className="text-lg font-semibold text-slate-900">{contactId ? name || "Contact" : "Create a contact"}</h2>
           <button type="button" onClick={onClose} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100" aria-label="Close">
             ×
@@ -173,7 +173,7 @@ export default function ContactDrawer({ contactId = null, companyId = null, onCl
               <Field label="Last name *" value={draft.last_name} onChange={(value) => setDraft({ ...draft, last_name: value })} />
             </div>
             <label className="block">
-              <span className="mb-1 block text-sm font-medium text-slate-700">Company *</span>
+              <span className="mb-1.5 block text-xs font-medium text-slate-600">Company *</span>
               <select
                 value={draft.company_id}
                 onChange={(event) => chooseCompany(event.target.value)}
@@ -189,7 +189,7 @@ export default function ContactDrawer({ contactId = null, companyId = null, onCl
             </label>
             <Field label="Job title" value={draft.job_title ?? ""} onChange={(value) => setDraft({ ...draft, job_title: value })} />
             <label className="block">
-              <span className="mb-1 block text-sm font-medium text-slate-700">Country *</span>
+              <span className="mb-1.5 block text-xs font-medium text-slate-600">Country *</span>
               <SearchSelect
                 value={draft.country}
                 options={COUNTRY_NAMES}
@@ -206,7 +206,7 @@ export default function ContactDrawer({ contactId = null, companyId = null, onCl
               <Field label="Phone" type="tel" value={draft.phone ?? ""} onChange={(value) => setDraft({ ...draft, phone: value })} />
             </div>
             <label className="block">
-              <span className="mb-1 block text-sm font-medium text-slate-700">Notes</span>
+              <span className="mb-1.5 block text-xs font-medium text-slate-600">Notes</span>
               <textarea
                 value={draft.notes ?? ""}
                 onChange={(event) => setDraft({ ...draft, notes: event.target.value })}
@@ -229,7 +229,7 @@ export default function ContactDrawer({ contactId = null, companyId = null, onCl
           </div>
         )}
         {draft && error && <p className="mx-6 mb-0 mt-3 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
-        <div className="flex flex-row-reverse justify-end gap-2 border-t border-slate-200 px-6 py-4">
+        <div className="flex justify-end gap-2 border-t border-slate-200 px-5 py-3">
           <button type="button" onClick={onClose} className="rounded-full px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100">
             Cancel
           </button>

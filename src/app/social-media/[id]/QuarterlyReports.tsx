@@ -375,7 +375,7 @@ export default function QuarterlyReports({ projectId, projectName, platforms }: 
     <div>
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-xl font-semibold text-slate-900">Quarterly reports</h2>
+          <h2 className="text-lg font-semibold text-slate-900">Quarterly reports</h2>
           <p className="text-sm text-slate-500">One performance report per quarter for this client.</p>
         </div>
         <div className="flex items-center gap-3">
@@ -668,7 +668,7 @@ function QuarterlyReportModal({
 
           {/* Objectives Section */}
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-slate-700">Quarterly Objectives</label>
+            <label className="mb-1.5 block text-xs font-medium text-slate-600">Quarterly Objectives</label>
             <textarea
               value={objectives}
               onChange={(e) => setObjectives(e.target.value)}
@@ -680,7 +680,7 @@ function QuarterlyReportModal({
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-slate-700">Core Goals</label>
+              <label className="mb-1.5 block text-xs font-medium text-slate-600">Core Goals</label>
               <textarea
                 value={coreGoals}
                 onChange={(e) => setCoreGoals(e.target.value)}
@@ -690,7 +690,7 @@ function QuarterlyReportModal({
               />
             </div>
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-slate-700">Theme</label>
+              <label className="mb-1.5 block text-xs font-medium text-slate-600">Theme</label>
               <textarea
                 value={theme}
                 onChange={(e) => setTheme(e.target.value)}
@@ -809,7 +809,7 @@ function QuarterlyReportModal({
 
           {/* Notes */}
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-slate-700">Notes</label>
+            <label className="mb-1.5 block text-xs font-medium text-slate-600">Notes</label>
             <textarea
               value={notes}
               onChange={(e) => setNotes(e.target.value)}

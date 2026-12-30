@@ -343,13 +343,13 @@ function EditClientModal({ client, onClose, onSave }: { client: AccountClient; o
           </svg>
         </button>
 
-        <h2 className="mb-4 text-xl font-semibold text-slate-900">Edit {client.client_name}</h2>
+        <h2 className="mb-4 text-lg font-semibold text-slate-900">Edit {client.client_name}</h2>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1.5 block text-sm font-semibold text-slate-900">Industry</label>
-              <select name="industry" defaultValue={client.industry || ""} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none">
+              <label className="mb-1.5 block text-xs font-medium text-slate-600">Industry</label>
+              <select name="industry" defaultValue={client.industry || ""} className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none">
                 <option value="">Select industry</option>
                 <option value="Medical">Medical</option>
                 <option value="F&B">F&B</option>
@@ -363,8 +363,8 @@ function EditClientModal({ client, onClose, onSave }: { client: AccountClient; o
               </select>
             </div>
             <div>
-              <label className="mb-1.5 block text-sm font-semibold text-slate-900">Client type</label>
-              <select name="client_type" defaultValue={client.client_type || ""} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none">
+              <label className="mb-1.5 block text-xs font-medium text-slate-600">Client type</label>
+              <select name="client_type" defaultValue={client.client_type || ""} className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none">
                 <option value="">Select type</option>
                 <option value="high_maintenance">High Maintenance</option>
                 <option value="mid_maintenance">Mid Maintenance</option>
@@ -373,15 +373,15 @@ function EditClientModal({ client, onClose, onSave }: { client: AccountClient; o
               </select>
             </div>
             <div>
-              <label className="mb-1.5 block text-sm font-semibold text-slate-900">Category</label>
-              <select name="client_category" defaultValue={client.client_category || "active_retainer"} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none">
+              <label className="mb-1.5 block text-xs font-medium text-slate-600">Category</label>
+              <select name="client_category" defaultValue={client.client_category || "active_retainer"} className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none">
                 <option value="active_retainer">Active Retainer</option>
                 <option value="project_based">Project Based</option>
               </select>
             </div>
             <div>
-              <label className="mb-1.5 block text-sm font-semibold text-slate-900">Contract type</label>
-              <select name="contract_type" defaultValue={client.contract_type || ""} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none">
+              <label className="mb-1.5 block text-xs font-medium text-slate-600">Contract type</label>
+              <select name="contract_type" defaultValue={client.contract_type || ""} className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none">
                 <option value="">Select contract</option>
                 <option value="service_based">Service-Based</option>
                 <option value="3_month">3-Month Contract</option>
@@ -391,30 +391,30 @@ function EditClientModal({ client, onClose, onSave }: { client: AccountClient; o
               </select>
             </div>
             <div>
-              <label className="mb-1.5 block text-sm font-semibold text-slate-900">Client since</label>
-              <input name="client_since" type="date" defaultValue={client.client_since || ""} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
+              <label className="mb-1.5 block text-xs font-medium text-slate-600">Client since</label>
+              <input name="client_since" type="date" defaultValue={client.client_since || ""} className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
             </div>
             <div>
-              <label className="mb-1.5 block text-sm font-semibold text-slate-900">End date</label>
-              <input name="end_date" type="date" defaultValue={client.end_date || ""} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
+              <label className="mb-1.5 block text-xs font-medium text-slate-600">End date</label>
+              <input name="end_date" type="date" defaultValue={client.end_date || ""} className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
             </div>
             <div>
-              <label className="mb-1.5 block text-sm font-semibold text-slate-900">Invoice due every</label>
-              <input name="invoice_due_day" type="text" defaultValue={client.invoice_due_day || ""} placeholder="e.g., 1st, 15th, Annual" className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
+              <label className="mb-1.5 block text-xs font-medium text-slate-600">Invoice due every</label>
+              <input name="invoice_due_day" type="text" defaultValue={client.invoice_due_day || ""} placeholder="e.g., 1st, 15th, Annual" className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
             </div>
             <div>
-              <label className="mb-1.5 block text-sm font-semibold text-slate-900">Retainer fee (⃃)</label>
-              <input name="retainer_fee" type="number" step="0.01" defaultValue={client.retainer_fee || 0} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
+              <label className="mb-1.5 block text-xs font-medium text-slate-600">Retainer fee (⃃)</label>
+              <input name="retainer_fee" type="number" step="0.01" defaultValue={client.retainer_fee || 0} className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
             </div>
             <div>
-              <label className="mb-1.5 block text-sm font-semibold text-slate-900">Service-based fee (⃃)</label>
-              <input name="service_based_fee" type="number" step="0.01" defaultValue={client.service_based_fee || 0} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
+              <label className="mb-1.5 block text-xs font-medium text-slate-600">Service-based fee (⃃)</label>
+              <input name="service_based_fee" type="number" step="0.01" defaultValue={client.service_based_fee || 0} className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
             </div>
           </div>
 
           {/* Services */}
           <div>
-            <label className="mb-1.5 block text-sm font-semibold text-slate-900">Services signed</label>
+            <label className="mb-1.5 block text-xs font-medium text-slate-600">Services signed</label>
             <div className="flex flex-wrap gap-2 mb-2">
               {services.map((service) => (
                 <span key={service} className="inline-flex items-center gap-1 rounded-full bg-brand-olive-tint px-3 py-1 text-[11px] font-semibold text-brand-olive">
@@ -438,7 +438,7 @@ function EditClientModal({ client, onClose, onSave }: { client: AccountClient; o
 
           {/* Notes */}
           <div>
-            <label className="mb-1.5 block text-sm font-semibold text-slate-900">Notes</label>
+            <label className="mb-1.5 block text-xs font-medium text-slate-600">Notes</label>
             <textarea name="notes" rows={3} defaultValue={client.notes || ""} placeholder="Additional notes..." className="w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none py-2" />
           </div>
 
@@ -844,12 +844,12 @@ function DocumentsTab({ clientId, documents, associatedProjects, onRefresh }: { 
         <form onSubmit={handleUpload} className="space-y-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div>
-              <label className="mb-1.5 block text-sm font-semibold text-slate-900">Project *</label>
+              <label className="mb-1.5 block text-xs font-medium text-slate-600">Project *</label>
               <select 
                 value={selectedProjectId} 
                 onChange={(e) => setSelectedProjectId(e.target.value)}
                 required
-                className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none"
+                className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none"
               >
                 <option value="">Select project...</option>
                 {associatedProjects.map((p) => (
@@ -858,8 +858,8 @@ function DocumentsTab({ clientId, documents, associatedProjects, onRefresh }: { 
               </select>
             </div>
             <div>
-              <label className="mb-1.5 block text-sm font-semibold text-slate-900">Document type</label>
-              <select name="document_type" required className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none">
+              <label className="mb-1.5 block text-xs font-medium text-slate-600">Document type</label>
+              <select name="document_type" required className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none">
                 <option value="">Select type...</option>
                 <option value="moa">MOA</option>
                 <option value="sow">SOW</option>
@@ -869,11 +869,11 @@ function DocumentsTab({ clientId, documents, associatedProjects, onRefresh }: { 
               </select>
             </div>
             <div>
-              <label className="mb-1.5 block text-sm font-semibold text-slate-900">Title</label>
-              <input name="title" type="text" required placeholder="Document title" className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
+              <label className="mb-1.5 block text-xs font-medium text-slate-600">Title</label>
+              <input name="title" type="text" required placeholder="Document title" className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
             </div>
             <div>
-              <label className="mb-1.5 block text-sm font-semibold text-slate-900">File</label>
+              <label className="mb-1.5 block text-xs font-medium text-slate-600">File</label>
               <input name="file" type="file" required className="w-full text-[13px] text-black" />
             </div>
           </div>

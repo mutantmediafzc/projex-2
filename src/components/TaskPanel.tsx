@@ -117,8 +117,8 @@ function describeHistory(entry: HistoryEntry) {
 }
 
 
-const LABEL = "mb-1.5 block text-sm font-semibold text-slate-900";
-const INPUT = "h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-brand-olive focus:outline-none";
+const LABEL = "mb-1.5 block text-xs font-medium text-slate-600";
+const INPUT = "h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-brand-olive focus:outline-none";
 
 type Props = {
   taskId: string;
@@ -381,12 +381,12 @@ export default function TaskPanel({ taskId, onClose, onStatusChange, onSave, dea
   if (typeof document === "undefined") return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/40 sm:p-6" onClick={(event) => event.target === event.currentTarget && onClose()}>
-      <div className="flex h-full w-full max-w-lg flex-col overflow-hidden bg-white shadow-2xl sm:h-auto sm:max-h-[92vh] sm:rounded-[24px]" role="dialog" aria-label="Task">
+    <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/30 sm:p-6" onClick={(event) => event.target === event.currentTarget && onClose()}>
+      <div className="flex h-full w-full max-w-lg flex-col overflow-hidden bg-white shadow-2xl sm:h-auto sm:max-h-[92vh] sm:rounded-2xl" role="dialog" aria-label="Task">
         {/* Header */}
-        <div className="flex items-start justify-between gap-3 bg-brand-olive-tint px-6 py-5">
+        <div className="flex items-start justify-between gap-3 border-b border-slate-200 bg-white px-5 py-3.5">
           <div className="min-w-0">
-            <h2 className="text-xl font-semibold text-slate-900">Task</h2>
+            <h2 className="text-lg font-semibold text-slate-900">Task</h2>
             {linked && (
               <p className="mt-0.5 truncate text-sm text-slate-600">
                 {linked.kind}{" "}
@@ -416,7 +416,7 @@ export default function TaskPanel({ taskId, onClose, onStatusChange, onSave, dea
           ) : loadError || !task ? (
             <p className="px-6 py-10 text-center text-sm text-slate-500">{loadError || "Task not found."}</p>
           ) : (
-            <div className="space-y-5 px-6 py-6">
+            <div className="space-y-5 px-5 py-5">
               {/* Fields, laid out like "Create a task". Task type only matters for sales (deal) tasks. */}
               {!["operations", "admin", "creative"].includes(task.source ?? "") && (
                 <label className="block">
@@ -717,7 +717,7 @@ export default function TaskPanel({ taskId, onClose, onStatusChange, onSave, dea
         </div>
 
         {task && (
-          <div className="flex items-center justify-between gap-3 border-t border-slate-200 px-6 py-4">
+          <div className="flex items-center justify-between gap-3 border-t border-slate-200 px-5 py-3">
             <p className="min-w-0 text-xs text-slate-500">
               Created by {task.created_by_name || "unknown"} on {formatDateTime(task.created_at)}
               {task.updated_by_name && task.updated_at ? ` · Last updated by ${task.updated_by_name}, ${formatDateTime(task.updated_at)}` : ""}

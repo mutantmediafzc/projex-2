@@ -151,26 +151,22 @@ function matchesView(task: TodoTask, view: ViewKey, today: number) {
   }
 }
 
+/** Portal-style source tile: a soft coloured square with a line icon, one colour per kind of task. */
+const KIND_TILE: Record<TaskKind, { label: string; tone: string; icon: React.ReactNode }> = {
+  // Deals: rose, with the funnel used for Deals in the sidebar.
+  deal: { label: "Deal", tone: "bg-[#FBE7EE] text-[#B23A68]", icon: <path d="M3 5h18l-7 8v6l-4 2v-8Z" /> },
+  project: { label: "Project", tone: "bg-[#E6EEFB] text-[#2F5BD3]", icon: <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" /> },
+  personal: { label: "Personal", tone: "bg-[#EEF7D8] text-[#3B6212]", icon: <><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></> },
+};
+
 function KindIcon({ kind }: { kind: TaskKind }) {
-  if (kind === "deal") {
-    return (
-      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-        <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
-      </svg>
-    );
-  }
-  if (kind === "project") {
-    return (
-      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-        <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
-      </svg>
-    );
-  }
+  const tile = KIND_TILE[kind];
   return (
-    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-      <circle cx="12" cy="8" r="4" />
-      <path d="M4 21a8 8 0 0 1 16 0" />
-    </svg>
+    <span title={tile.label} className={`flex h-8 w-8 items-center justify-center rounded-xl ${tile.tone}`}>
+      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        {tile.icon}
+      </svg>
+    </span>
   );
 }
 
@@ -623,7 +619,7 @@ export default function TodoPage() {
                               <path d="m5 12 5 5L20 7" />
                             </svg>
                           </button>
-                          <span className="mt-0.5 shrink-0 text-brand-muted">
+                          <span className="-mt-1 shrink-0">
                             <KindIcon kind={kind} />
                           </span>
                           <button type="button" onClick={() => setSelectedTaskId(task.id)} className="min-w-0 text-left">

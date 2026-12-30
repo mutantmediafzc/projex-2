@@ -330,8 +330,8 @@ export default function BrandBriefs() {
 
       {selected &&
         createPortal(
-          <div className="fixed inset-0 z-[99999] flex justify-end bg-black/30" onClick={(event) => event.target === event.currentTarget && setSelected(null)}>
-            <div className="flex h-full w-full max-w-xl flex-col bg-white shadow-2xl" role="dialog" aria-label="Brand brief">
+          <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/40 sm:p-6" onClick={(event) => event.target === event.currentTarget && setSelected(null)}>
+            <div className="flex h-full w-full max-w-xl flex-col overflow-hidden bg-white shadow-2xl sm:h-auto sm:max-h-[92vh] sm:rounded-[24px]" role="dialog" aria-label="Brand brief">
               <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-6 py-4">
                 <div className="flex min-w-0 items-center gap-3">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-olive-tint text-sm font-bold text-brand-brown">

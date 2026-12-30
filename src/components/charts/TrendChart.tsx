@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { smooth, smoothArea } from "@/lib/smoothPath";
 
 /**
  * Search Console's Performance chart for any daily figures: one line per selected metric, each on its own
@@ -74,7 +75,7 @@ export default function TrendChart<K extends string>({ rows: input, metrics: all
           {/* Grid follows the first metric's ticks. */}
           {[0, 1, 2, 3, 4].map((k) => {
             const y = PAD.top + (plotH * k) / 4;
-            return <line key={k} x1={PAD.left} x2={width - PAD.right} y1={y} y2={y} stroke="#e2e8f0" strokeWidth={1} />;
+            return <line key={k} x1={PAD.left} x2={width - PAD.right} y1={y} y2={y} stroke="#ECEAE4" strokeWidth={1} strokeDasharray={k === 4 ? undefined : "4 4"} />;
           })}
           {scales[0] &&
             scales[0].ticks.map((t, k) => (
@@ -90,29 +91,29 @@ export default function TrendChart<K extends string>({ rows: input, metrics: all
             ))}
           {rows.map((r, index) =>
             index % labelEvery === 0 ? (
-              <text key={r.d} x={x(index)} y={HEIGHT - 8} textAnchor="middle" fontSize={11} fill="#64748b">
+              <text key={r.d} x={x(index)} y={HEIGHT - 8} textAnchor="middle" fontSize={11} fill="#9A9893">
                 {shortDate(r.d)}
               </text>
             ) : null,
           )}
-          {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={PAD.top} y2={PAD.top + plotH} stroke="#94a3b8" strokeWidth={1} />}
+          {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={PAD.top} y2={PAD.top + plotH} stroke="#DCD9D2" strokeWidth={1} strokeDasharray="3 3" />}
           {scales.map((s) => (
             <g key={s.key}>
-              <polyline
-                fill="none"
-                stroke={s.color}
-                strokeWidth={2}
-                strokeLinejoin="round"
-                strokeLinecap="round"
-                points={rows.map((r, index) => `${x(index)},${s.y(Number(r[s.key]) || 0)}`).join(" ")}
-              />
+              <defs>
+                <linearGradient id={`trend-fill-${s.key}`} x1="0" x2="0" y1="0" y2="1">
+                  <stop offset="0%" stopColor={s.color} stopOpacity={scales.length > 1 ? 0.12 : 0.22} />
+                  <stop offset="100%" stopColor={s.color} stopOpacity={0} />
+                </linearGradient>
+              </defs>
+              <path d={smoothArea(rows.map((r, index) => [x(index), s.y(Number(r[s.key]) || 0)] as [number, number]), PAD.top + plotH)} fill={`url(#trend-fill-${s.key})`} />
+              <path d={smooth(rows.map((r, index) => [x(index), s.y(Number(r[s.key]) || 0)] as [number, number]))} fill="none" stroke={s.color} strokeWidth={2.25} strokeLinejoin="round" strokeLinecap="round" />
               {hover !== null && <circle cx={x(hover)} cy={s.y(Number(rows[hover][s.key]) || 0)} r={4} fill="white" stroke={s.color} strokeWidth={2} />}
             </g>
           ))}
         </svg>
       )}
       {hovered && metrics.length > 0 && (
-        <div className="pointer-events-none absolute top-2 z-10 w-48 rounded-xl border border-slate-200 bg-white p-3 text-xs shadow-lg" style={{ left: tipLeft }}>
+        <div className="pointer-events-none absolute top-2 z-10 w-48 rounded-2xl border border-[#ECEAE4] bg-white p-3 text-xs shadow-[0_12px_32px_rgba(17,17,17,0.12)]" style={{ left: tipLeft }}>
           <p className="mb-1.5 font-semibold text-slate-900">{longDate(hovered.d)}</p>
           {metrics.map((m) => (
             <p key={m.key} className="flex items-center justify-between gap-3 py-0.5">

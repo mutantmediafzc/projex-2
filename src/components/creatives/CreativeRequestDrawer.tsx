@@ -317,9 +317,9 @@ export default function CreativeRequestDrawer({ request, companyId = null, proje
   const required = <span className="text-rose-600">*</span>;
 
   return createPortal(
-    <div className="fixed inset-0 z-[99999] flex justify-end bg-black/30" onClick={(event) => event.target === event.currentTarget && onClose()}>
-      <div role="dialog" aria-label={editing ? "Creative request" : "Add a creative request"} className="flex h-full w-full max-w-xl flex-col bg-white shadow-2xl sm:rounded-l-2xl">
-        <div className="flex items-start justify-between gap-3 bg-brand-olive-tint px-6 py-5 sm:rounded-tl-2xl">
+    <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/40 sm:p-6" onClick={(event) => event.target === event.currentTarget && onClose()}>
+      <div role="dialog" aria-label={editing ? "Creative request" : "Add a creative request"} className="flex h-full w-full max-w-xl flex-col overflow-hidden bg-white shadow-2xl sm:h-auto sm:max-h-[92vh] sm:rounded-[24px]">
+        <div className="flex items-start justify-between gap-3 bg-brand-olive-tint px-6 py-5">
           <div className="min-w-0">
             <h2 className="text-xl font-semibold text-slate-900">{editing ? editing.title : "Add a creative request"}</h2>
             {editing && (

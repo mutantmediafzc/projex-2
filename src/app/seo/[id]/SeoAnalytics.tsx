@@ -117,7 +117,7 @@ function BarList({ title, head, rows }: { title: string; head: [string, string];
           <li key={r.label} className="border-b border-slate-100 py-2 last:border-0">
             <div className="flex items-center justify-between gap-3 text-sm">
               {r.href ? (
-                <a href={r.href} target="_blank" rel="noreferrer" className="truncate text-slate-800 hover:text-[#1a73e8] hover:underline" title={r.href}>
+                <a href={r.href} target="_blank" rel="noreferrer" className="truncate text-slate-800 hover:text-[#3B6E1F] hover:underline" title={r.href}>
                   {r.label}
                 </a>
               ) : (
@@ -125,7 +125,7 @@ function BarList({ title, head, rows }: { title: string; head: [string, string];
               )}
               <span className="shrink-0 tabular-nums text-slate-900">{n(r.value)}</span>
             </div>
-            <div className="mt-1.5 h-[3px] rounded-full bg-[#1a73e8]" style={{ width: `${Math.max(2, (r.value / max) * 100)}%` }} />
+            <div className="mt-1.5 h-[3px] rounded-full bg-[#111111]" style={{ width: `${Math.max(2, (r.value / max) * 100)}%` }} />
           </li>
         ))}
       </ul>
@@ -210,7 +210,7 @@ function GscTable({ cur, active, source = "search" }: { cur: Result["current"]; 
               key={t.key}
               type="button"
               onClick={() => pick(t.key)}
-              className={`border-b-2 px-4 py-3 text-xs font-semibold uppercase tracking-wide transition-colors ${tab === t.key ? "border-[#4285F4] text-[#1a73e8]" : "border-transparent text-slate-500 hover:text-slate-800"}`}
+              className={`border-b-2 px-4 py-3 text-xs font-semibold uppercase tracking-wide transition-colors ${tab === t.key ? "border-[#111111] text-[#3B6E1F]" : "border-transparent text-slate-500 hover:text-slate-800"}`}
             >
               {t.label}
             </button>
@@ -224,7 +224,7 @@ function GscTable({ cur, active, source = "search" }: { cur: Result["current"]; 
               setPage(0);
             }}
             placeholder={tab === "pages" ? "Filter pages" : "Filter searches"}
-            className="mr-2 w-48 rounded-full border border-slate-200 px-3 py-1.5 text-xs text-slate-800 outline-none focus:border-[#4285F4]"
+            className="mr-2 w-48 rounded-full border border-slate-200 px-3 py-1.5 text-xs text-slate-800 outline-none focus:border-[#111111]"
           />
         )}
       </div>
@@ -259,7 +259,7 @@ function GscTable({ cur, active, source = "search" }: { cur: Result["current"]; 
               <tr key={r.key} className="border-b border-slate-100 last:border-0 hover:bg-slate-50">
                 <td className="max-w-[28rem] truncate px-5 py-2.5 text-slate-800" dir="auto" title={r.href ?? r.label}>
                   {r.href ? (
-                    <a href={r.href} target="_blank" rel="noreferrer" className="hover:text-[#1a73e8] hover:underline">
+                    <a href={r.href} target="_blank" rel="noreferrer" className="hover:text-[#3B6E1F] hover:underline">
                       {r.label}
                     </a>
                   ) : (
@@ -429,7 +429,7 @@ function MoverList({ title, rows, tone, prev }: { title: string; rows: { label: 
           {rows.map((r) => (
             <li key={r.label} className="flex items-center justify-between gap-3 py-2">
               {r.href ? (
-                <a href={r.href} target="_blank" rel="noreferrer" className="truncate text-slate-800 hover:text-[#1a73e8] hover:underline" dir="auto">
+                <a href={r.href} target="_blank" rel="noreferrer" className="truncate text-slate-800 hover:text-[#3B6E1F] hover:underline" dir="auto">
                   {r.label}
                 </a>
               ) : (

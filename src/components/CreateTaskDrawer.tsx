@@ -155,9 +155,9 @@ export default function CreateTaskDrawer({ companyId = null, projectId = null, p
   const field = "h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-brand-olive focus:outline-none";
 
   return createPortal(
-    <div className="fixed inset-0 z-[99999] flex justify-end bg-black/30" onClick={(event) => event.target === event.currentTarget && onClose()}>
-      <div role="dialog" aria-label="Create a task" className="flex h-full w-full max-w-md flex-col bg-white shadow-2xl sm:rounded-l-2xl">
-        <div className="flex items-center justify-between bg-brand-olive-tint px-6 py-5 sm:rounded-tl-2xl">
+    <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/40 sm:p-6" onClick={(event) => event.target === event.currentTarget && onClose()}>
+      <div role="dialog" aria-label="Create a task" className="flex h-full w-full max-w-md flex-col overflow-hidden bg-white shadow-2xl sm:h-auto sm:max-h-[92vh] sm:rounded-[24px]">
+        <div className="flex items-center justify-between bg-brand-olive-tint px-6 py-5">
           <h2 className="text-xl font-semibold text-slate-900">Create a task</h2>
           <button type="button" onClick={onClose} aria-label="Close" className="rounded-lg p-1.5 text-slate-600 hover:bg-white/60">
             <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>

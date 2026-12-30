@@ -334,9 +334,9 @@ export default function LeaveManagement({
     showForm &&
         typeof document !== "undefined" &&
         createPortal(
-          <div className="fixed inset-0 z-[99999] flex justify-end bg-black/30" onClick={(event) => event.target === event.currentTarget && setShowForm(false)}>
-            <form onSubmit={handleSubmit} role="dialog" aria-label="File a leave" className="flex h-full w-full max-w-md flex-col bg-white shadow-2xl sm:rounded-l-2xl">
-              <div className="flex items-center justify-between bg-brand-olive-tint px-6 py-5 sm:rounded-tl-2xl">
+          <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/40 sm:p-6" onClick={(event) => event.target === event.currentTarget && setShowForm(false)}>
+            <form onSubmit={handleSubmit} role="dialog" aria-label="File a leave" className="flex h-full w-full max-w-md flex-col overflow-hidden bg-white shadow-2xl sm:h-auto sm:max-h-[92vh] sm:rounded-[24px]">
+              <div className="flex items-center justify-between bg-brand-olive-tint px-6 py-5">
                 <h2 className="text-xl font-semibold text-slate-900">File a leave</h2>
                 <button type="button" onClick={() => setShowForm(false)} aria-label="Close" className="rounded-lg p-1.5 text-slate-600 hover:bg-white/60">
                   <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>

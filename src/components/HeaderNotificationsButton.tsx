@@ -134,8 +134,8 @@ export default function HeaderNotificationsButton() {
         }}
         aria-expanded={open}
         aria-haspopup="dialog"
-        className={`group relative inline-flex h-9 w-9 items-center justify-center rounded-xl border bg-white text-slate-600 transition-colors hover:border-slate-300 hover:text-slate-900 sm:h-10 sm:w-10 ${
-          open ? "border-brand-olive text-slate-900" : "border-brand-hairline"
+        className={`group relative inline-flex h-10 items-center justify-center gap-2 rounded-full border bg-white px-2.5 text-[#111111] transition-colors hover:bg-[#F7F6F3] md:px-4 ${
+          open ? "border-[#DCD9D2]" : "border-[#ECEAE4]"
         }`}
       >
         <span className="sr-only">Notifications</span>
@@ -152,8 +152,11 @@ export default function HeaderNotificationsButton() {
           <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
           <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
         </svg>
+        {/* Desktop: "Alerts" with the count in the pill, lime while there are some. Phone: a badge on the bell. */}
+        <span className="hidden text-sm font-medium md:inline">Alerts</span>
+        <span className={`hidden text-xs md:inline ${count > 0 ? "min-w-[20px] rounded-full bg-[#D4F26A] px-1.5 text-center font-semibold leading-5 text-[#111111]" : "text-[#8F8D87]"}`}>{count > 0 ? displayCount : 0}</span>
         {count > 0 && (
-          <span className="absolute -right-0.5 -top-0.5 inline-flex min-h-[16px] min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-bold text-white ring-2 ring-white sm:-right-1 sm:-top-1 sm:min-h-[18px] sm:min-w-[18px] sm:text-[10px]">
+          <span className="absolute -right-0.5 -top-0.5 inline-flex min-h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#D4F26A] px-1 text-[10px] font-bold text-[#111111] md:hidden">
             {displayCount}
           </span>
         )}

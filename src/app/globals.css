@@ -950,3 +950,69 @@ textarea::placeholder {
   background-color: #F4F3EF;
   background-image: radial-gradient(ellipse at top right, #EEF4DF 0%, rgba(244, 243, 239, 0) 45%);
 }
+
+/* ============================================
+   Bond / client-portal design applied to the internal app.
+   These rules restyle existing markup only; nothing on a page changes what it shows or does.
+   ============================================ */
+
+/* Tabs: every underline tab bar becomes the portal's pill tabs (white with a hairline, lime when selected). */
+:where(div, nav):has(> :is(button, a, span).\-mb-px.border-b-2) {
+  border-bottom-color: transparent !important;
+  gap: 0.5rem !important;
+  padding-bottom: 0.25rem;
+}
+:is(button, a, span).\-mb-px.border-b-2 {
+  margin-bottom: 0 !important;
+  border: 1px solid #ECEAE4 !important;
+  border-radius: 9999px;
+  background: #ffffff;
+  color: #111111 !important;
+  padding: 0.5rem 1.05rem !important;
+  font-weight: 500;
+}
+:is(button, a).\-mb-px.border-b-2:hover {
+  background: #F7F6F3;
+}
+:is(button, a, span).\-mb-px.border-b-2.border-brand-olive {
+  background: #D4F26A !important;
+  border-color: #D4F26A !important;
+}
+
+/* Progress fills (a rounded bar whose width is set inline): the portal's lime-to-green gradient. */
+.rounded-full[style*="width"]:is(.bg-brand-olive, .bg-emerald-500, .bg-emerald-600, .bg-brand-gold, .bg-violet-500, .bg-violet-600, .bg-indigo-500) {
+  background: linear-gradient(90deg, #C9E66B, #8DB33A) !important;
+}
+
+/* Page titles: large, semibold and tight, as in the portal. */
+.cream-enter h1:is(.text-2xl, .text-3xl) {
+  font-size: 1.75rem;
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+  font-weight: 600;
+  color: #111111;
+}
+@media (min-width: 768px) {
+  .cream-enter h1:is(.text-2xl, .text-3xl) {
+    font-size: 2.5rem;
+    line-height: 1.05;
+    letter-spacing: -0.04em;
+  }
+}
+
+/* Section headings inside cards read like the portal's card titles. */
+.cream-enter section > h2.font-semibold:first-child,
+.cream-enter section > div:first-child > h2.font-semibold {
+  font-size: 1.0625rem;
+  letter-spacing: -0.015em;
+  color: #111111;
+}
+
+/* Inputs and selects: rounder, hairline borders, black focus ring. */
+.cream-enter :is(input[type="text"], input[type="search"], input[type="email"], input[type="number"], input[type="date"], input[type="tel"], input[type="url"], input:not([type]), select, textarea):not(.border-0) {
+  border-color: #ECEAE4;
+}
+.cream-enter :is(input, select, textarea):focus {
+  border-color: #111111;
+  outline: none;
+}

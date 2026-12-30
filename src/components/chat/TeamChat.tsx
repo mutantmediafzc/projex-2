@@ -495,7 +495,7 @@ export default function TeamChat() {
           if (!open && view.kind === "chat") void markRead(view.id);
         }}
         aria-label={open ? "Close team chat" : `Open team chat${totalUnread ? `, ${totalUnread} unread` : ""}`}
-        className="fixed bottom-4 right-4 z-[70] flex h-12 w-12 items-center justify-center rounded-full bg-brand-olive text-white shadow-lg transition-transform hover:scale-105 sm:bottom-6 sm:right-6 sm:h-14 sm:w-14"
+        className="fixed bottom-[calc(env(safe-area-inset-bottom)+92px)] right-4 z-[70] flex h-12 w-12 items-center justify-center rounded-full bg-brand-olive text-white shadow-lg transition-transform hover:scale-105 sm:bottom-6 sm:right-6 sm:h-14 sm:w-14"
         style={{ marginBottom: "env(safe-area-inset-bottom)" }}
       >
         {open ? (
@@ -518,7 +518,7 @@ export default function TeamChat() {
         <div
           role="dialog"
           aria-label="Team chat"
-          className="fixed inset-x-2 bottom-20 top-20 z-[70] flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl sm:inset-x-auto sm:bottom-24 sm:right-6 sm:top-auto sm:h-[min(640px,calc(100dvh-11rem))] sm:w-[420px]"
+          className="fixed inset-x-2 bottom-36 top-20 z-[70] flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl sm:inset-x-auto sm:bottom-24 sm:right-6 sm:top-auto sm:h-[min(640px,calc(100dvh-11rem))] sm:w-[420px]"
         >
           {view.kind === "list" && (
             <ChatList

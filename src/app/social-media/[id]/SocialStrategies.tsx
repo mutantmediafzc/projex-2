@@ -4,18 +4,15 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabaseClient } from "@/lib/supabaseClient";
 import {
-  PLATFORM_NAMES,
   SOCIAL_DELIVERABLES,
   emptyDeliverables,
-  monthLabel,
   shiftMonth,
   socialStrategyTitle,
   type SocialStrategyData,
   type SocialStrategyRow,
 } from "@/lib/socialStrategy";
 import LoadingBlock from "@/components/LoadingBlock";
-
-const fmt = (n: number | null | undefined) => (n === null || n === undefined ? "–" : n.toLocaleString("en-GB"));
+import StrategyListCard from "@/components/StrategyListCard";
 
 async function draftFrom(projectId: string, reportMonth: string) {
   const { data: s } = await supabaseClient.auth.getSession();
@@ -116,71 +113,26 @@ export default function SocialStrategies({ projectId, clientName }: { projectId:
         <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">No strategy yet. Write a monthly report in the Reports tab, then draft next month&apos;s strategy from it, or add one here.</div>
       ) : (
         <div className="space-y-3">
-          {items.map((row) => {
+          {items.map((row, i) => {
             const month = row.month.slice(0, 7);
             const d = row.data ?? ({} as SocialStrategyData);
             return (
-              <div key={row.id} className="rounded-2xl border border-slate-200 bg-white p-5">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-base font-semibold text-slate-900">{row.title || socialStrategyTitle(clientName, month)}</p>
-                    <p className="text-xs text-slate-500">
-                      {monthLabel(month)}
-                      <span className={`ml-2 rounded-full px-2 py-0.5 font-semibold ${row.status === "published" ? "bg-green-50 text-green-700" : "bg-amber-50 text-amber-700"}`}>{row.status === "published" ? "Published to client" : "Draft"}</span>
-                    </p>
-                    {d.basedOn && <p className="text-xs text-slate-500">Drafted from the {monthLabel(d.basedOn)} report</p>}
-                  </div>
-                  <div className="flex items-center gap-4 text-sm">
-                    <a href={`/social-media/${projectId}/strategy/${month}`} className="font-semibold text-brand-olive hover:underline">
-                      Open strategy
-                    </a>
-                    {confirmDelete === row.id ? (
-                      <>
-                        <span className="text-slate-600">Delete this strategy?</span>
-                        <button type="button" onClick={() => void remove(row.id)} className="font-semibold text-rose-600 hover:underline">
-                          Delete
-                        </button>
-                        <button type="button" onClick={() => setConfirmDelete(null)} className="font-semibold text-slate-600 hover:underline">
-                          Keep
-                        </button>
-                      </>
-                    ) : (
-                      <>
-                        <button type="button" onClick={() => void setStatus(row, row.status === "published" ? "draft" : "published")} className="font-semibold text-brand-olive hover:underline">
-                          {row.status === "published" ? "Unpublish" : "Publish"}
-                        </button>
-                        <button type="button" onClick={() => setConfirmDelete(row.id)} className="font-semibold text-slate-500 hover:text-rose-600">
-                          Delete
-                        </button>
-                      </>
-                    )}
-                  </div>
-                </div>
-                {d.focus && <p className="mt-3 text-sm text-slate-700">{d.focus}</p>}
-                {(d.targets ?? []).length > 0 && (
-                  <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-                    {d.targets.map((t) => (
-                      <div key={`${t.platform}-${t.key}`} className="rounded-xl border border-slate-200 p-3">
-                        <p className="text-lg font-bold text-slate-900">{fmt(t.target)}</p>
-                        <p className="text-[11px] leading-tight text-slate-600">
-                          {PLATFORM_NAMES[t.platform] ?? t.platform} {t.label.toLowerCase()}
-                        </p>
-                        {t.baseline !== null && <p className="mt-1 text-[11px] text-slate-500">from {fmt(t.baseline)}</p>}
-                      </div>
-                    ))}
-                  </div>
-                )}
-                <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-slate-700">
-                  <span>
-                    <strong>{d.priorities?.length ?? 0}</strong> priorities
-                  </span>
-                  {SOCIAL_DELIVERABLES.map((x) => (
-                    <span key={x.key} className="text-slate-500">
-                      {x.label}: {fmt(d.deliverables?.[x.key])}
-                    </span>
-                  ))}
-                </div>
-              </div>
+              <StrategyListCard
+                key={row.id}
+                href={`/social-media/${projectId}/strategy/${month}`}
+                month={month}
+                index={i}
+                title={row.title || socialStrategyTitle(clientName, month)}
+                focus={d.focus}
+                basedOn={d.basedOn}
+                published={row.status === "published"}
+                chips={SOCIAL_DELIVERABLES.filter((x) => (d.deliverables?.[x.key] ?? 0) > 0).map((x) => `${d.deliverables[x.key]} ${x.label.toLowerCase()}`)}
+                confirming={confirmDelete === row.id}
+                onPublish={() => void setStatus(row, row.status === "published" ? "draft" : "published")}
+                onAskDelete={() => setConfirmDelete(row.id)}
+                onDelete={() => void remove(row.id)}
+                onKeep={() => setConfirmDelete(null)}
+              />
             );
           })}
         </div>

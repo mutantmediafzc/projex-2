@@ -95,10 +95,10 @@ export function kpis(t: Totals, p: Totals | null, currency: string, objective: s
 export function Change({ now, was, lowerIsBetter }: { now: number | null; was: number | null; lowerIsBetter?: boolean }) {
   if (now == null || was == null || was === 0) return null;
   const change = ((now - was) / Math.abs(was)) * 100;
-  if (!Number.isFinite(change) || Math.abs(change) < 0.05) return <span className="text-xs text-slate-500">0%</span>;
+  if (!Number.isFinite(change) || Math.abs(change) < 0.05) return <span className="text-xs text-[#8F8D87]">0%</span>;
   const good = lowerIsBetter ? change < 0 : change > 0;
   return (
-    <span className={`text-xs font-semibold ${good ? "text-emerald-700" : "text-rose-600"}`}>
+    <span className={`text-xs font-semibold ${good ? "text-[#8DB33A]" : "text-[#B3261E]"}`}>
       {change > 0 ? "↑" : "↓"} {Math.abs(change).toFixed(1)}%
     </span>
   );
@@ -106,14 +106,14 @@ export function Change({ now, was, lowerIsBetter }: { now: number | null; was: n
 
 export function KpiGrid({ items, prevLabel }: { items: Kpi[]; prevLabel: string }) {
   return (
-    <div className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-slate-200 bg-slate-200 sm:grid-cols-4">
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
       {items.map((k) => (
-        <div key={k.key} className="bg-white px-4 py-3.5" title={k.hint}>
-          <p className="text-xs font-medium text-slate-500">{k.label}</p>
-          <p className="mt-1 text-2xl font-semibold tabular-nums text-slate-900">{k.show(k.now)}</p>
-          <p className="mt-0.5 flex items-center gap-1.5">
+        <div key={k.key} className="rounded-[24px] border border-[#ECEAE4] bg-white px-5 py-4" title={k.hint}>
+          <p className="text-[13px] font-medium text-[#55544F]">{k.label}</p>
+          <p className="mt-2 text-[26px] font-semibold leading-none tracking-[-0.035em] tabular-nums text-[#111111]">{k.show(k.now)}</p>
+          <p className="mt-2 flex items-center gap-1.5">
             <Change now={k.now} was={k.was} lowerIsBetter={k.lowerIsBetter} />
-            {k.was != null && <span className="text-[11px] text-slate-400">vs {prevLabel}</span>}
+            {k.was != null && <span className="text-[11px] text-[#8F8D87]">vs {prevLabel}</span>}
           </p>
         </div>
       ))}
@@ -233,14 +233,22 @@ type MainKey = "spend" | "results" | "clicks" | "impressions";
  * Search Console style: four metric tiles that switch their line on the chart (Amount spent, Leads,
  * Link clicks, Impressions), the chart, then reach, CTR, cost per click and cost per result.
  */
+/** The portal's toggle-tile tones, in order: black, lime, grey, light grey; each line takes its tile's colour. */
+const TILE_TONES = [
+  { bg: "#141413", light: true, line: "#141413" },
+  { bg: "#D4F26A", light: false, line: "#8DB33A" },
+  { bg: "#6B6A65", light: true, line: "#8F8D87" },
+  { bg: "#D9D7D0", light: false, line: "#B8B5AD" },
+];
+
 export function AdsPerformance({ totals, prev, days, currency, objective, prevLabel }: { totals: Totals; prev: Totals | null; days: DayRow[]; currency: string; objective: string | null | undefined; prevLabel: string }) {
   const [active, setActive] = useState<MainKey[]>(["spend", "results"]);
   const r = resultKey(objective);
   const metrics: (TrendMetric<MainKey> & { now: number; was: number | null; lowerIsBetter?: boolean })[] = [
-    { key: "spend", label: "Amount spent", color: "#4285F4", format: (v, axis) => (axis ? compact(v) : money(v, currency)), now: totals.spend, was: prev?.spend ?? null },
-    { key: "results", label: resultLabel(objective), color: "#5E35B1", format: (v) => compact(v), now: totals[r], was: prev ? prev[r] : null },
-    { key: "clicks", label: "Link clicks", color: "#00897B", format: (v) => compact(v), now: totals.clicks, was: prev?.clicks ?? null },
-    { key: "impressions", label: "Impressions", color: "#E8710A", format: (v) => compact(v), now: totals.impressions, was: prev?.impressions ?? null },
+    { key: "spend", label: "Amount spent", color: TILE_TONES[0].line, format: (v, axis) => (axis ? compact(v) : money(v, currency)), now: totals.spend, was: prev?.spend ?? null },
+    { key: "results", label: resultLabel(objective), color: TILE_TONES[1].line, format: (v) => compact(v), now: totals[r], was: prev ? prev[r] : null },
+    { key: "clicks", label: "Link clicks", color: TILE_TONES[2].line, format: (v) => compact(v), now: totals.clicks, was: prev?.clicks ?? null },
+    { key: "impressions", label: "Impressions", color: TILE_TONES[3].line, format: (v) => compact(v), now: totals.impressions, was: prev?.impressions ?? null },
   ];
   const rows = days.map((d) => ({ d: d.d, spend: d.spend, results: d[r], clicks: d.clicks, impressions: d.impressions }));
   const toggle = (key: MainKey) => setActive((list) => (list.includes(key) ? (list.length > 1 ? list.filter((k) => k !== key) : list) : [...list, key]));
@@ -248,34 +256,39 @@ export function AdsPerformance({ totals, prev, days, currency, objective, prevLa
 
   return (
     <div className="space-y-4">
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-        <div className="grid grid-cols-2 lg:grid-cols-4">
-          {metrics.map((m) => {
+      <div className="overflow-hidden rounded-[24px] border border-[#ECEAE4] bg-white p-3 md:p-4">
+        <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+          {metrics.map((m, i) => {
             const on = active.includes(m.key);
+            const tone = TILE_TONES[i];
+            const light = on && tone.light;
             return (
               <button
                 key={m.key}
                 type="button"
                 onClick={() => toggle(m.key)}
                 aria-pressed={on}
-                className={`px-5 py-4 text-left transition-colors ${on ? "text-white" : "text-slate-700 hover:bg-slate-50"}`}
-                style={on ? { background: m.color } : undefined}
+                className={`rounded-[18px] px-4 py-3.5 text-left transition-colors ${light ? "text-white" : "text-[#111111]"} ${on ? "" : "bg-[#F7F6F3] hover:bg-[#F1F0EC]"}`}
+                style={on ? { background: tone.bg } : undefined}
               >
-                <span className="flex items-center gap-2 text-sm font-medium">
-                  <span className={`flex h-4 w-4 items-center justify-center rounded-[3px] border-2 text-[10px] leading-none ${on ? "border-white bg-white" : "border-slate-400"}`} style={on ? { color: m.color } : undefined}>
+                <span className="flex items-center gap-2 text-[13px] font-medium">
+                  <span
+                    className={`flex h-4 w-4 items-center justify-center rounded-[5px] border-2 text-[10px] leading-none ${on ? (light ? "border-white bg-white" : "border-[#111111] bg-[#111111]") : "border-[#B8B5AD]"}`}
+                    style={on ? { color: light ? tone.bg : "#FFFFFF" } : undefined}
+                  >
                     {on ? "✓" : ""}
                   </span>
                   {m.label}
                 </span>
-                <span className="mt-2 block text-3xl font-semibold tabular-nums">{m.format(m.now, false)}</span>
-                <span className={`mt-1 block text-xs ${on ? "text-white/85" : "text-slate-500"}`}>
+                <span className="mt-2 block text-[28px] font-semibold leading-none tracking-[-0.035em] tabular-nums">{m.format(m.now, false)}</span>
+                <span className={`mt-2 block text-[12px] ${light ? "text-white/75" : on ? "text-[#3A3A36]" : "text-[#8F8D87]"}`}>
                   {m.was == null ? " " : m.was === m.now ? `Same as ${prevLabel}` : `${m.now > m.was ? "▲" : "▼"} ${m.format(Math.abs(m.now - m.was), false)} vs ${prevLabel}`}
                 </span>
               </button>
             );
           })}
         </div>
-        <div className="border-t border-slate-200 px-2 py-3 sm:px-4">
+        <div className="px-1 pb-1 pt-4 sm:px-2">
           <TrendChart rows={rows} metrics={metrics} active={active} empty="No spend in this period." />
         </div>
       </div>

@@ -1010,6 +1010,17 @@ textarea::placeholder {
   background: #D4F26A !important;
   border-color: #D4F26A !important;
 }
+/* In pop-ups the tab row sits right under a header: give it breathing room above and below, and smaller pills. */
+.fixed :where(div, nav):has(> :is(button, a, span).\-mb-px.border-b-2) {
+  padding-top: 0.75rem !important;
+  padding-bottom: 0.75rem !important;
+  align-items: center;
+}
+.fixed :is(button, a, span).\-mb-px.border-b-2 {
+  padding: 0.375rem 0.9rem !important;
+  font-size: 13px !important;
+  line-height: 1.25rem;
+}
 
 /* Progress fills (a rounded bar whose width is set inline): the portal's lime-to-green gradient. */
 .rounded-full[style*="width"]:is(.bg-brand-olive, .bg-emerald-500, .bg-emerald-600, .bg-brand-gold, .bg-violet-500, .bg-violet-600, .bg-indigo-500) {

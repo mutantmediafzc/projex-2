@@ -30,6 +30,9 @@ function PortalInvoices() {
   const list = all.filter((i) => i.type === tab);
   const open = all.map((i) => ({ i, ...invoiceStage(i) })).filter((x) => x.stage !== "done");
   const due = open.map((x) => x.i);
+  // Outstanding is only what's due today or overdue; invoices not yet due show as "Next".
+  const owed = open.filter((x) => x.stage === "due" || x.stage === "overdue");
+  const next = open.filter((x) => x.stage === "soon" || x.stage === "upcoming").sort((a, b) => (a.i.dueDate ?? "").localeCompare(b.i.dueDate ?? ""))[0] ?? null;
   const count = (stages: string[]) => open.filter((x) => stages.includes(x.stage)).length;
   const urgent = count(["overdue"]) ? { n: count(["overdue"]), words: "overdue" } : count(["due"]) ? { n: count(["due"]), words: "due today" } : count(["soon"]) ? { n: count(["soon"]), words: "due in the next 2 days" } : due.length ? { n: due.length, words: "upcoming" } : null;
   const tabs = hasQuotes
@@ -61,14 +64,15 @@ function PortalInvoices() {
       />
       <TabBody id={tab}>
         <div className="space-y-4">
-          {tab === "invoice" && due.length > 0 && (
+          {tab === "invoice" && open.length > 0 && (
             <section className="rounded-[24px] bg-[#141413] p-5 text-white md:p-6">
               <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/60">Outstanding</p>
               <p className="mt-3 text-[40px] font-semibold leading-none tracking-[-0.045em]">
-                <Odometer value={money(due.reduce((s, i) => s + i.total, 0), due[0].currency)} />
+                <Odometer value={money(owed.reduce((sum, x) => sum + x.i.total, 0), open[0].i.currency)} />
               </p>
               <p className="mt-2 text-[14px] text-white/70">
-                {due.length} {due.length === 1 ? "invoice" : "invoices"}
+                {owed.length ? `${owed.length} ${owed.length === 1 ? "invoice" : "invoices"} due` : "Nothing due right now"}
+                {next ? ` · Next: ${money(next.i.total, next.i.currency)} due ${date(next.i.dueDate)}` : ""}
               </p>
             </section>
           )}

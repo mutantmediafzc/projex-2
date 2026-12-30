@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { PortalResults } from "@/app/api/portal/[token]/results/route";
 import type { PortalApproval, PortalContentItem, PortalNotification, PortalPerson } from "@/lib/portal";
-import { availableSections, money, usePortal, type PortalOverview } from "./portalData";
+import { SECTIONS, SERVICE_KEYS, availableSections, money, usePortal, waitingFor, type PortalOverview } from "./portalData";
 import { SectionIcon } from "./icons";
 import Odometer from "./Odometer";
 import { invoicePill, invoiceStage } from "@/lib/invoiceStage";
@@ -126,6 +126,10 @@ export default function PortalHome() {
             <Approvals items={approvals} base={base} />
           </div>
         )}
+        {/* Phones: a shortcut to each service and to Invoices, three to a row */}
+        <div className={`md:hidden ${r(1).className}`} style={r(1).style}>
+          <Shortcuts data={data} base={base} />
+        </div>
         <div className={approvals.length ? "lg:col-span-3 lg:row-start-2" : "lg:col-span-2 lg:row-start-1"}>
           <Results data={data} token={token} base={base} results={results.data} loading={results.loading} wide={approvals.length > 0} animate={animate} firstRow={waiting ? 2 : 1} />
         </div>
@@ -584,3 +588,27 @@ function Account({ data, base }: { data: PortalOverview; base: string }) {
     </div>
   );
 }
+
+/** Phone shortcuts: the client's services and Invoices as icon tiles, three to a row. */
+function Shortcuts({ data, base }: { data: PortalOverview; base: string }) {
+  const have = new Set(availableSections(data).map((s) => s.key));
+  const items = SECTIONS.filter((s) => [...SERVICE_KEYS, "invoices"].includes(s.key) && (s.key === "invoices" || have.has(s.key)));
+  return (
+    <div className="grid grid-cols-3 gap-3">
+      {items.map((s) => {
+        const waiting = waitingFor(data, s.key);
+        return (
+          <Link key={s.key} href={`${base}${s.path}`} className="relative flex flex-col items-center gap-2 rounded-[22px] bg-[#F7F6F3] px-2 py-4 text-center active:bg-[#F1F0EC]">
+            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white text-[#111111] shadow-[0_1px_4px_rgba(17,17,17,0.06)]">
+              <SectionIcon section={s.key} className="h-[22px] w-[22px]" />
+            </span>
+            <span className="text-[12px] font-medium leading-tight text-[#3A3A36]">{SHORT_LABEL[s.key] ?? s.label}</span>
+            {waiting > 0 && <span className="absolute right-2.5 top-2.5 min-w-[18px] rounded-full bg-[#D4F26A] px-1 text-center text-[10px] font-bold leading-[18px]">{waiting}</span>}
+          </Link>
+        );
+      })}
+    </div>
+  );
+}
+
+const SHORT_LABEL: Partial<Record<string, string>> = { social: "Social Media", seo: "SEO & GEO", email: "Email & WhatsApp", ads: "Performance", website: "Website", invoices: "Invoices" };

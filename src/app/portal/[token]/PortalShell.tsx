@@ -15,6 +15,7 @@ const NAV_GROUPS: { label: string; keys: PortalSection[] }[] = [
   { label: "Overview", keys: ["home"] },
   { label: "Services", keys: ["social", "seo", "email", "ads", "website"] },
   { label: "Finance", keys: ["invoices"] },
+  { label: "Account", keys: ["settings"] },
 ];
 
 const SUBTITLE: Record<PortalSection, (waiting: number) => string> = {
@@ -154,13 +155,13 @@ export default function PortalShell({ token, children }: { token: string; childr
               );
             })}
           </nav>
-          <div className="flex items-center gap-3 rounded-2xl border border-[#ECEAE4] bg-[#F7F6F3] px-3 py-3">
+          <Link href={`${base}/settings`} title="Company profile" className="flex items-center gap-3 rounded-2xl border border-[#ECEAE4] bg-[#F7F6F3] px-3 py-3 transition-colors hover:bg-[#F1F0EC]">
             {logo}
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold">{data?.company.name ?? " "}</p>
-              <p className="text-xs text-[#6B6A65]">Client portal</p>
+              <p className="text-xs text-[#6B6A65]">Company profile</p>
             </div>
-          </div>
+          </Link>
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col">
@@ -173,13 +174,13 @@ export default function PortalShell({ token, children }: { token: string; childr
             style={{ paddingTop: "max(0.75rem, env(safe-area-inset-top))" }}
           >
             <div className="flex items-center gap-3 md:rounded-[22px] md:border md:border-[#ECEAE4] md:bg-white/80 md:px-5 md:py-3 md:backdrop-blur">
-              <div className="flex h-12 min-w-0 items-center gap-2.5 rounded-full bg-white py-1 pl-1 pr-5 shadow-[0_8px_28px_rgba(17,17,17,0.14)] md:hidden">
+              <Link href={`${base}/settings`} aria-label="Company profile" className="flex h-12 min-w-0 items-center gap-2.5 rounded-full bg-white py-1 pl-1 pr-5 shadow-[0_8px_28px_rgba(17,17,17,0.14)] md:hidden">
                 {logo}
                 <div className="min-w-0">
                   <p className="truncate text-[11px] leading-tight text-[#6B6A65]">{greeting}</p>
                   <p className="truncate text-[15px] font-semibold leading-tight">{data?.company.name ?? " "}</p>
                 </div>
-              </div>
+              </Link>
               <div className="flex-1 md:hidden" />
               <p className="hidden min-w-0 flex-1 truncate text-sm md:block">
                 <Link href={base} className="text-[#8F8D87] hover:text-[#111111]">
@@ -197,7 +198,9 @@ export default function PortalShell({ token, children }: { token: string; childr
                   Review {waitingTotal}
                 </Link>
               )}
-              <span className="hidden md:block">{logo}</span>
+              <Link href={`${base}/settings`} title="Company profile" aria-label="Company profile" className="hidden rounded-full transition-opacity hover:opacity-80 md:block">
+                {logo}
+              </Link>
             </div>
           </header>
 

@@ -8,6 +8,7 @@ import { usePortal } from "./portalData";
 const KIND: Record<PortalNotification["kind"], { label: string; tone: string; icon: React.ReactNode }> = {
   approval: { label: "Approval", tone: "bg-[#EEF7D8] text-[#3B6212]", icon: <path d="m5 12 5 5 9-10" /> },
   invoice: { label: "Invoice", tone: "bg-[#FDF0E3] text-[#B4600F]", icon: <><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" /><path d="M9 8h6M9 12h6" /></> },
+  payment: { label: "Paid", tone: "bg-[#EEF7D8] text-[#3B6212]", icon: <path d="m5 12 5 5 9-10" /> },
   strategy: { label: "Strategy", tone: "bg-[#E3F1F1] text-[#1F6B6B]", icon: <><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="4" /><circle cx="12" cy="12" r="0.6" fill="currentColor" /></> },
   report: { label: "Report", tone: "bg-[#F3E8FB] text-[#7A3DB8]", icon: <path d="M5 20V11M12 20V5M19 20v-6" /> },
 };

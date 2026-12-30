@@ -524,7 +524,10 @@ export default function CompaniesPage() {
       <div className="space-y-4">
         {/* Title */}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-2xl font-semibold text-slate-900">Companies</h1>
+          <div className="flex items-baseline gap-3">
+            <h1 className="text-2xl font-semibold text-slate-900">Companies</h1>
+            <span className="text-lg text-slate-400">{loading ? "" : companies.length.toLocaleString("en-GB")}</span>
+          </div>
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -553,19 +556,20 @@ export default function CompaniesPage() {
 
         {/* View tab */}
         <div className="flex gap-1 border-b border-slate-200">
-          <span className="-mb-px border-b-2 border-brand-olive px-3 py-2 text-sm font-medium text-brand-olive">All companies</span>
+          <span className="-mb-px border-b-2 border-brand-olive px-3 py-2 text-sm font-medium text-brand-olive">
+            All companies <span className="text-slate-400">{loading ? "" : companies.length.toLocaleString("en-GB")}</span>
+          </span>
         </div>
 
         {/* Filter bar */}
-        <div className="rounded-xl bg-slate-100/80 p-2">
-          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white p-2.5">
+        <div className="flex flex-wrap items-center gap-2">
             <select
               value={industryFilter}
               onChange={(event) => {
                 setIndustryFilter(event.target.value);
                 resetPaging();
               }}
-              className="h-8 rounded-lg border border-slate-300 bg-white px-2 text-sm font-medium text-slate-900"
+              className="h-9 max-w-64 rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-900"
               aria-label="Filter by sector"
             >
               <option value="">All sectors</option>
@@ -579,7 +583,7 @@ export default function CompaniesPage() {
               <button
                 type="button"
                 onClick={() => setFilterMenuOpen((open) => !open)}
-                className="h-8 rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-900 hover:bg-slate-50"
+                className="h-9 rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-900 hover:bg-slate-50"
               >
                 Add filter ▾
               </button>
@@ -623,43 +627,29 @@ export default function CompaniesPage() {
                 </button>
               </span>
             ))}
-          </div>
-        </div>
-
-        {/* Count, actions, columns, search */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3 text-sm">
-            {selected.size > 0 ? (
-              <>
-                <span className="rounded-full bg-brand-olive-tint px-2.5 py-0.5 font-medium text-brand-brown">{selected.size} selected</span>
+          <div className="ml-auto flex flex-wrap items-center gap-3">
+            {selected.size > 0 && (
+              <span className="flex items-center gap-3 text-sm">
+                <span className="font-medium text-slate-900">{selected.size} selected</span>
                 {selected.size >= 2 && (
                   <button type="button" onClick={() => setShowMergeModal(true)} className="font-semibold text-brand-olive hover:underline">
                     Merge
                   </button>
                 )}
-                {isOwner && (
-                  <button type="button" onClick={() => exportCsv(selectedCompanies)} className="font-semibold text-brand-olive hover:underline">
-                    Export CSV
-                  </button>
-                )}
                 <button type="button" onClick={() => setSelected(new Set())} className="text-slate-500 hover:underline">
                   Clear
                 </button>
-              </>
-            ) : (
-              <>
-                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 font-medium text-slate-700">
-                  {loading ? "…" : `${filtered.length.toLocaleString("en-GB")} ${filtered.length === 1 ? "company" : "companies"}`}
-                </span>
-                {isOwner && filtered.length > 0 && (
-                  <button type="button" onClick={() => exportCsv(filtered)} className="font-semibold text-brand-olive hover:underline">
-                    Export CSV
-                  </button>
-                )}
-              </>
+              </span>
             )}
-          </div>
-          <div className="flex items-center gap-3">
+            {isOwner && (selected.size > 0 || filtered.length > 0) && (
+              <button
+                type="button"
+                onClick={() => exportCsv(selected.size > 0 ? selectedCompanies : filtered)}
+                className="text-sm font-semibold text-brand-olive hover:underline"
+              >
+                Export CSV
+              </button>
+            )}
             <div className="relative">
               <button type="button" onClick={() => setColumnsMenuOpen((open) => !open)} className="text-sm font-semibold text-brand-olive hover:underline">
                 Customise columns

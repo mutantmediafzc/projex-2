@@ -1,5 +1,7 @@
 "use client";
 
+import PageSkeleton from "@/components/PageSkeleton";
+
 import { ReactNode, useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { supabaseClient } from "@/lib/supabaseClient";
@@ -41,8 +43,8 @@ export default function RequireAuth({ children }: { children: ReactNode }) {
 
   if (checking) {
     return (
-      <div className="flex min-h-[70vh] items-center justify-center text-xs text-slate-500">
-        Checking your session...
+      <div className="px-3 pt-3 sm:px-4 sm:pt-20 md:px-6 lg:px-8">
+        <PageSkeleton />
       </div>
     );
   }

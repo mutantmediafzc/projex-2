@@ -1,5 +1,7 @@
 "use client";
 
+import PageSkeleton from "@/components/PageSkeleton";
+
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
 import { usePathname, useRouter } from "next/navigation";
 import { useAccess } from "@/components/access/useAccess";
@@ -28,9 +30,7 @@ export default function RequireAdmin({ children, allowExpenseRole = false }: Req
 
   if (loading) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <div className="h-10 w-10 animate-spin rounded-full border-4 border-indigo-500 border-t-transparent" />
-      </div>
+      <PageSkeleton />
     );
   }
 

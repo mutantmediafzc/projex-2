@@ -1879,7 +1879,7 @@ function StatTile({ card, index }: { card: StatCard; index: number }) {
         {change && <span className={`text-[12px] font-semibold ${change.good ? "text-[#3B7A1E]" : "text-[#B3261E]"}`} title="This month against last month">{change.text}</span>}
       </p>
       <div className="mt-auto flex items-end justify-between gap-3 pt-3">
-        <p className="text-[12px] text-[#8F8D87]">{card.sub}</p>
+        <p className="min-w-0 truncate text-[12px] text-[#8F8D87]" title={card.sub}>{card.sub}</p>
         {card.spark && <Spark values={card.spark} ink={ink} />}
       </div>
     </div>

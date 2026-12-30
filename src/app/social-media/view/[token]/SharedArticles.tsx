@@ -5,6 +5,7 @@ import { formatTime12 } from "@/lib/social/time";
 import { assetPreviewSrc, fallBackToFullImage } from "@/lib/dropbox";
 import { articleKind, dayKey, monthCells, monthLabel, type Faq } from "@/lib/seoArticles";
 import { channelLabel } from "@/lib/emailCampaigns";
+import { ApproveConfirm, ApproveDone, whenText, type ApproveNoun } from "./ApproveSheets";
 
 export type SharedArticle = {
   id: string;
@@ -305,6 +306,9 @@ function ArticlePanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [approvedDone, setApprovedDone] = useState(false);
+  const approveNoun: ApproveNoun = noun === "campaign" ? "campaign" : article.content_type === "press_release" ? "news release" : "article";
   const status = clientStatus(article.status);
   const ar = lang === "ar";
   const title = ar ? article.title_ar : article.title;
@@ -320,7 +324,7 @@ function ArticlePanel({
     return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  async function send(action: "approved" | "changes_requested") {
+  async function send(action: "approved" | "changes_requested"): Promise<boolean> {
     setError(null);
     setBusy(true);
     try {
@@ -337,11 +341,12 @@ function ArticlePanel({
     setBusy(false);
     if (!response.ok) {
       setError(body.error ?? "Could not send. Try again.");
-      return;
+      return false;
     }
     onSaved(body.feedback as ArticleFeedback);
     setComment("");
     setSaved(action === "approved" ? "Approved. Thank you." : `Sent. The team will update this ${noun}.`);
+    return true;
   }
 
   return (
@@ -439,13 +444,36 @@ function ArticlePanel({
               <button type="button" disabled={busy} onClick={() => void send("changes_requested")} className="flex-1 rounded-full border border-slate-300 bg-white py-2.5 text-sm font-semibold text-slate-900 hover:bg-slate-50 disabled:opacity-50">
                 Request changes
               </button>
-              <button type="button" disabled={busy} onClick={() => void send("approved")} className="flex-1 rounded-full bg-brand-brown py-2.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setError(null);
+                  if (!name.trim()) return setError("Add your name first.");
+                  setConfirming(true);
+                }}
+                className="flex-1 rounded-full bg-brand-brown py-2.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
+              >
                 {busy ? "Sending..." : "Approve"}
               </button>
             </div>
           </div>
         )}
       </aside>
+      {confirming && (
+        <ApproveConfirm
+          noun={approveNoun}
+          when={whenText(article.scheduled_date, article.scheduled_time)}
+          busy={busy}
+          onCancel={() => setConfirming(false)}
+          onApprove={async () => {
+            const ok = await send("approved");
+            setConfirming(false);
+            if (ok) setApprovedDone(true);
+          }}
+        />
+      )}
+      {approvedDone && <ApproveDone noun={approveNoun} name={name} title={article.title || `Untitled ${approveNoun}`} kind={kindLabel(article)} when={whenText(article.scheduled_date, article.scheduled_time)} onBack={onClose} />}
     </div>
   );
 }

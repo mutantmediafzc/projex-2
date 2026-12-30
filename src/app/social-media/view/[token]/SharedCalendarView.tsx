@@ -5,6 +5,7 @@ import { formatTime12 } from "@/lib/social/time";
 import Image from "next/image";
 import { assetPreviewSrc, fallBackToFullImage } from "@/lib/dropbox";
 import MediaCarousel, { postMedia, type MediaItem } from "@/components/MediaCarousel";
+import { ApproveConfirm, ApproveDone, whenText } from "./ApproveSheets";
 import SharedArticles, { type ArticleFeedback, type SharedArticle } from "./SharedArticles";
 import { DashboardTab, ReportsTab, StrategyTab } from "./SeoHubTabs";
 
@@ -550,6 +551,9 @@ function PostPanel({
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
   const [reviewAgain, setReviewAgain] = useState(false);
+  // Approve asks first (what approving does and when it goes out), then shows a thank-you screen.
+  const [confirming, setConfirming] = useState(false);
+  const [approvedDone, setApprovedDone] = useState(false);
   const [editingCaption, setEditingCaption] = useState(false);
   const [captionDraft, setCaptionDraft] = useState(post.caption ?? "");
   const [captionBusy, setCaptionBusy] = useState(false);
@@ -604,7 +608,7 @@ function PostPanel({
     return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  async function send(action: "approved" | "changes_requested") {
+  async function send(action: "approved" | "changes_requested"): Promise<boolean> {
     setError(null);
     setBusy(true);
     rememberName();
@@ -617,12 +621,13 @@ function PostPanel({
     setBusy(false);
     if (!response.ok) {
       setError(body.error ?? "Could not send. Try again.");
-      return;
+      return false;
     }
     onSaved(body.feedback as Feedback);
     setComment("");
     setReviewAgain(false);
     setSaved(action === "approved" ? "Approved. Thank you." : "Sent. The team will update this post.");
+    return true;
   }
 
   return (
@@ -789,13 +794,36 @@ function PostPanel({
               <button type="button" disabled={busy} onClick={() => void send("changes_requested")} className="flex-1 rounded-full border border-slate-300 bg-white py-2.5 text-sm font-semibold text-slate-900 hover:bg-slate-50 disabled:opacity-50">
                 Request changes
               </button>
-              <button type="button" disabled={busy} onClick={() => void send("approved")} className="flex-1 rounded-full bg-brand-brown py-2.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setError(null);
+                  if (!name.trim()) return setError("Add your name first.");
+                  setConfirming(true);
+                }}
+                className="flex-1 rounded-full bg-brand-brown py-2.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
+              >
                 {busy ? "Sending..." : "Approve"}
               </button>
             </div>
           </div>
         )}
       </aside>
+      {confirming && (
+        <ApproveConfirm
+          noun="post"
+          when={whenText(post.scheduled_date, post.scheduled_time)}
+          busy={busy}
+          onCancel={() => setConfirming(false)}
+          onApprove={async () => {
+            const ok = await send("approved");
+            setConfirming(false);
+            if (ok) setApprovedDone(true);
+          }}
+        />
+      )}
+      {approvedDone && <ApproveDone noun="post" name={name} title={post.subject || "Untitled post"} kind={post.content_type} when={whenText(post.scheduled_date, post.scheduled_time)} onBack={onClose} />}
     </div>
   );
 }

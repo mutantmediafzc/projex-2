@@ -7,6 +7,7 @@ import { supabaseClient } from "@/lib/supabaseClient";
 import { COUNTRY_NAMES } from "@/lib/countries";
 import { parsePhone } from "@/lib/phone";
 import { syncToBrevo } from "@/lib/brevoSyncClient";
+import { PORTAL_ROLES, type PortalRole } from "@/lib/portalCompany";
 
 export type ContactRecord = {
   id: string;
@@ -19,11 +20,13 @@ export type ContactRecord = {
   job_title: string | null;
   country: string | null;
   is_primary: boolean;
+  /** Client portal roles: main, finance, staff (Main contact = primary). */
+  portal_roles?: PortalRole[] | null;
   notes: string | null;
   created_at: string | null;
 };
 
-export const CONTACT_FIELDS = "id, company_id, first_name, last_name, email, phone, mobile, job_title, country, is_primary, notes, created_at";
+export const CONTACT_FIELDS = "id, company_id, first_name, last_name, email, phone, mobile, job_title, country, is_primary, portal_roles, notes, created_at";
 
 type Draft = Omit<ContactRecord, "id" | "created_at"> & { id?: string; created_at?: string | null };
 
@@ -39,7 +42,7 @@ type Props = {
 function Field({ label, value, onChange, type = "text" }: { label: string; value: string; onChange: (value: string) => void; type?: string }) {
   return (
     <label className="block">
-      <span className="mb-1 block text-sm font-medium text-slate-700">{label}</span>
+      <span className="mb-1.5 block text-xs font-medium text-slate-600">{label}</span>
       <input
         type={type}
         value={value}
@@ -60,6 +63,15 @@ export default function ContactDrawer({ contactId = null, companyId = null, onCl
   const [companies, setCompanies] = useState<{ id: string; name: string; country: string | null }[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Roles as on the client portal; people saved before roles existed count as Main when they are primary.
+  const rolesOf = (record: Draft) => (record.portal_roles?.length ? record.portal_roles : record.is_primary ? (["main"] as PortalRole[]) : []);
+  const toggleRole = (role: PortalRole) =>
+    setDraft((previous) => {
+      if (!previous) return previous;
+      const current = rolesOf(previous);
+      const next = current.includes(role) ? current.filter((value) => value !== role) : [...current, role];
+      return { ...previous, portal_roles: next, is_primary: next.includes("main") };
+    });
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -129,7 +141,8 @@ export default function ContactDrawer({ contactId = null, companyId = null, onCl
       mobile: mobile.display,
       job_title: draft.job_title?.trim() || null,
       country: draft.country,
-      is_primary: draft.is_primary,
+      is_primary: rolesOf(draft).includes("main"),
+      portal_roles: rolesOf(draft),
       notes: draft.notes?.trim() || null,
     };
     const result = draft.id
@@ -214,15 +227,37 @@ export default function ContactDrawer({ contactId = null, companyId = null, onCl
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-brand-olive focus:outline-none"
               />
             </label>
-            <label className="flex items-center gap-2 text-sm text-slate-700">
-              <input
-                type="checkbox"
-                checked={draft.is_primary}
-                onChange={(event) => setDraft({ ...draft, is_primary: event.target.checked })}
-                className="h-4 w-4 rounded border-slate-300"
-              />
-              Primary contact for this company
-            </label>
+            {/* Role tick boxes, the same as the client portal's Company profile (Main contact, Finance, Staff). */}
+            <div>
+              <span className="mb-1.5 block text-xs font-medium text-slate-600">Role</span>
+              <div className="grid gap-2">
+                {PORTAL_ROLES.map((role) => {
+                  const on = rolesOf(draft).includes(role.key);
+                  return (
+                    <button
+                      key={role.key}
+                      type="button"
+                      role="checkbox"
+                      aria-checked={on}
+                      onClick={() => toggleRole(role.key)}
+                      className={`flex items-start gap-3 rounded-[16px] border px-4 py-3 text-left transition-colors ${on ? "border-[#111111] bg-[#F7F6F3]" : "border-[#ECEAE4] bg-white hover:bg-[#F7F6F3]"}`}
+                    >
+                      <span className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-[6px] border-2 ${on ? "border-[#111111] bg-[#111111] text-[#D4F26A]" : "border-[#CFCCC5]"}`}>
+                        {on && (
+                          <svg className="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                            <path d="m5 12.5 4.5 4.5L19 7.5" />
+                          </svg>
+                        )}
+                      </span>
+                      <span>
+                        <span className="block text-sm font-semibold text-slate-900">{role.label}</span>
+                        <span className="block text-xs text-slate-500">{role.note}</span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
             {draft.created_at && (
               <p className="text-xs text-slate-400">Added {new Date(draft.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</p>
             )}

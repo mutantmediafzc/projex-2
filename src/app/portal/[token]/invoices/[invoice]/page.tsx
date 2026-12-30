@@ -1,9 +1,13 @@
-import PublicInvoicePage from "@/app/public/invoice/[token]/page";
+import { notFound } from "next/navigation";
+import { loadSharedInvoice } from "@/app/public/invoice/[token]/load";
+import InvoiceView from "./InvoiceView";
 
 export const dynamic = "force-dynamic";
 
-/** One invoice or quote inside the portal (the same page as its own link, with Print / Save as PDF). */
-export default async function PortalInvoice({ params }: { params: Promise<{ invoice: string }> }) {
-  const { invoice } = await params;
-  return <PublicInvoicePage params={Promise.resolve({ token: invoice })} />;
+/** One invoice or quote inside the portal, in the portal's design; Download PDF gives the usual invoice document. */
+export default async function PortalInvoice({ params }: { params: Promise<{ token: string; invoice: string }> }) {
+  const { token, invoice } = await params;
+  const found = await loadSharedInvoice(invoice);
+  if (!found) notFound();
+  return <InvoiceView portalToken={token} invoice={found.invoice} settings={found.settings} paid={found.paid} />;
 }

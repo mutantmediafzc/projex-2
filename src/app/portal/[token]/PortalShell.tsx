@@ -4,12 +4,12 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { PortalContext, SHORT, availableSections, waitingFor, type PortalOverview, type PortalSection } from "./portalData";
+import { PortalContext, SECTIONS, SERVICE_KEYS, availableSections, waitingFor, type PortalOverview, type PortalSection } from "./portalData";
 import { SectionIcon } from "./icons";
 import NotificationCenter from "./NotificationCenter";
 
 // Pages that lay out their own title (with tabs beside it), so the shell doesn't add one.
-const OWN_HEADING: PortalSection[] = ["home", "social", "seo", "email", "ads", "website"];
+const OWN_HEADING: PortalSection[] = ["home", "social", "seo", "email", "ads", "website", "invoices", "approvals", "services", "settings"];
 
 const NAV_GROUPS: { label: string; keys: PortalSection[] }[] = [
   { label: "Overview", keys: ["home"] },
@@ -25,7 +25,19 @@ const SUBTITLE: Record<PortalSection, (waiting: number) => string> = {
   ads: () => "Spend, leads and results for each month",
   website: () => "Progress on your website and app projects",
   invoices: () => "Your invoices and quotes",
+  approvals: () => "Everything waiting for you",
+  services: () => "Everything we do for you",
+  settings: () => "Your account",
 };
+
+/** The phone tab bar: five groups; Services covers every service page. */
+const DOCK: { key: PortalSection; label: string; covers: PortalSection[] }[] = [
+  { key: "home", label: "Home", covers: ["home"] },
+  { key: "approvals", label: "Approvals", covers: ["approvals"] },
+  { key: "services", label: "Services", covers: ["services", ...SERVICE_KEYS] },
+  { key: "invoices", label: "Finance", covers: ["invoices"] },
+  { key: "settings", label: "Settings", covers: ["settings"] },
+];
 
 /**
  * The portal's app frame: a top bar with the client's name, a sidebar on desktop and a bottom tab bar on
@@ -35,8 +47,6 @@ export default function PortalShell({ token, children }: { token: string; childr
   const pathname = usePathname();
   const [data, setData] = useState<PortalOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [moreOpen, setMoreOpenState] = useState(false);
-  const [moreClosing, setMoreClosing] = useState(false);
   // The phone dock sits at 90% and shrinks another 10% while scrolling down; scrolling up brings it back.
   const [dockSmall, setDockSmall] = useState(false);
   const lastScroll = useRef(0);
@@ -47,25 +57,7 @@ export default function PortalShell({ token, children }: { token: string; childr
     setDockSmall(delta > 0 && y > 40);
     lastScroll.current = y;
   };
-  // Closing plays the slide-down first, then removes the sheet.
-  const setMoreOpen = (next: boolean | ((open: boolean) => boolean)) => {
-    const value = typeof next === "function" ? next(moreOpen) : next;
-    if (value) {
-      setMoreClosing(false);
-      setMoreOpenState(true);
-      return;
-    }
-    if (!moreOpen || moreClosing) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setMoreOpenState(false);
-      return;
-    }
-    setMoreClosing(true);
-    window.setTimeout(() => {
-      setMoreClosing(false);
-      setMoreOpenState(false);
-    }, 200);
-  };
+
 
   const load = useCallback(() => {
     fetch(`/api/portal/${encodeURIComponent(token)}`, { cache: "no-store" })
@@ -91,13 +83,11 @@ export default function PortalShell({ token, children }: { token: string; childr
 
   const base = `/portal/${token}`;
   const segment = pathname.slice(base.length).split("/")[1] ?? "";
-  const current: PortalSection = (["social", "seo", "email", "ads", "website", "invoices"].includes(segment) ? segment : "home") as PortalSection;
+  const current: PortalSection = (["social", "seo", "email", "ads", "website", "invoices", "approvals", "services", "settings"].includes(segment) ? segment : "home") as PortalSection;
   const sections = availableSections(data);
-  const hrefFor = (key: PortalSection) => `${base}${sections.find((s) => s.key === key)?.path ?? ""}`;
-  // Phones: Home and the first three sections in the bar, the rest under More.
-  const barSections = sections.length > 5 ? sections.slice(0, 4) : sections;
-  const moreSections = sections.length > 5 ? sections.slice(4) : [];
+  const pathOf = (key: PortalSection) => SECTIONS.find((s) => s.key === key)?.path ?? "";
   const title = sections.find((s) => s.key === current)?.label ?? "Home";
+  const approvalsCount = data?.approvals.length ?? 0;
   const waitingTotal = waitingFor(data, "home");
   const firstApproval = data?.notifications.find((n) => n.kind === "approval") ?? null;
   // The client's own time of day (only once data is in, so the server and browser render alike).
@@ -179,7 +169,7 @@ export default function PortalShell({ token, children }: { token: string; childr
               transform while shown, so the bell's full-page notifications (position: fixed) still cover the screen.
               Desktop: a floating bar with the breadcrumb, alerts, the next approval and the client's logo. */}
           <header
-            className={`fixed inset-x-0 top-0 z-30 px-4 transition-transform duration-300 ease-out motion-reduce:transition-none print:hidden md:relative md:z-20 md:shrink-0 md:translate-none md:px-4 md:pb-0 md:pt-4 lg:pr-4 ${dockSmall && !moreOpen ? "-translate-y-[140%]" : ""}`}
+            className={`fixed inset-x-0 top-0 z-30 px-4 transition-transform duration-300 ease-out motion-reduce:transition-none print:hidden md:relative md:z-20 md:shrink-0 md:translate-none md:px-4 md:pb-0 md:pt-4 lg:pr-4 ${dockSmall ? "-translate-y-[140%]" : ""}`}
             style={{ paddingTop: "max(0.75rem, env(safe-area-inset-top))" }}
           >
             <div className="flex items-center gap-3 md:rounded-[22px] md:border md:border-[#ECEAE4] md:bg-white/80 md:px-5 md:py-3 md:backdrop-blur">
@@ -233,60 +223,26 @@ export default function PortalShell({ token, children }: { token: string; childr
 
         {/* Phone tab bar: a floating pill; the open section grows into a navy pill with its name */}
         <nav
-          className={`fixed inset-x-4 z-30 flex origin-bottom items-center justify-between rounded-full bg-white p-2 shadow-[0_8px_28px_rgba(17,17,17,0.14)] transition-transform duration-300 ease-out motion-reduce:transition-none print:hidden md:hidden ${dockSmall && !moreOpen ? "scale-[0.81]" : "scale-[0.9]"}`}
+          className={`fixed inset-x-4 z-30 flex origin-bottom items-center justify-between rounded-full bg-white p-2 shadow-[0_8px_28px_rgba(17,17,17,0.14)] transition-transform duration-300 ease-out motion-reduce:transition-none print:hidden md:hidden ${dockSmall ? "scale-[0.81]" : "scale-[0.9]"}`}
           style={{ bottom: "calc(env(safe-area-inset-bottom) + 12px)" }}
           aria-label="Sections"
         >
-          {barSections.map((s) => {
-            const count = waitingFor(data, s.key);
-            const active = s.key === current;
+          {DOCK.map((d) => {
+            const active = d.covers.includes(current);
+            const count = d.key === "approvals" ? approvalsCount : 0;
             return active ? (
-              <Link key={s.key} href={`${base}${s.path}`} onClick={() => setMoreOpen(false)} aria-current="page" aria-label={SHORT[s.key]} className="flex h-12 items-center justify-center rounded-full bg-[#111111] px-6 text-white">
-                <SectionIcon section={s.key} className="h-6 w-6" />
+              <Link key={d.key} href={`${base}${pathOf(d.key)}`} aria-current="page" aria-label={d.label} className="flex h-12 items-center justify-center rounded-full bg-[#111111] px-6 text-white">
+                <SectionIcon section={d.key} className="h-6 w-6" />
               </Link>
             ) : (
-              <Link key={s.key} href={`${base}${s.path}`} onClick={() => setMoreOpen(false)} aria-label={SHORT[s.key]} className="relative flex h-11 w-12 items-center justify-center text-[#6B6A65]">
-                <SectionIcon section={s.key} className="h-6 w-6" />
-                {s.key !== "home" && count > 0 && <span className="absolute right-0.5 top-0.5 min-w-[18px] rounded-full bg-[#A3D65C] px-1 text-center text-[10px] font-bold leading-[18px] text-[#111111]">{count}</span>}
+              <Link key={d.key} href={`${base}${pathOf(d.key)}`} aria-label={d.label} className="relative flex h-11 w-12 items-center justify-center text-[#6B6A65]">
+                <SectionIcon section={d.key} className="h-6 w-6" />
+                {count > 0 && <span className="absolute right-0.5 top-0.5 min-w-[18px] rounded-full bg-[#D4F26A] px-1 text-center text-[10px] font-bold leading-[18px] text-[#111111]">{count}</span>}
               </Link>
             );
           })}
-          {moreSections.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setMoreOpen((v) => !v)}
-              aria-label="More sections"
-              className={`flex items-center justify-center rounded-full ${moreSections.some((s) => s.key === current) || moreOpen ? "h-12 bg-[#111111] px-6 text-white" : "h-11 w-12 text-[#6B6A65]"}`}
-            >
-              {moreSections.some((s) => s.key === current) ? (
-                <SectionIcon section={current} className="h-6 w-6" />
-              ) : (
-                <svg className="h-6 w-6" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-                  <circle cx="5" cy="12" r="1.8" />
-                  <circle cx="12" cy="12" r="1.8" />
-                  <circle cx="19" cy="12" r="1.8" />
-                </svg>
-              )}
-            </button>
-          )}
         </nav>
 
-        {/* More sheet */}
-        {moreOpen && (
-          <div className={`fixed inset-0 z-20 flex items-end bg-[#111111]/30 md:hidden ${moreClosing ? "portal-backdrop-closing" : "portal-backdrop"}`} onClick={(e) => e.target === e.currentTarget && setMoreOpen(false)}>
-            <div className={`w-full rounded-t-[28px] bg-white px-4 pt-3 ${moreClosing ? "portal-sheet-closing" : "portal-sheet"}`} style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 6.5rem)" }}>
-              <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[#E8E6E0]" />
-              {moreSections.map((s) => (
-                <Link key={s.key} href={hrefFor(s.key)} onClick={() => setMoreOpen(false)} className="flex items-center gap-3 rounded-2xl px-3 py-3 text-base font-semibold text-[#111111] active:bg-[#F3F2EE]">
-                  <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#F3F2EE]">
-                    <SectionIcon section={s.key} className="h-5 w-5" />
-                  </span>
-                  {s.label}
-                </Link>
-              ))}
-            </div>
-          </div>
-        )}
       </div>
     </PortalContext.Provider>
   );

@@ -7,6 +7,7 @@ import type { PortalApproval, PortalContentItem, PortalNotification, PortalPerso
 import { availableSections, money, usePortal, type PortalOverview } from "./portalData";
 import { SectionIcon } from "./icons";
 import Odometer from "./Odometer";
+import { invoicePill, invoiceStage } from "@/lib/invoiceStage";
 import { thisMonth, useAds } from "./useAds";
 
 const SERVICE_LABEL = { social: "Social Media", seo: "SEO & GEO", email: "Email & WhatsApp" } as const;
@@ -60,7 +61,16 @@ export default function PortalHome() {
   const waiting = data.approvals.length > 0;
 
   const approvals = data.approvals;
-  const due = data.invoices.filter((i) => i.type === "invoice" && (i.status === "active" || i.status === "overdue"));
+  // Invoices only count as "due" from two days before their due date.
+  const due = data.invoices.filter((i) => ["soon", "due", "overdue"].includes(invoiceStage(i).stage));
+  const dueStages = due.map((i) => invoiceStage(i));
+  const dueWords = dueStages.some((x) => x.stage === "overdue")
+    ? "overdue"
+    : dueStages.some((x) => x.stage === "due")
+      ? "due"
+      : dueStages.length && dueStages.every((x) => x.days === 1)
+        ? "due tomorrow"
+        : "due in 2 days";
   const now = new Date();
   const hour = now.getHours();
   const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
@@ -91,7 +101,7 @@ export default function PortalHome() {
                   <b className="font-semibold text-[#111111]">
                     {due.length} {due.length === 1 ? "invoice is" : "invoices are"}
                   </b>{" "}
-                  due
+                  {dueWords}
                 </>
               )}
               .
@@ -495,27 +505,38 @@ function Reports({ items, base }: { items: PortalNotification[]; base: string })
 
 /** 5. The account: invoices to pay and who to talk to. */
 function Account({ data, base }: { data: PortalOverview; base: string }) {
-  const due = data.invoices.filter((i) => i.type === "invoice" && (i.status === "active" || i.status === "overdue"));
+  // Unpaid invoices, most urgent first: overdue, due today, due in 2 days, then upcoming.
+  const ORDER = { overdue: 0, due: 1, soon: 2, upcoming: 3, done: 4 } as const;
+  const open = data.invoices
+    .map((i) => ({ i, ...invoiceStage(i) }))
+    .filter((x) => x.stage !== "done")
+    .sort((a, b) => ORDER[a.stage] - ORDER[b.stage] || (a.i.dueDate ?? "").localeCompare(b.i.dueDate ?? ""));
+  const heading = open.some((x) => x.stage === "due" || x.stage === "overdue") ? "To pay" : open.some((x) => x.stage === "soon") ? "Due soon" : "Upcoming";
   const team: PortalPerson[] = data.team.slice(0, 2);
   return (
     <div className="flex flex-col gap-4">
-      {due.length > 0 && (
+      {open.length > 0 && (
         <Card>
-          <h2 className="text-lg font-semibold tracking-[-0.02em]">To pay</h2>
+          <h2 className="text-lg font-semibold tracking-[-0.02em]">{heading}</h2>
           <div className="mt-3 space-y-2.5">
-            {due.slice(0, 3).map((i) => (
-              <Link key={i.token} href={`${base}/invoices/${i.token}`} className={`flex items-center gap-3 rounded-2xl border px-4 py-3 ${i.status === "overdue" ? "border-[#F5C9C0] bg-[#FDF3F1]" : "border-[#ECEAE4]"}`}>
-                <div className="min-w-0 flex-1">
-                  <p className="text-[18px] font-semibold tracking-[-0.02em]">
-                    <Odometer value={money(i.total, i.currency)} />
-                  </p>
-                  <p className={`truncate text-[12px] ${i.status === "overdue" ? "font-medium text-[#B3261E]" : "text-[#8F8D87]"}`}>
-                    {i.number} · {i.status === "overdue" ? "Overdue" : i.dueDate ? `Due ${dayShort(i.dueDate)}` : "Due"}
-                  </p>
-                </div>
-                <span className="flex h-9 items-center rounded-full bg-[#111111] px-4 text-[13px] font-medium text-white">Pay</span>
-              </Link>
-            ))}
+            {open.slice(0, 3).map(({ i, stage, days }) => {
+              const pill = invoicePill(stage, days);
+              const pay = stage === "due" || stage === "overdue";
+              return (
+                <Link key={i.token} href={`${base}/invoices/${i.token}`} className={`flex items-center gap-3 rounded-2xl border px-4 py-3 ${stage === "overdue" ? "border-[#F5C9C0] bg-[#FDF3F1]" : "border-[#ECEAE4]"}`}>
+                  <div className="min-w-0 flex-1">
+                    <p className="flex flex-wrap items-center gap-2 text-[18px] font-semibold tracking-[-0.02em]">
+                      <Odometer value={money(i.total, i.currency)} />
+                      {pill && <span className={`rounded-md px-2 py-0.5 text-[11px] font-semibold tracking-normal ${pill.tone}`}>{pill.label}</span>}
+                    </p>
+                    <p className="truncate text-[12px] text-[#8F8D87]">
+                      {i.number} · {i.dueDate ? `Due ${dayShort(i.dueDate)}` : "Due"}
+                    </p>
+                  </div>
+                  <span className={`flex h-9 items-center rounded-full px-4 text-[13px] font-medium ${pay ? "bg-[#111111] text-white" : "border border-[#ECEAE4] text-[#111111]"}`}>{pay ? "Pay" : "View"}</span>
+                </Link>
+              );
+            })}
           </div>
         </Card>
       )}
@@ -551,7 +572,7 @@ function Account({ data, base }: { data: PortalOverview; base: string }) {
           </div>
         </Card>
       )}
-      {!due.length && !team.length && (
+      {!open.length && !team.length && (
         <Card>
           <h2 className="text-lg font-semibold tracking-[-0.02em]">Invoices</h2>
           <p className="mt-1 text-[13px] text-[#6B6A65]">Nothing to pay right now.</p>

@@ -3,6 +3,7 @@
 import { Document, Page, Text, View, StyleSheet, PDFViewer, Image } from "@react-pdf/renderer";
 import type { Invoice, InvoiceSettings } from "./InvoiceManagement";
 import { pdfMoney } from "@/lib/pdfMoney";
+import { MUTANT_BANK } from "@/lib/mutantBank";
 
 const MUTANT = {
   name: "Mutant Media Fzc.",
@@ -14,12 +15,8 @@ const MUTANT = {
   phone: "+971 4 433 2156",
   website: "www.mutant.ae",
   email: "finance@mutant.ae",
-  // Bank details for payment section
-  bank: "Mashreq Bank",
-  bankAddress: "Al Ghurair City, 339-C, AGC, Al Riqqa Street, Dubai, UAE",
-  account: "019100924426",
-  iban: "AE320330000019100924426",
-  swift: "BOMLAEAD",
+  // Bank details for payment section (shared with the portal and the shared invoice link)
+  ...MUTANT_BANK,
   logoUrl: "https://www.creamcrm.io/logos/mutant-logo.png",
 };
 

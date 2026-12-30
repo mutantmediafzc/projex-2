@@ -7,7 +7,7 @@ import { smooth } from "@/lib/smoothPath";
  * The portal's line chart: a smooth curve with a soft fill under it, dashed grid lines, round markers and a
  * tooltip on hover. Each line can have its own scale (`ownScale`), for figures of very different sizes.
  */
-export type ChartSeries = { key: string; label: string; color: string; values: (number | null)[]; format?: (v: number) => string; invert?: boolean };
+export type ChartSeries = { key: string; label: string; color: string; values: (number | null)[]; format?: (v: number) => string; invert?: boolean; dashed?: boolean };
 
 export const CHART_GREEN = "#8DB33A";
 
@@ -103,8 +103,12 @@ export default function LineChart({ labels, tips, series, height = 240, ownScale
           const base = low(s) < 0 ? y(s, 0) : P.top + (s.invert ? 0 : h);
           return (
             <g key={s.key}>
-              {pts.length > 1 && <path d={`${line} L ${pts[pts.length - 1][0]} ${base} L ${pts[0][0]} ${base} Z`} fill={`url(#${uid}-g${si})`} className="portal-fade" />}
-              <path d={line} fill="none" stroke={s.color} strokeWidth={si === 0 ? 2.4 : 2} strokeLinecap="round" strokeLinejoin="round" pathLength={100} className="portal-draw" />
+              {pts.length > 1 && !s.dashed && <path d={`${line} L ${pts[pts.length - 1][0]} ${base} L ${pts[0][0]} ${base} Z`} fill={`url(#${uid}-g${si})`} className="portal-fade" />}
+              {s.dashed ? (
+                <path d={line} fill="none" stroke={s.color} strokeWidth={2} strokeDasharray="5 5" strokeLinecap="round" strokeLinejoin="round" className="portal-fade" />
+              ) : (
+                <path d={line} fill="none" stroke={s.color} strokeWidth={si === 0 ? 2.4 : 2} strokeLinecap="round" strokeLinejoin="round" pathLength={100} className="portal-draw" />
+              )}
               {marks &&
                 pts.map(([px, py]) => <circle key={px} cx={px} cy={py} r={4.5} fill="#fff" stroke={s.color} strokeWidth={2} className="portal-fade" />)}
             </g>

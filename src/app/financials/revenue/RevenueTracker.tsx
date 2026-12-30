@@ -8,6 +8,8 @@ import { formatMoney } from "@/lib/money";
 import { INVOICE_SERVICES, serviceLabel, type RevenueTeam } from "@/lib/invoiceServices";
 import { COUNTED_EXPENSE_STATUSES, EXPENSE_STATUS_STYLE, expenseStatusLabel } from "@/lib/expenses";
 import InvoicePdfModal from "@/app/projects/[id]/InvoicePdfModal";
+import LineChart from "@/app/portal/[token]/LineChart";
+import { Spark } from "@/app/portal/[token]/seo/SeoReport";
 import InvoiceEditModal from "@/app/projects/[id]/InvoiceEditModal";
 import type { Invoice as ManagedInvoice, InvoiceSettings } from "@/app/projects/[id]/InvoiceManagement";
 
@@ -510,6 +512,60 @@ export default function RevenueTracker() {
     });
   }, [months, allLines, revenue, people, operationCosts]);
 
+  // Totals for any month (revenue, costs, profit), for the boxes' trend lines and the year chart.
+  const byMonth = useMemo(() => {
+    const revenueOf = new Map<string, RevenueItem[]>();
+    revenue.forEach((item) => revenueOf.set(item.month, [...(revenueOf.get(item.month) ?? []), item]));
+    const opsOf = new Map<string, CostLine[]>();
+    operationCosts.forEach((line) => opsOf.set(line.month, [...(opsOf.get(line.month) ?? []), line]));
+    return { revenueOf, opsOf };
+  }, [revenue, operationCosts]);
+  const totalsFor = useMemo(
+    () => (key: string) => {
+      const row = months.find((item) => item.month === key);
+      const costLines = [...(row ? teamCosts(allLines, row.id, people) : []), ...(byMonth.opsOf.get(key) ?? [])];
+      return summarise(costLines, byMonth.revenueOf.get(key) ?? [], row?.target ?? 0).total;
+    },
+    [months, allLines, people, byMonth],
+  );
+  const year = month.slice(0, 4);
+  const yearView = useMemo(() => {
+    const now = currentMonth();
+    const keys = Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, "0")}-01`);
+    const totals = keys.map((key) => (key <= now ? totalsFor(key) : null));
+    const add = (list: (ReturnType<typeof totalsFor> | null)[], pick: (t: ReturnType<typeof totalsFor>) => number) => list.reduce((sum, t) => sum + (t ? pick(t) : 0), 0);
+    const lastYear = keys.map((key) => shiftMonth(key, -12)).map((key, i) => (totals[i] ? totalsFor(key) : null));
+    const revenueYtd = add(totals, (t) => t.incomeExVat);
+    const revenueLastYtd = add(lastYear, (t) => t.incomeExVat);
+    const best = totals.reduce<{ i: number; v: number } | null>((top, t, i) => (t && (!top || t.incomeExVat > top.v) ? { i, v: t.incomeExVat } : top), null);
+    return {
+      keys,
+      revenue: totals.map((t) => (t ? t.incomeExVat : null)),
+      costs: totals.map((t) => (t ? t.cost : null)),
+      revenueYtd,
+      costYtd: add(totals, (t) => t.cost),
+      profitYtd: add(totals, (t) => t.profit),
+      change: revenueLastYtd > 0 ? ((revenueYtd - revenueLastYtd) / revenueLastYtd) * 100 : null,
+      best: best && best.v > 0 ? { month: keys[best.i], amount: best.v } : null,
+      byService: summarise([], revenue.filter((item) => item.month.startsWith(year) && item.month <= now), 0),
+    };
+  }, [year, totalsFor, revenue]);
+  const last12 = useMemo(() => Array.from({ length: 12 }, (_, i) => totalsFor(shiftMonth(month, i - 11))), [month, totalsFor]);
+  const [serviceScope, setServiceScope] = useState<"year" | "month">("year");
+  const [pipeline, setPipeline] = useState<Pipeline | null>(null);
+  useEffect(() => {
+    if (!isSuperAdmin) return;
+    let alive = true;
+    void (async () => {
+      const { data: session } = await supabaseClient.auth.getSession();
+      const res = await fetch("/api/financials/pipeline", { headers: { Authorization: `Bearer ${session.session?.access_token ?? ""}` } });
+      if (alive && res.ok) setPipeline((await res.json()) as Pipeline);
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [isSuperAdmin]);
+
   if (roleLoading) return <div className="h-40 animate-pulse rounded-2xl bg-white" />;
   if (!isSuperAdmin) {
     return (
@@ -529,6 +585,7 @@ export default function RevenueTracker() {
         return revenueTerms.every((t) => haystack.includes(t));
       })
     : countedRevenue;
+  const prevTotals = totalsFor(shiftMonth(month, -1));
 
   return (
     <div className="space-y-6">
@@ -582,21 +639,31 @@ export default function RevenueTracker() {
           {tab === "overview" && (
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard
+              index={0}
+              ink="blue"
               label="Revenue"
               value={money(summary.total.incomeExVat)}
-              sub={`Before VAT · ${money(summary.total.income)} incl. VAT · ${new Set(countedRevenue.map((item) => item.invoiceId)).size} invoices${carriedCount ? `, ${carriedCount} carried over` : ""}`}
+              now={summary.total.incomeExVat}
+              was={prevTotals.incomeExVat}
+              spark={last12.map((t) => t.incomeExVat)}
+              sub={`Before VAT · ${new Set(countedRevenue.map((item) => item.invoiceId)).size} invoices${carriedCount ? `, ${carriedCount} carried over` : ""}`}
             />
-            <StatCard label="Costs" value={money(summary.total.cost)} sub={`${money(summary.total.teamCost)} team · ${money(summary.total.externalCost)} operations`} />
+            <StatCard index={1} ink="rose" label="Costs" value={money(summary.total.cost)} now={summary.total.cost} was={prevTotals.cost} lowerIsBetter spark={last12.map((t) => t.cost)} sub={`${money(summary.total.teamCost)} team · ${money(summary.total.externalCost)} operations`} />
             <StatCard
+              index={2}
+              ink="green"
               label="Profit"
               value={money(summary.total.profit)}
-              sub={summary.total.incomeExVat > 0 ? `${Math.round((summary.total.profit / summary.total.incomeExVat) * 100)}% margin · revenue before VAT, less costs` : "No revenue yet"}
-              tone={summary.total.profit < 0 ? "bad" : "good"}
+              now={summary.total.profit}
+              was={prevTotals.profit}
+              spark={last12.map((t) => t.profit)}
+              sub={summary.total.incomeExVat > 0 ? `${Math.round((summary.total.profit / summary.total.incomeExVat) * 100)}% margin` : "No revenue yet"}
+              tone={summary.total.profit < 0 ? "bad" : undefined}
             />
-            <div className="rounded-2xl border border-slate-200 bg-white p-5">
-              <p className="text-sm text-slate-500">Month&apos;s target</p>
-              <div className="mt-1 flex items-center gap-2">
-                <span className="text-2xl font-semibold text-slate-900">⃃</span>
+            <div className="portal-rise flex min-h-[132px] flex-col rounded-[24px] border border-[#ECEAE4] bg-white px-5 py-4" style={{ "--rise-delay": "210ms" } as React.CSSProperties}>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#1F6B6B]">Month&apos;s target</p>
+              <div className="mt-1 flex items-center gap-1">
+                <span className="text-[28px] font-semibold leading-none text-[#111111]">⃃</span>
                 <input
                   type="text"
                   inputMode="decimal"
@@ -604,22 +671,155 @@ export default function RevenueTracker() {
                   onChange={(e) => startDraft({ target: Number(e.target.value.replace(/[^0-9.]/g, "")) || 0 })}
                   placeholder="0"
                   aria-label="Month's target"
-                  className="h-10 w-full rounded-lg border border-transparent bg-transparent px-1 text-2xl font-semibold text-slate-900 hover:border-slate-200 focus:border-brand-olive focus:outline-none"
+                  className="h-10 w-full rounded-lg border border-transparent bg-transparent px-1 text-[28px] font-semibold tracking-[-0.035em] text-[#111111] hover:border-[#ECEAE4] focus:border-[#8DB33A] focus:outline-none"
                 />
               </div>
-              <p className={`mt-1 text-xs ${summary.total.toGo > 0 ? "text-slate-500" : "text-brand-olive"}`}>
-                {target <= 0
-                  ? "Set a target"
-                  : `${money(withVat(target))} with 5% VAT · ${summary.total.toGo > 0 ? `${money(summary.total.toGo)} to go` : `reached, ${money(-summary.total.toGo)} over`}`}
-              </p>
-              {target > 0 && (
-                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100">
-                  <div className="h-full rounded-full bg-brand-olive" style={{ width: `${Math.min(100, (summary.total.income / withVat(target)) * 100)}%` }} />
-                </div>
-              )}
+              <div className="mt-auto pt-2">
+                {target > 0 && (
+                  <div className="mb-2 h-2 overflow-hidden rounded-full bg-[#F1F0EC]">
+                    <div className="h-full rounded-full bg-brand-olive" style={{ width: `${Math.min(100, (summary.total.income / withVat(target)) * 100)}%` }} />
+                  </div>
+                )}
+                <p className={`text-[12px] ${summary.total.toGo > 0 ? "text-[#8F8D87]" : "text-[#3B7A1E]"}`}>
+                  {target <= 0
+                    ? "Set a target"
+                    : `${money(withVat(target))} with VAT · ${summary.total.toGo > 0 ? `${money(summary.total.toGo)} to go` : `reached, ${money(-summary.total.toGo)} over`}`}
+                </p>
+              </div>
             </div>
           </div>
 
+          )}
+
+          {tab === "overview" && (
+            <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
+              <section className="portal-rise rounded-[24px] border border-[#ECEAE4] bg-white p-5 md:p-6" style={{ "--rise-delay": "120ms" } as React.CSSProperties}>
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h2 className="text-[18px] font-semibold tracking-[-0.02em] text-[#111111]">Revenue vs. costs</h2>
+                    <p className="text-[13px] text-[#8F8D87]">{year}, month by month · revenue before VAT</p>
+                  </div>
+                  <div className="flex items-center gap-4 text-[12px] text-[#6B6A65]">
+                    <span className="flex items-center gap-1.5"><span className="h-[3px] w-4 rounded-full bg-[#111111]" />Revenue</span>
+                    <span className="flex items-center gap-1.5"><span className="w-4 border-t-2 border-dashed border-[#8DB33A]" />Costs</span>
+                  </div>
+                </div>
+                <div className="mt-5 grid gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
+                  <div className="flex flex-col">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#8F8D87]">Revenue · {year} so far</p>
+                    <p className="mt-2 text-[34px] font-semibold leading-none tracking-[-0.04em] tabular-nums text-[#111111]">{money(yearView.revenueYtd)}</p>
+                    {yearView.change != null && (
+                      <span className={`mt-3 w-fit rounded-full px-2.5 py-1 text-[12px] font-semibold ${yearView.change >= 0 ? "bg-[#EEF7D8] text-[#3B6212]" : "bg-[#FBE7EE] text-[#B23A68]"}`}>
+                        {yearView.change >= 0 ? "+" : ""}
+                        {yearView.change.toFixed(1)}% on {Number(year) - 1}
+                      </span>
+                    )}
+                    <dl className="mt-auto divide-y divide-[#ECEAE4] pt-6 text-[14px]">
+                      <div className="flex items-center justify-between py-2.5">
+                        <dt className="text-[#6B6A65]">Costs</dt>
+                        <dd className="font-semibold tabular-nums text-[#111111]">{money(yearView.costYtd)}</dd>
+                      </div>
+                      <div className="flex items-center justify-between py-2.5">
+                        <dt className="text-[#6B6A65]">Profit</dt>
+                        <dd className={`font-semibold tabular-nums ${yearView.profitYtd < 0 ? "text-[#B3261E]" : "text-[#3B6212]"}`}>
+                          {money(yearView.profitYtd)}
+                          {yearView.revenueYtd > 0 && <span className="ml-1 text-[12px] font-medium text-[#8F8D87]">{Math.round((yearView.profitYtd / yearView.revenueYtd) * 100)}%</span>}
+                        </dd>
+                      </div>
+                      <div className="flex items-center justify-between py-2.5">
+                        <dt className="text-[#6B6A65]">Best month</dt>
+                        <dd className="font-semibold tabular-nums text-[#111111]">{yearView.best ? `${shortMonth(yearView.best.month)} · ${money(yearView.best.amount)}` : "–"}</dd>
+                      </div>
+                    </dl>
+                  </div>
+                  <div className="min-w-0">
+                    <LineChart
+                      labels={yearView.keys.map(shortMonth)}
+                      tips={yearView.keys.map(monthLabel)}
+                      height={280}
+                      series={[
+                        { key: "revenue", label: "Revenue", color: "#111111", values: yearView.revenue, format: money },
+                        { key: "costs", label: "Costs", color: "#8DB33A", values: yearView.costs, format: money, dashed: true },
+                      ]}
+                    />
+                  </div>
+                </div>
+                <div className="mt-5 border-t border-[#ECEAE4] pt-5">
+                  <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#8F8D87]">Sales pipeline</p>
+                    {pipeline && pipeline.open.noAmount > 0 && <p className="text-[12px] text-[#8F8D87]">{pipeline.open.noAmount} of {pipeline.open.count} open deals have no amount yet</p>}
+                  </div>
+                  <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                    {([
+                      ["Open pipeline", pipeline?.open, "#111111", "deals open"],
+                      ["In proposal", pipeline?.proposal, "#8DB33A", "at proposal or sign off"],
+                      ["Ready to invoice", pipeline?.invoicing, "#B8B5AD", "for invoicing"],
+                      ["Won this month", pipeline?.wonThisMonth, "#D4F26A", "won"],
+                    ] as const).map(([label, stat, colour, noun], i) => {
+                      const dark = i === 3;
+                      const share = stat && pipeline && pipeline.open.amount > 0 ? Math.min(100, (stat.amount / pipeline.open.amount) * 100) : 0;
+                      return (
+                        <div key={label} className={`rounded-[18px] px-4 py-3.5 ${dark ? "bg-[#141413] text-white" : "border border-[#ECEAE4] bg-[#F7F6F3] text-[#111111]"}`}>
+                          <p className={`flex items-center gap-2 text-[13px] font-medium ${dark ? "text-white/80" : "text-[#55544F]"}`}>
+                            <span className="h-2 w-2 rounded-[3px]" style={{ background: colour }} />
+                            {label}
+                          </p>
+                          <p className="mt-2 text-[22px] font-semibold leading-none tracking-[-0.03em] tabular-nums">{stat ? money(stat.amount) : "–"}</p>
+                          <p className={`mt-1 text-[12px] ${dark ? "text-white/60" : "text-[#8F8D87]"}`}>{stat ? `${stat.count} ${noun}` : " "}</p>
+                          <div className={`mt-3 h-1.5 overflow-hidden rounded-full ${dark ? "bg-white/15" : "bg-[#E8E6E0]"}`}>
+                            <div className="h-full rounded-full" style={{ width: `${i === 0 ? (stat ? 100 : 0) : share}%`, background: colour }} />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </section>
+
+              <section className="portal-rise rounded-[24px] border border-[#ECEAE4] bg-white p-5 md:p-6" style={{ "--rise-delay": "200ms" } as React.CSSProperties}>
+                {(() => {
+                  const scoped = serviceScope === "year" ? yearView.byService : summary;
+                  return (
+                    <>
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <h2 className="text-[18px] font-semibold tracking-[-0.02em] text-[#111111]">Revenue by service</h2>
+                          <p className="text-[13px] text-[#8F8D87]">{money(scoped.total.income)} incl. VAT</p>
+                        </div>
+                        <div className="flex rounded-full bg-[#F4F3EF] p-0.5 text-[12px] font-medium">
+                          {(["year", "month"] as const).map((scope) => (
+                            <button key={scope} type="button" onClick={() => setServiceScope(scope)} className={`rounded-full px-3 py-1 ${serviceScope === scope ? "bg-white text-[#111111] shadow-sm" : "text-[#6B6A65]"}`}>
+                              {scope === "year" ? year : shortMonth(month)}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      {scoped.total.income <= 0 ? (
+                        <p className="mt-6 text-sm text-[#8F8D87]">No invoiced revenue yet.</p>
+                      ) : (
+                        <div className="mt-5 space-y-3.5">
+                          {scoped.byService.filter((service) => service.amount > 0).map((service) => (
+                            <div key={service.key}>
+                              <div className="flex items-baseline justify-between gap-3 text-[14px]">
+                                <span className="font-medium text-[#111111]">{service.label}</span>
+                                <span className="tabular-nums text-[#111111]">
+                                  <span className="font-semibold">{money(service.amount)}</span>
+                                  <span className="ml-2 inline-block w-9 text-right text-[12px] text-[#8F8D87]">{Math.round(service.share * 100)}%</span>
+                                </span>
+                              </div>
+                              <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-[#F1F0EC]">
+                                <div className="h-full rounded-full bg-brand-olive" style={{ width: `${Math.max(1, service.share * 100)}%` }} />
+                              </div>
+                              <p className="mt-1 text-[12px] text-[#8F8D87]">{service.clients} {service.clients === 1 ? "client" : "clients"}</p>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </>
+                  );
+                })()}
+              </section>
+            </div>
           )}
 
           {(tab === "overview" || tab === "revenue") && summary.unassigned.length > 0 && (
@@ -645,43 +845,6 @@ export default function RevenueTracker() {
                 ))}
               </div>
             </section>
-          )}
-
-          {tab === "overview" && (
-          <section className="rounded-2xl border border-slate-200 bg-white p-5">
-            <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-              <h2 className="text-sm font-semibold text-slate-900">Revenue by service</h2>
-              <p className="text-xs text-slate-500">Share of {money(summary.total.income)}, from the Service on each invoice line</p>
-            </div>
-            {summary.total.income <= 0 ? (
-              <p className="text-sm text-slate-500">No invoiced revenue this month yet.</p>
-            ) : (
-              <div className="space-y-3">
-                {summary.byService.filter((service) => service.amount > 0).map((service) => (
-                  <div key={service.key}>
-                    <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
-                      <span className="font-medium text-slate-900">{service.label}</span>
-                      <span className="tabular-nums text-slate-900">
-                        <span className="font-semibold">{money(service.amount)}</span>
-                        <span className="ml-2 inline-block w-10 text-right text-slate-500">{Math.round(service.share * 100)}%</span>
-                      </span>
-                    </div>
-                    <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-100">
-                      <div className="h-full rounded-full bg-brand-olive" style={{ width: `${Math.max(1, service.share * 100)}%` }} />
-                    </div>
-                    <p className="mt-1 text-xs text-slate-500">
-                      {service.clients} {service.clients === 1 ? "client" : "clients"}
-                    </p>
-                  </div>
-                ))}
-                {summary.byService.some((service) => service.amount <= 0) && (
-                  <p className="pt-1 text-xs text-slate-400">
-                    Nothing this month: {summary.byService.filter((service) => service.amount <= 0).map((service) => service.label).join(", ")}
-                  </p>
-                )}
-              </div>
-            )}
-          </section>
           )}
 
           {tab === "overview" && summary.costsByFor.length > 0 && (
@@ -1025,12 +1188,35 @@ function StatusBadge({ status }: { status: string }) {
   );
 }
 
-function StatCard({ label, value, sub, tone }: { label: string; value: string; sub: string; tone?: "good" | "bad" }) {
+const shortMonth = (month: string) => new Date(`${month.slice(0, 7)}-01T00:00:00`).toLocaleDateString("en-GB", { month: "short" });
+
+type PipelineStat = { amount: number; count: number; noAmount: number };
+type Pipeline = { open: PipelineStat; proposal: PipelineStat; invoicing: PipelineStat; wonThisMonth: PipelineStat };
+
+const STAT_INK = { blue: "#2F4AA8", green: "#3B6212", rose: "#B23A68", teal: "#1F6B6B" } as const;
+
+/** A figure box in the portal style: coloured label, the figure with its change on last month, a note and the last twelve months. */
+function StatCard({ index, ink, label, value, sub, tone, now, was, spark, lowerIsBetter }: { index: number; ink: keyof typeof STAT_INK; label: string; value: string; sub: string; tone?: "bad"; now?: number; was?: number; spark?: number[]; lowerIsBetter?: boolean }) {
+  const change = now != null && was ? ((now - was) / Math.abs(was)) * 100 : null;
+  const good = change != null && (lowerIsBetter ? change <= 0 : change >= 0);
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5">
-      <p className="text-sm text-slate-500">{label}</p>
-      <p className={`mt-1 whitespace-nowrap font-semibold tabular-nums ${value.length > 12 ? "text-xl" : "text-2xl"} ${tone === "bad" ? "text-rose-600" : tone === "good" ? "text-brand-olive" : "text-slate-900"}`}>{value}</p>
-      <p className="mt-1 text-xs text-slate-500">{sub}</p>
+    <div className="portal-rise flex min-h-[132px] flex-col rounded-[24px] border border-[#ECEAE4] bg-white px-5 py-4" style={{ "--rise-delay": `${index * 70}ms` } as React.CSSProperties}>
+      <p className="text-[11px] font-semibold uppercase tracking-[0.14em]" style={{ color: STAT_INK[ink] }}>
+        {label}
+      </p>
+      <p className="mt-2 flex flex-wrap items-baseline gap-x-2">
+        <span className={`whitespace-nowrap text-[28px] font-semibold leading-none tracking-[-0.035em] tabular-nums ${tone === "bad" ? "text-[#B3261E]" : "text-[#111111]"}`}>{value}</span>
+        {change != null && Number.isFinite(change) && (
+          <span className={`text-[12px] font-semibold ${good ? "text-[#3B7A1E]" : "text-[#B3261E]"}`} title="Against last month">
+            {change >= 0 ? "+" : ""}
+            {change.toFixed(1)}%
+          </span>
+        )}
+      </p>
+      <div className="mt-auto flex items-end justify-between gap-3 pt-3">
+        <p className="min-w-0 truncate text-[12px] text-[#8F8D87]" title={sub}>{sub}</p>
+        {spark && <Spark values={spark} ink={STAT_INK[ink]} />}
+      </div>
     </div>
   );
 }

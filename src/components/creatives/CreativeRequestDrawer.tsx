@@ -14,8 +14,6 @@ import {
   REQUEST_TYPES,
   SPEC_FORMATS,
   specsText,
-  creativeStatusMeta,
-  creativeTypeMeta,
   creativeTypesForProject,
   type CreativeBrief,
   type CreativeItem,
@@ -72,11 +70,6 @@ export default function CreativeRequestDrawer({ request, companyId = null, proje
   const [type, setType] = useState<CreativeType | "">(editing ? editing.type : defaultType && defaultType !== "social_media" ? defaultType : "");
   const [status] = useState<RequestStatus>((editing?.status as RequestStatus | undefined) ?? "open");
   const requestorId = (raw.created_by as string | null) ?? null;
-  const [decision, setDecision] = useState<{ canDecide: boolean; approvers: string[]; role: string; defaultAssigned: string[] } | null>(null);
-  const [approving, setApproving] = useState(false);
-  const [assigned, setAssigned] = useState<string[]>(() => (raw.assigned_ids as string[] | null) ?? []);
-  const [rejecting, setRejecting] = useState(false);
-  const [deciding, setDeciding] = useState(false);
   const [title, setTitle] = useState(editing?.title ?? "");
   const [campaign, setCampaign] = useState<string>((raw.campaign_id as string | null) ?? campaignId ?? "");
   const [campaigns, setCampaigns] = useState<{ id: string; name: string }[]>([]);
@@ -196,45 +189,8 @@ export default function CreativeRequestDrawer({ request, companyId = null, proje
   }, [project]);
 
   const companyName = companies.find((option) => option.id === company)?.name ?? null;
-  const nameOf = (id: string | null | undefined) => (id ? users.find((user) => user.id === id)?.name ?? null : null);
 
-  // Who approves an open request, and who is assigned by default when it is approved.
-  useEffect(() => {
-    if (!editing) return;
-    let alive = true;
-    void (async () => {
-      const { data: session } = await supabaseClient.auth.getSession();
-      const res = await fetch(`/api/creatives/decide?kind=${editing.kind}&id=${editing.id}`, { headers: { Authorization: `Bearer ${session.session?.access_token ?? ""}` } });
-      const body = res.ok ? await res.json().catch(() => null) : null;
-      if (alive && body) setDecision(body);
-    })();
-    return () => {
-      alive = false;
-    };
-  }, [editing]);
 
-  async function decide(action: "approve" | "reject") {
-    if (!editing) return;
-    if (action === "approve" && !assigned.length) {
-      setError("Choose who will create it.");
-      return;
-    }
-    setDeciding(true);
-    setError(null);
-    const { data: session } = await supabaseClient.auth.getSession();
-    const res = await fetch("/api/creatives/decide", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.session?.access_token ?? ""}` },
-      body: JSON.stringify({ kind: editing.kind, id: editing.id, action, assigned }),
-    });
-    const body = (await res.json().catch(() => ({}))) as { error?: string };
-    setDeciding(false);
-    if (!res.ok) {
-      setError(body.error ?? "Could not save the decision.");
-      return;
-    }
-    onSaved();
-  }
 
 
 
@@ -327,368 +283,297 @@ export default function CreativeRequestDrawer({ request, companyId = null, proje
     onSaved();
   }
 
-  const label = "mb-1.5 block text-sm font-semibold text-slate-900";
-  const hint = "mb-1.5 block text-xs text-slate-500";
-  const field = "h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-brand-olive focus:outline-none disabled:bg-[#F7F6F3] disabled:text-[#3A3A36]";
-  const area = "w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-brand-olive focus:outline-none disabled:bg-[#F7F6F3] disabled:text-[#3A3A36]";
-  const chip = (on: boolean) => `rounded-full border px-3 py-1.5 text-sm font-medium ${on ? "border-brand-olive bg-brand-olive-tint text-brand-brown" : "border-slate-300 text-slate-700 hover:bg-slate-50"}`;
-  const required = <span className="text-rose-600">*</span>;
+  // The same look as the request window (RequestModal): wide pop-up, small grey labels, uppercase section titles.
+  const label = "mb-1.5 block text-xs font-medium text-slate-600";
+  const hint = "-mt-1 mb-1.5 block text-[11px] text-slate-400";
+  const field = "h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none disabled:bg-[#F7F6F3] disabled:text-[#3A3A36]";
+  const area = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none disabled:bg-[#F7F6F3] disabled:text-[#3A3A36]";
+  const sectionTitle = "text-xs font-semibold uppercase tracking-wide text-slate-900";
+  const chip = (on: boolean) => `inline-flex h-9 items-center gap-2 rounded-full border px-3.5 text-sm font-medium ${on ? "border-brand-olive bg-brand-olive-tint text-slate-900" : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"}`;
+  const segment = (on: boolean) => `flex h-10 items-center justify-center px-2 text-center text-sm font-medium ${on ? "bg-brand-olive text-white" : "bg-white text-slate-600 hover:bg-slate-50"}`;
+  const required = <span className="text-rose-500">*</span>;
+  const typeLabel = REQUEST_TYPES.find((option) => option.value === type)?.label ?? null;
+  const detailFields = BRIEF_SECTIONS.flatMap((section) => section.fields).filter((f) => (!f.kind || f.kind === "text") && f.key !== "key_message" && f.key !== "cta");
+  const textarea = (key: string, placeholder?: string) => (
+    <textarea value={brief[key] ?? ""} onChange={(event) => setBrief((current) => ({ ...current, [key]: event.target.value }))} rows={3} placeholder={placeholder} className={area} />
+  );
 
   return createPortal(
-    <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/40 sm:p-6" onClick={(event) => event.target === event.currentTarget && onClose()}>
-      <div role="dialog" aria-label={editing ? "Creative request" : "Add a creative request"} className="flex h-full w-full max-w-xl flex-col overflow-hidden bg-white shadow-2xl sm:h-auto sm:max-h-[92vh] sm:rounded-[24px]">
-        <div className="flex items-start justify-between gap-3 bg-brand-olive-tint px-6 py-5">
-          <div className="min-w-0">
-            <h2 className="text-xl font-semibold text-slate-900">{editing ? editing.title : "Add a creative request"}</h2>
-            {editing && (
-              <p className="mt-0.5 text-xs text-slate-600">
-                {editing.reference} · {editing.companyName}
-                {editing.projectName ? ` · ${editing.projectName}` : ""}
+    <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/30 p-2 sm:p-6" onClick={(event) => event.target === event.currentTarget && onClose()}>
+      <div role="dialog" aria-label={editing ? "Edit creative request" : "Add a creative request"} className="flex h-full max-h-[920px] w-full max-w-6xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+        {/* Header */}
+        <div className="flex shrink-0 items-center justify-between gap-4 border-b border-slate-200 px-5 py-3.5">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-olive text-sm font-bold text-white">{(companyName || "+")[0]}</span>
+            <div className="min-w-0">
+              <h2 className="truncate text-lg font-semibold text-slate-900">{title.trim() || (editing ? editing.title : "New creative request")}</h2>
+              <p className="truncate text-xs text-slate-500">
+                {[companyName ?? "Choose a client", finalDue ? new Date(`${finalDue}T00:00:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" }) : null, typeLabel, editing?.reference].filter(Boolean).join(" · ")}
               </p>
-            )}
+            </div>
           </div>
-          <button type="button" onClick={onClose} aria-label="Close" className="rounded-lg p-1.5 text-slate-600 hover:bg-white/60">
-            <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-              <path d="M18 6 6 18M6 6l12 12" />
-            </svg>
+          <button type="button" onClick={onClose} aria-label="Close" className="rounded-lg p-2 text-xl leading-none text-slate-500 hover:bg-slate-100">
+            ×
           </button>
         </div>
 
-        <div className="flex-1 space-y-5 overflow-y-auto px-6 py-6">
-          {editing && (
-            <section className="space-y-3 rounded-[20px] border border-[#ECEAE4] bg-[#F7F6F3] p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className={`rounded-full px-3 py-1 text-xs font-semibold ring-1 ${creativeStatusMeta(status).pill}`}>{creativeStatusMeta(status).label}</span>
-                <span className="text-xs text-[#6B6A65]">{creativeTypeMeta(type || "branding").label}</span>
-              </div>
-              {status === "open" && (
-                <p className="text-sm text-[#3A3A36]">
-                  Waiting for approval{decision ? (decision.approvers.length ? ` by ${decision.approvers.join(", ")} (${decision.role})` : `: nobody is set as ${decision.role} on this project in Team Management`) : ""}.
-                </p>
-              )}
-              {status === "rejected" && <p className="text-sm text-[#3A3A36]">Rejected{nameOf(raw.decided_by as string | null) ? ` by ${nameOf(raw.decided_by as string | null)}` : ""}{raw.decided_at ? ` on ${new Date(raw.decided_at as string).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}` : ""}.</p>}
-              {status !== "open" && status !== "rejected" && (
-                <p className="text-sm text-[#3A3A36]">
-                  Approved{nameOf(raw.decided_by as string | null) ? ` by ${nameOf(raw.decided_by as string | null)}` : ""}. Created by <strong className="font-semibold text-[#111111]">{assigned.map(nameOf).filter(Boolean).join(", ") || "nobody yet"}</strong>.
-                </p>
-              )}
+        {/* Tabs, as in the request window */}
+        <div className="flex shrink-0 gap-1 border-b border-slate-200 px-5">
+          <span className="-mb-px border-b-2 border-brand-olive px-3 py-2.5 text-sm font-medium text-brand-olive">Brief</span>
+        </div>
 
-              {status === "open" && decision?.canDecide && !approving && !rejecting && (
-                <div className="flex gap-2">
-                  <button type="button" onClick={() => (setApproving(true), setAssigned((current) => (current.length ? current : decision.defaultAssigned)))} className="flex-1 rounded-full bg-[#111111] py-2.5 text-sm font-semibold text-white hover:opacity-90">
-                    Approve
-                  </button>
-                  <button type="button" onClick={() => setRejecting(true)} className="flex-1 rounded-full border border-[#ECEAE4] bg-white py-2.5 text-sm font-semibold text-[#111111] hover:bg-[#F1F0EC]">
-                    Reject
-                  </button>
+        <fieldset disabled={!canEdit} className="m-0 min-h-0 min-w-0 flex-1 space-y-6 overflow-y-auto border-0 px-5 py-5">
+          {!editing && (
+            <section className="space-y-3">
+              <p className={sectionTitle}>Client and project</p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <span className={label}>Client {required}</span>
+                  <SearchSelect
+                    value={companyName}
+                    options={companies.map((option) => option.name)}
+                    allowCustom={false}
+                    placeholder="Search clients"
+                    emptyLabel="Choose a client"
+                    ariaLabel="Client"
+                    className={`${field} pr-8`}
+                    onChange={(name) => {
+                      const match = companies.find((option) => option.name === name);
+                      setCompany(match?.id ?? "");
+                      setProject("");
+                    }}
+                  />
                 </div>
-              )}
-              {approving && (
-                <div className="space-y-3 rounded-2xl bg-white p-3">
-                  <p className="text-sm font-semibold text-[#111111]">Who will create or edit it?</p>
-                  <p className="-mt-2 text-xs text-[#6B6A65]">The project&apos;s Creative people are picked for you. Change it if needed.</p>
-                  <div className="flex max-h-48 flex-wrap gap-2 overflow-y-auto">
-                    {users.map((user) => {
-                      const on = assigned.includes(user.id);
-                      return (
-                        <button key={user.id} type="button" onClick={() => setAssigned((current) => (on ? current.filter((id) => id !== user.id) : [...current, user.id]))} className={chip(on)}>
-                          {user.name}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <div className="flex gap-2">
-                    <button type="button" disabled={deciding} onClick={() => setApproving(false)} className="flex-1 rounded-full border border-[#ECEAE4] py-2 text-sm font-semibold text-[#111111] hover:bg-[#F7F6F3]">
-                      Cancel
-                    </button>
-                    <button type="button" disabled={deciding || !assigned.length} onClick={() => void decide("approve")} className="flex-1 rounded-full bg-[#111111] py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50">
-                      {deciding ? "Approving…" : "Approve request"}
-                    </button>
-                  </div>
-                </div>
-              )}
-              {rejecting && (
-                <div className="space-y-3 rounded-2xl bg-white p-3">
-                  <p className="text-sm font-semibold text-[#111111]">Reject this request?</p>
-                  <p className="-mt-2 text-xs text-[#6B6A65]">The requestor and Traffic are told it was rejected.</p>
-                  <div className="flex gap-2">
-                    <button type="button" disabled={deciding} onClick={() => setRejecting(false)} className="flex-1 rounded-full border border-[#ECEAE4] py-2 text-sm font-semibold text-[#111111] hover:bg-[#F7F6F3]">
-                      Cancel
-                    </button>
-                    <button type="button" disabled={deciding} onClick={() => void decide("reject")} className="flex-1 rounded-full bg-rose-600 py-2 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-50">
-                      {deciding ? "Rejecting…" : "Reject request"}
-                    </button>
-                  </div>
-                </div>
-              )}
-              {!canEdit && <p className="text-xs text-[#8F8D87]">{status === "open" ? "Only the person who made the request can change it." : "The brief can no longer be changed."}</p>}
+                <label className="block">
+                  <span className={label}>Project {required}</span>
+                  <select value={project} onChange={(event) => setProject(event.target.value)} disabled={!company} className={field}>
+                    <option value="">{company ? "Choose a project" : "Choose a client first"}</option>
+                    {companyProjects.map((option) => (
+                      <option key={option.id} value={option.id}>
+                        {option.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
             </section>
           )}
 
-          <fieldset disabled={!canEdit} className="m-0 min-w-0 space-y-5 border-0 p-0">
-          {!editing && (
-            <>
-              <div>
-                <span className={label}>Client {required}</span>
-                <SearchSelect
-                  value={companyName}
-                  options={companies.map((option) => option.name)}
-                  allowCustom={false}
-                  placeholder="Search clients"
-                  emptyLabel="Choose a client"
-                  ariaLabel="Client"
-                  className={`${field} pr-8`}
-                  onChange={(name) => {
-                    const match = companies.find((option) => option.name === name);
-                    setCompany(match?.id ?? "");
-                    setProject("");
-                  }}
-                />
-              </div>
-
+          <section className="space-y-3">
+            <p className={sectionTitle}>Schedule and format</p>
+            <div className="grid gap-3 sm:grid-cols-2">
               <label className="block">
-                <span className={label}>Project {required}</span>
-                <select value={project} onChange={(event) => setProject(event.target.value)} disabled={!company} className={`${field} disabled:bg-slate-50`}>
-                  <option value="">{company ? "Choose a project" : "Choose a client first"}</option>
-                  {companyProjects.map((option) => (
-                    <option key={option.id} value={option.id}>
-                      {option.name}
+                <span className={label}>Final due {required}</span>
+                <input type="date" value={finalDue} onChange={(event) => setFinalDue(event.target.value)} className={field} />
+              </label>
+              <label className="block">
+                <span className={label}>First draft due</span>
+                <input type="date" value={draftDue} onChange={(event) => setDraftDue(event.target.value)} className={field} />
+              </label>
+              <div>
+                <span className={label}>Type {required}</span>
+                <div className="flex flex-wrap gap-2">
+                  {allowedTypes.map((option) => (
+                    <button key={option.value} type="button" disabled={Boolean(editing)} onClick={() => setType(option.value)} className={chip(type === option.value)}>
+                      <span className={`inline-block h-2 w-2 rounded-full ${option.dot}`} />
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
+                {type && !editing && (
+                  <span className="mt-1.5 block text-[11px] text-slate-500">
+                    Goes to the project&apos;s {type === "performance_marketing" ? "Content Creation" : "Creative Team Lead"} people to approve.
+                  </span>
+                )}
+              </div>
+              <label className="block">
+                <span className={label}>Request owner {required}</span>
+                <select value={owner} onChange={(event) => setOwner(event.target.value)} className={field}>
+                  <option value="">Choose a person</option>
+                  {users.map((user) => (
+                    <option key={user.id} value={user.id}>
+                      {user.name}
                     </option>
                   ))}
                 </select>
+                <span className="mt-1 block text-[11px] text-slate-400">Who Creative goes back to with questions.</span>
               </label>
-            </>
-          )}
-
-          <div>
-            <span className={label}>Type {required}</span>
-            <div className="flex flex-wrap gap-2">
-              {allowedTypes.map((option) => (
-                <button key={option.value} type="button" disabled={Boolean(editing)} onClick={() => setType(option.value)} className={chip(type === option.value)}>
-                  <span className={`mr-1.5 inline-block h-2 w-2 rounded-full ${option.dot}`} />
-                  {option.label}
-                </button>
-              ))}
+              {type === "performance_marketing" && (
+                <label className="block sm:col-span-2">
+                  <span className={label}>Campaign</span>
+                  <select value={campaign} onChange={(event) => setCampaign(event.target.value)} disabled={!project} className={field}>
+                    <option value="">{campaigns.length ? "Not in a campaign yet" : "No campaigns for this project yet"}</option>
+                    {campaigns.map((option) => (
+                      <option key={option.id} value={option.id}>
+                        {option.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
             </div>
-            {type && !editing && (
-              <span className="mt-1.5 block text-xs text-slate-500">
-                Goes to the project&apos;s {type === "performance_marketing" ? "Content Creation" : "Creative Team Lead"} people to approve. Once approved, it is added to the client&apos;s creative calendar.
-              </span>
-            )}
-          </div>
+          </section>
 
-          <label className="block">
-            <span className={label}>What are we creating? {required}</span>
-            <input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="e.g. Open day flyer, speaker ads, loop video" className={field} />
-          </label>
+          <section className="space-y-3">
+            <p className={sectionTitle}>Specs / Platform</p>
+            <div className="flex flex-wrap gap-2">
+              {SPEC_FORMATS.map((formatName) => {
+                const item = specItems.find((entry) => entry.format === formatName);
+                return (
+                  <span key={formatName} className={chip(Boolean(item))}>
+                    <button
+                      type="button"
+                      onClick={() => setSpecItems((current) => (item ? current.filter((entry) => entry.format !== formatName) : [...current, { format: formatName, quantity: 1 }]))}
+                      className="text-left"
+                    >
+                      {formatName}
+                    </button>
+                    {item && (
+                      <input
+                        type="number"
+                        min={1}
+                        value={item.quantity}
+                        onChange={(event) => {
+                          const quantity = Math.max(1, Number.parseInt(event.target.value, 10) || 1);
+                          setSpecItems((current) => current.map((entry) => (entry.format === formatName ? { ...entry, quantity } : entry)));
+                        }}
+                        aria-label={`How many ${formatName}`}
+                        className="h-6 w-12 rounded-full border border-slate-300 bg-white px-2 text-center text-xs font-semibold text-slate-900 focus:outline-none"
+                      />
+                    )}
+                  </span>
+                );
+              })}
+            </div>
+          </section>
 
-          {type === "performance_marketing" && (
+          <section className="space-y-3">
+            <p className={sectionTitle}>Copy</p>
             <label className="block">
-              <span className={label}>Campaign</span>
-              <select value={campaign} onChange={(event) => setCampaign(event.target.value)} disabled={!project} className={`${field} disabled:bg-slate-50`}>
-                <option value="">{campaigns.length ? "Not in a campaign yet" : "No campaigns for this project yet"}</option>
-                {campaigns.map((option) => (
-                  <option key={option.id} value={option.id}>
-                    {option.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-
-
-
-          <div className="grid grid-cols-2 gap-3">
-            <label className="block">
-              <span className={label}>First draft due</span>
-              <input type="date" value={draftDue} onChange={(event) => setDraftDue(event.target.value)} className={field} />
+              <span className={label}>What are we creating? {required}</span>
+              <input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="e.g. Open day flyer, speaker ads, loop video" className={field} />
             </label>
             <label className="block">
-              <span className={label}>
-                Final due {required}
-              </span>
-              <input type="date" value={finalDue} onChange={(event) => setFinalDue(event.target.value)} className={field} />
+              <span className={label}>Key message</span>
+              {textarea("key_message", "What is the ONE main thing we need to communicate?")}
             </label>
-          </div>
+            <label className="block">
+              <span className={label}>CTA</span>
+              <input value={brief.cta ?? ""} onChange={(event) => setBrief((current) => ({ ...current, cta: event.target.value }))} placeholder="What action should the audience take, if applicable?" className={field} />
+            </label>
+          </section>
 
-          <label className="block">
-            <span className={label}>Request owner {required}</span>
-            <span className={hint}>Who should Creative go back to for questions?</span>
-            <select value={owner} onChange={(event) => setOwner(event.target.value)} className={field}>
-              <option value="">Choose a person</option>
-              {users.map((user) => (
-                <option key={user.id} value={user.id}>
-                  {user.name}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <section className="space-y-4 border-t border-slate-200 pt-5">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-brand-olive">Brand</h3>
-            <div>
-              <span className={label}>Existing brand guidelines?</span>
-              <span className={hint}>Are there approved guidelines Creative should follow?</span>
-              <div className="flex gap-2">
-                {(["yes", "no"] as const).map((value) => (
-                  <button key={value} type="button" onClick={() => setHasGuidelines(hasGuidelines === value ? null : value)} className={chip(hasGuidelines === value)}>
-                    {value === "yes" ? "Yes" : "No"}
-                  </button>
-                ))}
+          <section className="space-y-3">
+            <p className={sectionTitle}>Brand</p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <span className={label}>Existing brand guidelines?</span>
+                <div className="grid grid-cols-2 overflow-hidden rounded-lg border border-slate-300">
+                  {(["yes", "no"] as const).map((value) => (
+                    <button key={value} type="button" onClick={() => setHasGuidelines(hasGuidelines === value ? null : value)} className={segment(hasGuidelines === value)}>
+                      {value === "yes" ? "Yes" : "No"}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <span className={label}>How strict are they?</span>
+                <div className="grid grid-cols-3 overflow-hidden rounded-lg border border-slate-300">
+                  {GUIDELINE_STRICTNESS.map((option) => (
+                    <button key={option.value} type="button" onClick={() => setStrictness(strictness === option.value ? null : option.value)} className={`${segment(strictness === option.value)} text-xs`}>
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
-            <label className="block">
-              <span className={label}>Brand guidelines / Assets</span>
-              <span className={hint}>Choose the guidelines, logos, fonts, brand folder, brochure or existing assets from Dropbox, or paste a link.</span>
-              <input value={guidelinesLink} onChange={(event) => setGuidelinesLink(event.target.value)} placeholder="https://" className={field} />
-            </label>
-            <div className="-mt-2 grid grid-cols-2 gap-2">
-              <DropboxChooseButton label="Choose a file from Dropbox" onChoose={(file) => setGuidelinesLink(file.link)} />
-              <DropboxChooseButton label="Choose a folder from Dropbox" folderselect onChoose={(file) => setGuidelinesLink(file.link)} />
-            </div>
             <div>
-              <span className={label}>How strict are they?</span>
-              <span className={hint}>How closely should Creative follow the existing brand system?</span>
-              <div className="flex flex-wrap gap-2">
-                {GUIDELINE_STRICTNESS.map((option) => (
-                  <button key={option.value} type="button" onClick={() => setStrictness(strictness === option.value ? null : option.value)} className={chip(strictness === option.value)}>
-                    {option.label}
-                  </button>
-                ))}
+              <span className={label}>Brand guidelines / Assets</span>
+              <span className={hint}>The guidelines, logos, fonts, brand folder, brochure or existing assets: from Dropbox or a link.</span>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <input value={guidelinesLink} onChange={(event) => setGuidelinesLink(event.target.value)} placeholder="https://" className={field} />
+                <div className="flex shrink-0 gap-2">
+                  <DropboxChooseButton compact label="Choose a file from Dropbox" onChoose={(file) => setGuidelinesLink(file.link)} />
+                  <DropboxChooseButton compact label="Choose a folder from Dropbox" folderselect onChoose={(file) => setGuidelinesLink(file.link)} />
+                </div>
               </div>
             </div>
           </section>
 
-          {BRIEF_SECTIONS.map((section) => (
-            <section key={section.title} className="space-y-4 border-t border-slate-200 pt-5">
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-brand-olive">{section.title}</h3>
-              {section.fields.map((briefField) =>
-                briefField.kind === "links" ? (
-                  <div key={briefField.key}>
-                    <span className={label}>{briefField.label}</span>
-                    <span className={hint}>{briefField.hint}</span>
-                    <div className="space-y-2">
-                      {links.map((link, index) => (
-                        <div key={index} className="flex gap-2">
-                          <input
-                            type="url"
-                            value={link}
-                            onChange={(event) => setLinks((current) => current.map((value, position) => (position === index ? event.target.value : value)))}
-                            placeholder="https://"
-                            aria-label={`Reference link ${index + 1}`}
-                            className={field}
-                          />
-                          {links.length > 1 && (
-                            <button
-                              type="button"
-                              onClick={() => setLinks((current) => current.filter((_, position) => position !== index))}
-                              aria-label={`Remove reference link ${index + 1}`}
-                              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-slate-300 text-slate-500 hover:bg-slate-50 hover:text-rose-600"
-                            >
-                              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-                                <path d="M18 6 6 18M6 6l12 12" />
-                              </svg>
-                            </button>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                    <button type="button" onClick={() => setLinks((current) => [...current, ""])} className="mt-2 text-sm font-semibold text-brand-olive hover:underline">
-                      + Add another link
+          <section className="space-y-3">
+            <p className={sectionTitle}>Peg / Inspiration</p>
+            <div className="space-y-2">
+              {links.map((link, index) => (
+                <div key={index} className="flex gap-2">
+                  <input
+                    type="url"
+                    value={link}
+                    onChange={(event) => setLinks((current) => current.map((value, position) => (position === index ? event.target.value : value)))}
+                    placeholder="https://"
+                    aria-label={`Reference link ${index + 1}`}
+                    className={field}
+                  />
+                  {links.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => setLinks((current) => current.filter((_, position) => position !== index))}
+                      aria-label={`Remove reference link ${index + 1}`}
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-300 text-slate-500 hover:bg-slate-50 hover:text-rose-600"
+                    >
+                      ×
                     </button>
-                  </div>
-                ) : briefField.kind === "specs" ? (
-                  <div key={briefField.key}>
-                    <span className={label}>{briefField.label}</span>
-                    <span className={hint}>{briefField.hint}</span>
-                    <div className="divide-y divide-slate-100 rounded-lg border border-slate-300">
-                      {SPEC_FORMATS.map((formatName) => {
-                        const item = specItems.find((entry) => entry.format === formatName);
-                        return (
-                          <div key={formatName} className={`flex items-center gap-3 px-3 py-2 ${item ? "bg-brand-olive-tint/60" : ""}`}>
-                            <label className="flex flex-1 cursor-pointer items-center gap-3 text-sm text-slate-800">
-                              <input
-                                type="checkbox"
-                                checked={Boolean(item)}
-                                onChange={() =>
-                                  setSpecItems((current) =>
-                                    item ? current.filter((entry) => entry.format !== formatName) : [...current, { format: formatName, quantity: 1 }],
-                                  )
-                                }
-                                className="h-4 w-4 rounded border-slate-300 accent-brand-olive"
-                              />
-                              {formatName}
-                            </label>
-                            {item && (
-                              <div className="flex items-center gap-1.5">
-                                <span className="text-xs text-slate-500">Qty</span>
-                                <input
-                                  type="number"
-                                  min={1}
-                                  value={item.quantity}
-                                  onChange={(event) => {
-                                    const quantity = Math.max(1, Number.parseInt(event.target.value, 10) || 1);
-                                    setSpecItems((current) => current.map((entry) => (entry.format === formatName ? { ...entry, quantity } : entry)));
-                                  }}
-                                  aria-label={`How many ${formatName}`}
-                                  className="h-8 w-16 rounded-md border border-slate-300 px-2 text-sm text-slate-900 focus:border-brand-olive focus:outline-none"
-                                />
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ) : (
-                  <label key={briefField.key} className="block">
-                    <span className={label}>{briefField.label}</span>
-                    <span className={hint}>{briefField.hint}</span>
-                    <textarea
-                      value={brief[briefField.key] ?? ""}
-                      onChange={(event) => setBrief((current) => ({ ...current, [briefField.key]: event.target.value }))}
-                      rows={3}
-                      className={area}
-                    />
-                  </label>
-                ),
-              )}
-            </section>
-          ))}
+                  )}
+                </div>
+              ))}
+            </div>
+            <button type="button" onClick={() => setLinks((current) => [...current, ""])} className="text-xs font-semibold text-brand-olive hover:underline">
+              + Add another link
+            </button>
+          </section>
+
+          <section className="space-y-3">
+            <p className={sectionTitle}>Details</p>
+            {detailFields.map((f) => (
+              <label key={f.key} className="block">
+                <span className={label}>{f.label}</span>
+                {textarea(f.key, f.hint)}
+              </label>
+            ))}
+          </section>
 
           {canEdit && <p className="rounded-lg bg-brand-cream/60 px-3 py-2 text-xs text-slate-600">Fill in as much as you can, to prevent multiple revisions later.</p>}
-          </fieldset>
-
           {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
-        </div>
+        </fieldset>
 
-        <div className="flex items-center justify-between gap-3 border-t border-slate-200 px-6 py-4">
-          {editing && canEdit ? (
-            confirmDelete ? (
-              <div className="flex items-center gap-2 text-sm">
-                <span className="text-slate-700">Delete this request?</span>
-                <button type="button" onClick={() => void remove()} disabled={saving} className="rounded-full bg-rose-600 px-3 py-1.5 font-semibold text-white hover:bg-rose-700">
-                  Delete
+        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-slate-200 px-5 py-3">
+          <div>
+            {editing && canEdit &&
+              (confirmDelete ? (
+                <div className="flex items-center gap-2 text-sm">
+                  <span className="text-slate-700">Delete this request?</span>
+                  <button type="button" onClick={() => void remove()} disabled={saving} className="rounded-full bg-rose-600 px-3 py-1.5 font-semibold text-white hover:bg-rose-700">
+                    Delete
+                  </button>
+                  <button type="button" onClick={() => setConfirmDelete(false)} className="rounded-full px-3 py-1.5 font-semibold text-slate-600 hover:bg-slate-100">
+                    Keep
+                  </button>
+                </div>
+              ) : (
+                <button type="button" onClick={() => setConfirmDelete(true)} className="text-sm font-medium text-slate-500 hover:text-rose-600">
+                  Delete request
                 </button>
-                <button type="button" onClick={() => setConfirmDelete(false)} className="rounded-full px-3 py-1.5 font-semibold text-slate-600 hover:bg-slate-100">
-                  Keep
-                </button>
-              </div>
-            ) : (
-              <button type="button" onClick={() => setConfirmDelete(true)} className="rounded-full px-4 py-2 text-sm font-semibold text-rose-600 hover:bg-rose-50">
-                Delete
+              ))}
+          </div>
+          <div className="flex gap-2">
+            <button type="button" onClick={onClose} className="rounded-full border border-slate-300 px-5 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50">
+              Cancel
+            </button>
+            {canEdit && (
+              <button type="button" onClick={() => void save()} disabled={saving} className="rounded-full bg-brand-brown px-6 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-60">
+                {saving ? "Saving…" : editing ? "Save changes" : "Submit request"}
               </button>
-            )
-          ) : (
-            <button type="button" onClick={onClose} className="rounded-full px-4 py-2 text-sm font-semibold text-[#111111] hover:bg-[#F7F6F3]">
-              {editing ? "Close" : "Cancel"}
-            </button>
-          )}
-          {canEdit && (
-            <button type="button" onClick={() => void save()} disabled={saving} className="rounded-full bg-brand-brown px-6 py-2.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-60">
-              {saving ? "Saving..." : editing ? "Save changes" : "Submit request"}
-            </button>
-          )}
+            )}
+          </div>
         </div>
       </div>
     </div>,

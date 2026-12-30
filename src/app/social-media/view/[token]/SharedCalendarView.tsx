@@ -442,7 +442,7 @@ function GridCard({ post, feedback, onOpen }: { post: Post; feedback?: Feedback;
           ? { label: "Scheduled", cls: "bg-white text-[#2F5BD3]" }
           : { label: status.label, cls: "bg-white text-[#55544F]" };
   return (
-    <button type="button" onClick={onOpen} className="group block w-full min-w-0 text-left">
+    <button type="button" onClick={onOpen} className="group block w-full min-w-0 self-start text-left">
       <div className="relative flex aspect-[4/5] items-center justify-center overflow-hidden rounded-[20px] border border-[#ECEAE4] bg-white">
         {thumb ? (
           <img

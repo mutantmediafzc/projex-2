@@ -227,7 +227,7 @@ function ArticleGridCard({ article, feedback, onOpen }: { article: SharedArticle
           : { label: status.label, cls: "text-[#55544F]" };
   const isPr = article.content_type === "press_release";
   return (
-    <button type="button" onClick={onOpen} className="group block w-full min-w-0 text-left">
+    <button type="button" onClick={onOpen} className="group block w-full min-w-0 self-start text-left">
       <div className="relative flex aspect-[4/3] items-center justify-center overflow-hidden rounded-[20px] border border-[#ECEAE4] bg-white">
         {thumb ? (
           <img src={thumb} alt="" loading="lazy" draggable={false} onError={(event) => fallBackToFullImage(event.currentTarget, article.image_url)} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]" />

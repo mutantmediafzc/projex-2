@@ -357,7 +357,7 @@ function StrategyDetail({ s, onBack }: { s: SocialStrategyItem; onBack: () => vo
                     </span>
                   </div>
                   <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#EFEDE8]">
-                    <div className="portal-grow h-full rounded-full bg-[#111111]" style={{ width: `${progress}%` }} />
+                    <div className="portal-grow h-full rounded-full bg-gradient-to-r from-[#C9E66B] to-[#8DB33A]" style={{ width: `${progress}%` }} />
                   </div>
                 </div>
               );

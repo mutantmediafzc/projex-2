@@ -6,7 +6,7 @@ import type { Totals } from "@/lib/ads/types";
 import { money, usePortal } from "../portalData";
 import { thisMonth, useAds, type PortalAdReport, type PortalAds } from "../useAds";
 import Odometer from "../Odometer";
-import { Card, Columns, Empty, Head, Kpi, ListCard, MonthStepper, Placeholder, SectionHeader, TabBody, compactNum, exact, monthName, shiftMonth } from "../ui";
+import { BAR_FILL, BarRows, Card, Columns, Empty, Head, Kpi, ListCard, MonthStepper, Placeholder, SectionHeader, TabBody, compactNum, exact, monthName, shiftMonth } from "../ui";
 import AdReport from "./AdReport";
 
 type Tab = "campaigns" | "analytics" | "reports";
@@ -105,7 +105,7 @@ function Campaigns({ month, setMonth, data, error, loading }: AdsState & { month
                         <span className="text-[#8F8D87]">of {money(c.budget, c.currency)} this month</span>
                       </div>
                       <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#EFEDE8]">
-                        <div className="portal-grow h-full rounded-full bg-[#D4F26A]" style={{ width: `${pct}%` }} />
+                        <div className={`portal-grow h-full rounded-full ${BAR_FILL}`} style={{ width: `${pct}%` }} />
                       </div>
                     </div>
                   )}
@@ -177,27 +177,12 @@ function Analytics({ token, month, setMonth, data, error, loading }: AdsState & 
           {data!.campaigns.some((c) => c.totals) && (
             <Card>
               <Head kicker="This month" title="Spend by campaign" />
-              <div className="space-y-3">
-                {[...data!.campaigns]
+              <BarRows
+                rows={[...data!.campaigns]
                   .filter((c) => c.totals)
                   .sort((a, b) => b.totals!.spend - a.totals!.spend)
-                  .map((c) => {
-                    const share = t.spend ? (c.totals!.spend / t.spend) * 100 : 0;
-                    return (
-                      <div key={c.id}>
-                        <div className="flex justify-between gap-3 text-[13px]">
-                          <span className="truncate font-medium">{c.name}</span>
-                          <span className="shrink-0 text-[#6B6A65]">
-                            {money(c.totals!.spend, c.currency)} · {Math.round(share)}%
-                          </span>
-                        </div>
-                        <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-[#EFEDE8]">
-                          <div className="portal-grow h-full rounded-full bg-[#1F1F1C]" style={{ width: `${share}%` }} />
-                        </div>
-                      </div>
-                    );
-                  })}
-              </div>
+                  .map((c) => ({ label: c.name, value: c.totals!.spend, shown: `${money(c.totals!.spend, c.currency)} · ${t.spend ? Math.round((c.totals!.spend / t.spend) * 100) : 0}%` }))}
+              />
             </Card>
           )}
         </>

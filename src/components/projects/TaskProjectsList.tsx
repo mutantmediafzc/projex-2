@@ -35,7 +35,7 @@ function tabFor(status: string | null): TabKey {
 function Logo({ row }: { row: Row }) {
   if (row.company?.logo_url) {
     return (
-      <span className="relative flex h-9 w-9 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-white">
+      <span className="relative flex h-9 w-9 shrink-0 overflow-hidden rounded-full border border-[#E8E6E0] bg-white">
         <Image
           src={row.company.logo_url}
           alt=""
@@ -53,7 +53,7 @@ function Logo({ row }: { row: Row }) {
     .map((word) => word[0]?.toUpperCase())
     .join("");
   return (
-    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-olive text-xs font-bold text-white">
+    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-olive text-xs font-bold text-white">
       {initials || "?"}
     </span>
   );

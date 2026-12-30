@@ -76,9 +76,9 @@ export default function ProjectTeamPage({ params }: { params: Promise<{ id: stri
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-4">
             {project.company?.logo_url ? (
-              <Image src={project.company.logo_url} alt="" width={48} height={48} className="h-12 w-12 rounded-xl border border-slate-200 bg-white object-contain p-0.5" />
+              <Image src={project.company.logo_url} alt="" width={48} height={48} className="h-12 w-12 rounded-full border border-[#E8E6E0] bg-white object-contain p-0.5" />
             ) : (
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-brand-olive text-lg font-bold text-white">{(project.company?.name || project.name).charAt(0)}</div>
+              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-brand-olive text-lg font-bold text-white">{(project.company?.name || project.name).charAt(0)}</div>
             )}
             <div>
               <h1 className="text-2xl font-semibold text-slate-900">{project.name}</h1>

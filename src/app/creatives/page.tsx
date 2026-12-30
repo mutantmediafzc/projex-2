@@ -38,7 +38,7 @@ const TABS: { key: TabKey; label: string }[] = [
 function ClientLogo({ client }: { client: Client }) {
   if (client.logo_url) {
     return (
-      <span className="relative flex h-9 w-9 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-white">
+      <span className="relative flex h-9 w-9 shrink-0 overflow-hidden rounded-full border border-[#E8E6E0] bg-white">
         <Image src={client.logo_url} alt="" fill sizes="36px" className="object-contain p-1" />
       </span>
     );
@@ -49,7 +49,7 @@ function ClientLogo({ client }: { client: Client }) {
     .slice(0, 2)
     .map((word) => word[0]?.toUpperCase())
     .join("");
-  return <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-olive text-xs font-bold text-white">{initials || "?"}</span>;
+  return <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-olive text-xs font-bold text-white">{initials || "?"}</span>;
 }
 
 function CreativesList() {

@@ -100,9 +100,9 @@ function CampaignView({ projectId, campaignId }: { projectId: string; campaignId
           <div className="flex min-w-0 items-center gap-4">
             {client?.logo ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={client.logo} alt="" className="h-12 w-12 rounded-xl border border-slate-200 bg-white object-contain p-0.5" />
+              <img src={client.logo} alt="" className="h-12 w-12 rounded-full border border-[#E8E6E0] bg-white object-contain p-0.5" />
             ) : (
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-brand-olive text-lg font-bold text-white">{(client?.name ?? "C").charAt(0)}</div>
+              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-brand-olive text-lg font-bold text-white">{(client?.name ?? "C").charAt(0)}</div>
             )}
             <div className="min-w-0">
               <h1 className="truncate text-2xl font-semibold text-slate-900">{campaign.name}</h1>

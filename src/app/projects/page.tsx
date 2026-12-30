@@ -123,13 +123,13 @@ function CompanyLogo({ company }: { company: Project["company"] }) {
     .join("");
   if (company?.logo_url) {
     return (
-      <span className="relative flex h-9 w-9 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-white">
+      <span className="relative flex h-9 w-9 shrink-0 overflow-hidden rounded-full border border-[#E8E6E0] bg-white">
         <Image src={company.logo_url} alt={name} fill sizes="36px" className="object-contain p-1" />
       </span>
     );
   }
   return (
-    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-olive-tint text-xs font-bold text-brand-brown">
+    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-olive-tint text-xs font-bold text-brand-brown">
       {initials || "?"}
     </span>
   );

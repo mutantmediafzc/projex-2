@@ -39,10 +39,13 @@ export default function UserAvatar({
   name,
   url,
   size = "h-5 w-5 text-[9px]",
+  ringed = false,
 }: {
   name: string | null | undefined;
   url?: string | null;
   size?: string;
+  /** A white gap and a thin light ring around the picture, as on the client portal. */
+  ringed?: boolean;
 }) {
   const initials = (name || "?")
     .split(/\s+/)
@@ -52,7 +55,7 @@ export default function UserAvatar({
     .join("");
   return (
     <span
-      className={`inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand-olive align-middle font-semibold text-white ${size}`}
+      className={`inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand-olive align-middle font-semibold text-white ${ringed ? "border-2 border-white shadow-[0_0_0_1px_#E8E6E0]" : ""} ${size}`}
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {url ? (

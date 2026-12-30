@@ -541,7 +541,7 @@ export default function CompanyDetailPage() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex min-w-0 items-center gap-3">
           {company.logo_url ? (
-            <span className="relative h-10 w-10 shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-white">
+            <span className="relative h-10 w-10 shrink-0 overflow-hidden rounded-full border border-[#E8E6E0] bg-white">
               <Image src={company.logo_url} alt={company.name} fill sizes="40px" className="object-contain p-1" />
             </span>
           ) : (

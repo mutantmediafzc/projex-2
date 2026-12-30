@@ -247,11 +247,11 @@ export default function SeoClientPage({ params }: { params: Promise<{ id: string
                 alt=""
                 width={48}
                 height={48}
-                className="h-12 w-12 rounded-xl border border-slate-200 bg-white object-contain p-0.5"
+                className="h-12 w-12 rounded-full border border-[#E8E6E0] bg-white object-contain p-0.5"
               />
             ) : (
               <div 
-                className="flex h-12 w-12 items-center justify-center rounded-xl text-white font-bold text-lg"
+                className="flex h-12 w-12 items-center justify-center rounded-full text-white font-bold text-lg"
                 style={{ background: project.brand_color || '#66683F' }}
               >
                 {clientName.charAt(0)}

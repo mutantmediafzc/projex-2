@@ -542,7 +542,7 @@ export default function ProjectWorkspace({ project: initialProject, company, con
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex min-w-0 items-center gap-3">
           {company?.logo_url ? (
-            <span className="relative h-10 w-10 shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-white">
+            <span className="relative h-10 w-10 shrink-0 overflow-hidden rounded-full border border-[#E8E6E0] bg-white">
               <Image src={company.logo_url} alt={company.name ?? ""} fill sizes="40px" className="object-contain p-1" />
             </span>
           ) : (
@@ -871,7 +871,7 @@ export default function ProjectWorkspace({ project: initialProject, company, con
                 <>
                   <Link href={`/companies/${company.id}`} className="mt-3 flex items-center gap-3 font-medium text-slate-900 hover:text-brand-olive hover:underline">
                     {company.logo_url ? (
-                      <span className="relative h-9 w-9 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-white">
+                      <span className="relative h-9 w-9 shrink-0 overflow-hidden rounded-full border border-[#E8E6E0] bg-white">
                         <Image src={company.logo_url} alt="" fill sizes="36px" className="object-contain p-1" />
                       </span>
                     ) : (

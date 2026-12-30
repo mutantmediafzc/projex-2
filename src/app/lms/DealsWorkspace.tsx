@@ -24,6 +24,9 @@ import { formatMoney as sharedFormatMoney } from "@/lib/money";
 import { DEAL_STAGES, LOST_REASONS, type DealStage } from "@/lib/dealStages";
 
 const COLUMNS = DEAL_STAGES;
+/** Closed columns list only their newest deals until expanded. */
+const CLOSED_LIMIT = 10;
+const CLOSED_LIMIT_STAGES: string[] = ["won", "lost"];
 type LeadStatus = DealStage;
 // Brand stage colour for each deal column (Mutant Leads pipeline stages).
 // Bond-style pipeline: each column sits on its own soft tint.
@@ -269,6 +272,8 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
   const [filterMenuOpen, setFilterMenuOpen] = useState(false);
   const [overdueOnly, setOverdueOnly] = useState(false);
   const [boardView, setBoardView] = useState<"cards" | "list">("cards");
+  // Won and Lost columns show their first 10 deals until "+N more" is clicked.
+  const [expandedStages, setExpandedStages] = useState<Set<string>>(new Set());
   const [sortBy, setSortBy] = useState<"newest" | "oldest" | "amount" | "close_date" | "name">("newest");
   const [dealSearch, setDealSearch] = useState("");
   const [createLeadOpen, setCreateLeadOpen] = useState(false);
@@ -996,7 +1001,7 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
                   onDrop={() => draggedId && moveLead(draggedId, status)}
                 >
                   <div className="min-h-32 space-y-3">
-                    {grouped[status].map((lead) => {
+                    {(CLOSED_LIMIT_STAGES.includes(status) && !expandedStages.has(status) ? grouped[status].slice(0, CLOSED_LIMIT) : grouped[status]).map((lead) => {
                       const openTasks = lead.tasks
                         .filter((task) => task.status !== "completed")
                         .sort((x, y) => (x.activity_date ?? "9").localeCompare(y.activity_date ?? "9"));
@@ -1112,6 +1117,22 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
                         </div>
                       );
                     })}
+                    {CLOSED_LIMIT_STAGES.includes(status) && grouped[status].length > CLOSED_LIMIT && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExpandedStages((current) => {
+                            const next = new Set(current);
+                            if (next.has(status)) next.delete(status);
+                            else next.add(status);
+                            return next;
+                          })
+                        }
+                        className="block w-full px-1 py-1 text-left text-sm font-semibold text-[#111111] hover:underline"
+                      >
+                        {expandedStages.has(status) ? "Show less" : `+${grouped[status].length - CLOSED_LIMIT} more`}
+                      </button>
+                    )}
                   </div>
                 </section>
               ))}

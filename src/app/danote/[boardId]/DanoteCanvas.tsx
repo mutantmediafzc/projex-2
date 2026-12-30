@@ -1074,7 +1074,7 @@ export default function DanoteCanvas({ boardId }: { boardId: string }) {
         )}
 
         {/* Zoom and grid */}
-        <div className="absolute bottom-4 right-4 z-30 flex items-center gap-1 rounded-full border border-[#ECEAE4] bg-white px-2 py-1 text-xs text-[#3A3A36] shadow-[0_8px_24px_rgba(17,17,17,0.08)]" onMouseDown={(e) => e.stopPropagation()}>
+        <div className="absolute bottom-4 right-24 z-30 flex items-center gap-1 rounded-full border border-[#ECEAE4] bg-white px-2 py-1 text-xs text-[#3A3A36] shadow-[0_8px_24px_rgba(17,17,17,0.08)]" onMouseDown={(e) => e.stopPropagation()}>
           <button type="button" onClick={() => setScale((v) => Math.max(v - 0.1, 0.1))} className="h-7 w-7 rounded-full hover:bg-slate-100" aria-label="Zoom out">−</button>
           <button type="button" onClick={() => { setScale(1); setOffset({ x: 0, y: 0 }); }} className="min-w-12 rounded-full px-2 py-1 font-medium hover:bg-slate-100" title="Reset zoom">{Math.round(scale * 100)}%</button>
           <button type="button" onClick={() => setScale((v) => Math.min(v + 0.1, 3))} className="h-7 w-7 rounded-full hover:bg-slate-100" aria-label="Zoom in">+</button>

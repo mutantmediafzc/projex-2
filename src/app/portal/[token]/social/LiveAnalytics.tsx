@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { supabaseClient } from "@/lib/supabaseClient";
 import { KindIcon, platformLogo, type Kind, type Line } from "@/app/social-media/[id]/SocialAnalytics";
 import LineChart, { CHART_GREEN, ChartStats } from "../LineChart";
 import { PLATFORM_NAMES } from "@/lib/socialStrategy";
@@ -52,17 +53,30 @@ function Change({ now, was }: { now?: number | null; was?: number | null }) {
   return <span className={`text-[12px] font-semibold ${pct > 0 ? "text-[#8DB33A]" : "text-[#B3261E]"}`}>{`${pct > 0 ? "+" : ""}${pct.toFixed(1)}%`}</span>;
 }
 
-/** Social Media Analytics, live from the connected accounts for the chosen period: what the team sees. */
-export default function LiveAnalytics({ shareToken }: { shareToken: string }) {
+/**
+ * Social Media Analytics, live from the connected accounts for the chosen period: what the team sees.
+ * The portal passes its share link and picks a period with pills; Cream's own Analytics tab passes the
+ * project and its date range (from its own picker), and reads the team's endpoint, which keeps the
+ * platforms' full error messages.
+ */
+export default function LiveAnalytics({ shareToken, projectId, range }: { shareToken?: string; projectId?: string; range?: { from: string; to: string } }) {
   const [period, setPeriod] = useState<PeriodId>("30");
-  const days = PERIODS.find((p) => p.id === period)!.days;
-  const key = `${shareToken}:${period}`;
+  const days = range ? Math.round((Date.parse(`${range.to}T00:00:00Z`) - Date.parse(`${range.from}T00:00:00Z`)) / 86_400_000) + 1 : PERIODS.find((p) => p.id === period)!.days;
+  const span = range ?? lastDaysDubai(days);
+  const key = `${shareToken ?? projectId}:${span.from}:${span.to}`;
   const [cache, setCache] = useState<Record<string, { data: Live | null; error: string | null }>>({});
   useEffect(() => {
     if (cache[key]) return;
     let alive = true;
-    const { from, to } = lastDaysDubai(days);
-    fetch(`/api/share/calendar/${encodeURIComponent(shareToken)}/social-analytics?from=${from}&to=${to}`, { cache: "no-store" })
+    const { from, to } = span;
+    const load = async () => {
+      if (projectId) {
+        const { data: session } = await supabaseClient.auth.getSession();
+        return fetch(`/api/social-media/${projectId}/analytics?from=${from}&to=${to}`, { headers: { Authorization: `Bearer ${session.session?.access_token ?? ""}` } });
+      }
+      return fetch(`/api/share/calendar/${encodeURIComponent(shareToken ?? "")}/social-analytics?from=${from}&to=${to}`, { cache: "no-store" });
+    };
+    load()
       .then(async (r) => ({ ok: r.ok, body: await r.json().catch(() => ({})) }))
       .then(({ ok, body }) => alive && setCache((c) => ({ ...c, [key]: { data: ok ? (body as Live) : null, error: ok ? null : ((body as { error?: string }).error ?? "Couldn't load the figures.") } })))
       .catch(() => alive && setCache((c) => ({ ...c, [key]: { data: null, error: "Couldn't load the figures." } })));
@@ -71,17 +85,17 @@ export default function LiveAnalytics({ shareToken }: { shareToken: string }) {
     };
     // The cache is read, not watched: a new period is what triggers a load.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, shareToken, days]);
+  }, [key]);
   const state = cache[key];
   const data = state?.data;
   const rangeLabel = data ? (data.from === data.to ? dayLabel(data.from) : `${dayLabel(data.from)} to ${dayLabel(data.to)}`) : "";
-  const prev = days === 1 ? "the day before" : `the previous ${PERIODS.find((p) => p.id === period)!.label}`;
+  const prev = days === 1 ? "the day before" : range ? `the previous ${days} days` : `the previous ${PERIODS.find((p) => p.id === period)!.label}`;
   const rows = [...(data?.current ?? [])].sort((a, b) => ORDER.indexOf(a.platform) - ORDER.indexOf(b.platform));
 
   return (
     <div className="space-y-4 md:space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <PeriodPills value={period} onChange={setPeriod} />
+        {range ? <span /> : <PeriodPills value={period} onChange={setPeriod} />}
         {data && <p className="text-[13px] text-[#8F8D87]">{rangeLabel}, compared with {prev}</p>}
       </div>
       {!state ? (

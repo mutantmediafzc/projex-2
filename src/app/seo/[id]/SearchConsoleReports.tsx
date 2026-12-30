@@ -49,15 +49,15 @@ function useView<T>(projectId: string, query: string | null) {
 
 export function Panel({ title, note, action, children }: { title: string; note?: React.ReactNode; action?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 px-5 py-4">
+    <div className="overflow-hidden rounded-[24px] border border-[#ECEAE4] bg-white">
+      <div className="flex flex-wrap items-start justify-between gap-3 px-5 pb-2 pt-5 md:px-6">
         <div>
-          <p className="text-base font-semibold text-slate-900">{title}</p>
-          {note && <p className="mt-0.5 text-xs text-slate-500">{note}</p>}
+          <p className="text-[17px] font-semibold tracking-[-0.015em] text-[#111111]">{title}</p>
+          {note && <p className="mt-0.5 text-[13px] text-[#6B6A65]">{note}</p>}
         </div>
         {action}
       </div>
-      <div className="p-5">{children}</div>
+      <div className="px-5 pb-5 pt-3 md:px-6">{children}</div>
     </div>
   );
 }

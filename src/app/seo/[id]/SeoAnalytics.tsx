@@ -77,18 +77,18 @@ type Metric = { label: string; now?: number; before?: number; percent?: boolean;
 /** Google Analytics style: plain figures in a row, each with its change underneath. */
 function MetricRow({ title, items, prev }: { title: string; items: Metric[]; prev: string }) {
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5">
-      <p className="text-sm font-semibold text-slate-900">{title}</p>
-      <div className="mt-4 grid grid-cols-2 gap-y-5 sm:grid-cols-4 sm:divide-x sm:divide-slate-100">
+    <div className="rounded-[24px] border border-[#ECEAE4] bg-white p-5 md:p-6">
+      <p className="text-[17px] font-semibold tracking-[-0.015em] text-[#111111]">{title}</p>
+      <div className="mt-4 grid grid-cols-2 gap-y-5 sm:grid-cols-4 sm:divide-x sm:divide-[#F1F0EC]">
         {items.map((m) => {
           const diff = m.now != null && m.before != null ? m.now - m.before : null;
           const pct = diff !== null && m.before ? (diff / Math.abs(m.before)) * 100 : null;
           return (
             <div key={m.label} className="pr-3 sm:px-4 sm:first:pl-0" title={m.note}>
-              <p className="text-xs text-slate-500">{m.label}</p>
-              <p className="mt-1 text-2xl font-semibold tabular-nums text-slate-900">{m.now == null ? "–" : m.percent ? `${m.now.toFixed(1)}%` : n(m.now)}</p>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#8F8D87]">{m.label}</p>
+              <p className="mt-2 text-[28px] font-semibold leading-none tracking-[-0.035em] tabular-nums text-[#111111]">{m.now == null ? "–" : m.percent ? `${m.now.toFixed(1)}%` : n(m.now)}</p>
               {diff !== null && Math.abs(diff) >= 0.05 ? (
-                <p className={`mt-0.5 text-xs font-medium ${diff > 0 ? "text-green-700" : "text-rose-600"}`} title={`vs ${prev}`}>
+                <p className={`mt-1.5 text-xs font-semibold ${diff > 0 ? "text-[#8DB33A]" : "text-[#B3261E]"}`} title={`vs ${prev}`}>
                   {diff > 0 ? "↑" : "↓"} {m.percent ? `${Math.abs(diff).toFixed(1)} pt` : pct !== null ? `${Math.abs(pct).toFixed(0)}%` : n(Math.abs(diff))}
                 </p>
               ) : (
@@ -106,15 +106,15 @@ function MetricRow({ title, items, prev }: { title: string; items: Metric[]; pre
 function BarList({ title, head, rows }: { title: string; head: [string, string]; rows: { label: string; value: number; href?: string }[] }) {
   const max = Math.max(...rows.map((r) => r.value), 1);
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5">
-      <p className="text-sm font-semibold text-slate-900">{title}</p>
-      <div className="mt-3 flex justify-between border-b border-slate-200 pb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+    <div className="rounded-[24px] border border-[#ECEAE4] bg-white p-5 md:p-6">
+      <p className="text-[17px] font-semibold tracking-[-0.015em] text-[#111111]">{title}</p>
+      <div className="mt-4 flex justify-between pb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#8F8D87]">
         <span>{head[0]}</span>
         <span>{head[1]}</span>
       </div>
       <ul>
         {rows.slice(0, 8).map((r) => (
-          <li key={r.label} className="border-b border-slate-100 py-2 last:border-0">
+          <li key={r.label} className="py-2">
             <div className="flex items-center justify-between gap-3 text-sm">
               {r.href ? (
                 <a href={r.href} target="_blank" rel="noreferrer" className="truncate text-slate-800 hover:text-[#3B6E1F] hover:underline" title={r.href}>
@@ -125,7 +125,9 @@ function BarList({ title, head, rows }: { title: string; head: [string, string];
               )}
               <span className="shrink-0 tabular-nums text-slate-900">{n(r.value)}</span>
             </div>
-            <div className="mt-1.5 h-[3px] rounded-full bg-[#111111]" style={{ width: `${Math.max(2, (r.value / max) * 100)}%` }} />
+            <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-[#EFEDE8]">
+              <div className="h-full rounded-full bg-gradient-to-r from-[#C9E66B] to-[#8DB33A]" style={{ width: `${Math.max(3, (r.value / max) * 100)}%` }} />
+            </div>
           </li>
         ))}
       </ul>
@@ -202,15 +204,15 @@ function GscTable({ cur, active, source = "search" }: { cur: Result["current"]; 
   const arrow = (key: GscMetric | "label") => (sort.key === key ? (sort.desc ? " ↓" : " ↑") : "");
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-2">
-        <div className="flex overflow-x-auto">
+    <div className="overflow-hidden rounded-[24px] border border-[#ECEAE4] bg-white">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#F1F0EC] px-3 py-3">
+        <div className="flex gap-2 overflow-x-auto">
           {TABS.filter((t) => (source === "search" ? t.key !== "prompts" : t.key !== "queries")).map((t) => (
             <button
               key={t.key}
               type="button"
               onClick={() => pick(t.key)}
-              className={`border-b-2 px-4 py-3 text-xs font-semibold uppercase tracking-wide transition-colors ${tab === t.key ? "border-[#111111] text-[#3B6E1F]" : "border-transparent text-slate-500 hover:text-slate-800"}`}
+              className={`shrink-0 rounded-full px-4 py-2 text-[13px] font-medium transition-colors ${tab === t.key ? "bg-[#D4F26A] text-[#111111]" : "border border-[#ECEAE4] bg-white text-[#111111] hover:bg-[#F7F6F3]"}`}
             >
               {t.label}
             </button>
@@ -321,13 +323,23 @@ function GscTable({ cur, active, source = "search" }: { cur: Result["current"]; 
 
 type Tile = { key: GscMetric; label?: string; now?: number; was?: number };
 
+// The portal's tile colours: clicks black, impressions lime, CTR grey, position light grey.
+const TILE_TONE: Record<GscMetric, { bg: string; light: boolean }> = {
+  c: { bg: "#141413", light: true },
+  i: { bg: "#D4F26A", light: false },
+  ctr: { bg: "#6B6A65", light: true },
+  p: { bg: "#D9D7D0", light: false },
+};
+
 function MetricTiles({ tiles, active, onToggle, days, prev, extra }: { tiles: Tile[]; active: GscMetric[]; onToggle: (k: GscMetric) => void; days: GscDay[]; prev: string; extra?: React.ReactNode }) {
   return (
-    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-      <div className={`grid grid-cols-2 ${extra ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}>
+    <div className="overflow-hidden rounded-[24px] border border-[#ECEAE4] bg-white p-3 md:p-4">
+      <div className={`grid grid-cols-2 gap-2 ${extra ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}>
         {tiles.map((t) => {
           const m = GSC_METRICS.find((x) => x.key === t.key)!;
           const on = active.includes(t.key);
+          const tone = TILE_TONE[t.key];
+          const light = on && tone.light;
           const diff = t.now != null && t.was != null ? t.now - t.was : null;
           const good = diff !== null && (t.key === "p" ? diff < 0 : diff > 0);
           return (
@@ -336,22 +348,22 @@ function MetricTiles({ tiles, active, onToggle, days, prev, extra }: { tiles: Ti
               type="button"
               onClick={() => onToggle(t.key)}
               aria-pressed={on}
-              className={`px-5 py-4 text-left transition-colors ${on ? "text-white" : "text-slate-700 hover:bg-slate-50"}`}
-              style={on ? { background: m.color } : undefined}
+              className={`rounded-[18px] px-4 py-3.5 text-left transition-colors ${light ? "text-white" : "text-[#111111]"} ${on ? "" : "bg-[#F7F6F3] hover:bg-[#F1F0EC]"}`}
+              style={on ? { background: tone.bg } : undefined}
             >
-              <span className="flex items-center gap-2 text-sm font-medium">
+              <span className="flex items-center gap-2 text-[13px] font-medium">
                 <span
-                  className={`flex h-4 w-4 items-center justify-center rounded-[3px] border-2 text-[10px] leading-none ${on ? "border-white bg-white" : "border-slate-400"}`}
-                  style={on ? { color: m.color } : undefined}
+                  className={`flex h-4 w-4 items-center justify-center rounded-[5px] border-2 text-[10px] leading-none ${on ? (light ? "border-white bg-white" : "border-[#111111] bg-[#111111]") : "border-[#B8B5AD]"}`}
+                  style={on ? { color: light ? tone.bg : "#FFFFFF" } : undefined}
                 >
                   {on ? "✓" : ""}
                 </span>
                 {t.label ?? m.total}
               </span>
-              <span className="mt-2 block text-3xl font-semibold tabular-nums">
+              <span className="mt-2 block text-[28px] font-semibold leading-none tracking-[-0.035em] tabular-nums">
                 {t.now == null ? "–" : t.key === "ctr" ? `${t.now.toFixed(1)}%` : t.key === "p" ? t.now.toFixed(1) : formatMetric(t.key, t.now)}
               </span>
-              <span className={`mt-1 block text-xs ${on ? "text-white/85" : "text-slate-500"}`}>
+              <span className={`mt-2 block text-[12px] ${light ? "text-white/75" : on ? "text-[#3A3A36]" : "text-[#8F8D87]"}`}>
                 {diff === null
                   ? " "
                   : Math.abs(diff) < 0.05
@@ -363,7 +375,7 @@ function MetricTiles({ tiles, active, onToggle, days, prev, extra }: { tiles: Ti
         })}
         {extra}
       </div>
-      <div className="border-t border-slate-200 px-2 py-3 sm:px-4">
+      <div className="px-1 pb-1 pt-4 sm:px-2">
         <GscChart days={days} active={active} />
       </div>
     </div>
@@ -374,10 +386,10 @@ function MetricTiles({ tiles, active, onToggle, days, prev, extra }: { tiles: Ti
 function StaticTile({ label, now, was, prev, note }: { label: string; now?: number; was?: number; prev: string; note?: string }) {
   const diff = now != null && was != null ? now - was : null;
   return (
-    <div className="border-l border-slate-100 px-5 py-4 text-slate-700" title={note}>
-      <span className="text-sm font-medium">{label}</span>
-      <span className="mt-2 block text-3xl font-semibold tabular-nums">{n(now)}</span>
-      <span className="mt-1 block text-xs text-slate-500">
+    <div className="rounded-[18px] border border-[#ECEAE4] px-4 py-3.5 text-[#111111]" title={note}>
+      <span className="text-[13px] font-medium">{label}</span>
+      <span className="mt-2 block text-[28px] font-semibold leading-none tracking-[-0.035em] tabular-nums">{n(now)}</span>
+      <span className="mt-2 block text-[12px] text-[#8F8D87]">
         {diff === null ? note ?? " " : Math.abs(diff) < 0.5 ? `Same as ${prev}` : `${diff > 0 ? "▲" : "▼"} ${n(Math.abs(diff))} vs ${prev}`}
       </span>
     </div>
@@ -386,8 +398,8 @@ function StaticTile({ label, now, was, prev, note }: { label: string; now?: numb
 
 const SectionHeading = ({ title, note }: { title: string; note: string }) => (
   <div className="pt-2">
-    <h3 className="text-lg font-semibold text-slate-900">{title}</h3>
-    <p className="text-sm text-slate-500">{note}</p>
+    <h3 className="text-[20px] font-semibold tracking-[-0.02em] text-[#111111]">{title}</h3>
+    <p className="text-sm text-[#6B6A65]">{note}</p>
   </div>
 );
 
@@ -402,13 +414,13 @@ const SECTIONS: { key: Section; label: string; title: string; note: string }[] =
 
 function SectionNav({ value, onChange }: { value: Section; onChange: (s: Section) => void }) {
   return (
-    <nav className="flex gap-1 overflow-x-auto rounded-full border border-slate-200 bg-white p-1">
+    <nav className="flex gap-2 overflow-x-auto">
       {SECTIONS.map((s) => (
         <button
           key={s.key}
           type="button"
           onClick={() => onChange(s.key)}
-          className={`shrink-0 rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${value === s.key ? "bg-brand-olive text-white" : "text-slate-600 hover:bg-slate-100"}`}
+          className={`h-10 shrink-0 rounded-full px-5 text-sm font-medium transition-colors ${value === s.key ? "bg-[#D4F26A] text-[#111111]" : "border border-[#ECEAE4] bg-white text-[#111111] hover:bg-[#F7F6F3]"}`}
         >
           {s.label}
         </button>
@@ -437,7 +449,7 @@ function MoverList({ title, rows, tone, prev }: { title: string; rows: { label: 
                   {r.label}
                 </span>
               )}
-              <span className={`shrink-0 tabular-nums font-semibold ${tone === "up" ? "text-green-700" : "text-rose-600"}`}>
+              <span className={`shrink-0 tabular-nums font-semibold ${tone === "up" ? "text-[#8DB33A]" : "text-[#B3261E]"}`}>
                 {tone === "up" ? "↑" : "↓"} {n(Math.abs(r.now - r.was))} <span className="font-normal text-slate-400">({n(r.was)} → {n(r.now)})</span>
               </span>
             </li>

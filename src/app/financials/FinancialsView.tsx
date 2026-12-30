@@ -14,6 +14,7 @@ import InvoicePdfModal from "@/app/projects/[id]/InvoicePdfModal";
 import InvoiceSettingsModal from "@/app/projects/[id]/InvoiceSettingsModal";
 import InvoiceEditModal from "@/app/projects/[id]/InvoiceEditModal";
 import PaymentModal, { type Payment } from "@/app/projects/[id]/PaymentModal";
+import { Spark } from "@/app/portal/[token]/seo/SeoReport";
 import ReceiptModal from "@/app/projects/[id]/ReceiptModal";
 import { serviceLabel } from "@/lib/invoiceServices";
 import { EXPENSE_STATUSES, EXPENSE_TYPES, type ExpenseStatus } from "@/lib/expenses";
@@ -1134,12 +1135,14 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
     const quotes = filteredInvoices.filter((inv) => inv.invoice_type === "quote" && inv.status !== "cancelled");
     const accepted = quotes.filter((inv) => inv.status === "accepted");
     const sent = quotes.filter((inv) => inv.status === "sent");
+    const oldest = sent.reduce<string | null>((min, inv) => (inv.issue_date && (!min || inv.issue_date < min) ? inv.issue_date : min), null);
     return {
       count: quotes.length,
       acceptedCount: accepted.length,
       acceptedTotal: accepted.reduce((sum, inv) => sum + inv.total, 0),
       sentCount: sent.length,
       sentTotal: sent.reduce((sum, inv) => sum + inv.total, 0),
+      oldestDays: oldest ? daysSince(oldest) : null,
     };
   }, [filteredInvoices]);
 
@@ -1153,6 +1156,52 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
       pendingTotal: pending.reduce((sum, expense) => sum + (Number(expense.total) || 0), 0),
     };
   }, [filteredExpenses]);
+
+  // Twelve months ending this month, for the boxes' trend lines and their change against last month.
+  const trend = useMemo(() => {
+    const months = lastMonths(12);
+    const at = (iso: string | null | undefined) => (iso ? months.indexOf(iso.slice(0, 7)) : -1);
+    const zero = () => months.map(() => 0);
+    const quoted = zero(), accepted = zero(), quoteCount = zero(), acceptedCount = zero(), invoiced = zero(), collected = zero(), spent = zero();
+    for (const inv of filteredInvoices) {
+      if (inv.status === "cancelled") continue;
+      const i = at(inv.issue_date);
+      if (inv.invoice_type === "quote" && i >= 0) {
+        quoted[i] += inv.total;
+        quoteCount[i] += 1;
+        if (inv.status === "accepted") {
+          accepted[i] += inv.total;
+          acceptedCount[i] += 1;
+        }
+      }
+      if (inv.invoice_type === "invoice") {
+        if (i >= 0) invoiced[i] += inv.total;
+        const list = paymentsMap[inv.id] || [];
+        let recorded = 0;
+        for (const p of list) {
+          recorded += Number(p.amount || 0);
+          const j = at(p.payment_date);
+          if (j >= 0) collected[j] += Number(p.amount || 0);
+        }
+        // Marked Paid without every payment recorded: the rest counts on the paid date.
+        if (inv.status === "paid" && recorded < inv.total) {
+          const j = at(inv.paid_date ?? inv.issue_date);
+          if (j >= 0) collected[j] += inv.total - recorded;
+        }
+      }
+    }
+    for (const e of filteredExpenses) {
+      if (e.status === "rejected") continue;
+      const i = at(e.expense_date);
+      if (i >= 0) spent[i] += Number(e.total) || 0;
+    }
+    const winRate = quoteCount.map((n, i) => (n ? (acceptedCount[i] / n) * 100 : null));
+    return { quoted, accepted, winRate, invoiced, collected, spent };
+  }, [filteredInvoices, filteredExpenses, paymentsMap]);
+  const lastTwo = (series: (number | null)[]) => ({ now: series[series.length - 1], was: series[series.length - 2] });
+  const oldestOverdueDays = filteredInvoices
+    .filter((inv) => inv.invoice_type === "invoice" && inv.status === "overdue" && inv.due_date)
+    .reduce<number | null>((max, inv) => Math.max(max ?? 0, daysSince(inv.due_date!)), null);
 
   const invoiceCount = filteredInvoices.filter((inv) => inv.invoice_type === "invoice" && inv.status !== "cancelled").length;
   const overdueCount = filteredInvoices.filter((inv) => inv.invoice_type === "invoice" && inv.status === "overdue").length;
@@ -1247,32 +1296,34 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
   }
 
   const isExpenseView = view === "expense";
-  const statCards: { label: string; value: string; sub: string; tone?: "warn" | "good" }[] =
+  const winRate = quoteStats.count ? (quoteStats.acceptedCount / quoteStats.count) * 100 : null;
+  const statCards: StatCard[] =
     view === "quote"
       ? [
-          { label: "Quoted", value: formatMoney(summary.totalQuoted), sub: `${quoteStats.count} quotes` },
-          { label: "Accepted", value: formatMoney(quoteStats.acceptedTotal), sub: `${quoteStats.acceptedCount} accepted`, tone: "good" },
-          { label: "Awaiting reply", value: formatMoney(quoteStats.sentTotal), sub: `${quoteStats.sentCount} sent` },
+          { label: "Quoted", ink: "blue", value: formatMoney(summary.totalQuoted), sub: `${quoteStats.count} quotes`, spark: trend.quoted, ...lastTwo(trend.quoted) },
+          { label: "Accepted", ink: "green", value: formatMoney(quoteStats.acceptedTotal), sub: `${quoteStats.acceptedCount} accepted`, spark: trend.accepted, ...lastTwo(trend.accepted) },
+          { label: "Win rate", ink: "purple", value: winRate == null ? "–" : `${winRate.toFixed(1)}%`, sub: `${quoteStats.acceptedCount} of ${quoteStats.count} quotes accepted`, spark: trend.winRate, points: true, ...lastTwo(trend.winRate) },
+          { label: "Awaiting reply", ink: "teal", value: formatMoney(quoteStats.sentTotal), sub: quoteStats.sentCount ? `${quoteStats.sentCount} sent${quoteStats.oldestDays != null ? ` · oldest ${quoteStats.oldestDays} days` : ""}` : "None sent and waiting" },
         ]
       : view === "invoice"
         ? [
-            { label: "Invoiced", value: formatMoney(summary.totalInvoiced), sub: `${invoiceCount} invoices` },
-            { label: "Collected", value: formatMoney(summary.totalPaid), sub: `${collectionRate}% collected`, tone: "good" },
-            { label: "Outstanding", value: formatMoney(outstanding), sub: "Invoiced, not yet paid" },
-            { label: "Overdue", value: formatMoney(summary.totalOverdue), sub: `${overdueCount} overdue`, tone: summary.totalOverdue > 0 ? "warn" : undefined },
+            { label: "Invoiced", ink: "blue", value: formatMoney(summary.totalInvoiced), sub: `${invoiceCount} invoices`, spark: trend.invoiced, ...lastTwo(trend.invoiced) },
+            { label: "Collected", ink: "green", value: formatMoney(summary.totalPaid), sub: `${collectionRate}% collected`, spark: trend.collected, ...lastTwo(trend.collected) },
+            { label: "Outstanding", ink: "purple", value: formatMoney(outstanding), sub: `${formatMoney(summary.totalOverdue)} of it overdue` },
+            { label: "Overdue", ink: "rose", value: formatMoney(summary.totalOverdue), sub: overdueCount ? `${overdueCount} invoices${oldestOverdueDays != null ? ` · oldest ${oldestOverdueDays} days` : ""}` : "Nothing overdue", warn: summary.totalOverdue > 0 },
           ]
         : view === "expense"
           ? [
-              { label: "Total spent", value: formatMoney(summary.totalExpenses), sub: `${filteredExpenses.length} expenses` },
-              { label: "This month", value: formatMoney(expenseStats.thisMonth), sub: new Date().toLocaleDateString("en-GB", { month: "long", year: "numeric" }) },
-              { label: "Waiting for payment", value: formatMoney(expenseStats.pendingTotal), sub: `${expenseStats.pendingCount} pending or requested` },
+              { label: "Total spent", ink: "blue", value: formatMoney(summary.totalExpenses), sub: `${filteredExpenses.length} expenses`, spark: trend.spent, ...lastTwo(trend.spent) },
+              { label: "This month", ink: "green", value: formatMoney(expenseStats.thisMonth), sub: new Date().toLocaleDateString("en-GB", { month: "long", year: "numeric" }), ...lastTwo(trend.spent), lowerIsBetter: true },
+              { label: "Waiting for payment", ink: "teal", value: formatMoney(expenseStats.pendingTotal), sub: `${expenseStats.pendingCount} pending or requested` },
             ]
           : [
-              { label: "Quoted", value: formatMoney(summary.totalQuoted), sub: `${quoteStats.count} quotes` },
-              { label: "Invoiced", value: formatMoney(summary.totalInvoiced), sub: `${invoiceCount} invoices` },
-              { label: "Collected", value: formatMoney(summary.totalPaid), sub: `${collectionRate}% collected`, tone: "good" },
-              { label: "Outstanding", value: formatMoney(outstanding), sub: `${formatMoney(summary.totalOverdue)} overdue`, tone: summary.totalOverdue > 0 ? "warn" : undefined },
-              ...(hasExpenseAccess ? [{ label: "Expenses", value: formatMoney(summary.totalExpenses), sub: `${filteredExpenses.length} expenses` }] : []),
+              { label: "Quoted", ink: "blue", value: formatMoney(summary.totalQuoted), sub: `${quoteStats.count} quotes`, spark: trend.quoted, ...lastTwo(trend.quoted) },
+              { label: "Invoiced", ink: "purple", value: formatMoney(summary.totalInvoiced), sub: `${invoiceCount} invoices`, spark: trend.invoiced, ...lastTwo(trend.invoiced) },
+              { label: "Collected", ink: "green", value: formatMoney(summary.totalPaid), sub: `${collectionRate}% collected`, spark: trend.collected, ...lastTwo(trend.collected) },
+              { label: "Outstanding", ink: "teal", value: formatMoney(outstanding), sub: `${formatMoney(summary.totalOverdue)} overdue`, warn: summary.totalOverdue > 0 },
+              ...(hasExpenseAccess ? [{ label: "Expenses", ink: "rose" as const, value: formatMoney(summary.totalExpenses), sub: `${filteredExpenses.length} expenses`, spark: trend.spent, ...lastTwo(trend.spent), lowerIsBetter: true }] : []),
             ];
 
   const PILL = "h-8 rounded-full px-3 text-xs font-semibold transition-colors";
@@ -1331,12 +1382,8 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
 
       {/* Summary: only the figures for this page */}
       <div className={`grid grid-cols-2 gap-3 ${statCards.length >= 5 ? "lg:grid-cols-5" : statCards.length === 4 ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
-        {statCards.map((card) => (
-          <div key={card.label} className="rounded-2xl border border-slate-200 bg-white p-4">
-            <p className="text-xs font-medium text-slate-500">{card.label}</p>
-            <p className={`mt-1 text-xl font-semibold ${card.tone === "warn" ? "text-rose-600" : card.tone === "good" ? "text-brand-olive" : "text-slate-900"}`}>{card.value}</p>
-            <p className="mt-0.5 text-xs text-slate-500">{card.sub}</p>
-          </div>
+        {statCards.map((card, i) => (
+          <StatTile key={card.label} card={card} index={i} />
         ))}
       </div>
 
@@ -1781,5 +1828,60 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
       />
     )}
     </RequireAdmin>
+  );
+}
+
+type StatCard = {
+  label: string;
+  ink: keyof typeof STAT_INK;
+  value: string;
+  sub: string;
+  spark?: (number | null)[];
+  now?: number | null;
+  was?: number | null;
+  points?: boolean;
+  lowerIsBetter?: boolean;
+  warn?: boolean;
+};
+
+const STAT_INK = { blue: "#2F4AA8", green: "#3B6212", purple: "#6B3FB8", teal: "#1F6B6B", rose: "#B23A68" } as const;
+
+const daysSince = (iso: string) => Math.max(0, Math.floor((Date.now() - Date.parse(`${iso.slice(0, 10)}T00:00:00`)) / 86_400_000));
+
+function lastMonths(n: number) {
+  const now = new Date();
+  return Array.from({ length: n }, (_, i) => {
+    const d = new Date(now.getFullYear(), now.getMonth() - (n - 1 - i), 1);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  });
+}
+
+/** A figure box in the portal style: coloured kicker, the figure, its change against last month, a note and the last twelve months. */
+function StatTile({ card, index }: { card: StatCard; index: number }) {
+  const ink = STAT_INK[card.ink];
+  let change: { text: string; good: boolean } | null = null;
+  if (card.now != null && card.was != null) {
+    if (card.points) {
+      const d = card.now - card.was;
+      change = { text: `${d >= 0 ? "+" : ""}${d.toFixed(1)}pt`, good: d >= 0 };
+    } else if (card.was !== 0) {
+      const d = ((card.now - card.was) / Math.abs(card.was)) * 100;
+      change = { text: `${d >= 0 ? "+" : ""}${d.toFixed(1)}%`, good: card.lowerIsBetter ? d <= 0 : d >= 0 };
+    }
+  }
+  return (
+    <div className="portal-rise flex min-h-[132px] flex-col rounded-[24px] border border-[#ECEAE4] bg-white px-5 py-4" style={{ "--rise-delay": `${index * 70}ms` } as React.CSSProperties}>
+      <p className="text-[11px] font-semibold uppercase tracking-[0.14em]" style={{ color: ink }}>
+        {card.label}
+      </p>
+      <p className="mt-2 flex flex-wrap items-baseline gap-x-2">
+        <span className={`text-[28px] font-semibold leading-none tracking-[-0.035em] tabular-nums ${card.warn ? "text-[#B3261E]" : "text-[#111111]"}`}>{card.value}</span>
+        {change && <span className={`text-[12px] font-semibold ${change.good ? "text-[#3B7A1E]" : "text-[#B3261E]"}`} title="This month against last month">{change.text}</span>}
+      </p>
+      <div className="mt-auto flex items-end justify-between gap-3 pt-3">
+        <p className="text-[12px] text-[#8F8D87]">{card.sub}</p>
+        {card.spark && <Spark values={card.spark} ink={ink} />}
+      </div>
+    </div>
   );
 }

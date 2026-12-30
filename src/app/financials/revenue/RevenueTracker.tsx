@@ -664,11 +664,11 @@ export default function RevenueTracker() {
               index={0}
               ink="blue"
               label="Revenue"
-              value={money(summary.total.incomeExVat)}
-              now={summary.total.incomeExVat}
-              was={prevTotals.incomeExVat}
-              spark={last12.map((t) => t.incomeExVat)}
-              sub={`${money(summary.total.income)} with 5% VAT`}
+              value={money(summary.total.income)}
+              now={summary.total.income}
+              was={prevTotals.income}
+              spark={last12.map((t) => t.income)}
+              sub={`With 5% VAT · ${money(summary.total.incomeExVat)} before VAT`}
             />
             <StatCard index={1} ink="rose" label="Costs" value={money(summary.total.cost)} now={summary.total.cost} was={prevTotals.cost} lowerIsBetter spark={last12.map((t) => t.cost)} sub={`vs ${shortMonth(`${shiftMonth(month, -1)}-01`)}`} />
             <StatCard

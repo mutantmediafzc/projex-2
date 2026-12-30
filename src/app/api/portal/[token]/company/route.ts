@@ -2,20 +2,20 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { findPortal } from "@/lib/portal";
 import { syncCompany, syncContact } from "@/lib/brevoSync";
-import { COMPANY_FIELDS, PERSON_FIELDS, SHARED_WITH_PEOPLE, type PortalPersonProfile, type PortalCompanyProfile } from "@/lib/portalCompany";
+import { COMPANY_FIELDS, PERSON_FIELDS, PORTAL_ROLES, SHARED_WITH_PEOPLE, type PortalCompanyProfile, type PortalPersonProfile, type PortalRole } from "@/lib/portalCompany";
 
 export const maxDuration = 60;
 export const dynamic = "force-dynamic";
 
 const clean = (v: unknown) => (typeof v === "string" ? v.trim() || null : null);
 
-async function people(companyId: string) {
+async function people(companyId: string): Promise<PortalPersonProfile[]> {
   const base = "id, first_name, last_name, job_title, email, phone, mobile, country, is_primary";
-  // avatar_url arrives with the contacts-avatar migration; until then people load without it.
-  const withAvatar = await supabaseAdmin.from("contacts").select(`${base}, avatar_url`).eq("company_id", companyId).order("is_primary", { ascending: false }).order("first_name");
-  if (!withAvatar.error) return (withAvatar.data ?? []) as PortalPersonProfile[];
+  // avatar_url and portal_roles arrive with the contacts-portal migration; until then people load without them.
+  const full = await supabaseAdmin.from("contacts").select(`${base}, avatar_url, portal_roles`).eq("company_id", companyId).order("is_primary", { ascending: false }).order("first_name");
+  if (!full.error) return ((full.data ?? []) as PortalPersonProfile[]).map((p) => ({ ...p, portal_roles: p.portal_roles ?? [] }));
   const without = await supabaseAdmin.from("contacts").select(base).eq("company_id", companyId).order("is_primary", { ascending: false }).order("first_name");
-  return ((without.data ?? []) as Omit<PortalPersonProfile, "avatar_url">[]).map((p) => ({ ...p, avatar_url: null }));
+  return ((without.data ?? []) as Omit<PortalPersonProfile, "avatar_url" | "portal_roles">[]).map((p) => ({ ...p, avatar_url: null, portal_roles: p.is_primary ? ["main"] : [] }));
 }
 
 /** Public: the client's company profile and its people. */
@@ -53,6 +53,8 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ t
   if (body.person) {
     const fields: Record<string, string | null> = {};
     for (const key of PERSON_FIELDS) if (key in body.person) fields[key] = clean(body.person[key]);
+    // Ticks: main contact, finance, staff. Main contact is also the company's primary contact in Cream.
+    const roles = Array.isArray(body.person.roles) ? (body.person.roles as unknown[]).filter((r): r is PortalRole => PORTAL_ROLES.some((x) => x.key === r)) : null;
     const id = typeof body.person.id === "string" ? body.person.id : null;
     let personId = id;
     if (id) {
@@ -66,6 +68,13 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ t
       const { data: created, error: saveError } = await supabaseAdmin.from("contacts").insert({ ...fields, company_id: company.id, is_primary: false }).select("id").single();
       if (saveError || !created) return NextResponse.json({ error: "Couldn't add this person." }, { status: 500 });
       personId = created.id as string;
+    }
+    if (roles) {
+      const { error: roleError } = await supabaseAdmin.from("contacts").update({ portal_roles: roles, is_primary: roles.includes("main") }).eq("id", personId!);
+      if (roleError) {
+        // Without the portal_roles column, at least keep the main contact.
+        await supabaseAdmin.from("contacts").update({ is_primary: roles.includes("main") }).eq("id", personId!);
+      }
     }
     await syncContact(personId!).catch(() => null);
     return NextResponse.json({ ok: true, id: personId, people: await people(company.id) });

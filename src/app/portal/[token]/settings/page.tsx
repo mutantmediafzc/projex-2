@@ -4,7 +4,7 @@ import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { INDUSTRIES } from "@/lib/industries";
 import { COUNTRY_NAMES } from "@/lib/countries";
-import type { PortalCompanyProfile, PortalPersonProfile } from "@/lib/portalCompany";
+import { PORTAL_ROLES, type PortalCompanyProfile, type PortalPersonProfile, type PortalRole } from "@/lib/portalCompany";
 import { usePortal } from "../portalData";
 import { Empty, Placeholder, SectionHeader, TabBody } from "../ui";
 
@@ -231,7 +231,7 @@ function CompanyForm({ token, company, onSaved }: { token: string; company: Port
   );
 }
 
-const blankPerson: Omit<PortalPersonProfile, "id"> & { id?: string } = { first_name: "", last_name: "", job_title: "", email: "", phone: "", mobile: "", country: "", is_primary: false, avatar_url: null };
+const blankPerson: Omit<PortalPersonProfile, "id"> & { id?: string } = { first_name: "", last_name: "", job_title: "", email: "", phone: "", mobile: "", country: "", is_primary: false, avatar_url: null, portal_roles: [] };
 
 function People({ token, people, onChange }: { token: string; people: PortalPersonProfile[]; onChange: (p: PortalPersonProfile[]) => void }) {
   const [editing, setEditing] = useState<string | "new" | null>(null);
@@ -253,7 +253,11 @@ function People({ token, people, onChange }: { token: string; people: PortalPers
             <div className="min-w-0 flex-1">
               <p className="flex flex-wrap items-center gap-2 text-[16px] font-semibold">
                 {p.first_name} {p.last_name}
-                {p.is_primary && <span className="rounded-md bg-[#D4F26A] px-1.5 py-0.5 text-[11px] font-semibold">Main contact</span>}
+                {PORTAL_ROLES.filter((r) => p.portal_roles.includes(r.key) || (r.key === "main" && p.is_primary && !p.portal_roles.length)).map((r) => (
+                  <span key={r.key} className={`rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${r.key === "main" ? "bg-[#D4F26A]" : r.key === "finance" ? "bg-[#FDF0E3] text-[#B4600F]" : "bg-[#F1F0EC] text-[#55544F]"}`}>
+                    {r.label}
+                  </span>
+                ))}
               </p>
               <p className="truncate text-[13px] text-[#6B6A65]">{p.job_title || "No job title yet"}</p>
               <p className="truncate text-[12px] text-[#8F8D87]">{[p.email, p.mobile || p.phone].filter(Boolean).join(" · ")}</p>
@@ -329,8 +333,10 @@ function Avatar({ token, person, onUploaded }: { token: string; person: PortalPe
 
 function PersonForm({ token, person, onDone }: { token: string; person: Omit<PortalPersonProfile, "id"> & { id?: string }; onDone: (people: PortalPersonProfile[] | null) => void }) {
   const [draft, setDraft] = useState(person);
+  const [roles, setRoles] = useState<PortalRole[]>(person.portal_roles.length ? person.portal_roles : person.is_primary ? ["main"] : []);
   const [saving, setSaving] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  const toggleRole = (r: PortalRole) => setRoles((list) => (list.includes(r) ? list.filter((x) => x !== r) : [...list, r]));
   const field = (k: "first_name" | "last_name" | "job_title" | "email" | "phone" | "mobile", label: string) => (
     <Field label={label}>
       <input value={draft[k] ?? ""} onChange={(e) => setDraft((d) => ({ ...d, [k]: e.target.value }))} className={inputCls} />
@@ -342,7 +348,7 @@ function PersonForm({ token, person, onDone }: { token: string; person: Omit<Por
     const res = await fetch(`/api/portal/${encodeURIComponent(token)}/company`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ person: { id: person.id, first_name: draft.first_name, last_name: draft.last_name, job_title: draft.job_title, email: draft.email, phone: draft.phone, mobile: draft.mobile, country: draft.country } }),
+      body: JSON.stringify({ person: { id: person.id, first_name: draft.first_name, last_name: draft.last_name, job_title: draft.job_title, email: draft.email, phone: draft.phone, mobile: draft.mobile, country: draft.country, roles } }),
     }).catch(() => null);
     const body = (res ? await res.json().catch(() => ({})) : {}) as { people?: PortalPersonProfile[]; error?: string };
     setSaving(false);
@@ -362,6 +368,36 @@ function PersonForm({ token, person, onDone }: { token: string; person: Omit<Por
         <Field label="Country">
           <Choice value={draft.country ?? ""} options={COUNTRY_NAMES} onChange={(v) => setDraft((d) => ({ ...d, country: v }))} placeholder="Choose a country" />
         </Field>
+      </div>
+      <div className="mt-5">
+        <span className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#8F8D87]">Role</span>
+        <div className="grid gap-2 md:grid-cols-3">
+          {PORTAL_ROLES.map((r) => {
+            const on = roles.includes(r.key);
+            return (
+              <button
+                key={r.key}
+                type="button"
+                role="checkbox"
+                aria-checked={on}
+                onClick={() => toggleRole(r.key)}
+                className={`flex items-start gap-3 rounded-[16px] border px-4 py-3 text-left transition-colors ${on ? "border-[#111111] bg-[#F7F6F3]" : "border-[#ECEAE4] bg-white hover:bg-[#F7F6F3]"}`}
+              >
+                <span className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-[6px] border-2 ${on ? "border-[#111111] bg-[#111111] text-[#D4F26A]" : "border-[#CFCCC5]"}`}>
+                  {on && (
+                    <svg className="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                      <path d="m5 12.5 4.5 4.5L19 7.5" />
+                    </svg>
+                  )}
+                </span>
+                <span>
+                  <span className="block text-[14px] font-semibold">{r.label}</span>
+                  <span className="block text-[12px] text-[#6B6A65]">{r.note}</span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
       </div>
       <div className="mt-5 flex flex-wrap items-center justify-end gap-3">
         {note && <span className="text-[13px] text-[#B3261E]">{note}</span>}

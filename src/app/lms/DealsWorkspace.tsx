@@ -1132,7 +1132,7 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
       )}
       {createLeadOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4"
+          className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/30 p-2 sm:p-6"
           onMouseDown={(event) =>
             event.target === event.currentTarget && setCreateLeadOpen(false)
           }
@@ -1143,10 +1143,10 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
             aria-labelledby="create-lead-title"
             className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
           >
-            <div className="flex shrink-0 items-center justify-between bg-gradient-to-r from-brand-olive-tint to-brand-sand px-7 py-5">
+            <div className="flex shrink-0 items-center justify-between border-b border-slate-200 bg-white px-5 py-3.5">
               <h2
                 id="create-lead-title"
-                className="text-xl font-bold text-slate-900"
+                className="text-lg font-semibold text-slate-900"
               >
                 Create a deal
               </h2>
@@ -1154,7 +1154,7 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
                 type="button"
                 onClick={() => setCreateLeadOpen(false)}
                 aria-label="Close create deal form"
-                className="text-2xl text-slate-600 hover:text-slate-900"
+                className="rounded-lg p-2 text-xl leading-none text-slate-500 hover:bg-slate-100"
               >
                 ×
               </button>
@@ -1163,8 +1163,8 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
               onSubmit={createLead}
               className="flex min-h-0 flex-1 flex-col"
             >
-              <div className="flex-1 space-y-4 overflow-y-auto px-7 py-6">
-                <label className="block text-sm font-semibold text-slate-700">
+              <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5">
+                <label className="block text-xs font-medium text-slate-600">
                   Associate deal with a contact
                   <select
                     value={newContactId}
@@ -1182,7 +1182,7 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
                       if (contact?.company_id)
                         setNewCompanyId(contact.company_id);
                     }}
-                    className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 font-normal"
+                    className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal text-slate-900"
                   >
                     <option value="">Select a contact</option>
                     <option value="__create_new__">+ Create new contact</option>
@@ -1197,7 +1197,7 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
                 </label>
                 {newContactId === "__create_new__" && (
                   <div className="grid gap-3 rounded-xl border border-brand-olive-tint bg-brand-olive-tint/50 p-3 sm:grid-cols-2">
-                    <label className="block text-sm font-semibold text-slate-700">
+                    <label className="block text-xs font-medium text-slate-600">
                       First name <span className="text-rose-500">*</span>
                       <input
                         required
@@ -1206,10 +1206,10 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
                         onChange={(event) =>
                           setNewContactFirstName(event.target.value)
                         }
-                        className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 font-normal"
+                        className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal text-slate-900"
                       />
                     </label>
-                    <label className="block text-sm font-semibold text-slate-700">
+                    <label className="block text-xs font-medium text-slate-600">
                       Last name <span className="text-rose-500">*</span>
                       <input
                         required
@@ -1217,10 +1217,10 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
                         onChange={(event) =>
                           setNewContactLastName(event.target.value)
                         }
-                        className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 font-normal"
+                        className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal text-slate-900"
                       />
                     </label>
-                    <label className="block text-sm font-semibold text-slate-700 sm:col-span-2">
+                    <label className="block text-xs font-medium text-slate-600 sm:col-span-2">
                       Email
                       <input
                         type="email"
@@ -1228,7 +1228,7 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
                         onChange={(event) =>
                           setNewContactEmail(event.target.value)
                         }
-                        className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 font-normal"
+                        className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal text-slate-900"
                       />
                     </label>
                     <p className="text-xs text-slate-500 sm:col-span-2">
@@ -1236,7 +1236,7 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
                     </p>
                   </div>
                 )}
-                <label className="block text-sm font-semibold text-slate-700">
+                <label className="block text-xs font-medium text-slate-600">
                   Associate deal with a company
                   <select
                     required={newContactId === "__create_new__"}
@@ -1247,7 +1247,7 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
                         setNewCompanyName("");
                       }
                     }}
-                    className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 font-normal"
+                    className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal text-slate-900"
                   >
                     <option value="">Select a company</option>
                     <option value="__create_new__">+ Create new company</option>
@@ -1259,7 +1259,7 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
                   </select>
                 </label>
                 {newCompanyId === "__create_new__" && (
-                  <label className="block text-sm font-semibold text-slate-700">
+                  <label className="block text-xs font-medium text-slate-600">
                     New company name <span className="text-rose-500">*</span>
                     <input
                       required
@@ -1269,26 +1269,26 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
                         setNewCompanyName(event.target.value)
                       }
                       placeholder="Enter company name"
-                      className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2.5 font-normal"
+                      className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal text-slate-900"
                     />
                   </label>
                 )}
-                <label className="block text-sm font-semibold text-slate-700">
+                <label className="block text-xs font-medium text-slate-600">
                   Lead name <span className="text-rose-500">*</span>
                   <input
                     required
                     value={newLeadName}
                     onChange={(event) => setNewLeadName(event.target.value)}
-                    className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2.5 font-normal"
+                    className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal text-slate-900"
                   />
                 </label>
-                <label className="block text-sm font-semibold text-slate-700">
+                <label className="block text-xs font-medium text-slate-600">
                   Lead owner <span className="text-rose-500">*</span>
                   <select
                     required
                     value={newOwnerId}
                     onChange={(event) => setNewOwnerId(event.target.value)}
-                    className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 font-normal"
+                    className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal text-slate-900"
                   >
                     <option value="">Select an owner</option>
                     {users.map((user) => (
@@ -1298,7 +1298,7 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
                     ))}
                   </select>
                 </label>
-                <label className="block text-sm font-semibold text-slate-700">
+                <label className="block text-xs font-medium text-slate-600">
                   Deal stage <span className="text-rose-500">*</span>
                   <select
                     required
@@ -1306,7 +1306,7 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
                     onChange={(event) =>
                       setNewLeadStatus(event.target.value as LeadStatus)
                     }
-                    className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 font-normal"
+                    className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal text-slate-900"
                   >
                     {COLUMNS.map(([value, label]) => (
                       <option key={value} value={value}>
@@ -1315,7 +1315,7 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
                     ))}
                   </select>
                 </label>
-                <label className="block text-sm font-semibold text-slate-700">
+                <label className="block text-xs font-medium text-slate-600">
                   Amount
                   <div className="relative mt-1.5">
                     <input
@@ -1324,23 +1324,23 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
                       step="0.01"
                       value={newAmount}
                       onChange={(event) => setNewAmount(event.target.value)}
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2.5 pr-14 font-normal"
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2 pr-14 text-sm font-normal text-slate-900"
                     />
                     <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-500">
                       ⃃
                     </span>
                   </div>
                 </label>
-                <label className="block text-sm font-semibold text-slate-700">
+                <label className="block text-xs font-medium text-slate-600">
                   Close date
                   <input
                     type="date"
                     value={newCloseDate}
                     onChange={(event) => setNewCloseDate(event.target.value)}
-                    className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2.5 font-normal"
+                    className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal text-slate-900"
                   />
                 </label>
-                <label className="flex items-center gap-2 text-sm font-semibold text-slate-700">
+                <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
                   <input
                     type="checkbox"
                     checked={newCreateTask}
@@ -1358,17 +1358,17 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
                   </p>
                 )}
               </div>
-              <div className="flex shrink-0 items-center justify-between border-t border-slate-200 px-7 py-4">
+              <div className="flex shrink-0 items-center justify-end gap-2 border-t border-slate-200 px-5 py-3">
                 <button
                   type="button"
                   onClick={() => setCreateLeadOpen(false)}
-                  className="font-semibold text-brand-olive"
+                  className="rounded-full border border-slate-300 bg-white px-5 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50"
                 >
                   Cancel
                 </button>
                 <button
                   disabled={createLeadSaving}
-                  className="rounded-full bg-brand-brown px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
+                  className="rounded-full bg-brand-brown px-6 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
                 >
                   {createLeadSaving ? "Creating…" : "Create"}
                 </button>

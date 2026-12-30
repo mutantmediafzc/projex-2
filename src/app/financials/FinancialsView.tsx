@@ -370,20 +370,20 @@ function ExpenseCreateModal({
           {error && <div className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</div>}
 
           <div>
-            <label className="mb-1 block text-sm font-medium text-slate-700">Title</label>
-            <input value={title} onChange={e => setTitle(e.target.value)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
+            <label className="mb-1.5 block text-xs font-medium text-slate-600">Title</label>
+            <input value={title} onChange={e => setTitle(e.target.value)} className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-sm font-medium text-slate-700">Type</label>
-              <select value={type} onChange={e => setType(e.target.value as (typeof expenseTypes)[number])} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none">
+              <label className="mb-1.5 block text-xs font-medium text-slate-600">Type</label>
+              <select value={type} onChange={e => setType(e.target.value as (typeof expenseTypes)[number])} className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none">
                 {expenseTypes.map(option => <option key={option} value={option}>{option}</option>)}
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-sm font-medium text-slate-700">Status</label>
-              <select value={status} onChange={e => setStatus(e.target.value as FinancialExpenseStatus)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none">
+              <label className="mb-1.5 block text-xs font-medium text-slate-600">Status</label>
+              <select value={status} onChange={e => setStatus(e.target.value as FinancialExpenseStatus)} className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none">
                 {expenseStatuses.map(option => <option key={option} value={option}>{option.charAt(0).toUpperCase() + option.slice(1)}</option>)}
               </select>
             </div>
@@ -391,19 +391,19 @@ function ExpenseCreateModal({
 
           {type === "Others" && (
             <div>
-              <label className="mb-1 block text-sm font-medium text-slate-700">What type?</label>
-              <input value={otherType} onChange={e => setOtherType(e.target.value)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
+              <label className="mb-1.5 block text-xs font-medium text-slate-600">What type?</label>
+              <input value={otherType} onChange={e => setOtherType(e.target.value)} className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
             </div>
           )}
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-sm font-medium text-slate-700">Price</label>
-              <input type="number" min="0" step="0.01" value={price} onChange={e => setPrice(e.target.value)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
+              <label className="mb-1.5 block text-xs font-medium text-slate-600">Price</label>
+              <input type="number" min="0" step="0.01" value={price} onChange={e => setPrice(e.target.value)} className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
             </div>
             <div>
-              <label className="mb-1 block text-sm font-medium text-slate-700">Date</label>
-              <input type="date" value={date} onChange={e => setDate(e.target.value)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
+              <label className="mb-1.5 block text-xs font-medium text-slate-600">Date</label>
+              <input type="date" value={date} onChange={e => setDate(e.target.value)} className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
             </div>
           </div>
 
@@ -668,7 +668,7 @@ function ProjectPickerModal({
               value={query}
               onChange={e => setQuery(e.target.value)}
               placeholder="Search projects..."
-              className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none pl-10 pr-4"
+              className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none pl-10 pr-4"
             />
           </div>
           <div className="max-h-80 overflow-y-auto space-y-1">

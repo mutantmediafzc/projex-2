@@ -347,7 +347,7 @@ export default function SocialProjectPage({ params }: { params: Promise<{ id: st
                 alt=""
                 width={48}
                 height={48}
-                className="h-12 w-12 rounded-full border border-[#E8E6E0] bg-white object-contain p-0.5"
+                className="h-12 w-12 rounded-full border-2 border-white shadow-[0_0_0_1px_#E8E6E0] bg-white object-cover"
               />
             ) : (
               <div 

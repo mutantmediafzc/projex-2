@@ -847,9 +847,9 @@ export default function CompaniesPage() {
       {/* Create company */}
       {draft &&
         createPortal(
-          <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/40 sm:p-6" onClick={(event) => event.target === event.currentTarget && setDraft(null)}>
-            <div className="flex h-full w-full max-w-md flex-col overflow-hidden bg-white shadow-2xl sm:h-auto sm:max-h-[92vh] sm:rounded-[24px]">
-              <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
+          <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/30 sm:p-6" onClick={(event) => event.target === event.currentTarget && setDraft(null)}>
+            <div className="flex h-full w-full max-w-md flex-col overflow-hidden bg-white shadow-2xl sm:h-auto sm:max-h-[92vh] sm:rounded-2xl">
+              <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
                 <h2 className="text-lg font-semibold text-slate-900">Create company</h2>
                 <button type="button" onClick={() => setDraft(null)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100" aria-label="Close">
                   ×
@@ -860,7 +860,7 @@ export default function CompaniesPage() {
                 <Field label="Legal name" value={draft.legal_name} onChange={(value) => setDraft({ ...draft, legal_name: value })} />
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <span className="mb-1 block text-sm font-medium text-slate-700">Industry</span>
+                    <span className="mb-1.5 block text-xs font-medium text-slate-600">Industry</span>
                     <SearchSelect
                       value={draft.industry || null}
                       options={[...new Set([...INDUSTRIES, ...industries])].sort((a, b) => a.localeCompare(b))}
@@ -881,7 +881,7 @@ export default function CompaniesPage() {
                 <div className="grid grid-cols-3 gap-3">
                   <Field label="City" value={draft.town} onChange={(value) => setDraft({ ...draft, town: value })} />
                   <div>
-                    <span className="mb-1 block text-sm font-medium text-slate-700">Country</span>
+                    <span className="mb-1.5 block text-xs font-medium text-slate-600">Country</span>
                     <SearchSelect
                       value={draft.country || null}
                       options={COUNTRY_NAMES}
@@ -896,7 +896,7 @@ export default function CompaniesPage() {
                 </div>
                 <Field label="TRN" value={draft.trn} onChange={(value) => setDraft({ ...draft, trn: value })} />
                 <label className="block">
-                  <span className="mb-1 block text-sm font-medium text-slate-700">Notes</span>
+                  <span className="mb-1.5 block text-xs font-medium text-slate-600">Notes</span>
                   <textarea
                     value={draft.notes}
                     onChange={(event) => setDraft({ ...draft, notes: event.target.value })}
@@ -906,7 +906,7 @@ export default function CompaniesPage() {
                 </label>
                 {saveError && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{saveError}</p>}
               </div>
-              <div className="flex flex-row-reverse justify-end gap-2 border-t border-slate-200 px-6 py-4">
+              <div className="flex justify-end gap-2 border-t border-slate-200 px-5 py-3">
                 <button type="button" onClick={() => setDraft(null)} className="rounded-full px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100">
                   Cancel
                 </button>
@@ -1038,7 +1038,7 @@ function CompanyCell({ column, company, companyContacts }: { column: ColumnKey; 
 function Field({ label, value, onChange, type = "text" }: { label: string; value: string; onChange: (value: string) => void; type?: string }) {
   return (
     <label className="block">
-      <span className="mb-1 block text-sm font-medium text-slate-700">{label}</span>
+      <span className="mb-1.5 block text-xs font-medium text-slate-600">{label}</span>
       <input
         type={type}
         value={value}
@@ -1052,7 +1052,7 @@ function Field({ label, value, onChange, type = "text" }: { label: string; value
 function SelectField({ label, value, options, onChange }: { label: string; value: string; options: string[]; onChange: (value: string) => void }) {
   return (
     <label className="block">
-      <span className="mb-1 block text-sm font-medium text-slate-700">{label}</span>
+      <span className="mb-1.5 block text-xs font-medium text-slate-600">{label}</span>
       <select
         value={value}
         onChange={(event) => onChange(event.target.value)}

@@ -98,7 +98,7 @@ export default function ForgotPasswordFlow() {
       router.replace("/login");
       return;
     }
-    router.replace("/");
+    router.replace("/dashboard");
     router.refresh();
   }
 

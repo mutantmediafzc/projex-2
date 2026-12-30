@@ -12,7 +12,7 @@ export const EDITABLE_ROLES: EditableRole[] = ["staff", "admin", "super_admin"];
 export type AccessRow = { page: string; role: string; allowed: boolean };
 
 /** Pages that are always open to everyone signed in (you can't lock yourself out of these). */
-const ALWAYS_OPEN = new Set(["/", "/profile"]);
+const ALWAYS_OPEN = new Set(["/", "/dashboard", "/profile"]);
 
 export function defaultAllowed(link: NavLink, role: AppRole) {
   if (role === "owner" || ALWAYS_OPEN.has(link.href)) return true;

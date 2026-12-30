@@ -933,7 +933,7 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
         <div className="flex shrink-0 items-center justify-between gap-4 border-b border-slate-200 px-5 py-3.5">
           <div className="flex min-w-0 items-center gap-3">
             {projectInfo?.company?.logo_url ? (
-              <img src={projectInfo.company.logo_url} alt="" className="h-10 w-10 shrink-0 rounded-full border border-[#E8E6E0] object-contain p-0.5" />
+              <img src={projectInfo.company.logo_url} alt="" className="h-10 w-10 shrink-0 rounded-full border-2 border-white shadow-[0_0_0_1px_#E8E6E0] object-cover" />
             ) : (
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white" style={{ backgroundColor: brandColor }}>
                 {(projectInfo?.name || "?")[0]}

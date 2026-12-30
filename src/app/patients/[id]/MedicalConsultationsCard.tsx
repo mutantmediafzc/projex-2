@@ -2711,7 +2711,7 @@ export default function MedicalConsultationsCard({
       </div>
 
       {taskModalOpen ? (
-        <div className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-slate-900/40 backdrop-blur-sm py-6 sm:py-8">
+        <div className="fixed inset-0 z-[99999] flex items-start justify-center overflow-y-auto bg-slate-900/40 backdrop-blur-sm py-6 sm:py-8">
           <div className="w-full max-w-md max-h-[calc(100vh-3rem)] overflow-y-auto rounded-2xl border border-slate-200/80 bg-white/95 p-4 text-xs shadow-[0_24px_60px_rgba(15,23,42,0.65)]">
             <h2 className="text-sm font-semibold text-slate-900">Create Task</h2>
             <form onSubmit={handleTaskSubmit} className="mt-3 space-y-3">
@@ -2839,7 +2839,7 @@ export default function MedicalConsultationsCard({
       ) : null}
 
       {cashReceiptModalOpen && cashReceiptTarget ? (
-        <div className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-slate-900/40 backdrop-blur-sm py-6 sm:py-8">
+        <div className="fixed inset-0 z-[99999] flex items-start justify-center overflow-y-auto bg-slate-900/40 backdrop-blur-sm py-6 sm:py-8">
           <div className="w-full max-w-md max-h-[calc(100vh-3rem)] overflow-y-auto rounded-2xl border border-slate-200/80 bg-white/95 p-4 text-xs shadow-[0_24px_60px_rgba(15,23,42,0.65)]">
             <h2 className="text-sm font-semibold text-slate-900">
               Upload cash receipt

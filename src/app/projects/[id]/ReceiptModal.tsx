@@ -29,7 +29,7 @@ export default function ReceiptModal({ invoice, payment, allPayments, settings, 
     <div className="fixed inset-0 z-[99999] flex items-center justify-center px-4 py-6">
       <button type="button" className="absolute inset-0 bg-black/30" onClick={onClose} />
       <div className="relative z-10 w-full max-w-4xl h-[90vh] flex flex-col rounded-2xl bg-white shadow-xl overflow-hidden">
-        <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4 shrink-0">
+        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5 shrink-0">
           <div>
             <h3 className="text-xl font-semibold text-slate-900">Payment receipt</h3>
             <p className="text-xs text-slate-500">{invoice.invoice_number} · {invoice.client_name}</p>

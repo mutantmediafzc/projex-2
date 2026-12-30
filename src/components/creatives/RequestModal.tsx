@@ -236,7 +236,7 @@ export default function RequestModal({
           <div className="flex min-w-0 items-center gap-3">
             {company?.logo_url ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={company.logo_url} alt="" className="h-10 w-10 shrink-0 rounded-full border border-[#E8E6E0] object-contain p-0.5" />
+              <img src={company.logo_url} alt="" className="h-10 w-10 shrink-0 rounded-full border-2 border-white shadow-[0_0_0_1px_#E8E6E0] object-cover" />
             ) : (
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-olive text-sm font-bold text-white">{(item.companyName || "?")[0]}</span>
             )}

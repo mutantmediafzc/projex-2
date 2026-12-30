@@ -77,7 +77,7 @@ export default function EmailReports({ projectId }: { projectId: string }) {
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-xl font-semibold text-slate-900">Reports</h2>
+          <h2 className="text-lg font-semibold text-slate-900">Reports</h2>
           <p className="text-sm text-slate-500">One report a month: what was sent, how people engaged, leads and the link to the full report sent to the client.</p>
         </div>
         <button

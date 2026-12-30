@@ -22,7 +22,7 @@ export default function RequireAdmin({ children, allowExpenseRole = false }: Req
 
   useEffect(() => {
     if (!loading && !isAllowed) {
-      router.push("/");
+      router.push("/dashboard");
     }
   }, [loading, isAllowed, router]);
 
@@ -46,7 +46,7 @@ export default function RequireAdmin({ children, allowExpenseRole = false }: Req
         <h2 className="text-xl font-bold text-slate-900">Access Denied</h2>
         <p className="text-sm text-slate-500">You don&apos;t have permission to access this page.</p>
         <button
-          onClick={() => router.push("/")}
+          onClick={() => router.push("/dashboard")}
           className="mt-2 rounded-xl bg-indigo-500 px-6 py-2.5 text-sm font-medium text-white hover:bg-indigo-600 transition-colors"
         >
           Go to Dashboard

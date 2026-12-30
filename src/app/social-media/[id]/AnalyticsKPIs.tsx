@@ -187,7 +187,7 @@ export default function AnalyticsKPIs({ projectId, platforms = [] }: { projectId
     <div>
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-xl font-semibold text-slate-900">Strategies & KPIs</h2>
+          <h2 className="text-lg font-semibold text-slate-900">Strategies & KPIs</h2>
           <p className="text-sm text-slate-500">Monthly figures for this client, and the strategy documents you share with them.</p>
         </div>
         <div className="flex items-center gap-3">
@@ -438,12 +438,12 @@ function ReportModal({ report, projectId, selectedMonth, onClose, onSaved }: { r
           {Object.entries(KPI_LABELS).map(([key, { label }]) => (
             <div key={key} className="grid grid-cols-2 gap-4">
               <div>
-                <label className="mb-1.5 block text-sm font-medium text-slate-700">{label} (Actual)</label>
+                <label className="mb-1.5 block text-xs font-medium text-slate-600">{label} (Actual)</label>
                 <input type="number" value={kpiData[key as keyof typeof kpiData]?.actual || ""} onChange={(e) => updateKpi(key, "actual", parseFloat(e.target.value) || 0)}
                   className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm focus:border-brand-olive focus:outline-none focus:outline-none" />
               </div>
               <div>
-                <label className="mb-1.5 block text-sm font-medium text-slate-700">{label} (Goal)</label>
+                <label className="mb-1.5 block text-xs font-medium text-slate-600">{label} (Goal)</label>
                 <input type="number" value={kpiData[key as keyof typeof kpiData]?.goal || ""} onChange={(e) => updateKpi(key, "goal", parseFloat(e.target.value) || 0)}
                   className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm focus:border-brand-olive focus:outline-none focus:outline-none" />
               </div>
@@ -451,7 +451,7 @@ function ReportModal({ report, projectId, selectedMonth, onClose, onSaved }: { r
           ))}
 
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-slate-700">Notes</label>
+            <label className="mb-1.5 block text-xs font-medium text-slate-600">Notes</label>
             <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={4}
               className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm focus:border-brand-olive focus:outline-none focus:outline-none resize-none"
               placeholder="Monthly performance notes..." />
@@ -776,7 +776,7 @@ function KpiModal({ kpi, projectId, strategies, platforms, onClose, onSaved }: {
           {/* Strategy & Period */}
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-slate-700">Strategy Link</label>
+              <label className="mb-1.5 block text-xs font-medium text-slate-600">Strategy Link</label>
               <SearchableStrategyDropdown
                 strategies={strategies}
                 value={strategyId}
@@ -784,7 +784,7 @@ function KpiModal({ kpi, projectId, strategies, platforms, onClose, onSaved }: {
               />
             </div>
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-slate-700">Report Period *</label>
+              <label className="mb-1.5 block text-xs font-medium text-slate-600">Report Period *</label>
               <input type="text" value={reportPeriod} onChange={(e) => setReportPeriod(e.target.value)}
                 placeholder="e.g., 2026-Q2 or 2026-03"
                 className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-black focus:border-brand-olive focus:outline-none focus:outline-none" />
@@ -1031,7 +1031,7 @@ function KpiModal({ kpi, projectId, strategies, platforms, onClose, onSaved }: {
 
           {/* Notes */}
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-slate-700">Notes</label>
+            <label className="mb-1.5 block text-xs font-medium text-slate-600">Notes</label>
             <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3}
               className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-black focus:border-brand-olive focus:outline-none focus:outline-none resize-none"
               placeholder="Additional notes..." />

@@ -32,7 +32,7 @@ export const NAV_GROUPS: NavGroup[] = [
     id: "home",
     label: "Home",
     items: [
-      { href: "/", label: "Dashboard", icon: "home", exact: true },
+      { href: "/dashboard", label: "Dashboard", icon: "home", exact: true },
       { href: "/claude", label: "Claude", icon: "claude" },
       { href: "/tasks", label: "To Do", icon: "todo" },
       { href: "/appointments", label: "Google Calendar", icon: "calendar" },

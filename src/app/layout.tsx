@@ -134,7 +134,7 @@ export default function RootLayout({
                   <ShellHeader>
                     {/* Sticky like the portal's top bar: the strip above it is the page background, so content
                         scrolling up disappears behind it instead of showing in the gap. */}
-                    <div className="relative z-[9999] sm:sticky sm:top-0 sm:px-4 sm:pt-4 cream-canvas-fixed">
+                    <div className="relative z-40 sm:sticky sm:top-0 sm:px-4 sm:pt-4 cream-canvas-fixed">
                     <header className="flex items-center justify-between gap-2 px-4 pt-3 sm:gap-4 sm:rounded-[22px] sm:border sm:border-brand-hairline sm:bg-white/80 sm:px-5 sm:py-3 app-shell-header">
                       <div className="flex items-center gap-2 sm:gap-4 shrink-0">
                         {/* Mobile menu button */}
@@ -157,7 +157,7 @@ export default function RootLayout({
                     <MobileDock />
                   </ShellHeader>
                   <ViewAsBanner />
-                  <div className="relative z-0 flex-1 px-3 pb-28 pt-3 sm:px-4 sm:py-4 md:px-6 lg:px-8">
+                  <div className="relative flex-1 px-3 pb-28 pt-3 sm:px-4 sm:py-4 md:px-6 lg:px-8">
                     <AccessGate>
                       <PageEnter>{children}</PageEnter>
                     </AccessGate>

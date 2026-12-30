@@ -138,15 +138,15 @@ export default function CampaignDrawer({ campaign, projectId = null, onClose, on
     onDeleted(campaign.id);
   }
 
-  const label = "mb-1.5 block text-sm font-semibold text-slate-900";
-  const field = "h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-brand-olive focus:outline-none";
+  const label = "mb-1.5 block text-xs font-medium text-slate-600";
+  const field = "h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-brand-olive focus:outline-none";
 
   return createPortal(
-    <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/40 sm:p-6" onClick={(event) => event.target === event.currentTarget && onClose()}>
-      <div role="dialog" aria-label={campaign ? campaign.name : "New campaign"} className="flex h-full w-full max-w-lg flex-col overflow-hidden bg-white shadow-2xl sm:h-auto sm:max-h-[92vh] sm:rounded-[24px]">
-        <div className="flex items-start justify-between gap-3 bg-brand-olive-tint px-6 py-5">
+    <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/30 sm:p-6" onClick={(event) => event.target === event.currentTarget && onClose()}>
+      <div role="dialog" aria-label={campaign ? campaign.name : "New campaign"} className="flex h-full w-full max-w-lg flex-col overflow-hidden bg-white shadow-2xl sm:h-auto sm:max-h-[92vh] sm:rounded-2xl">
+        <div className="flex items-start justify-between gap-3 border-b border-slate-200 bg-white px-5 py-3.5">
           <div className="min-w-0">
-            <h2 className="truncate text-xl font-semibold text-slate-900">{campaign ? campaign.name : "New campaign"}</h2>
+            <h2 className="truncate text-lg font-semibold text-slate-900">{campaign ? campaign.name : "New campaign"}</h2>
             {status && <span className={`mt-1.5 inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ${STATUS_PILL[status]}`}>{status}</span>}
           </div>
           <button type="button" onClick={onClose} aria-label="Close" className="rounded-lg p-1.5 text-slate-600 hover:bg-white/60">
@@ -327,7 +327,7 @@ export default function CampaignDrawer({ campaign, projectId = null, onClose, on
           {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
         </div>
 
-        <div className="flex items-center justify-between gap-2 border-t border-slate-200 px-6 py-4">
+        <div className="flex items-center justify-between gap-2 border-t border-slate-200 px-5 py-3">
           {campaign ? (
             confirmDelete ? (
               <span className="flex items-center gap-2 text-sm">
@@ -345,7 +345,7 @@ export default function CampaignDrawer({ campaign, projectId = null, onClose, on
               </button>
             )
           ) : (
-            <button type="button" onClick={onClose} className="rounded-full px-4 py-2 text-sm font-semibold text-brand-olive hover:bg-brand-olive-tint">
+            <button type="button" onClick={onClose} className="rounded-full border border-slate-300 bg-white px-5 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50">
               Cancel
             </button>
           )}

@@ -139,7 +139,7 @@ export default function MergeProjectsModal({
                     }`}
                   >
                     {project.company?.logo_url ? (
-                      <img src={project.company.logo_url} alt="" className="w-10 h-10 rounded-full border border-[#E8E6E0] bg-white object-contain p-0.5" />
+                      <img src={project.company.logo_url} alt="" className="w-10 h-10 rounded-full border-2 border-white shadow-[0_0_0_1px_#E8E6E0] bg-white object-cover" />
                     ) : (
                       <div className="w-10 h-10 rounded-full bg-brand-olive flex items-center justify-center text-white font-bold">
                         {project.name[0]}
@@ -186,7 +186,7 @@ export default function MergeProjectsModal({
               <div className="mb-6">
                 <div className="flex items-center gap-3 p-3 rounded-xl bg-brand-olive-tint border border-brand-olive/30 mb-4">
                   {mainProject?.company?.logo_url ? (
-                    <img src={mainProject.company.logo_url} alt="" className="w-12 h-12 rounded-full border border-[#E8E6E0] bg-white object-contain p-0.5" />
+                    <img src={mainProject.company.logo_url} alt="" className="w-12 h-12 rounded-full border-2 border-white shadow-[0_0_0_1px_#E8E6E0] bg-white object-cover" />
                   ) : (
                     <div className="w-12 h-12 rounded-full bg-brand-olive flex items-center justify-center text-white font-bold text-lg">
                       {mainProject?.name[0]}

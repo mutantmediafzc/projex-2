@@ -388,7 +388,7 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
       {/* Toolbar */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h2 className="text-xl font-semibold text-slate-900">Content calendar</h2>
+          <h2 className="text-lg font-semibold text-slate-900">Content calendar</h2>
           <p className="text-sm text-slate-500">
             {monthLabel}:{" "}
             <strong className="text-slate-800">
@@ -1055,7 +1055,7 @@ function BulkEditModal({
           <p className="text-sm text-slate-500">Leave fields empty to keep current values.</p>
           
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-slate-700">Scheduled Date</label>
+            <label className="mb-1.5 block text-xs font-medium text-slate-600">Scheduled Date</label>
             <input
               type="date"
               value={scheduledDate}
@@ -1065,7 +1065,7 @@ function BulkEditModal({
           </div>
 
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-slate-700">Workflow Status</label>
+            <label className="mb-1.5 block text-xs font-medium text-slate-600">Workflow Status</label>
             <select
               value={workflowStatus}
               onChange={(e) => setWorkflowStatus(e.target.value as WorkflowStatus | "")}

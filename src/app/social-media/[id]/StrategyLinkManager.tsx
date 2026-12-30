@@ -265,7 +265,7 @@ function StrategyModal({
           )}
           
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-slate-700">Title</label>
+            <label className="mb-1.5 block text-xs font-medium text-slate-600">Title</label>
             <input
               type="text"
               value={title}
@@ -277,7 +277,7 @@ function StrategyModal({
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-slate-700">Year</label>
+              <label className="mb-1.5 block text-xs font-medium text-slate-600">Year</label>
               <select
                 value={year}
                 onChange={(e) => setYear(e.target.value)}
@@ -289,7 +289,7 @@ function StrategyModal({
               </select>
             </div>
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-slate-700">Quarter</label>
+              <label className="mb-1.5 block text-xs font-medium text-slate-600">Quarter</label>
               <select
                 value={quarter}
                 onChange={(e) => setQuarter(e.target.value)}
@@ -303,7 +303,7 @@ function StrategyModal({
           </div>
 
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-slate-700">Objectives</label>
+            <label className="mb-1.5 block text-xs font-medium text-slate-600">Objectives</label>
             <RichTextEditor
               value={objectives}
               onChange={setObjectives}
@@ -312,7 +312,7 @@ function StrategyModal({
           </div>
 
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-slate-700">Core Goals</label>
+            <label className="mb-1.5 block text-xs font-medium text-slate-600">Core Goals</label>
             <RichTextEditor
               value={coreGoals}
               onChange={setCoreGoals}
@@ -321,7 +321,7 @@ function StrategyModal({
           </div>
 
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-slate-700">Content Pillars</label>
+            <label className="mb-1.5 block text-xs font-medium text-slate-600">Content Pillars</label>
             <RichTextEditor
               value={contentPillars}
               onChange={setContentPillars}
@@ -330,7 +330,7 @@ function StrategyModal({
           </div>
 
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-slate-700">Target Audience</label>
+            <label className="mb-1.5 block text-xs font-medium text-slate-600">Target Audience</label>
             <RichTextEditor
               value={targetAudience}
               onChange={setTargetAudience}
@@ -339,7 +339,7 @@ function StrategyModal({
           </div>
 
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-slate-700">KPIs</label>
+            <label className="mb-1.5 block text-xs font-medium text-slate-600">KPIs</label>
             <RichTextEditor
               value={kpiDescription}
               onChange={setKpiDescription}
@@ -348,7 +348,7 @@ function StrategyModal({
           </div>
 
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-slate-700">Platform Specific Strategy</label>
+            <label className="mb-1.5 block text-xs font-medium text-slate-600">Platform Specific Strategy</label>
             <RichTextEditor
               value={platformStrategy}
               onChange={setPlatformStrategy}

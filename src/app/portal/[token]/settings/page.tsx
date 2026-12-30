@@ -175,7 +175,7 @@ function CompanyForm({ token, company, onSaved }: { token: string; company: Port
         <div className="mb-4 flex items-center gap-4">
           {company.logo_url ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={company.logo_url} alt="" className="h-14 w-14 shrink-0 rounded-full border border-[#E8E6E0] bg-white object-contain p-1" />
+            <img src={company.logo_url} alt="" className="h-14 w-14 shrink-0 rounded-full border-2 border-white shadow-[0_0_0_1px_#E8E6E0] bg-white object-cover" />
           ) : (
             <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#EEF6E2] text-lg font-bold">{company.name?.charAt(0)}</span>
           )}

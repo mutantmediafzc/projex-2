@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 
 const APP_LINKS = [
-  { href: "/", label: "Dashboard" },
+  { href: "/dashboard", label: "Dashboard" },
   { href: "/patients", label: "Patients" },
   { href: "/appointments", label: "Calendar" },
   { href: "/financials", label: "Financials" },

@@ -549,7 +549,7 @@ export default function ArticleModal({
               <img
                 src={client.logo_url}
                 alt=""
-                className="h-10 w-10 shrink-0 rounded-full border border-[#E8E6E0] object-contain p-0.5"
+                className="h-10 w-10 shrink-0 rounded-full border-2 border-white shadow-[0_0_0_1px_#E8E6E0] object-cover"
               />
             ) : (
               <span

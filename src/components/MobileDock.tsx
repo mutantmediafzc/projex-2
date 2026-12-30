@@ -9,7 +9,7 @@ import { isNavLinkActive, type NavLink } from "@/lib/navConfig";
 
 // The phone tab bar, as in the client portal: the four pages people open most (that this user can see),
 // then Menu, which opens the full navigation.
-const PREFERRED = ["/", "/tasks", "/projects", "/lms", "/social-media", "/seo", "/companies"];
+const PREFERRED = ["/dashboard", "/tasks", "/projects", "/lms", "/social-media", "/seo", "/companies"];
 
 export default function MobileDock() {
   const pathname = usePathname();

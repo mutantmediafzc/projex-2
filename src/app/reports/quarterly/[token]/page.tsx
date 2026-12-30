@@ -437,7 +437,7 @@ export default function PublicQuarterlyReportPage({ params }: { params: Promise<
                   alt=""
                   width={64}
                   height={64}
-                  className="h-16 w-16 rounded-full border border-[#E8E6E0] bg-white object-contain p-0.5"
+                  className="h-16 w-16 rounded-full border-2 border-white shadow-[0_0_0_1px_#E8E6E0] bg-white object-cover"
                 />
               ) : (
                 <div

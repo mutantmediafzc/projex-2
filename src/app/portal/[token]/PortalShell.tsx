@@ -15,6 +15,7 @@ const NAV_GROUPS: { label: string; keys: PortalSection[] }[] = [
   { label: "Overview", keys: ["home"] },
   { label: "Services", keys: ["social", "seo", "email", "ads", "website"] },
   { label: "Finance", keys: ["invoices"] },
+  { label: "Account", keys: ["settings"] },
 ];
 
 const SUBTITLE: Record<PortalSection, (waiting: number) => string> = {

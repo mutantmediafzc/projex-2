@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { formatMoney } from "@/lib/money";
 import { dubaiDay, invoiceStage } from "@/lib/invoiceStage";
 import { projectTypeList } from "@/lib/projectTypes";
 
@@ -15,7 +16,7 @@ export type PortalProject = { id: string; name: string; status: string | null; t
 export type PortalInvoice = { number: string; type: "invoice" | "quote"; status: string; issueDate: string | null; dueDate: string | null; total: number; currency: string; token: string };
 export type PortalNotification = {
   id: string;
-  kind: "approval" | "invoice" | "report" | "strategy";
+  kind: "approval" | "invoice" | "payment" | "report" | "strategy";
   title: string;
   detail: string;
   /** Path inside the portal, after /portal/<token>. */
@@ -197,7 +198,7 @@ export async function portalOverview(company: PortalCompany): Promise<PortalOver
   const { data: invoices } = proj.length
     ? await supabaseAdmin
         .from("invoices")
-        .select("invoice_number, invoice_type, status, issue_date, due_date, total, currency, share_token")
+        .select("id, invoice_number, invoice_type, status, issue_date, due_date, paid_date, total, currency, share_token")
         .in("project_id", proj.map((p) => p.id))
         .neq("status", "draft")
         .neq("status", "cancelled")
@@ -214,6 +215,28 @@ export async function portalOverview(company: PortalCompany): Promise<PortalOver
     currency: i.currency || "AED",
     token: i.share_token,
   }));
+  // Payment received: a thank-you once finance marks an invoice paid (for 30 days after the payment).
+  const paidRows = ((invoices ?? []) as { id: string; invoice_number: string; invoice_type: string; status: string; paid_date: string | null; share_token: string; total: number | null; currency: string | null }[]).filter(
+    (r) => r.invoice_type !== "quote" && r.status === "paid",
+  );
+  const { data: lastPayments } = paidRows.length
+    ? await supabaseAdmin.from("invoice_payments").select("invoice_id, payment_date").in("invoice_id", paidRows.map((r) => r.id)).order("payment_date", { ascending: false })
+    : { data: [] };
+  const monthAgo = new Date(Date.now() - 30 * 86_400_000).toISOString();
+  for (const r of paidRows) {
+    const day = r.paid_date ?? ((lastPayments ?? []) as { invoice_id: string; payment_date: string | null }[]).find((p) => p.invoice_id === r.id)?.payment_date ?? null;
+    const at = day ? `${day.slice(0, 10)}T09:00:00Z` : null;
+    if (!at || at < monthAgo) continue;
+    notifications.push({
+      id: `payment:${r.share_token}`,
+      kind: "payment",
+      title: `Payment received for ${r.invoice_number}. Thank you!`,
+      detail: `${formatMoney(Number(r.total) || 0, r.currency || "AED")} paid`,
+      href: `/invoices/${r.share_token}`,
+      at,
+    });
+  }
+
   // Invoice reminders: two days before the due date, on the day, and once it's overdue. Each stage is a new alert.
   const today = dubaiDay();
   const shiftDay = (d: string, by: number) => new Date(Date.parse(`${d}T00:00:00Z`) + by * 86_400_000).toISOString().slice(0, 10);

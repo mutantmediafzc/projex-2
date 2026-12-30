@@ -546,9 +546,7 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
       )}
 
       {loading ? (
-        <div className="flex items-center justify-center py-12">
-          <div className="h-8 w-8 animate-spin rounded-full border-4 border-brand-olive border-t-transparent" />
-        </div>
+        <div className="h-[520px] animate-pulse rounded-[24px] border border-[#ECEAE4] bg-white/60" role="status" aria-label="Loading" />
       ) : viewMode === "calendar" ? (
         <div className="overflow-x-auto">
           <div className="min-w-[800px] overflow-hidden rounded-2xl border border-slate-200 bg-white">

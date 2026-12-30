@@ -1,5 +1,7 @@
 "use client";
 
+import PageSkeleton from "@/components/PageSkeleton";
+
 import ShootHours from "@/components/ShootHours";
 import { useEffect, useState, use } from "react";
 import Link from "next/link";
@@ -293,9 +295,7 @@ export default function SocialProjectPage({ params }: { params: Promise<{ id: st
 
   if (loading || roleLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center">
-        <div className="h-10 w-10 animate-spin rounded-full border-4 border-brand-olive border-t-transparent" />
-      </div>
+      <PageSkeleton />
     );
   }
 

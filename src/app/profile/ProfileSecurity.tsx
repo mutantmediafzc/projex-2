@@ -26,9 +26,9 @@ async function authHeaders(): Promise<Record<string, string>> {
 
 function DetailRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-4 rounded-lg bg-slate-50 p-3">
-      <span className="shrink-0 text-xs font-medium text-slate-500">{label}</span>
-      <span className="min-w-0 truncate text-right text-sm font-medium text-slate-900">{children}</span>
+    <div className="flex items-center justify-between gap-4 rounded-2xl bg-[#F7F6F3] px-4 py-3">
+      <span className="shrink-0 text-xs font-medium text-[#8F8D87]">{label}</span>
+      <span className="min-w-0 truncate text-right text-sm font-medium text-[#111111]">{children}</span>
     </div>
   );
 }
@@ -265,17 +265,17 @@ export default function ProfileSecurity() {
     }
   };
 
-  if (!profile) return <div className="flex min-h-[40vh] items-center justify-center text-sm text-slate-500">Loading profile...</div>;
+  if (!profile) return <div className="flex min-h-[40vh] items-center justify-center text-sm text-[#8F8D87]">Loading profile...</div>;
 
   return (
     <div className="space-y-6">
       {/* Profile Photo Section */}
-      <div className="rounded-2xl border border-slate-200/80 bg-white/80 p-6 shadow-lg backdrop-blur">
-        <h3 className="text-sm font-semibold text-slate-900">Profile Photo</h3>
-        <p className="mt-1 text-xs text-slate-500">Upload a profile photo. Supported formats: JPG, PNG, WEBP.</p>
+      <div className="portal-rise rounded-[24px] border border-[#ECEAE4] bg-white p-6">
+        <h3 className="text-[15px] font-semibold text-[#111111]">Profile Photo</h3>
+        <p className="mt-1 text-xs text-[#8F8D87]">Upload a profile photo. Supported formats: JPG, PNG, WEBP.</p>
         <div className="mt-4 flex items-center gap-6">
           <div className="relative">
-            <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-2xl border-2 border-slate-200 bg-gradient-to-br from-violet-100 to-purple-100 text-2xl font-bold text-violet-600 shadow-lg">
+            <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-full bg-[#D4F26A] text-2xl font-semibold text-[#111111] ring-4 ring-white shadow-[0_0_0_1px_#ECEAE4]">
               {profile.avatarUrl ? (
                 <Image src={profile.avatarUrl} alt={profile.fullName} width={96} height={96} className="h-full w-full object-cover" />
               ) : (
@@ -285,58 +285,58 @@ export default function ProfileSecurity() {
           </div>
           <div className="space-y-3">
             <div className="flex gap-2">
-              <label className={`inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50 ${avatarUploading ? "cursor-not-allowed opacity-50" : ""}`}>
+              <label className={`inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[#ECEAE4] bg-white px-4 py-2 text-sm font-medium text-[#55544F] shadow-sm hover:bg-[#F7F6F3] ${avatarUploading ? "cursor-not-allowed opacity-50" : ""}`}>
                 <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="17 8 12 3 7 8" /><line x1="12" y1="3" x2="12" y2="15" /></svg>
                 {avatarUploading ? "Uploading..." : "Upload Photo"}
                 <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={handleFileSelect} disabled={avatarUploading} />
               </label>
               {profile.avatarUrl && (
-                <button onClick={handleRemovePhoto} disabled={avatarUploading} className="inline-flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm font-medium text-red-600 shadow-sm hover:bg-red-100 disabled:opacity-50">
+                <button onClick={handleRemovePhoto} disabled={avatarUploading} className="inline-flex h-10 items-center gap-2 rounded-full border border-[#F3D3D0] bg-white px-4 text-sm font-medium text-[#B3261E] hover:bg-[#FDF3F2] disabled:opacity-40">
                   <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></svg>
                   Remove
                 </button>
               )}
             </div>
-            {avatarError && <p className="text-xs text-red-600">{avatarError}</p>}
-            {avatarSuccess && <p className="text-xs text-emerald-600">{avatarSuccess}</p>}
+            {avatarError && <p className="text-xs text-[#B3261E]">{avatarError}</p>}
+            {avatarSuccess && <p className="text-xs text-[#3B7A1E]">{avatarSuccess}</p>}
           </div>
         </div>
       </div>
 
       {/* Password Change Section */}
-      <div className="rounded-2xl border border-slate-200/80 bg-white/80 p-6 shadow-lg backdrop-blur">
-        <h3 className="text-sm font-semibold text-slate-900">Change Password</h3>
-        <p className="mt-1 text-xs text-slate-500">Update your account password for security.</p>
+      <div className="portal-rise rounded-[24px] border border-[#ECEAE4] bg-white p-6">
+        <h3 className="text-[15px] font-semibold text-[#111111]">Change Password</h3>
+        <p className="mt-1 text-xs text-[#8F8D87]">Update your account password for security.</p>
         <form onSubmit={handlePasswordChange} className="mt-4 space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-medium text-slate-700">New Password</label>
-              <input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required minLength={6} className="mt-1 block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm shadow-sm focus:border-violet-500 focus:ring-1 focus:ring-violet-500" placeholder="••••••••" />
+              <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#8F8D87]">New Password</label>
+              <input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required minLength={6} className="mt-1.5 block h-11 w-full rounded-xl border border-[#ECEAE4] bg-white px-3.5 text-sm text-[#111111] focus:border-[#8DB33A] focus:outline-none focus:ring-2 focus:ring-[#D4F26A]/60" placeholder="••••••••" />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700">Confirm Password</label>
-              <input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required minLength={6} className="mt-1 block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm shadow-sm focus:border-violet-500 focus:ring-1 focus:ring-violet-500" placeholder="••••••••" />
+              <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#8F8D87]">Confirm Password</label>
+              <input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required minLength={6} className="mt-1.5 block h-11 w-full rounded-xl border border-[#ECEAE4] bg-white px-3.5 text-sm text-[#111111] focus:border-[#8DB33A] focus:outline-none focus:ring-2 focus:ring-[#D4F26A]/60" placeholder="••••••••" />
             </div>
           </div>
-          {passwordError && <p className="text-xs text-red-600">{passwordError}</p>}
-          {passwordSuccess && <p className="text-xs text-emerald-600">{passwordSuccess}</p>}
-          <button type="submit" disabled={passwordSaving} className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-violet-500 to-purple-500 px-4 py-2 text-sm font-medium text-white shadow-lg shadow-violet-500/25 hover:from-violet-600 hover:to-purple-600 disabled:opacity-50">
+          {passwordError && <p className="text-xs text-[#B3261E]">{passwordError}</p>}
+          {passwordSuccess && <p className="text-xs text-[#3B7A1E]">{passwordSuccess}</p>}
+          <button type="submit" disabled={passwordSaving} className="inline-flex h-10 items-center gap-2 rounded-full bg-[#111111] px-5 text-sm font-medium text-white hover:bg-black disabled:opacity-40">
             {passwordSaving ? "Updating..." : "Update Password"}
           </button>
         </form>
       </div>
 
       {/* Account Info */}
-      <div id="account-information" className="scroll-mt-4 rounded-2xl border border-slate-200/80 bg-white/80 p-6 shadow-lg backdrop-blur">
+      <div id="account-information" className="scroll-mt-4 portal-rise rounded-[24px] border border-[#ECEAE4] bg-white p-6">
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="text-sm font-semibold text-slate-900">Account Information</h3>
-            <p className="mt-1 text-xs text-slate-500">How you appear across Cream and in the team Directory.</p>
+            <h3 className="text-[15px] font-semibold text-[#111111]">Account Information</h3>
+            <p className="mt-1 text-xs text-[#8F8D87]">How you appear across Cream and in the team Directory.</p>
           </div>
           {!editingName && (
             <button
               onClick={() => { setEditingName(true); setNameError(null); setNameSuccess(null); }}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-sm hover:bg-slate-50"
+              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[#ECEAE4] bg-white px-4 text-[13px] font-medium text-[#111111] hover:bg-[#F7F6F3]"
             >
               <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" /><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" /></svg>
               Edit
@@ -348,61 +348,61 @@ export default function ProfileSecurity() {
             <>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-medium text-slate-700">First Name</label>
+                  <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#8F8D87]">First Name</label>
                   <input
                     type="text"
                     value={firstName}
                     onChange={(e) => setFirstName(e.target.value)}
-                    className="mt-1 block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-black shadow-sm focus:border-violet-500 focus:ring-1 focus:ring-violet-500"
+                    className="mt-1.5 block h-11 w-full rounded-xl border border-[#ECEAE4] bg-white px-3.5 text-sm text-[#111111] focus:border-[#8DB33A] focus:outline-none focus:ring-2 focus:ring-[#D4F26A]/60"
                     placeholder="First name"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700">Last Name</label>
+                  <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#8F8D87]">Last Name</label>
                   <input
                     type="text"
                     value={lastName}
                     onChange={(e) => setLastName(e.target.value)}
-                    className="mt-1 block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-black shadow-sm focus:border-violet-500 focus:ring-1 focus:ring-violet-500"
+                    className="mt-1.5 block h-11 w-full rounded-xl border border-[#ECEAE4] bg-white px-3.5 text-sm text-[#111111] focus:border-[#8DB33A] focus:outline-none focus:ring-2 focus:ring-[#D4F26A]/60"
                     placeholder="Last name"
                   />
                 </div>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-medium text-slate-700">Job title</label>
+                  <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#8F8D87]">Job title</label>
                   <input
                     type="text"
                     value={jobTitle}
                     onChange={(e) => setJobTitle(e.target.value)}
-                    className="mt-1 block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-black shadow-sm focus:border-violet-500 focus:ring-1 focus:ring-violet-500"
+                    className="mt-1.5 block h-11 w-full rounded-xl border border-[#ECEAE4] bg-white px-3.5 text-sm text-[#111111] focus:border-[#8DB33A] focus:outline-none focus:ring-2 focus:ring-[#D4F26A]/60"
                     placeholder="e.g. Account Manager"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700">Mobile number</label>
+                  <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#8F8D87]">Mobile number</label>
                   <input
                     type="tel"
                     value={mobile}
                     onChange={(e) => setMobile(e.target.value)}
-                    className="mt-1 block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-black shadow-sm focus:border-violet-500 focus:ring-1 focus:ring-violet-500"
+                    className="mt-1.5 block h-11 w-full rounded-xl border border-[#ECEAE4] bg-white px-3.5 text-sm text-[#111111] focus:border-[#8DB33A] focus:outline-none focus:ring-2 focus:ring-[#D4F26A]/60"
                     placeholder="+971 50 123 4567"
                   />
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700">LinkedIn profile</label>
+                <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#8F8D87]">LinkedIn profile</label>
                 <input
                   type="url"
                   value={linkedin}
                   onChange={(e) => setLinkedin(e.target.value)}
-                  className="mt-1 block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-black shadow-sm focus:border-violet-500 focus:ring-1 focus:ring-violet-500"
+                  className="mt-1.5 block h-11 w-full rounded-xl border border-[#ECEAE4] bg-white px-3.5 text-sm text-[#111111] focus:border-[#8DB33A] focus:outline-none focus:ring-2 focus:ring-[#D4F26A]/60"
                   placeholder="linkedin.com/in/your-name"
                 />
               </div>
-              <p className="text-xs text-slate-500">Your username is made from your first and last name and updates when you change your name.</p>
-              {nameError && <p className="text-xs text-red-600">{nameError}</p>}
-              {nameSuccess && <p className="text-xs text-emerald-600">{nameSuccess}</p>}
+              <p className="text-xs text-[#8F8D87]">Your username is made from your first and last name and updates when you change your name.</p>
+              {nameError && <p className="text-xs text-[#B3261E]">{nameError}</p>}
+              {nameSuccess && <p className="text-xs text-[#3B7A1E]">{nameSuccess}</p>}
               <div className="flex gap-2">
                 <button
                   onClick={async () => {
@@ -430,13 +430,13 @@ export default function ProfileSecurity() {
                     finally { setNameSaving(false); }
                   }}
                   disabled={nameSaving}
-                  className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-violet-500 to-purple-500 px-4 py-2 text-sm font-medium text-white shadow-lg hover:from-violet-600 hover:to-purple-600 disabled:opacity-50"
+                  className="inline-flex h-10 items-center gap-2 rounded-full bg-[#111111] px-5 text-sm font-medium text-white hover:bg-black disabled:opacity-40"
                 >
                   {nameSaving ? "Saving…" : "Save details"}
                 </button>
                 <button
                   onClick={() => { setEditingName(false); setNameError(null); setNameSuccess(null); }}
-                  className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                  className="h-10 rounded-full border border-[#ECEAE4] bg-white px-4 text-sm font-medium text-[#111111] hover:bg-[#F7F6F3]"
                 >
                   Cancel
                 </button>
@@ -444,35 +444,35 @@ export default function ProfileSecurity() {
             </>
           ) : (
             <>
-              <DetailRow label="Username">{details?.username ? `@${details.username}` : <span className="text-slate-400">Not set</span>}</DetailRow>
+              <DetailRow label="Username">{details?.username ? `@${details.username}` : <span className="text-[#A8A6A0]">Not set</span>}</DetailRow>
               <DetailRow label="Full Name">{profile.fullName}</DetailRow>
-              <DetailRow label="Job title">{details?.job_title || <span className="text-slate-400">Not added</span>}</DetailRow>
+              <DetailRow label="Job title">{details?.job_title || <span className="text-[#A8A6A0]">Not added</span>}</DetailRow>
               <DetailRow label="Email">{profile.email}</DetailRow>
-              <DetailRow label="Mobile number">{details?.mobile || <span className="text-slate-400">Not added</span>}</DetailRow>
+              <DetailRow label="Mobile number">{details?.mobile || <span className="text-[#A8A6A0]">Not added</span>}</DetailRow>
               <DetailRow label="LinkedIn">
                 {details?.linkedin_url ? (
                   <a href={details.linkedin_url} target="_blank" rel="noreferrer" className="text-brand-olive hover:underline">{details.linkedin_url.replace(/^https?:\/\/(www\.)?/, "")}</a>
-                ) : <span className="text-slate-400">Not added</span>}
+                ) : <span className="text-[#A8A6A0]">Not added</span>}
               </DetailRow>
-              {nameSuccess && <p className="text-xs text-emerald-600">{nameSuccess}</p>}
+              {nameSuccess && <p className="text-xs text-[#3B7A1E]">{nameSuccess}</p>}
             </>
           )}
         </div>
       </div>
 
       {/* Appearance Settings */}
-      <div className="rounded-2xl border border-slate-200/80 bg-white/80 p-6 shadow-lg backdrop-blur">
-        <h3 className="text-sm font-semibold text-slate-900">Appearance</h3>
-        <p className="mt-1 text-xs text-slate-500">Customize the look and feel of the application.</p>
+      <div className="portal-rise rounded-[24px] border border-[#ECEAE4] bg-white p-6">
+        <h3 className="text-[15px] font-semibold text-[#111111]">Appearance</h3>
+        <p className="mt-1 text-xs text-[#8F8D87]">Customize the look and feel of the application.</p>
         <div className="mt-4">
-          <label className="block text-xs font-medium text-slate-700 mb-3">Theme</label>
+          <label className="mb-3 block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#8F8D87]">Theme</label>
           <div className="flex gap-3">
             <button
               onClick={() => handleThemeChange("light")}
               className={`flex flex-1 flex-col items-center gap-2 rounded-xl border-2 p-4 transition-all ${
                 themeMode === "light"
-                  ? "border-violet-500 bg-violet-50"
-                  : "border-slate-200 bg-white hover:border-slate-300"
+                  ? "border-[#8DB33A] bg-[#F5FBE3]"
+                  : "border-[#ECEAE4] bg-white hover:border-[#D9D7D0]"
               }`}
             >
               <div className="flex h-10 w-10 items-center justify-center rounded-full bg-amber-100 text-amber-500">
@@ -488,14 +488,14 @@ export default function ProfileSecurity() {
                   <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
                 </svg>
               </div>
-              <span className={`text-sm font-medium ${themeMode === "light" ? "text-violet-700" : "text-slate-700"}`}>Light</span>
+              <span className={`text-sm font-medium ${themeMode === "light" ? "text-[#3B6212]" : "text-[#55544F]"}`}>Light</span>
             </button>
             <button
               onClick={() => handleThemeChange("dark")}
               className={`flex flex-1 flex-col items-center gap-2 rounded-xl border-2 p-4 transition-all ${
                 themeMode === "dark"
-                  ? "border-violet-500 bg-violet-50"
-                  : "border-slate-200 bg-white hover:border-slate-300"
+                  ? "border-[#8DB33A] bg-[#F5FBE3]"
+                  : "border-[#ECEAE4] bg-white hover:border-[#D9D7D0]"
               }`}
             >
               <div className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-800 text-slate-200">
@@ -503,27 +503,27 @@ export default function ProfileSecurity() {
                   <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
                 </svg>
               </div>
-              <span className={`text-sm font-medium ${themeMode === "dark" ? "text-violet-700" : "text-slate-700"}`}>Dark</span>
+              <span className={`text-sm font-medium ${themeMode === "dark" ? "text-[#3B6212]" : "text-[#55544F]"}`}>Dark</span>
             </button>
             <button
               onClick={() => handleThemeChange("system")}
               className={`flex flex-1 flex-col items-center gap-2 rounded-xl border-2 p-4 transition-all ${
                 themeMode === "system"
-                  ? "border-violet-500 bg-violet-50"
-                  : "border-slate-200 bg-white hover:border-slate-300"
+                  ? "border-[#8DB33A] bg-[#F5FBE3]"
+                  : "border-[#ECEAE4] bg-white hover:border-[#D9D7D0]"
               }`}
             >
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-amber-100 to-slate-800 text-slate-600">
+              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-amber-100 to-slate-800 text-[#6B6A65]">
                 <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <rect x="2" y="3" width="20" height="14" rx="2" ry="2" />
                   <line x1="8" y1="21" x2="16" y2="21" />
                   <line x1="12" y1="17" x2="12" y2="21" />
                 </svg>
               </div>
-              <span className={`text-sm font-medium ${themeMode === "system" ? "text-violet-700" : "text-slate-700"}`}>System</span>
+              <span className={`text-sm font-medium ${themeMode === "system" ? "text-[#3B6212]" : "text-[#55544F]"}`}>System</span>
             </button>
           </div>
-          <p className="mt-3 text-xs text-slate-500">
+          <p className="mt-3 text-xs text-[#8F8D87]">
             {themeMode === "light" && "Light mode is currently active."}
             {themeMode === "dark" && "Dark mode is currently active."}
             {themeMode === "system" && "Theme follows your system preference."}
@@ -534,12 +534,12 @@ export default function ProfileSecurity() {
       {/* Crop Modal */}
       {showCropModal && selectedImage && (
         <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/30">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
-            <h3 className="text-lg font-semibold text-slate-900">Crop Photo</h3>
-            <p className="mt-1 text-xs text-slate-500">Adjust the crop area for your profile photo.</p>
+          <div className="w-full max-w-md rounded-[24px] bg-white p-6 shadow-2xl">
+            <h3 className="text-lg font-semibold text-[#111111]">Crop Photo</h3>
+            <p className="mt-1 text-xs text-[#8F8D87]">Adjust the crop area for your profile photo.</p>
             <div 
               ref={cropContainerRef}
-              className="relative mt-4 flex h-64 items-center justify-center overflow-hidden rounded-xl bg-slate-900 cursor-move select-none"
+              className="relative mt-4 flex h-64 items-center justify-center overflow-hidden rounded-2xl bg-[#141413] cursor-move select-none"
               onMouseDown={handleMouseDown}
               onMouseMove={handleMouseMove}
               onMouseUp={handleMouseUp}
@@ -562,14 +562,14 @@ export default function ProfileSecurity() {
                 <div className="h-48 w-48 rounded-full border-4 border-white/80 shadow-lg ring-[9999px] ring-black/40" />
               </div>
             </div>
-            <p className="mt-2 text-center text-[10px] text-slate-500">Drag to reposition • Use slider to zoom</p>
+            <p className="mt-2 text-center text-[10px] text-[#8F8D87]">Drag to reposition • Use slider to zoom</p>
             <div className="mt-3">
-              <label className="block text-xs font-medium text-slate-700">Zoom</label>
-              <input type="range" min="0.25" max="3" step="0.05" value={zoom} onChange={(e) => setZoom(parseFloat(e.target.value))} className="mt-1 w-full accent-violet-500" />
+              <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#8F8D87]">Zoom</label>
+              <input type="range" min="0.25" max="3" step="0.05" value={zoom} onChange={(e) => setZoom(parseFloat(e.target.value))} className="mt-1 w-full accent-[#8DB33A]" />
             </div>
             <div className="mt-4 flex justify-end gap-2">
-              <button onClick={() => { setShowCropModal(false); setSelectedImage(null); }} className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Cancel</button>
-              <button onClick={handleCropSave} disabled={avatarUploading} className="rounded-lg bg-gradient-to-r from-violet-500 to-purple-500 px-4 py-2 text-sm font-medium text-white shadow-lg hover:from-violet-600 hover:to-purple-600 disabled:opacity-50">
+              <button onClick={() => { setShowCropModal(false); setSelectedImage(null); }} className="h-10 rounded-full border border-[#ECEAE4] bg-white px-4 text-sm font-medium text-[#111111] hover:bg-[#F7F6F3]">Cancel</button>
+              <button onClick={handleCropSave} disabled={avatarUploading} className="h-10 rounded-full bg-[#111111] px-5 text-sm font-medium text-white hover:bg-black disabled:opacity-40">
                 {avatarUploading ? "Saving..." : "Save Photo"}
               </button>
             </div>

@@ -11,7 +11,6 @@ import UserAvatar, { useUserAvatars } from "@/components/UserAvatar";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import EditableCalendarName from "@/components/EditableCalendarName";
 import ProjectTeam from "@/components/team/ProjectTeam";
-import ClientAccess from "@/app/social-media/[id]/ClientAccess";
 
 type TaskStatus = "not_started" | "in_progress" | "completed";
 
@@ -88,7 +87,7 @@ type Props = {
   editableTitle?: boolean;
 };
 
-type View = "tasks" | "team" | "share";
+type View = "tasks" | "team";
 
 const VIEWS: { key: View; label: string; icon: string[] }[] = [
   {
@@ -107,14 +106,6 @@ const VIEWS: { key: View; label: string; icon: string[] }[] = [
       "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z",
       "M23 21v-2a4 4 0 0 0-3-3.87",
       "M16 3.13a4 4 0 0 1 0 7.75",
-    ],
-  },
-  {
-    key: "share",
-    label: "Share Project Timeline",
-    icon: [
-      "M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71",
-      "M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71",
     ],
   },
 ];
@@ -390,17 +381,6 @@ export default function ProjectTaskTable({
           projectId={project.id}
           projectTypes={project.types}
           links={project.links}
-        />
-      )}
-
-      {view === "share" && project && (
-        <ClientAccess
-          projectId={project.id}
-          projectName={project.company?.name ?? project.name}
-          viewPath="/timeline"
-          table="project_share_links"
-          heading="Share project timeline"
-          description={`Create a link ${project.company?.name ?? "the client"} can open without logging in. They see this project's tasks as a timeline: each step, its date and whether it is done. Notes and who is working on each task stay internal. Links stay open until you revoke them.`}
         />
       )}
 

@@ -424,7 +424,7 @@ export default function CreativeRequestDrawer({ request, companyId = null, proje
             </section>
           )}
 
-          <fieldset disabled={!canEdit} className="contents">
+          <fieldset disabled={!canEdit} className="m-0 min-w-0 space-y-5 border-0 p-0">
           {!editing && (
             <>
               <div>

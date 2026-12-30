@@ -161,15 +161,14 @@ export function LogoUploadCard({
         </button>
       </div>
       <div className="mt-3 flex items-center gap-4">
-        <div className="relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-white shadow-[0_0_0_1px_#E8E6E0] bg-white">
+        {/* No logo: the company's initials on the light green tile, the same as the page header. */}
+        <div className={`relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-white shadow-[0_0_0_1px_#E8E6E0] ${logoUrl ? "bg-white" : "bg-brand-olive-tint"}`}>
           {logoUrl ? (
             <Image src={logoUrl} alt={`${companyName} logo`} fill sizes="80px" className="object-cover" />
           ) : (
-            <svg className="h-8 w-8 text-slate-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-              <rect x="3" y="3" width="18" height="18" rx="2" />
-              <circle cx="8.5" cy="8.5" r="1.5" />
-              <path d="m21 15-5-5L5 21" />
-            </svg>
+            <span className="text-2xl font-bold text-brand-brown">
+              {companyName.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => word[0]?.toUpperCase()).join("") || "?"}
+            </span>
           )}
         </div>
         {editing ? (

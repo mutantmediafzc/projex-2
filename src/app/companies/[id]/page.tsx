@@ -142,7 +142,7 @@ function Initials({ name, className }: { name: string; className: string }) {
     .slice(0, 2)
     .map((word) => word[0]?.toUpperCase())
     .join("");
-  return <span className={`flex shrink-0 items-center justify-center rounded-xl bg-brand-olive-tint font-bold text-brand-brown ${className}`}>{initials || "?"}</span>;
+  return <span className={`flex shrink-0 items-center justify-center rounded-full border-2 border-white bg-brand-olive-tint font-bold text-brand-brown shadow-[0_0_0_1px_#E8E6E0] ${className}`}>{initials || "?"}</span>;
 }
 
 type TimelineItem = { id: string; at: string | null; title: string; text: string | null; meta: string; href?: string; onOpen?: () => void };

@@ -700,8 +700,17 @@ export default function PeoplePage() {
                         {columns.map((column) => (
                           <td key={column.key} className="max-w-[260px] truncate border-b border-slate-100 px-4 py-3 text-slate-700">
                             {column.key === "company" && contact.company ? (
-                              <Link href={`/companies/${contact.company.id}`} className="hover:text-brand-olive hover:underline">
-                                {contact.company.name}
+                              // Company chip, like the contact chip on deal cards, with a building icon.
+                              <Link
+                                href={`/companies/${contact.company.id}`}
+                                className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-brand-olive-tint/70 px-2.5 py-0.5 text-[13px] text-brand-brown hover:bg-brand-olive-tint"
+                              >
+                                <svg className="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                                  <path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16" />
+                                  <path d="M16 9h2a2 2 0 0 1 2 2v10" />
+                                  <path d="M3 21h18M8 7h4M8 11h4M8 15h4" />
+                                </svg>
+                                <span className="truncate">{contact.company.name}</span>
                               </Link>
                             ) : column.key === "email" && contact.email ? (
                               <a href={`mailto:${contact.email}`} className="hover:text-brand-olive hover:underline">

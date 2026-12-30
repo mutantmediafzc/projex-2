@@ -9,6 +9,7 @@ import EditableCalendarName from "@/components/EditableCalendarName";
 import ShootHours from "@/components/ShootHours";
 import CampaignDrawer from "@/components/performance/CampaignDrawer";
 import CreativeRequestDrawer from "@/components/creatives/CreativeRequestDrawer";
+import RequestModal from "@/components/creatives/RequestModal";
 import { CAMPAIGN_SELECT, STATUS_PILL, campaignStatus, money, objectiveMeta, totalBudget, type AdCampaign } from "@/lib/campaigns";
 import { REQUEST_SELECT, requestToItem, type CreativeItem } from "@/lib/creatives";
 import { loadUserNames } from "@/lib/creativesData";
@@ -217,7 +218,16 @@ function ProjectView({ projectId }: { projectId: string }) {
         />
       )}
 
-      {creativeDrawer && project && (
+      {creativeDrawer?.item && !["open", "rejected"].includes(creativeDrawer.item.status) ? (
+        <RequestModal
+          item={creativeDrawer.item}
+          onClose={() => setCreativeDrawer(null)}
+          onSaved={() => {
+            setCreativeDrawer(null);
+            void load();
+          }}
+        />
+      ) : creativeDrawer && project && (
         <CreativeRequestDrawer
           request={creativeDrawer.item}
           companyId={project.company?.id ?? null}

@@ -7,6 +7,7 @@ import Image from "next/image";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { projectTypeList } from "@/lib/projectTypes";
 import CreativeRequestDrawer from "@/components/creatives/CreativeRequestDrawer";
+import RequestModal from "@/components/creatives/RequestModal";
 import FilterPopover from "@/components/FilterPopover";
 import { loadCreativeItems } from "@/lib/creativesData";
 import RequestsTable from "@/components/creatives/RequestsTable";
@@ -65,6 +66,9 @@ function CreativesList() {
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<CreativeItem | null>(null);
+  const [opened, setOpened] = useState<CreativeItem | null>(null);
+  // Open and Rejected requests open the request form; approved ones open the window with the brief.
+  const openRequest = (item: CreativeItem) => (item.status === "open" || item.status === "rejected" ? setEditing(item) : setOpened(item));
 
   useEffect(() => {
     let alive = true;
@@ -94,7 +98,7 @@ function CreativesList() {
       setItems(requestsRes.items);
       const asked = searchParams.get("request");
       const match = asked ? requestsRes.items.find((item) => item.key === asked) : null;
-      if (match && match.kind !== "social") setEditing(match);
+      if (match && match.kind !== "social") openRequest(match);
       setLoading(false);
     }
     void load();
@@ -223,7 +227,7 @@ function CreativesList() {
           onOpen={(item) => {
             // Social requests live in the client's calendar; ad and branding requests open their form here.
             if (item.kind === "social") router.push(item.companyId ? `/creatives/${item.companyId}` : "/creatives");
-            else setEditing(item);
+            else openRequest(item);
           }}
         />
       ) : (
@@ -328,6 +332,17 @@ function CreativesList() {
           </table>
         </div>
       </div>
+      )}
+
+      {opened && (
+        <RequestModal
+          item={opened}
+          onClose={() => setOpened(null)}
+          onSaved={() => {
+            setOpened(null);
+            void loadCreativeItems().then(({ items: loaded }) => setItems(loaded));
+          }}
+        />
       )}
 
       {editing && (

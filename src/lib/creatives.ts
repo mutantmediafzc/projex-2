@@ -126,6 +126,8 @@ export type CreativeItem = {
   kind: CreativeKind;
   /** Social Media, Performance Marketing, Branding, Website Assets or App Assets. */
   type: CreativeType;
+  /** Requests: where an approved request is in the creative flow (Shoot to Live). */
+  stage?: CreativeStatus | null;
   id: string;
   title: string;
   status: CreativeStatus;
@@ -210,6 +212,7 @@ export function requestToItem(kind: "ad" | "branding", row: Record<string, unkno
     socialProjectId: null,
     isRequest: true,
     reference: `${creativeTypeMeta(type).prefix}-${String(row.req_no).padStart(4, "0")}`,
+    stage: (row.stage as CreativeStatus | null) ?? "production",
     ownerId: (row.owner_id as string | null) ?? null,
     draftDue: (row.draft_due as string | null) ?? null,
     contentType: null,

@@ -63,7 +63,7 @@ export async function POST(request: NextRequest) {
   const now = new Date().toISOString();
   const { data: updated, error } = await supabaseAdmin
     .from(requestTable(kind))
-    .update({ status: action === "approve" ? "approved" : "rejected", assigned_ids: assigned, decided_by: user.id, decided_at: now, updated_at: now })
+    .update({ status: action === "approve" ? "approved" : "rejected", ...(action === "approve" ? { stage: "production" } : {}), assigned_ids: assigned, decided_by: user.id, decided_at: now, updated_at: now })
     .eq("id", id)
     .eq("status", "open")
     .select("id");
@@ -74,6 +74,15 @@ export async function POST(request: NextRequest) {
   const by = (me?.full_name as string | null) ?? null;
   const link = `/creatives?tab=requests&request=${kind}:${id}`;
   const verb = action === "approve" ? "approved" : "rejected";
+  const { data: assignedNames } = assigned.length ? await supabaseAdmin.from("users").select("full_name").in("id", assigned) : { data: [] };
+  await supabaseAdmin.from("creative_request_history").insert({
+    kind,
+    request_id: id,
+    actor_id: user.id,
+    actor_name: by,
+    event: verb,
+    detail: action === "approve" ? `Assigned to ${(assignedNames ?? []).map((u) => u.full_name).filter(Boolean).join(", ")}` : null,
+  });
 
   // The requestor and Traffic.
   await notifyUsers(

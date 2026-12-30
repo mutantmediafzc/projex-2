@@ -70,7 +70,7 @@ export default function CreativeRequestDrawer({ request, companyId = null, proje
   const [company, setCompany] = useState<string>(editing?.companyId ?? companyId ?? "");
   const [project, setProject] = useState<string>(editing?.projectId ?? projectId ?? "");
   const [type, setType] = useState<CreativeType | "">(editing ? editing.type : defaultType && defaultType !== "social_media" ? defaultType : "");
-  const [status, setStatus] = useState<RequestStatus>((editing?.status as RequestStatus | undefined) ?? "open");
+  const [status] = useState<RequestStatus>((editing?.status as RequestStatus | undefined) ?? "open");
   const requestorId = (raw.created_by as string | null) ?? null;
   const [decision, setDecision] = useState<{ canDecide: boolean; approvers: string[]; role: string; defaultAssigned: string[] } | null>(null);
   const [approving, setApproving] = useState(false);
@@ -157,8 +157,6 @@ export default function CreativeRequestDrawer({ request, companyId = null, proje
       : REQUEST_TYPES;
   // Only the requestor changes the brief, and only while it is Open (waiting for approval).
   const canEdit = !editing || (status === "open" && Boolean(meId) && meId === requestorId);
-  const isAssignee = Boolean(meId) && assigned.includes(meId ?? "");
-  const canMove = Boolean(editing) && (isAssignee || meId === requestorId || Boolean(decision?.canDecide));
 
   // Pick the only project for a client, and the only type for a project.
   useEffect(() => {
@@ -237,19 +235,7 @@ export default function CreativeRequestDrawer({ request, companyId = null, proje
     onSaved();
   }
 
-  async function moveTo(next: RequestStatus) {
-    if (!editing) return;
-    setDeciding(true);
-    setError(null);
-    const { error: moveError } = await supabaseClient.from(REQUEST_TABLE[editing.kind as "ad" | "branding"]).update({ status: next, updated_at: new Date().toISOString() }).eq("id", editing.id);
-    setDeciding(false);
-    if (moveError) {
-      setError(moveError.message);
-      return;
-    }
-    setStatus(next);
-    onSaved();
-  }
+
 
   function briefPayload(): CreativeBrief {
     const payload: CreativeBrief = {
@@ -321,7 +307,10 @@ export default function CreativeRequestDrawer({ request, companyId = null, proje
       setError(result.error?.message ?? "Could not save the request.");
       return;
     }
-    if (!editing) void notifyNew(kind, result.data.id as string);
+    if (!editing) {
+      void supabaseClient.from("creative_request_history").insert({ kind, request_id: result.data.id, actor_id: meId, actor_name: users.find((user) => user.id === meId)?.name ?? null, event: "submitted", detail: null }).then(() => undefined);
+      void notifyNew(kind, result.data.id as string);
+    }
     onSaved();
   }
 
@@ -430,16 +419,6 @@ export default function CreativeRequestDrawer({ request, companyId = null, proje
                     </button>
                   </div>
                 </div>
-              )}
-              {canMove && status === "approved" && (
-                <button type="button" disabled={deciding} onClick={() => void moveTo("in_progress")} className="w-full rounded-full bg-[#111111] py-2.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50">
-                  Start: move to In Progress
-                </button>
-              )}
-              {canMove && status === "in_progress" && (
-                <button type="button" disabled={deciding} onClick={() => void moveTo("completed")} className="w-full rounded-full bg-[#111111] py-2.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50">
-                  Mark as completed
-                </button>
               )}
               {!canEdit && <p className="text-xs text-[#8F8D87]">{status === "open" ? "Only the person who made the request can change it." : "The brief can no longer be changed."}</p>}
             </section>

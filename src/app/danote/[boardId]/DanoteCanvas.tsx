@@ -955,7 +955,7 @@ export default function DanoteCanvas({ boardId }: { boardId: string }) {
   return (
     <div className="flex flex-1 overflow-hidden">
       {/* Milanote-style toolbar: click to add in the middle of the view, or drag onto the board */}
-      <div className="flex w-[76px] flex-shrink-0 flex-col items-center gap-1 overflow-y-auto border-r border-slate-200 bg-white py-3">
+      <div className="flex w-[76px] flex-shrink-0 flex-col items-center gap-1 overflow-y-auto border-r border-[#ECEAE4] bg-white py-3">
         {[...sidebarItems, ...textItems].map((item) => (
           <button
             key={item.type}
@@ -968,38 +968,38 @@ export default function DanoteCanvas({ boardId }: { boardId: string }) {
               void addElement(item.type, pos.x, pos.y);
             }}
             title={`Add ${item.label.toLowerCase()} (or drag it onto the board)`}
-            className="flex w-16 cursor-grab flex-col items-center gap-1 rounded-lg px-1 py-1.5 text-[10px] font-medium text-slate-600 hover:bg-brand-olive-tint hover:text-brand-brown active:cursor-grabbing"
+            className="flex w-16 cursor-grab flex-col items-center gap-1 rounded-xl px-1 py-1.5 text-[10px] font-medium text-[#6B6A65] hover:bg-[#F4F3EF] hover:text-[#111111] active:cursor-grabbing"
           >
-            <span className="flex h-8 w-9 items-center justify-center rounded-md border border-slate-200 bg-white shadow-sm">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#ECEAE4] bg-white text-[#111111]">
               <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={item.icon} /></svg>
             </span>
             <span className="leading-tight">{item.label.replace(" Card", "").replace("To-Do List", "To-do").replace("Color Swatch", "Colour")}</span>
           </button>
         ))}
-        <div className="my-1 h-px w-10 bg-slate-200" />
+        <div className="my-1 h-px w-10 bg-[#ECEAE4]" />
         {shapeItems.map((item) => (
           <button
             key={item.type}
             type="button"
             onClick={() => setDrawingMode(drawingMode === item.type ? null : item.type)}
             title={`Draw a ${item.label.toLowerCase()}: click, then drag on the board`}
-            className={`flex w-16 flex-col items-center gap-1 rounded-lg px-1 py-1.5 text-[10px] font-medium ${drawingMode === item.type ? "bg-brand-olive text-white" : "text-slate-600 hover:bg-brand-olive-tint hover:text-brand-brown"}`}
+            className={`flex w-16 flex-col items-center gap-1 rounded-xl px-1 py-1.5 text-[10px] font-medium ${drawingMode === item.type ? "bg-[#111111] text-white" : "text-[#6B6A65] hover:bg-[#F4F3EF] hover:text-[#111111]"}`}
           >
-            <span className={`flex h-8 w-9 items-center justify-center rounded-md border shadow-sm ${drawingMode === item.type ? "border-brand-olive bg-brand-olive" : "border-slate-200 bg-white"}`}>
+            <span className={`flex h-9 w-9 items-center justify-center rounded-xl border ${drawingMode === item.type ? "border-[#111111] bg-[#111111] text-[#D4F26A]" : "border-[#ECEAE4] bg-white text-[#111111]"}`}>
               <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={item.icon} /></svg>
             </span>
             <span className="leading-tight">{item.label}</span>
           </button>
         ))}
-        <div className="my-1 h-px w-10 bg-slate-200" />
+        <div className="my-1 h-px w-10 bg-[#ECEAE4]" />
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
           disabled={uploading}
           title="Upload an image from your computer"
-          className="flex w-16 flex-col items-center gap-1 rounded-lg px-1 py-1.5 text-[10px] font-medium text-slate-600 hover:bg-brand-olive-tint hover:text-brand-brown disabled:opacity-50"
+          className="flex w-16 flex-col items-center gap-1 rounded-xl px-1 py-1.5 text-[10px] font-medium text-[#6B6A65] hover:bg-[#F4F3EF] hover:text-[#111111] disabled:opacity-50"
         >
-          <span className="flex h-8 w-9 items-center justify-center rounded-md border border-slate-200 bg-white shadow-sm">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#ECEAE4] bg-white text-[#111111]">
             {uploading ? (
               <span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-300 border-t-brand-olive" />
             ) : (
@@ -1014,14 +1014,14 @@ export default function DanoteCanvas({ boardId }: { boardId: string }) {
           title="Add images or videos from Dropbox"
           className="flex w-16 flex-col items-center gap-1 rounded-lg px-1 py-1.5 text-[10px] font-medium text-slate-600 hover:bg-brand-olive-tint hover:text-brand-brown"
         >
-          <span className="flex h-8 w-9 items-center justify-center rounded-md border border-slate-200 bg-white shadow-sm">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#ECEAE4] bg-white text-[#111111]">
             <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M6 2l6 3.75L6 9.5 0 5.75 6 2zm12 0l6 3.75-6 3.75-6-3.75L18 2zM0 13.25L6 9.5l6 3.75L6 17 0 13.25zm18-3.75l6 3.75L18 17l-6-3.75 6-3.75zM6 18.25l6-3.75 6 3.75L12 22l-6-3.75z" /></svg>
           </span>
           <span className="leading-tight">Dropbox</span>
         </button>
         <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleImageUpload} />
       </div>
-      <div ref={canvasRef} className={`relative flex-1 overflow-hidden ${drawingMode ? 'cursor-crosshair' : ''}`} style={showGrid ? { backgroundColor: "#f6f1e7", backgroundImage: "radial-gradient(#d6cdbb 1px, transparent 1px)", backgroundSize: `${20 * scale}px ${20 * scale}px`, backgroundPosition: `${offset.x}px ${offset.y}px` } : { backgroundColor: "#f6f1e7" }}
+      <div ref={canvasRef} className={`relative flex-1 overflow-hidden ${drawingMode ? 'cursor-crosshair' : ''}`} style={showGrid ? { backgroundColor: "#F7F6F3", backgroundImage: "radial-gradient(#DCD9D2 1px, transparent 1px)", backgroundSize: `${20 * scale}px ${20 * scale}px`, backgroundPosition: `${offset.x}px ${offset.y}px` } : { backgroundColor: "#F7F6F3" }}
         onMouseDown={handleCanvasMouseDown} onMouseMove={handleMouseMove} onMouseUp={handleMouseUp} onMouseLeave={handleMouseUp} onDragOver={(e) => e.preventDefault()} onDrop={handleDrop}>
         <div style={{ transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})`, transformOrigin: "0 0" }}>
           {elements.filter(el => !el.parent_id).map((el) => <CanvasElement key={el.id} element={el} isSelected={selectedIds.has(el.id)} isEditing={editingId === el.id} onMouseDown={(e) => handleElementMouseDown(e, el)} onDoubleClick={() => !el.locked && setEditingId(el.id)} onContextMenu={(e) => { e.preventDefault(); setContextMenu({ x: e.clientX, y: e.clientY, elementId: el.id }); }} onContentChange={async (c) => { setElements((p) => p.map((e) => e.id === el.id ? { ...e, content: c } : e)); await saveElement({ id: el.id, content: c }); }} onEditEnd={() => setEditingId(null)} onColorChange={async (c) => { setElements((p) => p.map((e) => e.id === el.id ? { ...e, color: c } : e)); await saveElement({ id: el.id, color: c }); }} onMetadataChange={async (meta) => { setElements((p) => p.map((e) => e.id === el.id ? { ...e, metadata: { ...e.metadata, ...meta } } : e)); await saveElement({ id: el.id, metadata: { ...el.metadata, ...meta } }); }} onResizeStart={(e, handle) => handleResizeStart(e, el, handle)} onRotateStart={(e) => handleRotateStart(e, el)} isColumnHovered={el.type === 'column' && hoveredColumnId === el.id} dropInsertIndex={el.type === 'column' && hoveredColumnId === el.id ? dropInsertIndex : undefined} columnChildren={el.type === 'column' ? getColumnChildren(el.id) : undefined} onChildContentChange={async (childId, content) => { setElements((p) => p.map((e) => e.id === childId ? { ...e, content } : e)); await saveElement({ id: childId, content }); }} onChildContextMenu={(e, childId) => { e.preventDefault(); setContextMenu({ x: e.clientX, y: e.clientY, elementId: childId }); }} />)}
@@ -1070,16 +1070,16 @@ export default function DanoteCanvas({ boardId }: { boardId: string }) {
         })()}
         
         {drawingMode && (
-          <p className="pointer-events-none absolute left-1/2 top-4 z-30 -translate-x-1/2 rounded-full bg-brand-brown px-3 py-1.5 text-xs font-medium text-white shadow">Click and drag on the board to draw</p>
+          <p className="pointer-events-none absolute left-1/2 top-4 z-30 -translate-x-1/2 rounded-full bg-[#111111] px-3 py-1.5 text-xs font-medium text-white shadow">Click and drag on the board to draw</p>
         )}
 
         {/* Zoom and grid */}
-        <div className="absolute bottom-4 right-4 z-30 flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2 py-1 text-xs text-slate-600 shadow-sm" onMouseDown={(e) => e.stopPropagation()}>
+        <div className="absolute bottom-4 right-4 z-30 flex items-center gap-1 rounded-full border border-[#ECEAE4] bg-white px-2 py-1 text-xs text-[#3A3A36] shadow-[0_8px_24px_rgba(17,17,17,0.08)]" onMouseDown={(e) => e.stopPropagation()}>
           <button type="button" onClick={() => setScale((v) => Math.max(v - 0.1, 0.1))} className="h-7 w-7 rounded-full hover:bg-slate-100" aria-label="Zoom out">−</button>
           <button type="button" onClick={() => { setScale(1); setOffset({ x: 0, y: 0 }); }} className="min-w-12 rounded-full px-2 py-1 font-medium hover:bg-slate-100" title="Reset zoom">{Math.round(scale * 100)}%</button>
           <button type="button" onClick={() => setScale((v) => Math.min(v + 0.1, 3))} className="h-7 w-7 rounded-full hover:bg-slate-100" aria-label="Zoom in">+</button>
           <span className="mx-1 h-4 w-px bg-slate-200" />
-          <button type="button" onClick={() => setShowGrid((v) => !v)} className={`rounded-full px-2 py-1 font-medium ${showGrid ? "text-brand-olive" : "text-slate-400"} hover:bg-slate-100`}>Grid</button>
+          <button type="button" onClick={() => setShowGrid((v) => !v)} className={`rounded-full px-2 py-1 font-medium ${showGrid ? "bg-[#D4F26A] text-[#111111]" : "text-slate-400"} hover:bg-slate-100`}>Grid</button>
         </div>
 
         {/* Comments */}
@@ -1678,7 +1678,7 @@ function CanvasElement({ element, isSelected, isEditing, onMouseDown, onDoubleCl
             <input autoFocus type="text" defaultValue={element.content} onBlur={(e) => { onContentChange(e.target.value); onEditEnd(); }} className="w-full bg-transparent font-semibold text-slate-700 focus:outline-none" />
           ) : (
             <>
-              <h3 className="font-serif text-lg font-bold uppercase tracking-wide text-slate-900">{element.content || "Untitled Column"}</h3>
+              <h3 className="text-[15px] font-semibold uppercase tracking-[0.08em] text-[#111111]">{element.content || "Untitled Column"}</h3>
               <p className="mt-0.5 text-xs text-slate-500">{children.length} {children.length === 1 ? "card" : "cards"}</p>
             </>
           )}

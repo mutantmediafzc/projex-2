@@ -1,5 +1,6 @@
 "use client";
 
+import PageSkeleton from "@/components/PageSkeleton";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabaseClient } from "@/lib/supabaseClient";
@@ -19,7 +20,8 @@ type Folder = { id: string; name: string; position: number };
 const UNSORTED = "unsorted";
 
 /** Soft tile colours for the board icons, picked from the board id so each board keeps its colour. */
-const TILE_COLOURS = ["#E8D9C5", "#D9E3CF", "#E9CFCF", "#D3DDE6", "#E6DDB8", "#DCD3E4"];
+// The portal's soft tile colours.
+const TILE_COLOURS = ["#EEF7D8", "#FDF0E3", "#E3F1F1", "#F3E8FB", "#E6EEFB", "#FBE7EE"];
 function tileColour(id: string) {
   let hash = 0;
   for (const char of id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
@@ -179,16 +181,14 @@ export default function BoardsPage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <div className="h-10 w-10 animate-spin rounded-full border-4 border-brand-olive border-t-transparent" />
-      </div>
+      <PageSkeleton />
     );
   }
 
   const renderColumn = (key: string, title: string, list: Board[], folder: Folder | null, folderIndex: number) => (
     <div
       key={key}
-      className={`relative flex w-64 shrink-0 flex-col rounded-sm border bg-white shadow-sm ${drag?.kind === "board" && dropAt?.folder === key ? "border-brand-olive" : "border-slate-200"}`}
+      className={`relative flex w-64 shrink-0 flex-col rounded-[24px] border bg-white p-1 ${drag?.kind === "board" && dropAt?.folder === key ? "border-[#111111]" : "border-[#ECEAE4]"}`}
       onDragOver={(e) => {
         if (drag?.kind === "folder" && folder) {
           e.preventDefault();
@@ -232,11 +232,11 @@ export default function BoardsPage() {
               if (e.key === "Enter") void renameFolder(folder.id);
               if (e.key === "Escape") setEditingFolder(null);
             }}
-            className="w-full rounded border border-brand-olive px-2 py-0.5 text-center font-serif text-base font-bold text-slate-900 focus:outline-none"
+            className="w-full rounded border border-brand-olive px-2 py-0.5 text-center text-[15px] font-semibold text-[#111111] focus:outline-none"
           />
         ) : (
           <h2
-            className={`truncate font-serif text-base font-bold text-slate-900 ${folder ? "cursor-text" : ""}`}
+            className={`truncate text-[15px] font-semibold tracking-[-0.01em] text-[#111111] ${folder ? "cursor-text" : ""}`}
             onClick={() => {
               if (!folder) return;
               setEditingFolder(folder.id);
@@ -290,9 +290,9 @@ export default function BoardsPage() {
                 if (dropAt?.folder !== key || dropAt.index !== at) setDropAt({ folder: key, index: at });
               }}
               onClick={() => router.push(`/danote/${board.id}`)}
-              className={`group/board relative flex cursor-pointer items-center gap-2.5 rounded border border-slate-100 bg-white p-2 transition hover:border-slate-300 hover:shadow-sm ${drag?.id === board.id ? "opacity-40" : ""}`}
+              className={`group/board relative flex cursor-pointer items-center gap-2.5 rounded-[16px] border border-[#ECEAE4] bg-white p-2 transition hover:border-[#DCD9D2] hover:bg-[#F7F6F3] ${drag?.id === board.id ? "opacity-40" : ""}`}
             >
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-slate-700" style={{ backgroundColor: tileColour(board.id) }}>
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[#111111]" style={{ backgroundColor: tileColour(board.id) }}>
                 <BoardGlyph className="h-4 w-4" />
               </div>
               <div className="min-w-0 flex-1">
@@ -319,7 +319,7 @@ export default function BoardsPage() {
         {!list.length && !term && <p className="py-4 text-center text-xs text-slate-400">Drag boards here</p>}
         <button
           onClick={() => void newBoard(folder?.id ?? null)}
-          className="mt-1 flex items-center justify-center gap-1.5 rounded py-1.5 text-xs font-medium text-slate-500 hover:bg-brand-olive-tint hover:text-brand-olive"
+          className="mt-1 flex items-center justify-center gap-1.5 rounded-full py-1.5 text-xs font-medium text-[#6B6A65] hover:bg-[#D4F26A] hover:text-[#111111]"
         >
           <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
           New board
@@ -342,12 +342,12 @@ export default function BoardsPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search boards"
-            className="w-56 rounded-full border border-slate-200 bg-white px-4 py-2 text-sm focus:border-brand-olive focus:outline-none"
+            className="w-56 rounded-full border border-[#ECEAE4] bg-white px-4 py-2 text-sm focus:border-[#111111] focus:outline-none"
           />
-          <button onClick={() => void newFolder()} className="rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:border-brand-olive hover:text-brand-olive">
+          <button onClick={() => void newFolder()} className="rounded-full border border-[#ECEAE4] bg-white px-4 py-2 text-sm font-semibold text-[#111111] hover:bg-[#F7F6F3]">
             New folder
           </button>
-          <button onClick={() => void newBoard(null)} className="inline-flex items-center gap-2 rounded-full bg-brand-brown px-5 py-2 text-sm font-medium text-white hover:opacity-90">
+          <button onClick={() => void newBoard(null)} className="inline-flex items-center gap-2 rounded-full bg-[#111111] px-5 py-2 text-sm font-semibold text-white hover:opacity-90">
             <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
             New board
           </button>
@@ -356,15 +356,15 @@ export default function BoardsPage() {
 
       {/* Folders side by side on a dotted canvas, like Milanote's home */}
       <div
-        className="min-h-0 flex-1 overflow-auto rounded-2xl border border-slate-200 p-5"
-        style={{ backgroundColor: "#f5efe4", backgroundImage: "radial-gradient(#d6cdbd 1px, transparent 1px)", backgroundSize: "22px 22px" }}
+        className="min-h-0 flex-1 overflow-auto rounded-[24px] border border-[#ECEAE4] p-5"
+        style={{ backgroundColor: "#F7F6F3", backgroundImage: "radial-gradient(#DCD9D2 1px, transparent 1px)", backgroundSize: "22px 22px" }}
       >
         <div className="flex items-start gap-5">
           {(unsorted.length > 0 || drag?.kind === "board") && renderColumn(UNSORTED, "Unsorted", unsorted, null, -1)}
           {folders.map((folder, index) => renderColumn(folder.id, folder.name, columns.get(folder.id) ?? [], folder, index))}
           <button
             onClick={() => void newFolder()}
-            className="flex h-24 w-64 shrink-0 items-center justify-center gap-2 rounded-sm border-2 border-dashed border-slate-300 text-sm font-medium text-slate-500 hover:border-brand-olive hover:text-brand-olive"
+            className="flex h-24 w-64 shrink-0 items-center justify-center gap-2 rounded-[24px] border-2 border-dashed border-[#DCD9D2] text-sm font-medium text-[#6B6A65] hover:border-[#111111] hover:text-[#111111]"
           >
             <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
             New folder

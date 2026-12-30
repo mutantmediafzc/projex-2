@@ -437,11 +437,11 @@ export default function PublicQuarterlyReportPage({ params }: { params: Promise<
                   alt=""
                   width={64}
                   height={64}
-                  className="h-16 w-16 rounded-xl object-cover"
+                  className="h-16 w-16 rounded-full border border-[#E8E6E0] bg-white object-contain p-0.5"
                 />
               ) : (
                 <div
-                  className="flex h-16 w-16 items-center justify-center rounded-xl text-white text-2xl font-bold"
+                  className="flex h-16 w-16 items-center justify-center rounded-full text-white text-2xl font-bold"
                   style={{ background: report.project?.brand_color || "linear-gradient(135deg, #ec4899, #d946ef)" }}
                 >
                   {report.project?.name?.charAt(0) || "?"}

@@ -78,7 +78,7 @@ export default function SharedTimelinePage({ params }: { params: Promise<{ token
       <div className="mx-auto max-w-3xl space-y-6">
         <header className="flex items-center gap-4">
           {data.project.logoUrl ? (
-            <span className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-white">
+            <span className="relative h-14 w-14 shrink-0 overflow-hidden rounded-full border border-[#E8E6E0] bg-white">
               <Image src={data.project.logoUrl} alt="" fill sizes="56px" className="object-contain p-1.5" />
             </span>
           ) : null}

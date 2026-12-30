@@ -938,15 +938,49 @@ textarea::placeholder {
   from { opacity: 0; transform: translateY(14px); }
   to { opacity: 1; transform: none; }
 }
-.cream-enter { animation: cream-enter 420ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+/* Each page's blocks float up one after another, as on the portal's pages. */
+.cream-enter > * > * { animation: cream-enter 560ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+.cream-enter > * > *:nth-child(1) { animation-delay: 60ms; }
+.cream-enter > * > *:nth-child(2) { animation-delay: 150ms; }
+.cream-enter > * > *:nth-child(3) { animation-delay: 240ms; }
+.cream-enter > * > *:nth-child(4) { animation-delay: 330ms; }
+.cream-enter > * > *:nth-child(5) { animation-delay: 420ms; }
+.cream-enter > * > *:nth-child(n + 6) { animation-delay: 500ms; }
+/* Fixed pop-ups rendered inside a page must not be moved by the entrance. */
+.cream-enter > * > :is(.fixed, [role="dialog"]) { animation: none; }
+
+/* First load, as on the portal: the sidebar slides in from the left, the header drops in. */
+@keyframes cream-slide-in {
+  from { opacity: 0; transform: translateX(-28px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes cream-drop-in {
+  from { opacity: 0; transform: translateY(-14px); }
+  to { opacity: 1; transform: none; }
+}
+.app-shell-sidebar { animation: cream-slide-in 560ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+.app-shell-header { animation: cream-drop-in 520ms cubic-bezier(0.22, 1, 0.36, 1) 80ms backwards; }
+
+/* Figures roll into place (Odometer) and progress bars grow from the left. */
+.portal-odo { transition: transform 1100ms cubic-bezier(0.16, 1, 0.3, 1); }
+@keyframes cream-grow {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
 @media (prefers-reduced-motion: reduce) {
-  .cream-enter { animation: none; }
+  .cream-enter > * > *, .app-shell-sidebar, .app-shell-header { animation: none; }
+  .portal-odo { transition: none; }
 }
 
-/* Main area background, as in the portal: off-white with a soft lime glow top right. */
-.cream-canvas {
+/* Main area background, as in the portal: off-white with a soft lime glow top right.
+   Pinned to the screen so the sticky header's strip (.cream-canvas-fixed) matches it exactly. */
+.cream-canvas, .cream-canvas-fixed {
   background-color: #F4F3EF;
   background-image: radial-gradient(ellipse at top right, #EEF4DF 0%, rgba(244, 243, 239, 0) 45%);
+  background-attachment: fixed;
+}
+@media (max-width: 639px) {
+  .cream-canvas-fixed { background: none; }
 }
 
 /* ============================================
@@ -980,6 +1014,11 @@ textarea::placeholder {
 /* Progress fills (a rounded bar whose width is set inline): the portal's lime-to-green gradient. */
 .rounded-full[style*="width"]:is(.bg-brand-olive, .bg-emerald-500, .bg-emerald-600, .bg-brand-gold, .bg-violet-500, .bg-violet-600, .bg-indigo-500) {
   background: linear-gradient(90deg, #C9E66B, #8DB33A) !important;
+  transform-origin: left center;
+  animation: cream-grow 1100ms cubic-bezier(0.16, 1, 0.3, 1) 250ms both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rounded-full[style*="width"] { animation: none !important; }
 }
 
 /* Page titles: large, semibold and tight, as in the portal. */

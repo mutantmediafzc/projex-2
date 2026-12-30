@@ -161,7 +161,7 @@ export function LogoUploadCard({
         </button>
       </div>
       <div className="mt-3 flex items-center gap-4">
-        <div className="relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white">
+        <div className="relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#E8E6E0] bg-white">
           {logoUrl ? (
             <Image src={logoUrl} alt={`${companyName} logo`} fill sizes="80px" className="object-contain p-2" />
           ) : (

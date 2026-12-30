@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import UserAvatar from "@/components/UserAvatar";
+import Odometer from "@/app/portal/[token]/Odometer";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
 import DubaiInfoPill from "@/components/DubaiInfoPill";
@@ -132,7 +134,7 @@ function Stat({
           </svg>
         </span>
       </div>
-      <p className="mt-3 text-[40px] font-semibold leading-none tracking-[-0.045em] text-[#111111]">{value}</p>
+      <p className="mt-3 text-[40px] font-semibold leading-none tracking-[-0.045em] text-[#111111]">{/\d/.test(value) ? <Odometer value={value} /> : value}</p>
       <p className={`mt-3 text-[13px] ${noteTone}`}>{note}</p>
     </Link>
   );
@@ -146,7 +148,7 @@ export default function DashboardPage() {
   const [meetings, setMeetings] = useState<Meeting[]>([]);
   const [projects, setProjects] = useState<ProjectRow[]>([]);
   const [deals, setDeals] = useState<DealCounts | null>(null);
-  const [team, setTeam] = useState<{ users: { id: string; name: string }[]; tasks: TeamTask[] } | null>(null);
+  const [team, setTeam] = useState<{ users: { id: string; name: string; avatar: string | null }[]; tasks: TeamTask[] } | null>(null);
   const [loading, setLoading] = useState(true);
   const [greetingText, setGreetingText] = useState("Hello");
 
@@ -242,12 +244,12 @@ export default function DashboardPage() {
     if (!isAdmin) return;
     let active = true;
     Promise.all([
-      supabaseClient.from("users").select("id, full_name, email").or("is_active.is.null,is_active.eq.true").order("full_name"),
+      supabaseClient.from("users").select("id, full_name, email, avatar_url").or("is_active.is.null,is_active.eq.true").order("full_name"),
       supabaseClient.from("tasks").select("assigned_user_id, status, activity_date, completed_at, updated_at").in("source", TASK_SOURCES).not("assigned_user_id", "is", null),
     ]).then(([usersRes, tasksRes]) => {
       if (!active) return;
       setTeam({
-        users: (usersRes.data ?? []).map((row) => ({ id: row.id as string, name: (row.full_name as string | null) || (row.email as string) })),
+        users: (usersRes.data ?? []).map((row) => ({ id: row.id as string, name: (row.full_name as string | null) || (row.email as string), avatar: (row.avatar_url as string | null) ?? null })),
         tasks: (tasksRes.data ?? []) as TeamTask[],
       });
     });
@@ -501,11 +503,11 @@ export default function DashboardPage() {
                     <li key={project.id}>
                       <Link href={`/projects/${project.id}`} className="flex items-center gap-3 rounded-lg hover:bg-slate-50">
                         {project.company?.logo_url ? (
-                          <span className="relative h-8 w-8 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-white">
+                          <span className="relative h-8 w-8 shrink-0 overflow-hidden rounded-full border border-[#E8E6E0] bg-white">
                             <Image src={project.company.logo_url} alt="" fill sizes="32px" className="object-contain p-0.5" />
                           </span>
                         ) : (
-                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-olive-tint text-[11px] font-bold text-brand-brown">
+                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-olive-tint text-[11px] font-bold text-brand-brown">
                             {(project.company?.name || project.name).slice(0, 2).toUpperCase()}
                           </span>
                         )}
@@ -560,7 +562,12 @@ export default function DashboardPage() {
                 <tbody>
                   {teamRows.map((row) => (
                     <tr key={row.id}>
-                      <td className="border-b border-slate-100 py-2.5 pr-4 font-medium text-slate-900">{row.name}</td>
+                      <td className="border-b border-slate-100 py-2.5 pr-4 font-medium text-slate-900">
+                        <span className="flex items-center gap-3">
+                          <UserAvatar name={row.name} url={row.avatar} ringed size="h-9 w-9 text-xs" />
+                          {row.name}
+                        </span>
+                      </td>
                       <td className="border-b border-slate-100 px-4 py-2.5 text-slate-700">{row.open}</td>
                       <td className={`border-b border-slate-100 px-4 py-2.5 ${row.overdue > 0 ? "font-semibold text-rose-600" : "text-slate-400"}`}>{row.overdue}</td>
                       <td className="border-b border-slate-100 px-4 py-2.5 text-slate-700">{row.dueWeek}</td>

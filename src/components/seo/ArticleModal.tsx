@@ -549,11 +549,11 @@ export default function ArticleModal({
               <img
                 src={client.logo_url}
                 alt=""
-                className="h-10 w-10 shrink-0 rounded-xl border border-slate-200 object-contain p-0.5"
+                className="h-10 w-10 shrink-0 rounded-full border border-[#E8E6E0] object-contain p-0.5"
               />
             ) : (
               <span
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-sm font-bold text-white"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white"
                 style={{ backgroundColor: brand }}
               >
                 {client.name.charAt(0)}

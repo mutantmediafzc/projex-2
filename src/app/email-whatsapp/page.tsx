@@ -74,7 +74,7 @@ function ClientLogo({ project }: { project: SocialProject }) {
   const logo = project.logo_url || project.company?.logo_url;
   if (logo) {
     return (
-      <span className="relative flex h-9 w-9 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-white">
+      <span className="relative flex h-9 w-9 shrink-0 overflow-hidden rounded-full border border-[#E8E6E0] bg-white">
         <Image src={logo} alt="" fill sizes="36px" className="object-contain p-1" />
       </span>
     );
@@ -87,7 +87,7 @@ function ClientLogo({ project }: { project: SocialProject }) {
     .join("");
   return (
     <span
-      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-xs font-bold text-white"
+      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
       style={{ backgroundColor: project.brand_color || "#66683F" }}
     >
       {initials || "?"}

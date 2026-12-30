@@ -113,9 +113,9 @@ export default function CreativesClientPage({ params }: { params: Promise<{ comp
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-4">
             {company?.logo_url ? (
-              <Image src={company.logo_url} alt="" width={48} height={48} className="h-12 w-12 rounded-xl border border-slate-200 bg-white object-contain p-0.5" />
+              <Image src={company.logo_url} alt="" width={48} height={48} className="h-12 w-12 rounded-full border border-[#E8E6E0] bg-white object-contain p-0.5" />
             ) : (
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-brand-olive text-lg font-bold text-white">{clientName.charAt(0)}</div>
+              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-brand-olive text-lg font-bold text-white">{clientName.charAt(0)}</div>
             )}
             <h1 className="text-2xl font-semibold text-slate-900">{clientName}</h1>
           </div>

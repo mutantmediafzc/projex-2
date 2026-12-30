@@ -444,7 +444,7 @@ export default function PublicStrategyPage({ params }: { params: Promise<{ token
                     alt={data.project?.company?.name || ""}
                     width={48}
                     height={48}
-                    className="h-10 w-10 sm:h-12 sm:w-12 rounded-lg object-cover border border-slate-100"
+                    className="h-10 w-10 sm:h-12 sm:w-12 rounded-full border border-[#E8E6E0] bg-white object-contain p-0.5"
                   />
                 ) : data.project?.logo_url ? (
                   <Image
@@ -452,11 +452,11 @@ export default function PublicStrategyPage({ params }: { params: Promise<{ token
                     alt={data.project?.name || ""}
                     width={48}
                     height={48}
-                    className="h-10 w-10 sm:h-12 sm:w-12 rounded-lg object-cover border border-slate-100"
+                    className="h-10 w-10 sm:h-12 sm:w-12 rounded-full border border-[#E8E6E0] bg-white object-contain p-0.5"
                   />
                 ) : (
                   <div
-                    className="flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-lg text-white text-base sm:text-lg font-bold flex-shrink-0"
+                    className="flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-full text-white text-base sm:text-lg font-bold flex-shrink-0"
                     style={{ background: data.project?.brand_color || "linear-gradient(135deg, #ec4899, #d946ef)" }}
                   >
                     {data.project?.name?.charAt(0) || "?"}

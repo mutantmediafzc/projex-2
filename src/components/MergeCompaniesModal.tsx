@@ -136,9 +136,9 @@ export default function MergeCompaniesModal({
                     }`}
                   >
                     {company.logo_url ? (
-                      <img src={company.logo_url} alt="" className="w-10 h-10 rounded-lg object-cover" />
+                      <img src={company.logo_url} alt="" className="w-10 h-10 rounded-full border border-[#E8E6E0] bg-white object-contain p-0.5" />
                     ) : (
-                      <div className="w-10 h-10 rounded-lg bg-brand-olive flex items-center justify-center text-white font-bold">
+                      <div className="w-10 h-10 rounded-full bg-brand-olive flex items-center justify-center text-white font-bold">
                         {company.name[0]}
                       </div>
                     )}
@@ -179,9 +179,9 @@ export default function MergeCompaniesModal({
               <div className="mb-6">
                 <div className="flex items-center gap-3 p-3 rounded-xl bg-brand-olive-tint border border-brand-olive/30 mb-4">
                   {mainCompany?.logo_url ? (
-                    <img src={mainCompany.logo_url} alt="" className="w-12 h-12 rounded-lg object-cover" />
+                    <img src={mainCompany.logo_url} alt="" className="w-12 h-12 rounded-full border border-[#E8E6E0] bg-white object-contain p-0.5" />
                   ) : (
-                    <div className="w-12 h-12 rounded-lg bg-brand-olive flex items-center justify-center text-white font-bold text-lg">
+                    <div className="w-12 h-12 rounded-full bg-brand-olive flex items-center justify-center text-white font-bold text-lg">
                       {mainCompany?.name[0]}
                     </div>
                   )}

@@ -97,15 +97,15 @@ export default function RootLayout({
           <TasksNotificationsProvider>
           <MobileSidebarProvider>
           <ShellFrame>
-          <div className="flex min-h-screen flex-1 overflow-hidden">
+          <div className="flex min-h-screen flex-1 overflow-x-clip">
             <input
               id="sidebar-toggle"
               type="checkbox"
               className="peer sr-only"
             />
             <ShellSidebar>
-              <aside className="hidden w-60 bg-white px-3 pb-3 pt-4 transition-all duration-200 ease-out sm:my-3 sm:ml-3 sm:flex sm:flex-col sm:rounded-[28px] peer-checked:sm:w-16 peer-checked:sm:px-1.5 app-shell-sidebar relative overflow-hidden shrink-0">
-              <div className="cream-sidebar-top relative mb-3 flex h-10 items-center justify-between gap-2 px-1.5">
+              <aside className="hidden w-[17rem] bg-white px-3 pb-3 pt-5 transition-[width,padding] duration-200 ease-out sm:sticky sm:top-4 sm:my-4 sm:ml-4 sm:flex sm:h-[calc(100dvh-2rem)] sm:flex-col sm:self-start sm:rounded-[28px] peer-checked:sm:w-16 peer-checked:sm:px-1.5 app-shell-sidebar overflow-hidden shrink-0">
+              <div className="cream-sidebar-top relative mb-3 flex h-10 items-center justify-between gap-2 px-3">
                 <Image
                   src="/logos/cream-logo.png"
                   alt="Cream logo"
@@ -132,7 +132,10 @@ export default function RootLayout({
               <RequireAuth>
                 <div className="flex h-full flex-col">
                   <ShellHeader>
-                    <header className="relative z-[9999] flex items-center justify-between gap-2 px-4 pt-3 sm:mx-3 sm:mt-3 sm:gap-4 sm:rounded-[22px] sm:border sm:border-brand-hairline sm:bg-white/80 sm:px-4 sm:py-2.5 md:px-5 app-shell-header">
+                    {/* Sticky like the portal's top bar: the strip above it is the page background, so content
+                        scrolling up disappears behind it instead of showing in the gap. */}
+                    <div className="relative z-[9999] sm:sticky sm:top-0 sm:px-4 sm:pt-4 cream-canvas-fixed">
+                    <header className="flex items-center justify-between gap-2 px-4 pt-3 sm:gap-4 sm:rounded-[22px] sm:border sm:border-brand-hairline sm:bg-white/80 sm:px-5 sm:py-3 app-shell-header">
                       <div className="flex items-center gap-2 sm:gap-4 shrink-0">
                         {/* Mobile menu button */}
                         <MobileMenuButton />
@@ -148,6 +151,7 @@ export default function RootLayout({
                         <ProfilePrompt />
                       </div>
                     </header>
+                    </div>
                   </ShellHeader>
                   <ShellHeader>
                     <MobileDock />

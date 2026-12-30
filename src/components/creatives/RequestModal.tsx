@@ -3,13 +3,14 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { supabaseClient } from "@/lib/supabaseClient";
+import { useViewAs } from "@/lib/viewAs";
 import DropboxChooseButton from "@/components/DropboxChooseButton";
 import MediaCarousel, { type MediaItem } from "@/components/MediaCarousel";
 import { AddPersonPicker, Avatar, type TeamUser } from "@/components/team/ProjectTeam";
 import { TEAM_ROLES } from "@/lib/projectTeam";
 import { IMAGE_EXTENSIONS, VIDEO_EXTENSIONS, chooseFromDropbox, isDropboxConfigured, isVideoFile, toDropboxRawLink } from "@/lib/dropbox";
 import { STAGE_LABELS, STAGE_ORDER, type StageKey } from "@/lib/postStageRules";
-import { BRIEF_SECTIONS, GUIDELINE_STRICTNESS, REQUEST_TABLE, creativeTypeMeta, specsText, type CreativeBrief, type CreativeItem } from "@/lib/creatives";
+import { BRIEF_SECTIONS, GUIDELINE_STRICTNESS, REQUEST_TABLE, creativeStatusMeta, creativeTypeMeta, specsText, type CreativeBrief, type CreativeItem } from "@/lib/creatives";
 
 type Staff = TeamUser & { name: string };
 type HistoryRow = { id: string; actor_name: string | null; event: string; detail: string | null; created_at: string };
@@ -39,8 +40,30 @@ const fmtDay = (value: string | null | undefined) =>
  * flow along the top (Shoot to Live), the creative on the left (Performance Marketing only), and the Brief,
  * Production, Design/Editing and History tabs. The brief was fixed when the request was approved, so it is read-only.
  */
-export default function RequestModal({ item, onClose, onSaved }: { item: CreativeItem; onClose: () => void; onSaved: () => void }) {
+export default function RequestModal({
+  item,
+  onClose,
+  onSaved,
+  mode = "calendar",
+  onEdit,
+}: {
+  item: CreativeItem;
+  onClose: () => void;
+  onSaved: () => void;
+  /** "request": opened from Requests, with the approval step and no creative upload. "calendar": from the creative calendar. */
+  mode?: "calendar" | "request";
+  /** Opens the request form, for the requestor while it is Open. */
+  onEdit?: () => void;
+}) {
   const raw = item.raw;
+  const viewAs = useViewAs();
+  const requestStatus = (raw.status as string | null) ?? "open";
+  const approved = requestStatus !== "open" && requestStatus !== "rejected";
+  const showCreative = item.kind === "ad" && mode === "calendar";
+  const [decision, setDecision] = useState<{ canDecide: boolean; approvers: string[]; role: string; defaultAssigned: string[] } | null>(null);
+  const [approving, setApproving] = useState(false);
+  const [rejecting, setRejecting] = useState(false);
+  const [deciding, setDeciding] = useState(false);
   const brief: CreativeBrief = item.brief ?? {};
   const isAd = item.kind === "ad";
   const typeMeta = creativeTypeMeta(item.type);
@@ -103,6 +126,46 @@ export default function RequestModal({ item, onClose, onSaved }: { item: Creativ
       alive = false;
     };
   }, [tab, item.id]);
+
+  // Who approves it, and whether the person looking (or being previewed with "View as") can.
+  useEffect(() => {
+    if (requestStatus !== "open") return;
+    let alive = true;
+    void (async () => {
+      const { data: session } = await supabaseClient.auth.getSession();
+      const res = await fetch(`/api/creatives/decide?kind=${item.kind}&id=${item.id}${viewAs ? `&as=${viewAs.id}` : ""}`, { headers: { Authorization: `Bearer ${session.session?.access_token ?? ""}` } });
+      const body = res.ok ? await res.json().catch(() => null) : null;
+      if (alive && body) setDecision(body);
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [item.kind, item.id, requestStatus, viewAs]);
+
+  async function decide(action: "approve" | "reject") {
+    if (action === "approve" && !assigned.length) {
+      setError("Choose who will create it.");
+      return;
+    }
+    setDeciding(true);
+    setError(null);
+    const { data: session } = await supabaseClient.auth.getSession();
+    const res = await fetch("/api/creatives/decide", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.session?.access_token ?? ""}` },
+      body: JSON.stringify({ kind: item.kind, id: item.id, action, assigned }),
+    });
+    const body = (await res.json().catch(() => ({}))) as { error?: string };
+    setDeciding(false);
+    if (!res.ok) {
+      setError(body.error ?? "Could not save the decision.");
+      return;
+    }
+    onSaved();
+  }
+
+  const lookerId = viewAs?.id ?? me?.id ?? null;
+  const isRequestor = Boolean(lookerId) && lookerId === ((raw.created_by as string | null) ?? null);
 
   const nameOf = (id: string | null | undefined) => (id ? staff.find((person) => person.id === id)?.name ?? null : null);
   const currentIndex = STAGE_ORDER.indexOf(stage);
@@ -203,8 +266,9 @@ export default function RequestModal({ item, onClose, onSaved }: { item: Creativ
                     <span className={`h-0.5 flex-1 ${index === 0 ? "bg-transparent" : done || current ? "bg-brand-olive" : "bg-slate-200"}`} />
                     <button
                       type="button"
+                      disabled={!approved}
                       onClick={() => setStage(step)}
-                      title={`Move to ${STAGE_LABELS[step]}`}
+                      title={approved ? `Move to ${STAGE_LABELS[step]}` : "Approve the request first"}
                       className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 text-xs font-bold transition-colors ${
                         current ? "border-brand-olive bg-brand-olive text-white" : done ? "border-brand-olive bg-white text-brand-olive hover:bg-brand-olive-tint" : "border-slate-300 bg-white text-slate-500 hover:border-brand-olive hover:text-brand-olive"
                       }`}
@@ -226,9 +290,80 @@ export default function RequestModal({ item, onClose, onSaved }: { item: Creativ
           </ol>
         </div>
 
+        {/* The request: its status, the approval step (Open), and editing for the requestor */}
+        {mode === "request" && (
+          <div className="shrink-0 space-y-3 border-b border-slate-200 px-5 py-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className={`rounded-full px-3 py-1 text-xs font-semibold ring-1 ${creativeStatusMeta(requestStatus).pill}`}>{creativeStatusMeta(requestStatus).label}</span>
+              <p className="min-w-0 flex-1 text-sm text-slate-700">
+                {requestStatus === "open"
+                  ? `Waiting for approval${decision ? (decision.approvers.length ? ` by ${decision.approvers.join(", ")} (${decision.role})` : `: nobody is set as ${decision.role} on this project in Team Management`) : ""}.`
+                  : requestStatus === "rejected"
+                    ? `Rejected${nameOf(raw.decided_by as string | null) ? ` by ${nameOf(raw.decided_by as string | null)}` : ""}.`
+                    : `Approved${nameOf(raw.decided_by as string | null) ? ` by ${nameOf(raw.decided_by as string | null)}` : ""}. On the client's creative calendar.`}
+              </p>
+              {requestStatus === "open" && isRequestor && onEdit && (
+                <button type="button" onClick={onEdit} className="rounded-full border border-slate-300 bg-white px-4 py-1.5 text-sm font-semibold text-slate-900 hover:bg-slate-50">
+                  Edit request
+                </button>
+              )}
+              {requestStatus === "open" && decision?.canDecide && !approving && !rejecting && (
+                <>
+                  <button type="button" onClick={() => (setRejecting(true), setError(null))} className="rounded-full border border-slate-300 bg-white px-4 py-1.5 text-sm font-semibold text-slate-900 hover:bg-slate-50">
+                    Reject
+                  </button>
+                  <button type="button" onClick={() => (setApproving(true), setError(null), setAssigned((current) => (current.length ? current : decision.defaultAssigned)))} className="rounded-full bg-brand-brown px-5 py-1.5 text-sm font-semibold text-white hover:opacity-90">
+                    Approve
+                  </button>
+                </>
+              )}
+            </div>
+            {approving && (
+              <div className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50 p-3">
+                <p className="text-sm font-semibold text-slate-900">Who will create or edit it?</p>
+                <p className="-mt-2 text-xs text-slate-500">The project&apos;s Creative people are picked for you. Change it if needed.</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  {assigned
+                    .map((id) => staff.find((person) => person.id === id))
+                    .filter((person): person is Staff => Boolean(person))
+                    .map((person) => (
+                      <span key={person.id} className="inline-flex h-8 items-center gap-2 rounded-full border border-slate-200 bg-white pl-1 pr-2.5 text-sm text-slate-900">
+                        <Avatar user={person} size="h-6 w-6 text-[9px]" />
+                        {person.name}
+                        <button type="button" onClick={() => setAssigned((current) => current.filter((id) => id !== person.id))} aria-label={`Remove ${person.name}`} className="text-slate-400 hover:text-rose-600">
+                          ×
+                        </button>
+                      </span>
+                    ))}
+                  <AddPersonPicker users={staff} selectedIds={assigned} onChange={setAssigned} />
+                </div>
+                <div className="flex justify-end gap-2">
+                  <button type="button" disabled={deciding} onClick={() => setApproving(false)} className="rounded-full border border-slate-300 bg-white px-4 py-1.5 text-sm font-semibold text-slate-900 hover:bg-slate-50">
+                    Cancel
+                  </button>
+                  <button type="button" disabled={deciding || !assigned.length} onClick={() => void decide("approve")} className="rounded-full bg-brand-brown px-5 py-1.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50">
+                    {deciding ? "Approving…" : "Approve request"}
+                  </button>
+                </div>
+              </div>
+            )}
+            {rejecting && (
+              <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-rose-100 bg-rose-50 p-3">
+                <p className="flex-1 text-sm text-rose-800">Reject this request? The requestor and Traffic are told.</p>
+                <button type="button" disabled={deciding} onClick={() => setRejecting(false)} className="rounded-full border border-slate-300 bg-white px-4 py-1.5 text-sm font-semibold text-slate-900">
+                  Cancel
+                </button>
+                <button type="button" disabled={deciding} onClick={() => void decide("reject")} className="rounded-full bg-rose-600 px-5 py-1.5 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-50">
+                  {deciding ? "Rejecting…" : "Reject request"}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
         <div className="flex min-h-0 flex-1 flex-col sm:flex-row">
-          {/* Left: the ad creative (Performance Marketing only) */}
-          {isAd && (
+          {/* Left: the ad creative (Performance Marketing, on the creative calendar only) */}
+          {showCreative && (
             <aside className="shrink-0 border-b border-slate-200 bg-slate-50 p-4 sm:w-80 sm:overflow-y-auto sm:border-b-0 sm:border-r">
               <p className={`${sectionTitle} mb-2`}>Creative</p>
               {media.length ? (
@@ -419,7 +554,7 @@ export default function RequestModal({ item, onClose, onSaved }: { item: Creativ
                         </div>
                       ))}
                   </section>
-                  <p className="rounded-lg bg-brand-cream/60 px-3 py-2 text-xs text-slate-600">The brief was fixed when the request was approved.</p>
+                  <p className="rounded-lg bg-brand-cream/60 px-3 py-2 text-xs text-slate-600">{approved ? "The brief was fixed when the request was approved." : requestStatus === "open" ? "Only the person who made the request can change it, until it is approved." : "This request was rejected."}</p>
                 </>
               )}
 
@@ -541,11 +676,13 @@ export default function RequestModal({ item, onClose, onSaved }: { item: Creativ
 
             <div className="flex shrink-0 items-center justify-end gap-2 border-t border-slate-200 px-5 py-3">
               <button type="button" onClick={onClose} className="rounded-full border border-slate-300 px-5 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50">
-                Cancel
+                {approved ? "Cancel" : "Close"}
               </button>
-              <button type="button" onClick={() => void save()} disabled={saving} className="rounded-full bg-brand-brown px-6 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-60">
-                {saving ? "Saving…" : "Save changes"}
-              </button>
+              {approved && (
+                <button type="button" onClick={() => void save()} disabled={saving} className="rounded-full bg-brand-brown px-6 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-60">
+                  {saving ? "Saving…" : "Save changes"}
+                </button>
+              )}
             </div>
           </div>
         </div>

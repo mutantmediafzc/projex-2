@@ -259,25 +259,30 @@ export function AdsPerformance({ totals, prev, days, currency, objective, prevLa
       <div className="overflow-hidden rounded-[24px] border border-[#ECEAE4] bg-white p-3 md:p-4">
         <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
           {metrics.map((m, i) => {
-            const on = active.includes(m.key);
+            // The last box is always a plain white figure, not a chart line.
+            const fixed = i === metrics.length - 1;
+            const on = !fixed && active.includes(m.key);
             const tone = TILE_TONES[i];
             const light = on && tone.light;
             return (
               <button
                 key={m.key}
                 type="button"
-                onClick={() => toggle(m.key)}
-                aria-pressed={on}
-                className={`rounded-[18px] px-4 py-3.5 text-left transition-colors ${light ? "text-white" : "text-[#111111]"} ${on ? "" : "bg-[#F7F6F3] hover:bg-[#F1F0EC]"}`}
+                onClick={fixed ? undefined : () => toggle(m.key)}
+                disabled={fixed}
+                aria-pressed={fixed ? undefined : on}
+                className={`rounded-[18px] px-4 py-3.5 text-left transition-colors ${light ? "text-white" : "text-[#111111]"} ${fixed ? "cursor-default border border-[#ECEAE4] bg-white" : on ? "" : "bg-[#F7F6F3] hover:bg-[#F1F0EC]"}`}
                 style={on ? { background: tone.bg } : undefined}
               >
                 <span className="flex items-center gap-2 text-[13px] font-medium">
-                  <span
-                    className={`flex h-4 w-4 items-center justify-center rounded-[5px] border-2 text-[10px] leading-none ${on ? (light ? "border-white bg-white" : "border-[#111111] bg-[#111111]") : "border-[#B8B5AD]"}`}
-                    style={on ? { color: light ? tone.bg : "#FFFFFF" } : undefined}
-                  >
-                    {on ? "✓" : ""}
-                  </span>
+                  {!fixed && (
+                    <span
+                      className={`flex h-4 w-4 items-center justify-center rounded-[5px] border-2 text-[10px] leading-none ${on ? (light ? "border-white bg-white" : "border-[#111111] bg-[#111111]") : "border-[#B8B5AD]"}`}
+                      style={on ? { color: light ? tone.bg : "#FFFFFF" } : undefined}
+                    >
+                      {on ? "✓" : ""}
+                    </span>
+                  )}
                   {m.label}
                 </span>
                 <span className="mt-2 block text-[28px] font-semibold leading-none tracking-[-0.035em] tabular-nums">{m.format(m.now, false)}</span>

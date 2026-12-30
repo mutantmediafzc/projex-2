@@ -205,9 +205,11 @@ function ToggleTiles({ tiles, extra, active, onToggle, days, prev }: { tiles: Ti
   return (
     <section className="min-w-0 rounded-[24px] border border-[#ECEAE4] bg-white p-3 md:p-4">
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-        {tiles.map((t) => {
+        {tiles.map((t, idx) => {
           const m = GSC_METRICS.find((x) => x.key === t.key)!;
-          const on = active.includes(t.key);
+          // The last box is always a plain white figure, not a chart line (unless a separate white box follows).
+          const fixed = !extra && idx === tiles.length - 1;
+          const on = !fixed && active.includes(t.key);
           const tone = TONE[t.key];
           const light = on && tone.text === "light";
           const diff = t.now != null && t.was != null ? t.now - t.was : null;
@@ -216,15 +218,18 @@ function ToggleTiles({ tiles, extra, active, onToggle, days, prev }: { tiles: Ti
             <button
               key={t.key}
               type="button"
-              onClick={() => onToggle(t.key)}
-              aria-pressed={on}
-              className={`rounded-[18px] px-4 py-3.5 text-left transition-colors ${light ? "text-white" : "text-[#111111]"} ${on ? "" : "bg-[#F7F6F3] hover:bg-[#F1F0EC]"}`}
+              onClick={fixed ? undefined : () => onToggle(t.key)}
+              disabled={fixed}
+              aria-pressed={fixed ? undefined : on}
+              className={`rounded-[18px] px-4 py-3.5 text-left transition-colors ${light ? "text-white" : "text-[#111111]"} ${fixed ? "cursor-default border border-[#ECEAE4] bg-white" : on ? "" : "bg-[#F7F6F3] hover:bg-[#F1F0EC]"}`}
               style={on ? { background: tone.bg } : undefined}
             >
               <span className="flex items-center gap-2 text-[13px] font-medium">
+                {!fixed && (
                 <span className={`flex h-4 w-4 items-center justify-center rounded-[5px] border-2 text-[10px] leading-none ${on ? (light ? "border-white bg-white" : "border-[#111111] bg-[#111111]") : "border-[#B8B5AD]"}`} style={on ? { color: light ? tone.bg : "#FFFFFF" } : undefined}>
-                  {on ? "✓" : ""}
-                </span>
+                    {on ? "✓" : ""}
+                  </span>
+                )}
                 {t.label ?? m.total}
               </span>
               <span className="mt-2 block text-[28px] font-semibold leading-none tracking-[-0.035em]">

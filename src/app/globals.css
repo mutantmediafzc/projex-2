@@ -1023,13 +1023,17 @@ textarea::placeholder {
 }
 
 /* Progress fills (a rounded bar whose width is set inline): the portal's lime-to-green gradient. */
-.rounded-full[style*="width"]:is(.bg-brand-olive, .bg-emerald-500, .bg-emerald-600, .bg-brand-gold, .bg-violet-500, .bg-violet-600, .bg-indigo-500) {
+.rounded-full[style*="width"]:is(.bg-brand-olive, .bg-emerald-500, .bg-emerald-600, .bg-green-500, .bg-green-600, .bg-amber-400, .bg-amber-500, .bg-blue-500, .bg-blue-600, .bg-sky-500, .bg-teal-500, .bg-pink-500, .bg-purple-500, .bg-brand-gold, .bg-violet-500, .bg-violet-600, .bg-indigo-500) {
   background: linear-gradient(90deg, #C9E66B, #8DB33A) !important;
   transform-origin: left center;
   animation: cream-grow 1100ms cubic-bezier(0.16, 1, 0.3, 1) 250ms both;
 }
 @media (prefers-reduced-motion: reduce) {
   .rounded-full[style*="width"] { animation: none !important; }
+}
+/* Their tracks: the portal's soft grey. */
+.rounded-full:is(.bg-slate-100, .bg-slate-200, .bg-gray-100, .bg-gray-200):has(> .rounded-full[style*="width"]) {
+  background: #F1F0EC !important;
 }
 
 /* Page titles: large, semibold and tight, as in the portal. */

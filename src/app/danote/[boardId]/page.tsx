@@ -60,7 +60,7 @@ export default function BoardPage() {
     return (
       <div className="flex min-h-[60vh] flex-col items-center justify-center">
         <p className="text-slate-500">Board not found</p>
-        <Link href="/danote" className="mt-4 text-cyan-600 hover:underline">
+        <Link href="/danote" className="mt-4 text-[#3B6E1F] hover:underline">
           Back to boards
         </Link>
       </div>
@@ -68,13 +68,13 @@ export default function BoardPage() {
   }
 
   return (
-    <div className="fixed inset-0 top-[60px] flex flex-col bg-slate-100">
+    <div className="flex h-[calc(100dvh-9rem)] min-h-[520px] flex-col overflow-hidden rounded-[24px] border border-[#ECEAE4] bg-white">
       {/* Header */}
-      <div className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-2">
+      <div className="flex items-center justify-between border-b border-[#ECEAE4] bg-white px-4 py-3">
         <div className="flex items-center gap-3">
           <Link
             href="/danote"
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100"
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-[#F4F3EF] text-[#111111] hover:bg-[#ECEAE4]"
           >
             <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M15 18l-6-6 6-6" />
@@ -92,11 +92,11 @@ export default function BoardPage() {
                   if (e.key === "Enter") saveBoardName();
                   if (e.key === "Escape") setIsEditingName(false);
                 }}
-                className="font-semibold text-black bg-slate-100 px-2 py-0.5 rounded border border-slate-300 focus:outline-none focus:border-cyan-500"
+                className="rounded-lg border border-[#ECEAE4] bg-white px-2 py-0.5 text-lg font-semibold text-[#111111] focus:border-[#111111] focus:outline-none"
               />
             ) : (
               <h1 
-                className="font-semibold text-slate-900 cursor-pointer hover:bg-slate-100 px-2 py-0.5 rounded -ml-2"
+                className="-ml-2 cursor-pointer rounded-lg px-2 py-0.5 text-lg font-semibold tracking-[-0.02em] text-[#111111] hover:bg-[#F7F6F3]"
                 onClick={() => { setEditName(board.name); setIsEditingName(true); }}
                 title="Click to rename"
               >
@@ -104,7 +104,7 @@ export default function BoardPage() {
               </h1>
             )}
             {board.description && (
-              <p className="text-xs text-slate-500">{board.description}</p>
+              <p className="text-xs text-[#6B6A65]">{board.description}</p>
             )}
           </div>
         </div>

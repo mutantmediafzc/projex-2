@@ -174,7 +174,7 @@ export default function PortalShell({ token, children }: { token: string; childr
             style={{ paddingTop: "max(0.75rem, env(safe-area-inset-top))" }}
           >
             <div className="flex items-center gap-3 md:rounded-[22px] md:border md:border-[#ECEAE4] md:bg-white/80 md:px-5 md:py-3 md:backdrop-blur">
-              <Link href={`${base}/settings`} aria-label="Company profile" className="flex h-12 min-w-0 items-center gap-2.5 rounded-full bg-white py-1 pl-1 pr-5 shadow-[0_8px_28px_rgba(17,17,17,0.14)] md:hidden">
+              <Link href={base} aria-label="Home" className="flex h-12 min-w-0 items-center gap-2.5 rounded-full bg-white py-1 pl-1 pr-5 shadow-[0_8px_28px_rgba(17,17,17,0.14)] md:hidden">
                 {logo}
                 <div className="min-w-0">
                   <p className="truncate text-[11px] leading-tight text-[#6B6A65]">{greeting}</p>

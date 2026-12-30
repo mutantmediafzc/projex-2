@@ -26,8 +26,15 @@ export async function GET(_request: Request, context: { params: Promise<{ token:
       leads: (r.kpi.leads as number) ?? null,
     }));
   const sharedStrategies = (strategies ?? []).map((s) => {
-    const d = (s.data ?? {}) as { focus?: string; priorities?: { title: string }[]; targets?: { key: string; label: string; baseline: number | null; target: number | null }[] };
-    return { month: (s.month as string).slice(0, 7), title: (s.title as string | null) ?? null, focus: d.focus ?? "", priorities: (d.priorities ?? []).map((p) => p.title).filter(Boolean), targets: d.targets ?? [] };
+    const d = (s.data ?? {}) as { focus?: string; priorities?: { title: string }[]; targets?: { key: string; label: string; baseline: number | null; target: number | null }[]; deliverables?: Record<string, number | null> };
+    return {
+      month: (s.month as string).slice(0, 7),
+      title: (s.title as string | null) ?? null,
+      focus: d.focus ?? "",
+      priorities: (d.priorities ?? []).map((p) => p.title).filter(Boolean),
+      targets: d.targets ?? [],
+      deliverables: d.deliverables ?? {},
+    };
   });
   // Each report's figures for its month and the five before it, from the saved monthly data, for the
   // change against last month and the sparklines on the client's report cards.

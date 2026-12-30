@@ -30,7 +30,7 @@ type HubReport = {
   before: Point;
   series: Point[];
 };
-type HubStrategy = { month: string; title: string | null; focus: string; priorities: string[]; targets: { key: string; label: string; baseline: number | null; target: number | null }[] };
+type HubStrategy = { month: string; title: string | null; focus: string; priorities: string[]; targets: { key: string; label: string; baseline: number | null; target: number | null }[]; deliverables?: Partial<Record<string, number | null>> };
 type Hub = { reports: HubReport[]; strategies: HubStrategy[] };
 
 const monthName = (m: string, year = true) => new Date(`${m}-01T00:00:00`).toLocaleDateString("en-GB", year ? { month: "long", year: "numeric" } : { month: "short" });
@@ -245,11 +245,20 @@ function Strategies({ shareToken, items }: { shareToken: string; items: HubStrat
             <span className="mt-1 text-[15px] font-semibold">{s.month.slice(0, 4)}</span>
           </span>
           <div className="min-w-0 flex-1">
-            <p className="flex items-center gap-2 text-[17px] font-semibold tracking-[-0.01em]">
-              {monthName(s.month)} Strategy
-              {i === 0 && <span className="rounded-md bg-[#D4F26A] px-2 py-0.5 text-[11px] font-semibold text-[#111111]">Latest</span>}
+            <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#8F8D87]">
+              {monthName(s.month)} strategy {i === 0 && <span className="rounded-md bg-[#D4F26A] px-1.5 py-0.5 text-[10px] tracking-normal text-[#111111]">Latest</span>}
             </p>
-            {s.focus && <p className="mt-0.5 line-clamp-2 text-[14px] text-[#6B6A65]">{s.focus}</p>}
+            <p className="mt-1 line-clamp-1 text-[17px] font-semibold tracking-[-0.01em]">{s.title || s.focus || "Monthly plan"}</p>
+            {s.focus && s.title && <p className="mt-0.5 line-clamp-2 text-[14px] text-[#6B6A65]">{s.focus}</p>}
+            {DELIVERABLES.some((x) => (s.deliverables?.[x.key] ?? 0) > 0) && (
+              <div className="mt-2.5 flex flex-wrap gap-1.5">
+                {DELIVERABLES.filter((x) => (s.deliverables?.[x.key] ?? 0) > 0).map((x) => (
+                  <span key={x.key} className="rounded-md bg-[#F4F3EF] px-2 py-0.5 text-[12px] text-[#3A3A36]">
+                    {s.deliverables![x.key]} {x.label.toLowerCase()}
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
           <Chevron />
         </button>

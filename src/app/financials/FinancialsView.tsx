@@ -1302,7 +1302,7 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
       ? [
           { label: "Quoted", ink: "blue", value: formatMoney(summary.totalQuoted), sub: `${quoteStats.count} quotes`, spark: trend.quoted, ...lastTwo(trend.quoted) },
           { label: "Accepted", ink: "green", value: formatMoney(quoteStats.acceptedTotal), sub: `${quoteStats.acceptedCount} accepted`, spark: trend.accepted, ...lastTwo(trend.accepted) },
-          { label: "Win rate", ink: "purple", value: winRate == null ? "–" : `${winRate.toFixed(1)}%`, sub: `${quoteStats.acceptedCount} of ${quoteStats.count} quotes accepted`, spark: trend.winRate, points: true, ...lastTwo(trend.winRate) },
+          { label: "Win rate", ink: "purple", value: winRate == null ? "–" : `${winRate.toFixed(1)}%`, sub: `${quoteStats.acceptedCount} of ${quoteStats.count} accepted`, spark: trend.winRate, points: true, ...lastTwo(trend.winRate) },
           { label: "Awaiting reply", ink: "teal", value: formatMoney(quoteStats.sentTotal), sub: quoteStats.sentCount ? `${quoteStats.sentCount} sent${quoteStats.oldestDays != null ? ` · oldest ${quoteStats.oldestDays} days` : ""}` : "None sent and waiting" },
         ]
       : view === "invoice"

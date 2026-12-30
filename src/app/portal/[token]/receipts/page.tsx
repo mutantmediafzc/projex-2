@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { money, usePortal } from "../portalData";
 import { Chevron, Empty, SectionHeader, TabBody } from "../ui";
 
@@ -10,15 +9,7 @@ const date = (d: string | null) => (d ? new Date(`${d.slice(0, 10)}T00:00:00`).t
 /** Receipts: one for every payment received against the client's invoices, newest first. */
 export default function PortalReceipts() {
   const { token, data } = usePortal();
-  const router = useRouter();
   const receipts = data?.receipts ?? [];
-  const invoices = data?.invoices ?? [];
-  const hasQuotes = invoices.some((i) => i.type === "quote");
-  const tabs = [
-    ...(invoices.length ? [{ key: "invoice" as const, label: "Invoices" }] : []),
-    ...(hasQuotes ? [{ key: "quote" as const, label: "Quotes" }] : []),
-    { key: "receipts" as const, label: "Receipts" },
-  ];
   const total = receipts.reduce((sum, r) => sum + r.amount, 0);
 
   return (
@@ -26,9 +17,9 @@ export default function PortalReceipts() {
       <SectionHeader
         title="Receipts"
         subtitle={receipts.length ? <><b className="font-semibold text-[#111111]">{receipts.length} {receipts.length === 1 ? "payment" : "payments"}</b> received. Thank you.</> : "Receipts for your payments."}
-        tabs={tabs}
-        active="receipts"
-        onTab={(t) => router.push(t === "receipts" ? `/portal/${token}/receipts` : `/portal/${token}/invoices${t === "quote" ? "?tab=quote" : ""}`)}
+        tabs={[]}
+        active=""
+        onTab={() => {}}
       />
       <TabBody id="receipts">
         <div className="space-y-4">

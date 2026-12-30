@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import type { Invoice, InvoiceSettings } from "@/app/projects/[id]/InvoiceManagement";
 import { formatMoney } from "@/lib/money";
+import { MUTANT_BANK } from "@/lib/mutantBank";
 import Odometer from "../../Odometer";
 import { invoicePill, invoiceStage } from "@/lib/invoiceStage";
 
@@ -45,7 +46,6 @@ export default function InvoiceView({ portalToken, invoice, settings, paid }: { 
     phone: invoice.company_phone || settings?.company_phone,
     email: invoice.company_email || settings?.company_email,
   };
-  const bank = { name: invoice.bank_name || settings?.bank_name, account: invoice.bank_account_number || settings?.bank_account_number, iban: invoice.bank_iban || settings?.bank_iban };
   const isPaid = !isQuote && (invoice.status === "paid" || (invoice.total > 0 && balance <= 0.01));
   const status = (() => {
     if (invoice.status === "cancelled") return { label: "Cancelled", cls: "bg-[#F1F0EC] text-[#55544F]" };
@@ -255,25 +255,26 @@ export default function InvoiceView({ portalToken, invoice, settings, paid }: { 
       )}
 
       <div className="grid gap-4 md:grid-cols-2 md:gap-5">
-        {!isQuote && balance > 0.01 && invoice.status !== "cancelled" && (bank.name || bank.iban || bank.account) && (
+        {!isQuote && balance > 0.01 && invoice.status !== "cancelled" && (
           <Card>
             <Kicker>How to pay</Kicker>
             <h2 className="mt-1 text-lg font-semibold tracking-[-0.02em] md:text-xl">Bank transfer</h2>
             <dl className="mt-3 space-y-2.5">
-              {[
-                ["Bank", bank.name],
-                ["Account number", bank.account],
-                ["IBAN", bank.iban],
-              ]
-                .filter(([, v]) => v)
-                .map(([k, v]) => (
-                  <div key={k} className="rounded-[16px] bg-[#F7F6F3] px-4 py-3">
-                    <dt className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#8F8D87]">{k}</dt>
-                    <dd className="mt-0.5 break-words text-[15px] font-semibold">{v}</dd>
-                  </div>
-                ))}
+              {(
+                [
+                  ["Account name", MUTANT_BANK.accountName],
+                  ["Bank", MUTANT_BANK.bank],
+                  ["Account number", MUTANT_BANK.account],
+                  ["IBAN", MUTANT_BANK.iban],
+                  ["Swift code", MUTANT_BANK.swift],
+                  ["Bank address", MUTANT_BANK.bankAddress],
+                ] as const
+              ).map(([k, v]) => (
+                <CopyRow key={k} label={k} value={v} />
+              ))}
+              <CopyRow label="Payment reference" value={invoice.invoice_number} />
             </dl>
-            <p className="mt-3 text-[13px] text-[#6B6A65]">Please use {invoice.invoice_number} as the payment reference.</p>
+            <p className="mt-3 text-[13px] text-[#6B6A65]">Please use {invoice.invoice_number} as the payment reference. Bank transfer charges are paid by the client.</p>
           </Card>
         )}
         {invoice.notes && (
@@ -292,6 +293,52 @@ export default function InvoiceView({ portalToken, invoice, settings, paid }: { 
           </a>
         </p>
       )}
+    </div>
+  );
+}
+
+/** A bank detail with a copy button; the button shows a tick for a moment once copied. */
+function CopyRow({ label, value }: { label: string; value: string }) {
+  const [copied, setCopied] = useState(false);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(value);
+    } catch {
+      const t = document.createElement("textarea");
+      t.value = value;
+      document.body.appendChild(t);
+      t.select();
+      document.execCommand("copy");
+      t.remove();
+    }
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1600);
+  }
+  return (
+    <div className="flex items-center gap-3 rounded-[16px] bg-[#F7F6F3] py-3 pl-4 pr-2">
+      <div className="min-w-0 flex-1">
+        <dt className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#8F8D87]">{label}</dt>
+        <dd className="mt-0.5 break-words text-[15px] font-semibold tabular-nums">{value}</dd>
+      </div>
+      <button
+        type="button"
+        onClick={() => void copy()}
+        aria-label={copied ? `${label} copied` : `Copy ${label}`}
+        title={copied ? "Copied" : "Copy"}
+        className={`flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium transition-colors ${copied ? "bg-[#D4F26A] text-[#111111]" : "bg-white text-[#3A3A36] hover:bg-[#ECEAE4]"}`}
+      >
+        {copied ? (
+          <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="m5 12 5 5 9-10" />
+          </svg>
+        ) : (
+          <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <rect x="9" y="9" width="11" height="11" rx="2.5" />
+            <path d="M5 15V6a2 2 0 0 1 2-2h9" />
+          </svg>
+        )}
+        {copied ? "Copied" : "Copy"}
+      </button>
     </div>
   );
 }

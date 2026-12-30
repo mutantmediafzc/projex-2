@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { Invoice, InvoiceSettings } from "@/app/projects/[id]/InvoiceManagement";
 import { formatMoney } from "@/lib/money";
+import { MUTANT_BANK } from "@/lib/mutantBank";
 
 const MUTANT_LOGO = "/logos/mutant-logo.png";
 
@@ -32,11 +33,8 @@ export default function PublicInvoice({ invoice, settings, paid }: { invoice: In
     phone: invoice.company_phone || settings?.company_phone,
     email: invoice.company_email || settings?.company_email,
   };
-  const bank = {
-    name: invoice.bank_name || settings?.bank_name,
-    account: invoice.bank_account_number || settings?.bank_account_number,
-    iban: invoice.bank_iban || settings?.bank_iban,
-  };
+  // Mutant Media's bank details, the same as on the invoice PDF.
+  const bank = { name: MUTANT_BANK.bank, account: MUTANT_BANK.account, iban: MUTANT_BANK.iban, swift: MUTANT_BANK.swift };
 
   const badge = (() => {
     if (invoice.status === "cancelled") return { label: "Cancelled", style: "bg-slate-200 text-slate-700" };
@@ -215,6 +213,7 @@ export default function PublicInvoice({ invoice, settings, paid }: { invoice: In
                 {bank.name && <div><dt className="text-xs text-slate-500">Bank</dt><dd className="mt-0.5 text-slate-900">{bank.name}</dd></div>}
                 {bank.account && <div><dt className="text-xs text-slate-500">Account number</dt><dd className="mt-0.5 text-slate-900">{bank.account}</dd></div>}
                 {bank.iban && <div><dt className="text-xs text-slate-500">IBAN</dt><dd className="mt-0.5 break-words text-slate-900">{bank.iban}</dd></div>}
+                <div><dt className="text-xs text-slate-500">Swift code</dt><dd className="mt-0.5 text-slate-900">{bank.swift}</dd></div>
               </dl>
               <p className="mt-3 text-xs text-slate-500">Please use {invoice.invoice_number} as the payment reference.</p>
             </section>

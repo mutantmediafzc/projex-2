@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { supabaseClient } from "@/lib/supabaseClient";
+import { MUTANT_BANK } from "@/lib/mutantBank";
 import type { InvoiceSettings } from "./InvoiceManagement";
 
 type Props = {
@@ -16,9 +17,9 @@ export default function InvoiceSettingsModal({ settings, onClose, onSaved }: Pro
   const [companyAddress, setCompanyAddress] = useState(settings?.company_address || "");
   const [companyPhone, setCompanyPhone] = useState(settings?.company_phone || "");
   const [companyEmail, setCompanyEmail] = useState(settings?.company_email || "");
-  const [bankName, setBankName] = useState(settings?.bank_name || "");
-  const [bankAccountNumber, setBankAccountNumber] = useState(settings?.bank_account_number || "");
-  const [bankIban, setBankIban] = useState(settings?.bank_iban || "");
+  const [bankName] = useState(settings?.bank_name || "");
+  const [bankAccountNumber] = useState(settings?.bank_account_number || "");
+  const [bankIban] = useState(settings?.bank_iban || "");
   const [invoicePrefix, setInvoicePrefix] = useState(settings?.invoice_prefix || "INV");
   const [quotePrefix, setQuotePrefix] = useState(settings?.quote_prefix || "QUO");
   const [currency, setCurrency] = useState(settings?.currency || "AED");
@@ -118,22 +119,24 @@ export default function InvoiceSettingsModal({ settings, onClose, onSaved }: Pro
 
           <div>
             <h4 className="mb-3 text-base font-semibold text-slate-900">Bank details</h4>
-            <div className="space-y-4">
-              <div>
-                <label className="mb-1 block text-sm font-medium text-slate-700">Bank name</label>
-                <input type="text" value={bankName} onChange={(e) => setBankName(e.target.value)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="mb-1 block text-sm font-medium text-slate-700">Account number</label>
-                  <input type="text" value={bankAccountNumber} onChange={(e) => setBankAccountNumber(e.target.value)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
+            <p className="mb-3 text-sm text-slate-500">Shown on every invoice PDF, the shared invoice link and the client portal.</p>
+            <dl className="grid grid-cols-2 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm">
+              {(
+                [
+                  ["Account name", MUTANT_BANK.accountName],
+                  ["Bank", MUTANT_BANK.bank],
+                  ["Account number", MUTANT_BANK.account],
+                  ["IBAN", MUTANT_BANK.iban],
+                  ["Swift code", MUTANT_BANK.swift],
+                  ["Bank address", MUTANT_BANK.bankAddress],
+                ] as const
+              ).map(([k, v]) => (
+                <div key={k} className={k === "Bank address" ? "col-span-2" : ""}>
+                  <dt className="text-xs font-medium text-slate-500">{k}</dt>
+                  <dd className="mt-0.5 break-words font-medium text-slate-900">{v}</dd>
                 </div>
-                <div>
-                  <label className="mb-1 block text-sm font-medium text-slate-700">IBAN</label>
-                  <input type="text" value={bankIban} onChange={(e) => setBankIban(e.target.value)} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none" />
-                </div>
-              </div>
-            </div>
+              ))}
+            </dl>
           </div>
 
           <div>

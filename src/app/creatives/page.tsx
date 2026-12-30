@@ -38,8 +38,8 @@ const TABS: { key: TabKey; label: string }[] = [
 function ClientLogo({ client }: { client: Client }) {
   if (client.logo_url) {
     return (
-      <span className="relative flex h-9 w-9 shrink-0 overflow-hidden rounded-full border border-[#E8E6E0] bg-white">
-        <Image src={client.logo_url} alt="" fill sizes="36px" className="object-contain p-1" />
+      <span className="relative flex h-9 w-9 shrink-0 overflow-hidden rounded-full border-2 border-white shadow-[0_0_0_1px_#E8E6E0] bg-white">
+        <Image src={client.logo_url} alt="" fill sizes="36px" className="object-cover" />
       </span>
     );
   }

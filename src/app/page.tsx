@@ -503,8 +503,8 @@ export default function DashboardPage() {
                     <li key={project.id}>
                       <Link href={`/projects/${project.id}`} className="flex items-center gap-3 rounded-lg hover:bg-slate-50">
                         {project.company?.logo_url ? (
-                          <span className="relative h-8 w-8 shrink-0 overflow-hidden rounded-full border border-[#E8E6E0] bg-white">
-                            <Image src={project.company.logo_url} alt="" fill sizes="32px" className="object-contain p-0.5" />
+                          <span className="relative h-8 w-8 shrink-0 overflow-hidden rounded-full border-2 border-white shadow-[0_0_0_1px_#E8E6E0] bg-white">
+                            <Image src={project.company.logo_url} alt="" fill sizes="32px" className="object-cover" />
                           </span>
                         ) : (
                           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-olive-tint text-[11px] font-bold text-brand-brown">

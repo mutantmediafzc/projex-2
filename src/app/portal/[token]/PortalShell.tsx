@@ -109,7 +109,7 @@ export default function PortalShell({ token, children }: { token: string; childr
 
   const logo = data?.company.logoUrl ? (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={data.company.logoUrl} alt="" className="h-10 w-10 shrink-0 rounded-full border border-[#E8E6E0] bg-white object-contain p-0.5" />
+    <img src={data.company.logoUrl} alt="" className="h-10 w-10 shrink-0 rounded-full border-2 border-white shadow-[0_0_0_1px_#E8E6E0] bg-white object-cover" />
   ) : (
     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#EEF6E2] text-base font-bold text-[#2F5BD3]">{data ? data.company.name.charAt(0) : ""}</span>
   );

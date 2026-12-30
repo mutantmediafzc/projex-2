@@ -276,7 +276,7 @@ export function SharedCalendarView({
         <div className={`flex flex-wrap items-center justify-between gap-4 ${embedded ? "w-full px-4 pt-4 md:px-6 lg:px-8" : "mx-auto max-w-6xl px-4 py-4 sm:px-6"}`}>
           <div className={`flex items-center gap-3 ${embedded ? "hidden" : ""}`}>
             {data?.project.logoUrl ? (
-              <img src={data.project.logoUrl} alt="" className="h-11 w-11 rounded-full border border-[#E8E6E0] object-contain p-0.5" />
+              <img src={data.project.logoUrl} alt="" className="h-11 w-11 rounded-full border-2 border-white shadow-[0_0_0_1px_#E8E6E0] object-cover" />
             ) : (
               <span className="flex h-11 w-11 items-center justify-center rounded-full text-base font-bold text-white" style={{ backgroundColor: brand }}>
                 {(data?.project.name || "?").charAt(0)}

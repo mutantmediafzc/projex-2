@@ -74,8 +74,8 @@ function ClientLogo({ project }: { project: SocialProject }) {
   const logo = project.logo_url || project.company?.logo_url;
   if (logo) {
     return (
-      <span className="relative flex h-9 w-9 shrink-0 overflow-hidden rounded-full border border-[#E8E6E0] bg-white">
-        <Image src={logo} alt="" fill sizes="36px" className="object-contain p-1" />
+      <span className="relative flex h-9 w-9 shrink-0 overflow-hidden rounded-full border-2 border-white shadow-[0_0_0_1px_#E8E6E0] bg-white">
+        <Image src={logo} alt="" fill sizes="36px" className="object-cover" />
       </span>
     );
   }

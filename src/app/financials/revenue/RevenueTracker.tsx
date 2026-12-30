@@ -1365,8 +1365,10 @@ const shortMonth = (month: string) => new Date(`${month.slice(0, 7)}-01T00:00:00
 type PipelineStat = { amount: number; count: number; noAmount: number };
 type Pipeline = {
   month: string;
+  openDeals: number;
   open: PipelineStat;
   proposal: PipelineStat;
+  signOff: PipelineStat;
   invoicing: PipelineStat;
   wonThisMonth: PipelineStat;
   months: { month: string; won: number; wonCount: number; created: number; createdValue: number }[];
@@ -1378,9 +1380,10 @@ type Pipeline = {
 function SalesPipeline({ pipeline, month }: { pipeline: Pipeline | null; month: string }) {
   if (!pipeline) return <div className="h-[420px] animate-pulse rounded-[24px] border border-[#ECEAE4] bg-white/60" />;
   const tiles = [
-    { label: "Open pipeline", stat: pipeline.open, colour: "#111111", noun: "deals open" },
-    { label: "In proposal", stat: pipeline.proposal, colour: "#8DB33A", noun: "at proposal or sign off" },
-    { label: "Ready to invoice", stat: pipeline.invoicing, colour: "#B8B5AD", noun: "for invoicing" },
+    { label: "Pipeline value", stat: pipeline.open, colour: "#111111", noun: `of ${pipeline.openDeals} open deals counted` },
+    { label: "Proposal sent · 50%", stat: pipeline.proposal, colour: "#C9E66B", noun: "proposals sent" },
+    { label: "Sign off · 100%", stat: pipeline.signOff, colour: "#8DB33A", noun: "at sign off" },
+    { label: "Ready to invoice · 100%", stat: pipeline.invoicing, colour: "#B8B5AD", noun: "for invoicing" },
     { label: `Won · ${shortMonth(month)}`, stat: pipeline.wonThisMonth, colour: "#D4F26A", noun: "won" },
   ];
   const wonYear = pipeline.months.reduce((total, row) => total + row.won, 0);
@@ -1391,17 +1394,17 @@ function SalesPipeline({ pipeline, month }: { pipeline: Pipeline | null; month: 
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-[18px] font-semibold tracking-[-0.02em] text-[#111111]">Sales pipeline</h2>
-          <p className="text-[13px] text-[#8F8D87]">Deals from Cream&apos;s Deals board · amounts as entered on each deal</p>
+          <p className="text-[13px] text-[#8F8D87]">Deals board · For invoicing and Sign off count 100%, Proposal sent 50%, other stages 0%</p>
         </div>
         {pipeline.open.noAmount > 0 && (
           <p className="rounded-full bg-[#FDF0E3] px-3 py-1 text-[12px] font-medium text-[#B4600F]">
-            {pipeline.open.noAmount} of {pipeline.open.count} open deals have no amount yet
+            {pipeline.open.noAmount} of {pipeline.open.count} counted deals have no amount yet
           </p>
         )}
       </div>
-      <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-5">
         {tiles.map((tile, i) => {
-          const dark = i === 3;
+          const dark = i === tiles.length - 1;
           const share = pipeline.open.amount > 0 ? Math.min(100, (tile.stat.amount / pipeline.open.amount) * 100) : 0;
           return (
             <div key={tile.label} className={`rounded-[18px] px-4 py-3.5 ${dark ? "bg-[#141413] text-white" : "border border-[#ECEAE4] bg-[#F7F6F3] text-[#111111]"}`}>
@@ -1465,7 +1468,7 @@ function SalesPipeline({ pipeline, month }: { pipeline: Pipeline | null; month: 
                         </div>
                         <div className="flex items-baseline justify-between gap-2 text-[12px] text-[#8F8D87]">
                           <span className="truncate">
-                            {person.wonCount} won · {person.openCount} open ({money(person.open)})
+                            {person.wonCount} won · {money(person.open)} in pipeline
                           </span>
                           {change != null && <span className={`shrink-0 font-semibold ${change >= 0 ? "text-[#3B7A1E]" : "text-[#B3261E]"}`}>{change >= 0 ? "+" : ""}{change.toFixed(0)}%</span>}
                         </div>

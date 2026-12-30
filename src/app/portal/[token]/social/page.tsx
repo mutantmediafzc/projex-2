@@ -185,7 +185,7 @@ function KpiCard({ k, now, before, series, note, compare, small = false }: { k: 
         <span className={`font-semibold leading-none tracking-[-0.035em] ${small ? "text-[26px]" : "text-[32px] md:text-[38px]"}`}>
           <Odometer value={followers && (v ?? 0) > 0 ? `+${compact(v)}` : compact(v)} />
         </span>
-        {d != null && <span className={`text-[12px] font-semibold ${d >= 0 ? "text-[#2F7D32]" : "text-[#B3261E]"}`}>{`${d > 0 ? "+" : ""}${d}%`}</span>}
+        {d != null && <span className={`text-[12px] font-semibold ${d >= 0 ? "text-[#8DB33A]" : "text-[#B3261E]"}`}>{`${d > 0 ? "+" : ""}${d}%`}</span>}
       </div>
       <div className="mt-1.5 flex items-end justify-between gap-3">
         <p className="min-w-0 text-[12px] leading-snug text-[#8F8D87]">

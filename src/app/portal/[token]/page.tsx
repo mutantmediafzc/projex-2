@@ -228,7 +228,7 @@ function ResultCard({ section, title, period, metrics, sentence, href, cta }: { 
               <Odometer value={m.value} />
             </p>
             {m.delta != null ? (
-              <p className={`text-[12px] font-medium leading-snug ${(m.lowerIsBetter ? m.delta <= 0 : m.delta >= 0) ? "text-[#2F7D32]" : "text-[#B3261E]"}`}>
+              <p className={`text-[12px] font-medium leading-snug ${(m.lowerIsBetter ? m.delta <= 0 : m.delta >= 0) ? "text-[#8DB33A]" : "text-[#B3261E]"}`}>
                 {m.delta > 0 ? "▲" : m.delta < 0 ? "▼" : ""} {Math.abs(m.delta)}%{m.note ? <span className="font-normal text-[#8F8D87]"> {m.note}</span> : null}
               </p>
             ) : (

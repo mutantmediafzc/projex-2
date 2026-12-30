@@ -240,7 +240,7 @@ function EmailReport({ report, before, items, onBack }: { report: EmailReportIte
               diff == null || diff === 0 ? (
                 <span key="c" className="text-[#9A9893]">{diff === 0 ? "Same" : "–"}</span>
               ) : (
-                <span key="c" className={`text-[12px] font-semibold ${good ? "text-[#2F7D32]" : "text-[#B3261E]"}`}>
+                <span key="c" className={`text-[12px] font-semibold ${good ? "text-[#8DB33A]" : "text-[#B3261E]"}`}>
                   {diff > 0 ? "+" : "−"}
                   {m.rate ? `${exact(Math.abs(diff), 1)} pts` : exact(Math.abs(diff))}
                 </span>

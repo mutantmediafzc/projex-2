@@ -452,7 +452,7 @@ function MoverList({ title, rows, tone, prev }: { title: string; rows: { label: 
                   {r.label}
                 </span>
               )}
-              <span className={`shrink-0 font-semibold tabular-nums ${tone === "up" ? "text-[#2F7D32]" : "text-[#B3261E]"}`}>
+              <span className={`shrink-0 font-semibold tabular-nums ${tone === "up" ? "text-[#8DB33A]" : "text-[#B3261E]"}`}>
                 {tone === "up" ? "▲" : "▼"} {n(Math.abs(r.now - r.was))}{" "}
                 <span className="font-normal text-[#8F8D87]">
                   ({n(r.was)} → {n(r.now)})

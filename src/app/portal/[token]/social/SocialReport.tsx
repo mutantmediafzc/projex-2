@@ -297,7 +297,7 @@ export default function SocialReport({ shareToken, month, series, onBack }: { sh
                 <p className={`truncate text-[11px] font-semibold uppercase tracking-[0.14em] ${k.tone}`}>{k.label}</p>
                 <div className="mt-2 flex flex-wrap items-baseline gap-x-2">
                   <span className="text-[28px] font-semibold leading-none tracking-[-0.035em] md:text-[32px]">{v == null ? "–" : <Odometer value={exact(v, k.percent, k.signed)} />}</span>
-                  {rel != null && <span className={`text-[12px] font-semibold ${rel >= 0 ? "text-[#2F7D32]" : "text-[#B3261E]"}`}>{`${rel > 0 ? "+" : ""}${rel}%`}</span>}
+                  {rel != null && <span className={`text-[12px] font-semibold ${rel >= 0 ? "text-[#8DB33A]" : "text-[#B3261E]"}`}>{`${rel > 0 ? "+" : ""}${rel}%`}</span>}
                 </div>
                 <div className="mt-1.5 flex items-end justify-between gap-3">
                   <p className="min-w-0 text-[12px] leading-snug text-[#8F8D87]">
@@ -351,7 +351,7 @@ export default function SocialReport({ shareToken, month, series, onBack }: { sh
                         <td key={p} className="py-3 text-right align-top">
                           <span className="font-semibold">{value == null ? "–" : exact(value, t.percent, t.signed)}</span>
                           {change != null && Math.round(change) !== 0 && (
-                            <span className={`ml-1.5 text-[11px] font-semibold ${change > 0 ? "text-[#2F7D32]" : "text-[#B3261E]"}`}>
+                            <span className={`ml-1.5 text-[11px] font-semibold ${change > 0 ? "text-[#8DB33A]" : "text-[#B3261E]"}`}>
                               {change > 0 ? "+" : "−"}
                               {Math.abs(change).toFixed(0)}%
                             </span>
@@ -452,7 +452,7 @@ export default function SocialReport({ shareToken, month, series, onBack }: { sh
                     ) : (
                       <span className="text-[12px] text-[#9A9893]">No image</span>
                     )}
-                    <span className={`absolute left-2.5 top-2.5 rounded-full border border-[#ECEAE4] bg-white px-2.5 py-1 text-[11px] font-semibold ${live ? "text-[#2F7D32]" : "text-[#B4600F]"}`}>{live ? "Live" : "Not published"}</span>
+                    <span className={`absolute left-2.5 top-2.5 rounded-full border border-[#ECEAE4] bg-white px-2.5 py-1 text-[11px] font-semibold ${live ? "text-[#8DB33A]" : "text-[#B4600F]"}`}>{live ? "Live" : "Not published"}</span>
                   </div>
                   <p className="mt-3 line-clamp-2 text-[14px] font-semibold leading-snug">{post.subject || "No subject"}</p>
                   <p className="mt-1 text-[12px] text-[#8F8D87]">

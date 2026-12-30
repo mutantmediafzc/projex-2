@@ -131,13 +131,24 @@ export default function DirectoryPage() {
           {/* Desktop table */}
           <div className="hidden overflow-hidden rounded-2xl border border-brand-hairline bg-white md:block">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-brand-hairline bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
+              {/* Same header style as Projects: white row, dark uppercase labels. */}
+              <thead className="bg-white">
                 <tr>
-                  <th className="px-4 py-3">Name</th>
-                  <th className="px-4 py-3">Job title</th>
-                  <th className="px-4 py-3">Email</th>
-                  <th className="px-4 py-3">Mobile</th>
-                  <th className="px-4 py-3">LinkedIn</th>
+                  <th className="border-b border-slate-200 px-4 py-3">
+                    <span className="text-xs font-semibold uppercase tracking-wide text-slate-900">Name</span>
+                  </th>
+                  <th className="border-b border-slate-200 px-4 py-3">
+                    <span className="text-xs font-semibold uppercase tracking-wide text-slate-900">Job title</span>
+                  </th>
+                  <th className="border-b border-slate-200 px-4 py-3">
+                    <span className="text-xs font-semibold uppercase tracking-wide text-slate-900">Email</span>
+                  </th>
+                  <th className="border-b border-slate-200 px-4 py-3">
+                    <span className="text-xs font-semibold uppercase tracking-wide text-slate-900">Mobile</span>
+                  </th>
+                  <th className="border-b border-slate-200 px-4 py-3">
+                    <span className="text-xs font-semibold uppercase tracking-wide text-slate-900">LinkedIn</span>
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-brand-hairline">

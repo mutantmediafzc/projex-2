@@ -505,17 +505,8 @@ export default function CompaniesPage() {
     setImporting(false);
   }
 
-  const sortIcon = (key: ColumnKey | "name") => (
-    <svg className={`h-3.5 w-3.5 ${sort.key === key ? "text-brand-brown" : "text-slate-400"}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      {sort.key !== key ? (
-        <path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4" />
-      ) : sort.direction === "asc" ? (
-        <path d="M12 19V5M5 12l7-7 7 7" />
-      ) : (
-        <path d="M12 5v14M19 12l-7 7-7-7" />
-      )}
-    </svg>
-  );
+  // Same header style as People: uppercase labels with an arrow on the sorted column.
+  const sortIndicator = (key: ColumnKey | "name") => (sort.key === key ? (sort.direction === "asc" ? " ↑" : " ↓") : "");
 
   const selectedCompanies = companies.filter((company) => selected.has(company.id));
 
@@ -712,8 +703,8 @@ export default function CompaniesPage() {
                         aria-label="Select all on this page"
                         className="h-4 w-4 rounded border-slate-300"
                       />
-                      <button type="button" onClick={() => toggleSort("name")} className="flex flex-1 items-center justify-between gap-2 font-semibold text-slate-900">
-                        Company name {sortIcon("name")}
+                      <button type="button" onClick={() => toggleSort("name")} className="text-xs font-semibold uppercase tracking-wide text-slate-900">
+                        Company name{sortIndicator("name")}
                       </button>
                     </div>
                   </th>
@@ -722,9 +713,10 @@ export default function CompaniesPage() {
                       <button
                         type="button"
                         onClick={() => toggleSort(column.key)}
-                        className="flex w-full items-center justify-between gap-2 whitespace-nowrap font-semibold text-slate-900"
+                        className="whitespace-nowrap text-xs font-semibold uppercase tracking-wide text-slate-500 hover:text-slate-900"
                       >
-                        {column.label} {sortIcon(column.key)}
+                        {column.label}
+                        {sortIndicator(column.key)}
                       </button>
                     </th>
                   ))}

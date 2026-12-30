@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { Invoice, InvoiceSettings } from "@/app/projects/[id]/InvoiceManagement";
 import { formatMoney } from "@/lib/money";
 import Odometer from "../../Odometer";
+import { invoicePill, invoiceStage } from "@/lib/invoiceStage";
 
 const date = (v: string | null | undefined) => {
   if (!v) return null;
@@ -50,9 +51,11 @@ export default function InvoiceView({ portalToken, invoice, settings, paid }: { 
     if (invoice.status === "cancelled") return { label: "Cancelled", cls: "bg-[#F1F0EC] text-[#55544F]" };
     if (isQuote) return invoice.status === "accepted" ? { label: "Accepted", cls: "bg-[#EEF7D8] text-[#3B6212]" } : { label: "Quote", cls: "bg-[#F1F0EC] text-[#55544F]" };
     if (isPaid) return { label: "Paid", cls: "bg-[#EEF7D8] text-[#3B6212]" };
-    if (invoice.status === "overdue") return { label: "Overdue", cls: "bg-[#FDE8E4] text-[#B3261E]" };
+    const { stage, days } = invoiceStage(invoice);
+    const pill = invoicePill(stage, days);
+    if (pill && stage !== "upcoming") return { label: pill.label, cls: pill.tone };
     if (paid > 0) return { label: "Part paid", cls: "bg-[#FDF0E3] text-[#B4600F]" };
-    return { label: "To pay", cls: "bg-[#D4F26A] text-[#111111]" };
+    return pill ? { label: pill.label, cls: pill.tone } : { label: "Upcoming", cls: "bg-[#F1F0EC] text-[#55544F]" };
   })();
 
   async function downloadPdf() {

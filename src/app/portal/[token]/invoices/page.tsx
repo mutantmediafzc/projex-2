@@ -6,13 +6,8 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { money, usePortal } from "../portalData";
 import Odometer from "../Odometer";
 import { Chevron, Empty, SectionHeader, TabBody } from "../ui";
+import { invoicePill, invoiceStage } from "@/lib/invoiceStage";
 
-const PILL: Record<string, { label: string; tone: string }> = {
-  active: { label: "To pay", tone: "bg-[#D4F26A] text-[#111111]" },
-  overdue: { label: "Overdue", tone: "bg-[#FDE8E4] text-[#B3261E]" },
-  paid: { label: "Paid", tone: "bg-[#EEF7D8] text-[#3B6212]" },
-  accepted: { label: "Accepted", tone: "bg-[#EEF7D8] text-[#3B6212]" },
-};
 const date = (d: string | null) => (d ? new Date(`${d}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "");
 
 export default function PortalInvoicesPage() {
@@ -33,7 +28,10 @@ function PortalInvoices() {
   const hasQuotes = all.some((i) => i.type === "quote");
   const tab: "invoice" | "quote" = hasQuotes && params.get("tab") === "quote" ? "quote" : "invoice";
   const list = all.filter((i) => i.type === tab);
-  const due = all.filter((i) => i.type === "invoice" && (i.status === "active" || i.status === "overdue"));
+  const open = all.map((i) => ({ i, ...invoiceStage(i) })).filter((x) => x.stage !== "done");
+  const due = open.map((x) => x.i);
+  const count = (stages: string[]) => open.filter((x) => stages.includes(x.stage)).length;
+  const urgent = count(["overdue"]) ? { n: count(["overdue"]), words: "overdue" } : count(["due"]) ? { n: count(["due"]), words: "due today" } : count(["soon"]) ? { n: count(["soon"]), words: "due in the next 2 days" } : due.length ? { n: due.length, words: "upcoming" } : null;
   const tabs = hasQuotes
     ? [
         { key: "invoice" as const, label: "Invoices" },
@@ -45,7 +43,18 @@ function PortalInvoices() {
     <div className="w-full px-4 pb-4 md:px-6 md:pt-6 lg:px-8">
       <SectionHeader
         title="Invoices"
-        subtitle={due.length ? <><b className="font-semibold text-[#111111]">{due.length} {due.length === 1 ? "invoice" : "invoices"}</b> to pay.</> : "Your invoices and quotes."}
+        subtitle={
+          urgent ? (
+            <>
+              <b className="font-semibold text-[#111111]">
+                {urgent.n} {urgent.n === 1 ? "invoice" : "invoices"}
+              </b>{" "}
+              {urgent.words}.
+            </>
+          ) : (
+            "Your invoices and quotes."
+          )
+        }
         tabs={tabs}
         active={tab}
         onTab={(t) => router.replace(t === "quote" ? `${pathname}?tab=quote` : pathname, { scroll: false })}
@@ -65,7 +74,8 @@ function PortalInvoices() {
           )}
           {list.length === 0 && <Empty text="Nothing here yet." />}
           {list.map((i, n) => {
-            const pill = PILL[i.status];
+            const { stage, days } = invoiceStage(i);
+            const pill = invoicePill(stage, days, i.status);
             return (
               <Link
                 key={i.token}
@@ -80,7 +90,7 @@ function PortalInvoices() {
                   </p>
                   <p className="mt-0.5 text-[13px] text-[#8F8D87]">
                     Issued {date(i.issueDate)}
-                    {i.type === "invoice" && i.dueDate && (i.status === "active" || i.status === "overdue") ? ` · Due ${date(i.dueDate)}` : ""}
+                    {i.type === "invoice" && i.dueDate && stage !== "done" ? ` · Due ${date(i.dueDate)}` : ""}
                   </p>
                 </div>
                 <p className="text-[20px] font-semibold tracking-[-0.03em]">{money(i.total, i.currency)}</p>

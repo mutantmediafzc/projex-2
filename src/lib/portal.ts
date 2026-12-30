@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { dubaiDay, invoiceStage } from "@/lib/invoiceStage";
 import { projectTypeList } from "@/lib/projectTypes";
 
 /**
@@ -213,15 +214,20 @@ export async function portalOverview(company: PortalCompany): Promise<PortalOver
     currency: i.currency || "AED",
     token: i.share_token,
   }));
+  // Invoice reminders: two days before the due date, on the day, and once it's overdue. Each stage is a new alert.
+  const today = dubaiDay();
+  const shiftDay = (d: string, by: number) => new Date(Date.parse(`${d}T00:00:00Z`) + by * 86_400_000).toISOString().slice(0, 10);
   for (const i of invoiceList) {
-    if (i.type !== "invoice" || (i.status !== "active" && i.status !== "overdue")) continue;
+    const { stage, days } = invoiceStage(i, today);
+    if (stage === "done" || stage === "upcoming") continue;
+    const due = i.dueDate?.slice(0, 10) ?? null;
     notifications.push({
-      id: `invoice:${i.token}:${i.status}`,
+      id: `invoice:${i.token}:${stage}`,
       kind: "invoice",
-      title: i.status === "overdue" ? `Invoice ${i.number} is overdue` : `Invoice ${i.number} to pay`,
-      detail: i.dueDate ? `Due ${shortDate(i.dueDate)}` : "Payment due",
+      title: stage === "overdue" ? `Invoice ${i.number} is overdue` : stage === "due" ? `Invoice ${i.number} is due` : `Invoice ${i.number} is due ${days === 1 ? "tomorrow" : `in ${days} days`}`,
+      detail: due ? `Due ${shortDate(due)}` : "Payment due",
       href: `/invoices/${i.token}`,
-      at: i.status === "overdue" && i.dueDate ? `${i.dueDate}T00:00:00Z` : `${i.issueDate ?? new Date().toISOString().slice(0, 10)}T00:00:00Z`,
+      at: `${due ? (stage === "soon" ? shiftDay(due, -2) : stage === "overdue" ? shiftDay(due, 1) : due) : today}T00:00:00Z`,
     });
   }
 

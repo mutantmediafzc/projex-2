@@ -10,6 +10,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { supabaseClient } from "@/lib/supabaseClient";
+import { companyContactsFilter } from "@/lib/contactCompanies";
 import { formatTaskDateTime } from "@/lib/taskDates";
 import { normaliseProjectStatus, projectStatusPill } from "@/lib/projectStatus";
 import { projectTypeList, projectTypeMeta } from "@/lib/projectTypes";
@@ -93,6 +94,7 @@ const COMPANY_SELECT =
 const SIZES = ["1-10", "11-50", "51-200", "201-500", "500+"];
 const DAY_MS = 86_400_000;
 const card = "rounded-2xl border border-slate-200 bg-white p-5";
+const LIST_LIMIT = 5;
 /** Company fields that are sent to Brevo. */
 const BREVO_COMPANY_FIELDS = ["name", "website", "phone", "industry", "country", "social_linkedin"];
 
@@ -219,6 +221,16 @@ function websiteHref(value: string | null) {
   return /^https?:\/\//i.test(value) ? value : `https://${value}`;
 }
 
+/** "+N more" under a list cut at LIST_LIMIT; opens the rest in the same box. */
+function MoreToggle({ total, open, onToggle }: { total: number; open: boolean; onToggle: () => void }) {
+  if (total <= LIST_LIMIT) return null;
+  return (
+    <button type="button" onClick={onToggle} className="no-lift mt-3 text-sm font-semibold text-brand-olive hover:underline">
+      {open ? "Show less" : `+${total - LIST_LIMIT} more`}
+    </button>
+  );
+}
+
 export default function CompanyDetailPage() {
   const params = useParams<{ id: string }>();
   const companyId = params?.id as string;
@@ -247,6 +259,8 @@ export default function CompanyDetailPage() {
   const [taskOpen, setTaskOpen] = useState(false);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [showContactModal, setShowContactModal] = useState(false);
+  const [showAllProjects, setShowAllProjects] = useState(false);
+  const [showAllInvoices, setShowAllInvoices] = useState(false);
   const [editContactId, setEditContactId] = useState<string | null>(null);
   const [documents, setDocuments] = useState<CompanyDocument[]>([]);
   const [createDocOpen, setCreateDocOpen] = useState(false);
@@ -286,12 +300,14 @@ export default function CompanyDetailPage() {
     let active = true;
     async function load() {
       setLoading(true);
+      // People whose main company is this one, plus people linked to it as one of their companies.
+      const contactsFilter = await companyContactsFilter(supabaseClient, companyId);
       const [companyRes, contactsRes, projectsRes, siblingsRes, usersRes, authRes] = await Promise.all([
         supabaseClient.from("companies").select(COMPANY_SELECT).eq("id", companyId).maybeSingle(),
         supabaseClient
           .from("contacts")
           .select("id, company_id, first_name, last_name, email, phone, mobile, job_title, is_primary, created_at")
-          .eq("company_id", companyId)
+          .or(contactsFilter)
           .order("is_primary", { ascending: false })
           .order("created_at", { ascending: true }),
         supabaseClient
@@ -936,48 +952,9 @@ export default function CompanyDetailPage() {
             </section>
           </div>
 
-          {/* Right: projects, contacts, invoices */}
+          {/* Right: contacts, projects, invoices */}
           <div className="space-y-4">
             {isAdmin && company && <ClientPortalCard companyId={company.id} className={card} />}
-            <section className={card}>
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="font-semibold text-slate-900">Projects ({projects.length})</h2>
-                <button type="button" onClick={() => setShowProjectModal(true)} className="no-lift text-xs font-semibold text-brand-olive hover:underline">
-                  + Add
-                </button>
-              </div>
-              {projects.length > 0 && (
-                <p className="mt-1 text-xs text-slate-500">
-                  {activeProjects.length} active
-                </p>
-              )}
-              {projects.length === 0 ? (
-                <p className="mt-3 text-sm text-slate-500">No projects with this company yet.</p>
-              ) : (
-                <ul className="mt-3 space-y-3">
-                  {projects.map((project) => {
-                    const status = normaliseProjectStatus(project.status);
-                    const types = projectTypeList(project)
-                      .map((value) => projectTypeMeta(value)?.label)
-                      .filter(Boolean);
-                    return (
-                      <li key={project.id}>
-                        <Link href={`/projects/${project.id}`} className="block rounded-xl border border-slate-100 p-3 hover:border-brand-olive/50 hover:bg-brand-cream/40">
-                          <span className="block text-sm font-semibold text-slate-900">{project.name}</span>
-                          {types.length > 0 && <span className="mt-0.5 block text-xs text-slate-500">{types.join(", ")}</span>}
-                          <span className="mt-2 flex items-center gap-2 text-xs">
-                            <span className={`inline-flex rounded-full px-2 py-0.5 font-semibold ring-1 ring-inset ${projectStatusPill(project.status)}`}>
-                              {project.is_archived ? "Archived" : status ?? "No status"}
-                            </span>
-                          </span>
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </section>
-
             <section className={card}>
               <div className="flex items-center justify-between gap-2">
                 <h2 className="font-semibold text-slate-900">Contacts ({contacts.length})</h2>
@@ -1018,6 +995,46 @@ export default function CompanyDetailPage() {
               )}
             </section>
 
+            <section className={card}>
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="font-semibold text-slate-900">Projects ({projects.length})</h2>
+                <button type="button" onClick={() => setShowProjectModal(true)} className="no-lift text-xs font-semibold text-brand-olive hover:underline">
+                  + Add
+                </button>
+              </div>
+              {projects.length > 0 && (
+                <p className="mt-1 text-xs text-slate-500">
+                  {activeProjects.length} active
+                </p>
+              )}
+              {projects.length === 0 ? (
+                <p className="mt-3 text-sm text-slate-500">No projects with this company yet.</p>
+              ) : (
+                <ul className="mt-3 space-y-3">
+                  {(showAllProjects ? projects : projects.slice(0, LIST_LIMIT)).map((project) => {
+                    const status = normaliseProjectStatus(project.status);
+                    const types = projectTypeList(project)
+                      .map((value) => projectTypeMeta(value)?.label)
+                      .filter(Boolean);
+                    return (
+                      <li key={project.id}>
+                        <Link href={`/projects/${project.id}`} className="block rounded-xl border border-slate-100 p-3 hover:border-brand-olive/50 hover:bg-brand-cream/40">
+                          <span className="block text-sm font-semibold text-slate-900">{project.name}</span>
+                          {types.length > 0 && <span className="mt-0.5 block text-xs text-slate-500">{types.join(", ")}</span>}
+                          <span className="mt-2 flex items-center gap-2 text-xs">
+                            <span className={`inline-flex rounded-full px-2 py-0.5 font-semibold ring-1 ring-inset ${projectStatusPill(project.status)}`}>
+                              {project.is_archived ? "Archived" : status ?? "No status"}
+                            </span>
+                          </span>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+              <MoreToggle total={projects.length} open={showAllProjects} onToggle={() => setShowAllProjects((open) => !open)} />
+            </section>
+
             {isAdmin && (
               <section className={card}>
               <h2 className="font-semibold text-slate-900">Invoices ({invoices.length})</h2>
@@ -1030,7 +1047,7 @@ export default function CompanyDetailPage() {
                 <p className="mt-3 text-sm text-slate-500">No invoices yet.</p>
               ) : (
                 <ul className="mt-3 divide-y divide-slate-100">
-                  {invoices.slice(0, 8).map((invoice) => {
+                  {(showAllInvoices ? invoices : invoices.slice(0, LIST_LIMIT)).map((invoice) => {
                     const row = (
                       <span className="flex items-center justify-between gap-2 py-2.5 text-sm">
                         <span className="min-w-0">
@@ -1056,6 +1073,7 @@ export default function CompanyDetailPage() {
                   })}
                 </ul>
               )}
+              <MoreToggle total={invoices.length} open={showAllInvoices} onToggle={() => setShowAllInvoices((open) => !open)} />
               </section>
             )}
           </div>

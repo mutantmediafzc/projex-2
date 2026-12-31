@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { supabaseClient } from "@/lib/supabaseClient";
+import { linkedCompaniesByContact } from "@/lib/contactCompanies";
 import RequireAdmin from "@/components/RequireAdmin";
 import ContactDrawer, { type ContactRecord } from "@/components/ContactDrawer";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
@@ -24,6 +25,8 @@ type Contact = {
   notes: string | null;
   created_at: string | null;
   company?: { id: string; name: string } | null;
+  /** Other companies the person works with (their main one is `company`). */
+  otherCompanyIds?: string[];
 };
 
 type Company = { id: string; name: string };
@@ -215,17 +218,18 @@ export default function PeoplePage() {
   useEffect(() => {
     let mounted = true;
     async function load() {
-      const [contactsRes, companiesRes] = await Promise.all([
+      const [contactsRes, companiesRes, linked] = await Promise.all([
         supabaseClient
           .from("contacts")
           .select("id, company_id, first_name, last_name, email, phone, mobile, job_title, country, is_primary, notes, created_at, company:companies(id, name)")
           .order("first_name"),
         supabaseClient.from("companies").select("id, name").order("name"),
+        linkedCompaniesByContact(supabaseClient),
       ]);
       if (!mounted) return;
       if (contactsRes.error) setLoadError(contactsRes.error.message);
       const rows = (contactsRes.data ?? []) as unknown as Array<Contact & { company: Company | Company[] | null }>;
-      setContacts(rows.map((row) => ({ ...row, company: Array.isArray(row.company) ? row.company[0] ?? null : row.company })));
+      setContacts(rows.map((row) => ({ ...row, company: Array.isArray(row.company) ? row.company[0] ?? null : row.company, otherCompanyIds: linked.get(row.id) ?? [] })));
       setCompanies((companiesRes.data ?? []) as Company[]);
       setLoading(false);
       // /contacts?edit=<id> (for example from a project page) opens that person's edit panel straight away.
@@ -258,7 +262,7 @@ export default function PeoplePage() {
     const rows = contacts.filter((contact) => {
       if (view === "primary" && !contact.is_primary) return false;
       if (view === "secondary" && contact.is_primary) return false;
-      if (companyFilter && contact.company_id !== companyFilter) return false;
+      if (companyFilter && contact.company_id !== companyFilter && !(contact.otherCompanyIds ?? []).includes(companyFilter)) return false;
       for (const filter of quickFilters) {
         if (filter === "has_email" && !contact.email) return false;
         if (filter === "no_email" && contact.email) return false;
@@ -331,12 +335,13 @@ export default function PeoplePage() {
     URL.revokeObjectURL(url);
   }
 
-  function handleSaved(record: ContactRecord) {
+  async function handleSaved(record: ContactRecord) {
     const company = companies.find((item) => item.id === record.company_id) ?? null;
+    const otherCompanyIds = (await linkedCompaniesByContact(supabaseClient, [record.id])).get(record.id) ?? [];
     setContacts((previous) =>
       previous.some((contact) => contact.id === record.id)
-        ? previous.map((contact) => (contact.id === record.id ? { ...contact, ...record, company } : contact))
-        : [{ ...record, company }, ...previous],
+        ? previous.map((contact) => (contact.id === record.id ? { ...contact, ...record, company, otherCompanyIds } : contact))
+        : [{ ...record, company, otherCompanyIds }, ...previous],
     );
     setDrawer(null);
   }
@@ -702,6 +707,7 @@ export default function PeoplePage() {
                           <td key={column.key} className="max-w-[260px] truncate border-b border-slate-100 px-4 py-3 text-slate-700">
                             {column.key === "company" && contact.company ? (
                               // Company chip, like the contact chip on deal cards, with a building icon.
+                              <>
                               <Link
                                 href={`/companies/${contact.company.id}`}
                                 className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-brand-olive-tint/70 px-2.5 py-0.5 text-[13px] text-brand-brown hover:bg-brand-olive-tint"
@@ -713,6 +719,15 @@ export default function PeoplePage() {
                                 </svg>
                                 <span className="truncate">{contact.company.name}</span>
                               </Link>
+                              {(contact.otherCompanyIds?.length ?? 0) > 0 && (
+                                <span
+                                  title={(contact.otherCompanyIds ?? []).map((id) => companies.find((company) => company.id === id)?.name).filter(Boolean).join(", ")}
+                                  className="ml-1.5 rounded-full bg-slate-100 px-2 py-0.5 text-[12px] font-semibold text-slate-600"
+                                >
+                                  +{contact.otherCompanyIds?.length}
+                                </span>
+                              )}
+                              </>
                             ) : column.key === "email" && contact.email ? (
                               <a href={`mailto:${contact.email}`} className="hover:text-brand-olive hover:underline">
                                 {contact.email}

@@ -6,6 +6,7 @@ import { isBlankRich, plainToRich, richToPlain } from "@/lib/richText";
 import { useState, useEffect, useRef } from "react";
 import { calculateInvoiceTotals } from "@/lib/invoiceTax";
 import { supabaseClient } from "@/lib/supabaseClient";
+import { companyContactsFilter } from "@/lib/contactCompanies";
 import { documentNumber } from "@/lib/invoiceNumber";
 import { INVOICE_SERVICES } from "@/lib/invoiceServices";
 import { notifyInvoiceCreated } from "@/lib/invoiceNotifyClient";
@@ -132,17 +133,18 @@ export default function InvoiceCreateModal({ projectId, projectName, clientName,
   // Contacts at the chosen company: picking one fills the contact name, email and phone.
   async function loadCompanyContacts(companyId: string) {
     // The client's Finance person (set in their portal) is named on invoices; otherwise the main contact.
+    const contactsFilter = await companyContactsFilter(supabaseClient, companyId);
     const withRoles = await supabaseClient
       .from("contacts")
       .select("first_name, last_name, email, phone, is_primary, portal_roles")
-      .eq("company_id", companyId)
+      .or(contactsFilter)
       .order("is_primary", { ascending: false });
     const rows = withRoles.error
       ? (
           await supabaseClient
             .from("contacts")
             .select("first_name, last_name, email, phone, is_primary")
-            .eq("company_id", companyId)
+            .or(contactsFilter)
             .order("is_primary", { ascending: false })
         ).data
       : withRoles.data;

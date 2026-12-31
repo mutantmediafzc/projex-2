@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import Anthropic from "@anthropic-ai/sdk";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { companyContactsFilter } from "@/lib/contactCompanies";
 
 export const runtime = "nodejs";
 
@@ -36,7 +37,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   // Invoices are admin-only and the summary is shown to everyone, so it never reads them.
   const [contactsRes, notesRes, tasksRes] = await Promise.all([
-    supabaseAdmin.from("contacts").select("first_name, last_name, job_title, is_primary, created_at").eq("company_id", id).limit(20),
+    supabaseAdmin.from("contacts").select("first_name, last_name, job_title, is_primary, created_at").or(await companyContactsFilter(supabaseAdmin, id)).limit(20),
     supabaseAdmin.from("company_notes").select("body, is_pinned, author_name, created_at").eq("company_id", id).order("created_at", { ascending: false }).limit(15),
     supabaseAdmin
       .from("tasks")

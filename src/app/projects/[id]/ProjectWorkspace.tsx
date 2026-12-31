@@ -8,6 +8,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabaseClient } from "@/lib/supabaseClient";
+import { companyContactsFilter } from "@/lib/contactCompanies";
 import { PROJECT_STATUSES, normaliseProjectStatus, projectStatusPill, type ProjectStatus } from "@/lib/projectStatus";
 import { PROJECT_TYPES, projectTypeList, projectTypeMeta } from "@/lib/projectTypes";
 import TaskPanel from "@/components/TaskPanel";
@@ -307,7 +308,7 @@ export default function ProjectWorkspace({ project: initialProject, company, con
     }
     const [projectsRes, contactsRes] = await Promise.all([
       supabaseClient.from("projects").select("id, name").eq("company_id", project.company_id).order("name"),
-      supabaseClient.from("contacts").select("id, first_name, last_name, job_title, is_primary").eq("company_id", project.company_id),
+      supabaseClient.from("contacts").select("id, first_name, last_name, job_title, is_primary").or(await companyContactsFilter(supabaseClient, project.company_id)),
     ]);
     setCompletionDoc({ projects: (projectsRes.data ?? []) as { id: string; name: string }[], contacts: (contactsRes.data ?? []) as DocContact[] });
   }

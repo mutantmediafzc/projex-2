@@ -36,7 +36,6 @@ export default function ClaudePage() {
   const { role } = useUserRole();
   const [turns, setTurns] = useState<Turn[]>([]);
   const [chatId, setChatId] = useUrlParam<string>("chat", "");
-  const [panel, setPanel] = useUrlParam("panel", "chats", ["chats", "skills"] as const);
   const [chats, setChats] = useState<ChatSummary[]>([]);
   const [chatsLoaded, setChatsLoaded] = useState(false);
   // The chat on screen. Set before the URL changes, so a chat this page started or opened isn't loaded twice.
@@ -400,27 +399,14 @@ export default function ClaudePage() {
       <p className="mt-2 text-center text-[11px] text-slate-400">Claude can make mistakes. Check important figures in Cream before sharing them.</p>
       </div>
 
-      <aside className="hidden min-h-0 flex-col rounded-2xl border border-slate-200 bg-white lg:flex">
-        <div className="flex gap-1 border-b border-slate-100 p-2" role="tablist">
-          {(["chats", "skills"] as const).map((key) => (
-            <button
-              key={key}
-              type="button"
-              role="tab"
-              aria-selected={panel === key}
-              onClick={() => setPanel(key)}
-              className={`flex-1 rounded-lg px-3 py-1.5 text-[13px] font-medium transition-all ${panel === key ? "bg-[color:var(--g-7cb342)] text-white shadow-lg shadow-[color:var(--g-7cb342)]/25" : "bg-white text-[#55544F] shadow-sm hover:bg-[#F7F6F3] hover:text-[#111111]"}`}
-            >
-              {key === "chats" ? "Chats" : "Skills"}
-            </button>
-          ))}
-        </div>
-        {panel === "chats" ? (
+      <div className="hidden min-h-0 flex-col gap-4 lg:flex">
+        <section className="flex min-h-0 flex-1 flex-col rounded-2xl border border-slate-200 bg-white">
           <ChatsPanel chats={chats} loaded={chatsLoaded} activeId={chatId} onOpen={openChat} onRename={renameChat} onDelete={deleteChat} />
-        ) : (
+        </section>
+        <section className="flex min-h-0 flex-1 flex-col rounded-2xl border border-slate-200 bg-white">
           <SkillsPanel skills={skills} search={skillSearch} onSearch={setSkillSearch} onPick={chooseSkill} canManage={canManageSkills} />
-        )}
-      </aside>
+        </section>
+      </div>
       </div>
     </div>
   );
@@ -542,7 +528,8 @@ function ChatsPanel({
   return (
     <>
       <div className="border-b border-slate-100 p-4">
-        <div className="relative">
+        <p className="text-[15px] font-semibold text-slate-900">Chats</p>
+        <div className="relative mt-3">
           <svg className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <circle cx="11" cy="11" r="7" />
             <path d="m20 20-3.5-3.5" />

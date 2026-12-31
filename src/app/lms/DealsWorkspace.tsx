@@ -60,11 +60,14 @@ let lmsCache: LmsPayload | null = null;
 type CRMContact = {
   id: string;
   company_id: string | null;
+  /** Main company first, then the other companies the person works with. */
+  company_ids?: string[];
   first_name: string;
   last_name: string;
   email: string | null;
 };
 type CRMCompany = { id: string; name: string; legal_name?: string | null };
+const worksAt = (contact: CRMContact, companyId: string) => contact.company_id === companyId || (contact.company_ids ?? []).includes(companyId);
 type History = {
   id: string;
   submission_id: string;
@@ -1209,7 +1212,7 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
                       fillLeadName(company ? (company.legal_name || "").trim() || company.name : "");
                       // A contact from another company no longer fits.
                       const contact = contacts.find((item) => item.id === newContactId);
-                      if (contact && contact.company_id !== companyId) setNewContactId("");
+                      if (contact && !worksAt(contact, companyId)) setNewContactId("");
                     }}
                   />
                 </div>
@@ -1237,7 +1240,7 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
                     placeholder={newCompanyId && newCompanyId !== "__create_new__" ? "Type a contact at this company" : "Type a contact name"}
                     actions={[{ value: "__create_new__", label: "+ Create new contact" }]}
                     options={contacts
-                      .filter((contact) => !newCompanyId || newCompanyId === "__create_new__" || contact.company_id === newCompanyId)
+                      .filter((contact) => !newCompanyId || newCompanyId === "__create_new__" || worksAt(contact, newCompanyId))
                       .map((contact) => ({
                         value: contact.id,
                         label: [contact.first_name, contact.last_name].filter(Boolean).join(" ") || contact.email || "Unnamed contact",
@@ -1251,7 +1254,7 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
                         setNewContactEmail("");
                       }
                       const contact = contacts.find((item) => item.id === contactId);
-                      if (contact?.company_id && contact.company_id !== newCompanyId) {
+                      if (contact?.company_id && !worksAt(contact, newCompanyId)) {
                         setNewCompanyId(contact.company_id);
                         const company = companies.find((item) => item.id === contact.company_id);
                         if (company) fillLeadName((company.legal_name || "").trim() || company.name);

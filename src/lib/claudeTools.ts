@@ -624,10 +624,28 @@ export async function runTool(name: string, input: Input, access: CreamAccess): 
         supabaseAdmin.from("social_projects").select("article_targets").eq("id", found.client.id).maybeSingle(),
       ]);
       const articles = (rows ?? []) as Record<string, unknown>[];
+      const monthTargets = ((project?.article_targets as Record<string, unknown> | null)?.[month] as Record<string, number> | undefined) ?? null;
+      // No target for the month: the latest strategy up to this month sets the number of deliverables.
+      const { data: lastStrategy } = monthTargets
+        ? { data: null }
+        : await supabaseAdmin.from("seo_strategies").select("month, data").eq("project_id", found.client.id).lte("month", `${month}-01`).order("month", { ascending: false }).limit(1).maybeSingle();
+      const fallback = (lastStrategy?.data as { deliverables?: Record<string, number | null> } | null)?.deliverables ?? null;
+      const required = monthTargets ?? fallback;
+      const planned = {
+        on_page: articles.filter((a) => (Array.isArray(a.platforms) && (a.platforms as string[]).includes("website")) || (a.content_type === "on_page" && !(a.platforms as string[] | null)?.length)).length,
+        linkedin: articles.filter((a) => Array.isArray(a.platforms) && (a.platforms as string[]).includes("linkedin")).length,
+        gmb: articles.filter((a) => Array.isArray(a.platforms) && (a.platforms as string[]).includes("google_business_profile")).length,
+        pr: articles.filter((a) => a.content_type === "press_release").length,
+      };
       return {
         client: found.client.name,
         month,
-        targets: (project?.article_targets as Record<string, unknown> | null)?.[month] ?? null,
+        targets: monthTargets,
+        deliverables_required: required,
+        deliverables_source: monthTargets ? "the month's targets on the Articles tab" : fallback ? `no target set; the ${String(lastStrategy?.month).slice(0, 7)} strategy's deliverables` : "none set",
+        planned,
+        // How many more of each the month needs; suggest no more than this.
+        still_needed: required ? Object.fromEntries(Object.entries(planned).map(([key, count]) => [key, Math.max(0, Number(required[key] ?? 0) - count)])) : null,
         count: articles.length,
         by_status: articles.reduce<Record<string, number>>((acc, a) => ({ ...acc, [String(a.status)]: (acc[String(a.status)] ?? 0) + 1 }), {}),
         articles: articles.map((a) => ({

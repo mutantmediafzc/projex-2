@@ -207,6 +207,7 @@ async function stageImage(postId: string, m: Media, index: number): Promise<Medi
  * reliably. Videos over the size limit keep their own link.
  */
 const VIDEO_STAGE_LIMIT = 45 * 1024 * 1024;
+const VIDEO_BUCKET = "social-media";
 async function stageVideo(postId: string, m: Media, index: number): Promise<Media> {
   if (m.type !== "video") return m;
   const hit = staged.get(m.url);
@@ -220,9 +221,10 @@ async function stageVideo(postId: string, m: Media, index: number): Promise<Medi
     const type = res.headers.get("content-type")?.startsWith("video/") ? res.headers.get("content-type")! : "video/mp4";
     const ext = type.includes("quicktime") ? "mov" : "mp4";
     const path = `social-publish/${postId}/${index}-${Date.now()}.${ext}`;
-    const { error } = await supabaseAdmin.storage.from(STAGE_BUCKET).upload(path, body, { contentType: type, upsert: true });
+    // The social-media bucket takes videos (project-files only takes documents and images).
+    const { error } = await supabaseAdmin.storage.from(VIDEO_BUCKET).upload(path, body, { contentType: type, upsert: true });
     if (error) throw error;
-    const { data, error: signError } = await supabaseAdmin.storage.from(STAGE_BUCKET).createSignedUrl(path, 60 * 60 * 6);
+    const { data, error: signError } = await supabaseAdmin.storage.from(VIDEO_BUCKET).createSignedUrl(path, 60 * 60 * 6);
     if (signError || !data?.signedUrl) throw signError ?? new Error("No signed link");
     staged.set(m.url, { url: data.signedUrl, expires: Date.now() + 5 * 60 * 60 * 1000 });
     return { ...m, url: data.signedUrl };

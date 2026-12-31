@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useRef, useCallback } from "react";
+import { useEffect, useState, useRef, useCallback, useSyncExternalStore } from "react";
 import UserAvatar from "@/components/UserAvatar";
 import { supabaseClient } from "@/lib/supabaseClient";
 
@@ -10,7 +10,46 @@ interface ProfileState {
   avatarUrl: string | null;
 }
 
-type ThemeMode = "light" | "dark" | "system";
+type ThemeMode = "light" | "dark" | "custom";
+
+const APPEARANCE_KEY = "cream-appearance";
+
+/** Custom palettes: each replaces Cream's greens (the lime highlight, the green accent and the selected tab). */
+const PALETTES = [
+  { id: "ocean", name: "Ocean", light: "#BFE6FA", accent: "#2F7FB8", tab: "#3B8FD0" },
+  { id: "coral", name: "Coral", light: "#FFD2BD", accent: "#D9603A", tab: "#E8774F" },
+  { id: "lavender", name: "Lavender", light: "#DED2FF", accent: "#7652D6", tab: "#8A6BE0" },
+  { id: "gold", name: "Gold", light: "#FFE59A", accent: "#B98A12", tab: "#D4A52A" },
+  { id: "rose", name: "Rose", light: "#FFCFE0", accent: "#C23F74", tab: "#D2558A" },
+] as const;
+
+const APPEARANCE_EVENT = "cream-appearance-change";
+function subscribeAppearance(onChange: () => void) {
+  window.addEventListener("storage", onChange);
+  window.addEventListener(APPEARANCE_EVENT, onChange);
+  return () => {
+    window.removeEventListener("storage", onChange);
+    window.removeEventListener(APPEARANCE_EVENT, onChange);
+  };
+}
+function readAppearance() {
+  try {
+    return localStorage.getItem(APPEARANCE_KEY);
+  } catch {
+    return null;
+  }
+}
+function parseAppearance(raw: string | null): { mode: ThemeMode; palette: string } {
+  let saved: { mode?: string; palette?: string } | null = null;
+  try {
+    saved = raw ? JSON.parse(raw) : null;
+  } catch {
+    saved = null;
+  }
+  const mode = saved?.mode === "dark" || saved?.mode === "custom" ? saved.mode : "light";
+  const palette = PALETTES.some((p) => p.id === saved?.palette) ? (saved!.palette as string) : PALETTES[0].id;
+  return { mode, palette };
+}
 
 type DirectoryDetails = {
   username: string | null;
@@ -52,7 +91,6 @@ export default function ProfileSecurity() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const imageRef = useRef<HTMLImageElement | null>(null);
   const cropContainerRef = useRef<HTMLDivElement>(null);
-  const [themeMode, setThemeMode] = useState<ThemeMode>("light");
   const [editingName, setEditingName] = useState(false);
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -64,35 +102,19 @@ export default function ProfileSecurity() {
   const [mobile, setMobile] = useState("");
   const [linkedin, setLinkedin] = useState("");
 
-  // Load theme preference on mount
-  useEffect(() => {
-    const savedTheme = localStorage.getItem("theme") as ThemeMode | null;
-    if (savedTheme) {
-      setThemeMode(savedTheme);
-      applyTheme(savedTheme);
-    }
-  }, []);
+  // Appearance: the choice is saved on this browser only. It is not applied to the site yet.
+  const savedAppearance = useSyncExternalStore(subscribeAppearance, readAppearance, () => null);
+  const appearance = parseAppearance(savedAppearance);
+  const themeMode = appearance.mode;
+  const palette = appearance.palette;
 
-  function applyTheme(mode: ThemeMode) {
-    const root = document.documentElement;
-    if (mode === "dark") {
-      root.classList.add("dark");
-    } else if (mode === "light") {
-      root.classList.remove("dark");
-    } else {
-      // System preference
-      if (window.matchMedia("(prefers-color-scheme: dark)").matches) {
-        root.classList.add("dark");
-      } else {
-        root.classList.remove("dark");
-      }
+  function saveAppearance(mode: ThemeMode, paletteId = palette) {
+    try {
+      localStorage.setItem(APPEARANCE_KEY, JSON.stringify({ mode, palette: paletteId }));
+      window.dispatchEvent(new Event(APPEARANCE_EVENT));
+    } catch {
+      /* storage unavailable */
     }
-  }
-
-  function handleThemeChange(mode: ThemeMode) {
-    setThemeMode(mode);
-    localStorage.setItem("theme", mode);
-    applyTheme(mode);
   }
 
   useEffect(() => {
@@ -112,6 +134,8 @@ export default function ProfileSecurity() {
       const json = res?.ok ? await res.json().catch(() => null) : null;
       if (!isMounted || !json?.profile) return;
       setDetails(json.profile);
+      // The photo shown across Cream is the one saved on the user's record.
+      if (json.profile.avatar_url) setProfile((current) => (current ? { ...current, avatarUrl: json.profile.avatar_url } : current));
       setJobTitle(json.profile.job_title ?? "");
       setMobile(json.profile.mobile ?? "");
       setLinkedin(json.profile.linkedin_url ?? "");
@@ -215,6 +239,7 @@ export default function ProfileSecurity() {
           }
           const { data: { publicUrl } } = supabaseClient.storage.from("user-avatar").getPublicUrl(path);
           const { error: updateError } = await supabaseClient.auth.updateUser({ data: { avatar_url: publicUrl } });
+          await fetch("/api/profile", { method: "PATCH", headers: await authHeaders(), body: JSON.stringify({ avatar_url: publicUrl }) }).catch(() => null);
           if (updateError) { setAvatarError(updateError.message); setAvatarUploading(false); return; }
           setProfile({ ...profile, avatarUrl: publicUrl });
           setAvatarSuccess("Profile photo updated!");
@@ -235,6 +260,7 @@ export default function ProfileSecurity() {
     setAvatarUploading(true);
     try {
       const { error } = await supabaseClient.auth.updateUser({ data: { avatar_url: null } });
+      await fetch("/api/profile", { method: "PATCH", headers: await authHeaders(), body: JSON.stringify({ avatar_url: null }) }).catch(() => null);
       if (error) { setAvatarError(error.message); return; }
       setProfile({ ...profile, avatarUrl: null });
       setAvatarSuccess("Profile photo removed");
@@ -416,6 +442,8 @@ export default function ProfileSecurity() {
                       const json = await res.json().catch(() => null);
                       if (!res.ok || !json?.profile) { setNameError(json?.error || "Could not save your details."); return; }
                       setDetails(json.profile);
+      // The photo shown across Cream is the one saved on the user's record.
+      if (json.profile.avatar_url) setProfile((current) => (current ? { ...current, avatarUrl: json.profile.avatar_url } : current));
                       setLinkedin(json.profile.linkedin_url ?? "");
                       setProfile(p => p ? { ...p, fullName: newFullName } : p);
                       setNameSuccess("Your details are saved.");
@@ -457,71 +485,65 @@ export default function ProfileSecurity() {
       {/* Appearance Settings */}
       <div className="portal-rise rounded-[24px] border border-[#ECEAE4] bg-white p-6">
         <h3 className="text-[15px] font-semibold text-[#111111]">Appearance</h3>
-        <p className="mt-1 text-xs text-[#8F8D87]">Customize the look and feel of the application.</p>
+        <p className="mt-1 text-xs text-[#8F8D87]">Choose how Cream looks for you.</p>
         <div className="mt-4">
           <label className="mb-3 block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#8F8D87]">Theme</label>
-          <div className="flex gap-3">
-            <button
-              onClick={() => handleThemeChange("light")}
-              className={`flex flex-1 flex-col items-center gap-2 rounded-xl border-2 p-4 transition-all ${
-                themeMode === "light"
-                  ? "border-[#8DB33A] bg-[#F5FBE3]"
-                  : "border-[#ECEAE4] bg-white hover:border-[#D9D7D0]"
-              }`}
-            >
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-amber-100 text-amber-500">
-                <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <circle cx="12" cy="12" r="5" />
-                  <line x1="12" y1="1" x2="12" y2="3" />
-                  <line x1="12" y1="21" x2="12" y2="23" />
-                  <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
-                  <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
-                  <line x1="1" y1="12" x2="3" y2="12" />
-                  <line x1="21" y1="12" x2="23" y2="12" />
-                  <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
-                  <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
-                </svg>
-              </div>
-              <span className={`text-sm font-medium ${themeMode === "light" ? "text-[#3B6212]" : "text-[#55544F]"}`}>Light</span>
-            </button>
-            <button
-              onClick={() => handleThemeChange("dark")}
-              className={`flex flex-1 flex-col items-center gap-2 rounded-xl border-2 p-4 transition-all ${
-                themeMode === "dark"
-                  ? "border-[#8DB33A] bg-[#F5FBE3]"
-                  : "border-[#ECEAE4] bg-white hover:border-[#D9D7D0]"
-              }`}
-            >
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-800 text-slate-200">
-                <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-                </svg>
-              </div>
-              <span className={`text-sm font-medium ${themeMode === "dark" ? "text-[#3B6212]" : "text-[#55544F]"}`}>Dark</span>
-            </button>
-            <button
-              onClick={() => handleThemeChange("system")}
-              className={`flex flex-1 flex-col items-center gap-2 rounded-xl border-2 p-4 transition-all ${
-                themeMode === "system"
-                  ? "border-[#8DB33A] bg-[#F5FBE3]"
-                  : "border-[#ECEAE4] bg-white hover:border-[#D9D7D0]"
-              }`}
-            >
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-amber-100 to-slate-800 text-[#6B6A65]">
-                <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <rect x="2" y="3" width="20" height="14" rx="2" ry="2" />
-                  <line x1="8" y1="21" x2="16" y2="21" />
-                  <line x1="12" y1="17" x2="12" y2="21" />
-                </svg>
-              </div>
-              <span className={`text-sm font-medium ${themeMode === "system" ? "text-[#3B6212]" : "text-[#55544F]"}`}>System</span>
-            </button>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {([
+              { id: "light", label: "Light", note: "Cream as it is now", canvas: "bg-[#F4F3EF]", card: "bg-white", bar: "bg-[#D4F26A]" },
+              { id: "dark", label: "Dark", note: "Dark backgrounds, same greens", canvas: "bg-[#141413]", card: "bg-[#2A2A28]", bar: "bg-[#D4F26A]" },
+              { id: "custom", label: "Custom", note: "Swap the greens for another colour", canvas: "bg-[#F4F3EF]", card: "bg-white", bar: "" },
+            ] as const).map((option) => {
+              const selected = themeMode === option.id;
+              const chosen = PALETTES.find((p) => p.id === palette) ?? PALETTES[0];
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  onClick={() => saveAppearance(option.id)}
+                  className={`rounded-2xl border-2 p-3 text-left transition-colors ${selected ? "border-[#8DB33A] bg-[#F5FBE3]" : "border-[#ECEAE4] bg-white hover:border-[#D9D7D0]"}`}
+                >
+                  <span className={`flex h-20 items-end gap-1.5 rounded-xl p-2.5 ${option.canvas}`}>
+                    <span className={`flex h-full flex-1 flex-col justify-between rounded-lg p-2 ${option.card}`}>
+                      <span className={`h-1.5 w-2/3 rounded-full ${option.id === "dark" ? "bg-white/20" : "bg-[#ECEAE4]"}`} />
+                      <span className={`h-2 w-full rounded-full ${option.bar}`} style={option.id === "custom" ? { background: chosen.light } : undefined} />
+                    </span>
+                    <span className="h-full w-6 rounded-lg" style={{ background: option.id === "custom" ? chosen.tab : "#7CB342" }} />
+                  </span>
+                  <span className={`mt-2.5 block text-sm font-medium ${selected ? "text-[#3B6212]" : "text-[#111111]"}`}>{option.label}</span>
+                  <span className="block text-[12px] text-[#8F8D87]">{option.note}</span>
+                </button>
+              );
+            })}
           </div>
-          <p className="mt-3 text-xs text-[#8F8D87]">
-            {themeMode === "light" && "Light mode is currently active."}
-            {themeMode === "dark" && "Dark mode is currently active."}
-            {themeMode === "system" && "Theme follows your system preference."}
-          </p>
+
+          {themeMode === "custom" && (
+            <div className="mt-5">
+              <label className="mb-3 block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#8F8D87]">Colour palette</label>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+                {PALETTES.map((p) => {
+                  const selected = palette === p.id;
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => saveAppearance("custom", p.id)}
+                      className={`rounded-2xl border-2 p-3 text-left transition-colors ${selected ? "border-[#111111]" : "border-[#ECEAE4] hover:border-[#D9D7D0]"}`}
+                    >
+                      <span className="flex -space-x-1.5">
+                        {[p.light, p.accent, p.tab].map((colour) => (
+                          <span key={colour} className="h-7 w-7 rounded-full border-2 border-white" style={{ background: colour }} />
+                        ))}
+                      </span>
+                      <span className="mt-2 block text-[13px] font-medium text-[#111111]">{p.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          <p className="mt-4 text-xs text-[#8F8D87]">Your choice is saved. Themes aren&apos;t switched on yet, so Cream shows in Light for now.</p>
         </div>
       </div>
 

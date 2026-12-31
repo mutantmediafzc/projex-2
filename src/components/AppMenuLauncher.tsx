@@ -11,7 +11,6 @@ const APP_LINKS = [
   { href: "/tasks", label: "Tasks" },
   { href: "/users", label: "User Management" },
   { href: "/workflows", label: "Workflows" },
-  { href: "/chat", label: "Chat" },
 ];
 
 export default function AppMenuLauncher() {

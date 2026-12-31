@@ -5,6 +5,7 @@ import { companyContactsFilter } from "@/lib/contactCompanies";
 import { yearBalance, policyFor, isRemoteStaff, leaveYearOf } from "@/lib/leaveYearBalances";
 import { loadReport } from "@/lib/seoReportServer";
 import { liveSeoAnalytics } from "@/lib/seo/liveAnalytics";
+import { AI_TARGET_METRICS, TARGET_METRICS, strategyTitle, type StrategyData } from "@/lib/seoStrategy";
 
 /**
  * Read-only Cream lookups for the Claude tab.
@@ -14,7 +15,8 @@ import { liveSeoAnalytics } from "@/lib/seo/liveAnalytics";
  * - Everyone: deals (LMS), projects (without values), their own tasks, their own expense requests.
  * - Admins: people, companies, quotations, invoices, finance totals, project values, anyone's tasks.
  * - Super Admins and people with expense access: everyone's expenses.
- * Nothing here writes to the database.
+ * Nothing here writes to the database, except save_seo_strategy_draft, which creates a draft strategy
+ * only after the user has said yes in the chat (never published; the team edits and publishes it in Cream).
  */
 
 export type CreamAccess = {
@@ -303,6 +305,50 @@ const TOOL_DEFS: ToolDef[] = [
       },
     },
   },
+  {
+    name: "save_seo_strategy_draft",
+    access: "all",
+    description:
+      "Creates a monthly SEO & GEO strategy in Cream as a DRAFT (never published) from the strategy you wrote in this conversation, so the team can edit it and publish it to the client portal. Only call it after the user has said yes to creating it in this conversation. It will not overwrite a published strategy; an existing draft for the month is replaced only with replace_draft: true, after the user agreed to replace it.",
+    input_schema: {
+      type: "object",
+      properties: {
+        name: { type: "string", description: "Client name." },
+        client_id: { type: "string", description: "SEO & GEO client id, if known." },
+        month: { type: "string", description: "Strategy month, YYYY-MM." },
+        based_on: { type: "string", description: "YYYY-MM of the report the baselines come from." },
+        focus: { type: "string", description: "The month's focus, two or three sentences." },
+        countries: {
+          type: "object",
+          properties: { priority: { type: "array", items: { type: "string" } }, secondary: { type: "array", items: { type: "string" } } },
+          description: "Focused countries by full English name (e.g. Libya, Kuwait).",
+        },
+        targets: {
+          type: "array",
+          description: "Search targets. key is one of clicks, impressions, search_queries, top10, top3, leads.",
+          items: { type: "object", properties: { key: { type: "string" }, baseline: { type: "number" }, target: { type: "number" } }, required: ["key"] },
+        },
+        ai_targets: {
+          type: "array",
+          description: "AI targets. key is one of ai_named, ai_impressions, ai_pages, ai_citations, ai_readiness; out_of for ai_named (questions tracked).",
+          items: { type: "object", properties: { key: { type: "string" }, baseline: { type: "number" }, target: { type: "number" }, out_of: { type: "number" } }, required: ["key"] },
+        },
+        ai_questions: {
+          type: "array",
+          items: { type: "object", properties: { prompt: { type: "string" }, named: { type: "boolean" }, competitors: { type: "array", items: { type: "string" } } }, required: ["prompt"] },
+        },
+        ai_actions: { type: "array", items: { type: "object", properties: { title: { type: "string" }, detail: { type: "string" } }, required: ["title", "detail"] } },
+        priorities: { type: "array", items: { type: "object", properties: { title: { type: "string" }, detail: { type: "string" } }, required: ["title", "detail"] } },
+        deliverables: {
+          type: "object",
+          properties: { on_page: { type: "number" }, linkedin: { type: "number" }, gmb: { type: "number" }, pr: { type: "number" } },
+          description: "Planned counts: website articles, LinkedIn articles, Google Business Profile posts, press releases.",
+        },
+        replace_draft: { type: "boolean", description: "Replace an existing DRAFT for the month (only after the user agreed)." },
+      },
+      required: ["month", "focus"],
+    },
+  },
 ];
 
 export function toolsFor(access: CreamAccess): Anthropic.Tool[] {
@@ -329,6 +375,7 @@ export const TOOL_LABELS: Record<string, string> = {
   get_seo_analytics: "Reading Search Console and Analytics",
   get_seo_articles: "Reading the Articles tab",
   get_seo_strategy: "Reading the strategy",
+  save_seo_strategy_draft: "Creating the draft strategy in Cream",
 };
 
 type Input = Record<string, unknown>;
@@ -412,6 +459,51 @@ export async function runTool(name: string, input: Input, access: CreamAccess): 
   }
 
   switch (name) {
+    case "save_seo_strategy_draft": {
+      const found = await resolveSeoClient(input);
+      if ("error" in found) return found;
+      const month = str(input.month);
+      if (!month || !MONTH.test(month)) return { error: "Give the strategy month as YYYY-MM." };
+      const focus = str(input.focus);
+      if (!focus) return { error: "The strategy needs a focus." };
+      const num = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : null);
+      const list = <T,>(value: unknown) => (Array.isArray(value) ? (value as T[]) : []);
+      const pairs = (value: unknown) =>
+        list<{ title?: unknown; detail?: unknown }>(value)
+          .map((row) => ({ title: String(row?.title ?? "").trim(), detail: String(row?.detail ?? "").trim() }))
+          .filter((row) => row.title);
+      const given = new Map(list<{ key?: string; baseline?: unknown; target?: unknown }>(input.targets).map((t) => [t.key, t]));
+      const aiGiven = new Map(list<{ key?: string; baseline?: unknown; target?: unknown; out_of?: unknown }>(input.ai_targets).map((t) => [t.key, t]));
+      const countries = (input.countries ?? {}) as { priority?: unknown; secondary?: unknown };
+      const names = (value: unknown) => list<unknown>(value).map((n) => String(n).trim()).filter(Boolean);
+      const deliverables = (input.deliverables ?? {}) as Record<string, unknown>;
+      const data: StrategyData = {
+        basedOn: str(input.based_on) && MONTH.test(str(input.based_on) as string) ? (str(input.based_on) as string) : null,
+        focus,
+        countries: { priority: names(countries.priority), secondary: names(countries.secondary) },
+        targets: TARGET_METRICS.map((m) => ({ ...m, baseline: num(given.get(m.key)?.baseline), target: num(given.get(m.key)?.target) })),
+        ai: {
+          targets: AI_TARGET_METRICS.map((m) => ({ ...m, baseline: num(aiGiven.get(m.key)?.baseline), target: num(aiGiven.get(m.key)?.target), outOf: num(aiGiven.get(m.key)?.out_of) })),
+          questions: list<{ prompt?: unknown; named?: unknown; competitors?: unknown }>(input.ai_questions)
+            .map((q) => ({ prompt: String(q?.prompt ?? "").trim(), named: typeof q?.named === "boolean" ? q.named : null, competitors: names(q?.competitors) }))
+            .filter((q) => q.prompt),
+          actions: pairs(input.ai_actions),
+        },
+        priorities: pairs(input.priorities),
+        deliverables: { on_page: num(deliverables.on_page), linkedin: num(deliverables.linkedin), gmb: num(deliverables.gmb), pr: num(deliverables.pr) },
+      };
+      const link = `/seo/${found.client.id}/strategy/${month}`;
+      const { data: existing } = await supabaseAdmin.from("seo_strategies").select("id, status").eq("project_id", found.client.id).eq("month", `${month}-01`).maybeSingle();
+      if (existing?.status === "published") return { error: `The ${month} strategy is already published to the client. Edit it in Cream instead.`, link };
+      if (existing && input.replace_draft !== true) return { error: `There is already a draft strategy for ${month}. Ask the user whether to replace it.`, link };
+      const title = strategyTitle(found.client.company || found.client.name, month);
+      const write = existing
+        ? await supabaseAdmin.from("seo_strategies").update({ title, data, updated_at: new Date().toISOString() }).eq("id", existing.id)
+        : await supabaseAdmin.from("seo_strategies").insert({ project_id: found.client.id, month: `${month}-01`, title, status: "draft", data, created_by_user_id: access.userId });
+      if (write.error) return { error: `Could not save the draft: ${write.error.message}` };
+      return { saved: true, status: "draft", replaced: Boolean(existing), title, link, note: "Tell the user the draft is ready for editing or publishing, with this link as a markdown link." };
+    }
+
     case "get_seo_client": {
       const found = await resolveSeoClient(input);
       if ("error" in found) return found;

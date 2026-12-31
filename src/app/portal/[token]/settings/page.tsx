@@ -412,33 +412,56 @@ function PersonForm({ token, person, onDone }: { token: string; person: Omit<Por
   );
 }
 
+function TeamRow({ p, role }: { p: { name: string; avatar: string | null; email: string | null }; role: string }) {
+  return (
+    <div className="flex items-center gap-3 py-3">
+      {p.avatar ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={p.avatar} alt="" className="h-11 w-11 shrink-0 rounded-full object-cover" />
+      ) : (
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#F4F3EF] font-semibold">{p.name.charAt(0)}</span>
+      )}
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-[15px] font-semibold">{p.name}</p>
+        <p className="truncate text-[12px] text-[#8F8D87]">{role}</p>
+      </div>
+      {p.email && (
+        <a href={`mailto:${p.email}`} className="flex h-9 shrink-0 items-center rounded-full border border-[#ECEAE4] px-4 text-[13px] font-medium hover:bg-[#F7F6F3]">
+          Email
+        </a>
+      )}
+    </div>
+  );
+}
+
+/** The account manager first, then the people on each service the client has. */
 function Team() {
   const { data } = usePortal();
   const team = data?.team ?? [];
-  if (!team.length) return <Empty text="Your Mutant team will appear here." />;
+  const services = data?.serviceTeams ?? [];
+  if (!team.length && !services.length) return <Empty text="Your Mutant team will appear here." />;
   return (
-    <section className={card}>
-      <div className="divide-y divide-[#F1F0EC]">
-        {team.map((p) => (
-          <div key={p.name} className="flex items-center gap-3 py-3">
-            {p.avatar ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={p.avatar} alt="" className="h-11 w-11 shrink-0 rounded-full object-cover" />
-            ) : (
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#F4F3EF] font-semibold">{p.name.charAt(0)}</span>
-            )}
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-[15px] font-semibold">{p.name}</p>
-              <p className="truncate text-[12px] text-[#8F8D87]">{p.title ?? "Account manager"}</p>
-            </div>
-            {p.email && (
-              <a href={`mailto:${p.email}`} className="flex h-9 shrink-0 items-center rounded-full border border-[#ECEAE4] px-4 text-[13px] font-medium hover:bg-[#F7F6F3]">
-                Email
-              </a>
-            )}
+    <div className="space-y-4">
+      {team.length > 0 && (
+        <section className={card}>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#8F8D87]">Account management</p>
+          <div className="mt-1 divide-y divide-[#F1F0EC]">
+            {team.map((p) => (
+              <TeamRow key={p.name} p={p} role={p.title ?? "Account manager"} />
+            ))}
           </div>
-        ))}
-      </div>
-    </section>
+        </section>
+      )}
+      {services.map((group) => (
+        <section key={group.service} className={card}>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#8F8D87]">{group.label}</p>
+          <div className="mt-1 divide-y divide-[#F1F0EC]">
+            {group.people.map((p) => (
+              <TeamRow key={p.name} p={p} role={p.role} />
+            ))}
+          </div>
+        </section>
+      ))}
+    </div>
   );
 }

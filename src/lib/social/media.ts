@@ -66,7 +66,7 @@ const BROWSER_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/
 export async function fetchMedia(link: string, init: { range?: string | null } = {}) {
   // Team-only Dropbox links only open for a team member: read them through Cream's Dropbox connection.
   if (/(^|\.)dropbox\.com$/.test((() => { try { return new URL(link).hostname; } catch { return ""; } })())) {
-    const viaApi = await dropboxSharedFile(link).catch((e) => {
+    const viaApi = await dropboxSharedFile(link, init.range).catch((e) => {
       console.error("Dropbox API download failed", e);
       return null;
     });

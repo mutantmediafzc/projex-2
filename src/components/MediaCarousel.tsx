@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { assetPreviewSrc, downloadUrl, fallBackToFullImage, isVideoFile, videoPlaybackSrc } from "@/lib/dropbox";
+import { switchToCreamProxy } from "@/lib/playable";
 
 export type MediaItem = { url: string; type: "image" | "video" };
 
@@ -69,6 +70,8 @@ export default function MediaCarousel({ items, poster, className = "", downloada
             {item.type === "video" ? (
               <video
                 src={videoPlaybackSrc(item.url)}
+                // A phone not signed in to Dropbox can't open team-only links: play it through Cream instead.
+                onError={(event) => void switchToCreamProxy(event.currentTarget, item.url, i === 0 ? poster : null)}
                 poster={i === 0 && poster ? assetPreviewSrc(poster, 640) : undefined}
                 controls
                 // Without the download button, the player's own menu doesn't offer a download either.
@@ -81,7 +84,7 @@ export default function MediaCarousel({ items, poster, className = "", downloada
             ) : (
               <img
                 src={assetPreviewSrc(item.url, 640)}
-                onError={(e) => fallBackToFullImage(e.currentTarget, item.url)}
+                onError={(e) => fallBackToFullImage(e.currentTarget, item.url) || void switchToCreamProxy(e.currentTarget, item.url)}
                 alt={count > 1 ? `Slide ${i + 1} of ${count}` : "Post creative"}
                 loading={i === 0 ? "eager" : "lazy"}
                 draggable={false}

@@ -17,6 +17,7 @@ import { IMAGE_EXTENSIONS, VIDEO_EXTENSIONS, chooseFromDropbox, isDropboxConfigu
 import { formatMoney as sharedFormatMoney } from "@/lib/money";
 import { STAGE_LABELS, stageProblems, type StageKey } from "@/lib/postStageRules";
 import TimeField from "@/components/TimeField";
+import { switchToCreamProxy } from "@/lib/playable";
 
 
 // Validate image URL exists (returns true if valid, false if 404)
@@ -1022,7 +1023,8 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
           </ol>
         </div>
 
-        <div className="flex min-h-0 flex-1 flex-col sm:flex-row">
+        {/* Phones: the creative and the details scroll together as one page; larger screens: each side scrolls. */}
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain sm:flex-row sm:overflow-visible">
           {/* Left: the creative, picked from Dropbox */}
           <aside className="shrink-0 border-b border-slate-200 bg-slate-50 p-4 sm:w-80 sm:overflow-y-auto sm:border-b-0 sm:border-r">
             <p className={`${sectionTitle} mb-2`}>Creative</p>
@@ -1141,7 +1143,7 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
               <div className={`mt-3 flex items-center gap-3 rounded-xl border px-3 py-2.5 border-slate-200 bg-white`}>
                 {imageAssetUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={imageAssetUrl} alt="" className="h-14 w-11 shrink-0 rounded-md border border-slate-200 object-cover" />
+                  <img src={imageAssetUrl} alt="" onError={(e) => void switchToCreamProxy(e.currentTarget, imageAssetUrl)} className="h-14 w-11 shrink-0 rounded-md border border-slate-200 object-cover" />
                 ) : (
                   <span className="flex h-14 w-11 shrink-0 items-center justify-center rounded-md border border-dashed border-slate-300 text-slate-400">
                     <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
@@ -1170,7 +1172,7 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
           </aside>
 
           {/* Right: details in tabs */}
-          <div className="flex min-h-0 flex-1 flex-col">
+          <div className="flex flex-col sm:min-h-0 sm:flex-1">
             <div className="flex shrink-0 gap-1 border-b border-slate-200 px-5">
               {tabs.map((tab) => (
                 <button
@@ -1187,7 +1189,7 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
               ))}
             </div>
 
-            <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-5 py-5">
+            <div className="space-y-6 px-5 py-5 sm:min-h-0 sm:flex-1 sm:overflow-y-auto">
               {activeTab === "post" && (
                 <>
                   <section className="space-y-3">

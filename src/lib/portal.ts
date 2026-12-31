@@ -484,6 +484,7 @@ async function portalContent(calendars: { id: string; service: PortalService }[]
   const recent = items
     .filter((it) => it.stage === "live" && it.date <= today)
     .sort((a, b) => b.date.localeCompare(a.date) || (b.time ?? "").localeCompare(a.time ?? ""))
-    .slice(0, 8);
+    // Up to 10 per service, so each row on Home has enough to swipe through.
+    .filter((it, _i, all) => all.filter((o) => o.service === it.service).indexOf(it) < 10);
   return { months: monthRows, services, stages, upcoming, recent };
 }

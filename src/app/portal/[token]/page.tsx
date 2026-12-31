@@ -429,49 +429,64 @@ function Results({
   );
 }
 
-/** 3. The work itself: what went live most recently, opening the live post or page. */
+/** 3. The work itself: what went live most recently, social posts first, then articles, then emails.
+ *  Each service is its own row of 4:5 cards that swipes sideways. */
+const PUBLISHED_ROWS: { service: PortalContentItem["service"]; title: string; noun: string }[] = [
+  { service: "social", title: "Social media", noun: "Post" },
+  { service: "seo", title: "Articles", noun: "Article" },
+  { service: "email", title: "Email campaigns", noun: "Campaign" },
+];
+
 function Published({ items, base }: { items: PortalContentItem[]; base: string }) {
-  if (!items.length) return null;
+  const rows = PUBLISHED_ROWS.map((r) => ({ ...r, items: items.filter((it) => it.service === r.service) })).filter((r) => r.items.length);
+  if (!rows.length) return null;
   return (
     <Card>
       <h2 className="text-lg font-semibold tracking-[-0.02em]">Recently published</h2>
       <p className="text-[13px] text-[#6B6A65]">Tap one to see it live</p>
-      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
-        {items.slice(0, 6).map((it) => {
-          const inner = (
-            <>
-              <div className="relative aspect-square overflow-hidden rounded-2xl bg-[#F4F3EF]">
-                <span className="absolute inset-0 flex items-center justify-center text-[#8F8D87]">
-                  <SectionIcon section={it.service} className="h-7 w-7" />
-                </span>
-                {it.thumb && (
-                  // A picture that fails to load hides itself, leaving the icon underneath.
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={it.thumb}
-                    alt=""
-                    loading="lazy"
-                    onError={(e) => (e.currentTarget.style.display = "none")}
-                    className="relative h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-                  />
-                )}
-                <span className="absolute left-2 top-2 z-10 rounded-md bg-white/90 px-1.5 py-0.5 text-[11px] font-medium backdrop-blur">{it.service === "social" ? "Post" : it.service === "seo" ? "Article" : "Campaign"}</span>
-              </div>
-              <p className="mt-2 line-clamp-2 text-[13px] font-medium leading-snug">{it.title}</p>
-              <p className="mt-0.5 text-[12px] text-[#8F8D87]">{dayShort(it.date)}</p>
-            </>
-          );
-          return it.url ? (
-            <a key={it.id} href={it.url} target="_blank" rel="noopener noreferrer" className="group min-w-0">
-              {inner}
-            </a>
-          ) : (
-            <Link key={it.id} href={`${base}${it.href}`} className="group min-w-0">
-              {inner}
-            </Link>
-          );
-        })}
-      </div>
+      {rows.map((row) => (
+        <div key={row.service} className="mt-5">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#8F8D87]">{row.title}</p>
+          {/* Bleeds to the card edge so the next card peeks in, telling people they can swipe. */}
+          <div className="-mx-4 mt-2 flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-px-4 px-4 pb-1 [scrollbar-width:none] md:-mx-6 md:scroll-px-6 md:px-6 [&::-webkit-scrollbar]:hidden">
+            {row.items.map((it) => {
+              const inner = (
+                <>
+                  <div className="relative aspect-[4/5] overflow-hidden rounded-2xl bg-[#F4F3EF]">
+                    <span className="absolute inset-0 flex items-center justify-center text-[#8F8D87]">
+                      <SectionIcon section={it.service} className="h-7 w-7" />
+                    </span>
+                    {it.thumb && (
+                      // A picture that fails to load hides itself, leaving the icon underneath.
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={it.thumb}
+                        alt=""
+                        loading="lazy"
+                        onError={(e) => (e.currentTarget.style.display = "none")}
+                        className="relative h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                      />
+                    )}
+                    <span className="absolute left-2 top-2 z-10 rounded-md bg-white/90 px-1.5 py-0.5 text-[11px] font-medium backdrop-blur">{row.noun}</span>
+                  </div>
+                  <p className="mt-2 line-clamp-2 text-[13px] font-medium leading-snug">{it.title}</p>
+                  <p className="mt-0.5 text-[12px] text-[#8F8D87]">{dayShort(it.date)}</p>
+                </>
+              );
+              const cls = "group w-[42%] min-w-0 shrink-0 snap-start sm:w-[30%] lg:w-[22%]";
+              return it.url ? (
+                <a key={it.id} href={it.url} target="_blank" rel="noopener noreferrer" className={cls}>
+                  {inner}
+                </a>
+              ) : (
+                <Link key={it.id} href={`${base}${it.href}`} className={cls}>
+                  {inner}
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+      ))}
     </Card>
   );
 }

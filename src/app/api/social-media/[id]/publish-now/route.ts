@@ -14,7 +14,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const { data: post } = await supabaseAdmin.from("social_posts").select("id, project_id, workflow_status, publish_results").eq("id", postId ?? "").maybeSingle();
   if (!post || post.project_id !== id) return NextResponse.json({ error: "Post not found." }, { status: 404 });
   // A post moved on to Live can still retry a platform that failed.
-  const retrying = Object.values((post.publish_results as Record<string, { status?: string }> | null) ?? {}).some((r) => r.status === "failed" || r.status === "processing");
+  const retrying = Object.values((post.publish_results as Record<string, { status?: string }> | null) ?? {}).some((r) => r.status === "failed" || r.status === "processing" || r.status === "retrying");
   if (post.workflow_status !== "for_publishing" && !(post.workflow_status === "published" && retrying)) return NextResponse.json({ error: "Only posts in Scheduled (approved by the client) can be published." }, { status: 400 });
   if (!(await approvedPostIds([post.id as string])).has(post.id as string)) {
     return NextResponse.json({ error: "This post hasn't been approved by the client or a Super Admin yet." }, { status: 400 });

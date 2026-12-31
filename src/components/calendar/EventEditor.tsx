@@ -64,6 +64,9 @@ function GuestAvatar({ name, email, url }: { name: string | null; email: string;
   );
 }
 
+/** Phones don't jump straight into typing: the keyboard would push the new sheet's top off screen. */
+const wideScreen = () => typeof window !== "undefined" && window.matchMedia("(min-width: 641px)").matches;
+
 export default function EventEditor({ event, initialDate, initialTime, staff, currentUserId, googleConnected, avatars, onClose, onSaved }: Props) {
   const start = event ? new Date(event.start_time) : null;
   const end = event?.end_time ? new Date(event.end_time) : null;
@@ -237,7 +240,7 @@ export default function EventEditor({ event, initialDate, initialTime, staff, cu
 
           <div>
             <label className={LABEL} htmlFor="event-title">Title</label>
-            <input id="event-title" value={title} onChange={(changeEvent) => setTitle(changeEvent.target.value)} placeholder="Add title" autoFocus className={`${FIELD} text-base`} />
+            <input id="event-title" value={title} onChange={(changeEvent) => setTitle(changeEvent.target.value)} placeholder="Add title" autoFocus={wideScreen()} className={`${FIELD} text-base`} />
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1.4fr_1fr_1fr]">

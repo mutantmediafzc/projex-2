@@ -504,9 +504,9 @@ textarea::placeholder {
 
 /* Touch-friendly tap targets (minimum 44x44px for iOS) */
 @media (max-width: 640px) {
+  /* Labels are not included: a field's label sits snug above its input (the input itself is the tap target). */
   button,
-  a[href],
-  label[for] {
+  a[href] {
     min-height: 44px;
     min-width: 44px;
   }
@@ -1505,4 +1505,49 @@ html.cream-no-splash .cream-splash { display: none; }
 }
 @media (max-width: 640px) and (prefers-reduced-motion: reduce) {
   .fixed.inset-0.flex.justify-center > :is(div, form, section), .cream-sheet-phone { animation: none; }
+}
+
+
+/* Phones: every sheet looks the same at the top, like the Menu: a grab line top centre and a round grey X. */
+@media (max-width: 640px) {
+  .fixed.inset-0.flex.justify-center:is(.items-center, .items-start):not(.bg-black\/60):not(.bg-black\/80):not(.bg-slate-900\/80):not(.cream-no-sheet)
+    > :is(div, form, section):not(.absolute):not(.fixed):not([aria-hidden="true"]),
+  .cream-sheet-phone {
+    position: relative;
+  }
+  .fixed.inset-0.flex.justify-center:is(.items-center, .items-start):not(.bg-black\/60):not(.bg-black\/80):not(.bg-slate-900\/80):not(.cream-no-sheet)
+    > :is(div, form, section):not(.absolute):not(.fixed):not([aria-hidden="true"])::before,
+  .cream-sheet-phone::before {
+    content: "";
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    z-index: 2;
+    width: 40px;
+    height: 4px;
+    margin-left: -20px;
+    border-radius: 999px;
+    background: #E8E6E0;
+    pointer-events: none;
+  }
+  .fixed.inset-0.flex.justify-center:is(.items-center, .items-start):not(.bg-black\/60):not(.bg-black\/80):not(.bg-slate-900\/80):not(.cream-no-sheet)
+    button:is([aria-label="Close" i], [aria-label^="Close " i], [title="Close" i]):not(.inset-0):not(.absolute.inset-0),
+  .cream-sheet-phone button:is([aria-label="Close" i], [aria-label^="Close " i], [title="Close" i]):not(.inset-0) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    min-width: 2.5rem;
+    min-height: 2.5rem;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: #F4F3EF;
+    color: #111111;
+    font-size: 1.5rem;
+    line-height: 1;
+  }
+  .fixed.inset-0.flex.justify-center button:is([aria-label="Close" i], [title="Close" i]) svg,
+  .cream-sheet-phone button:is([aria-label="Close" i], [title="Close" i]) svg { width: 1.25rem; height: 1.25rem; }
 }

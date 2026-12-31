@@ -8,6 +8,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
+import TeamStack, { type TeamUser } from "@/components/TeamStack";
 
 type SocialProject = {
   id: string;
@@ -25,6 +26,7 @@ type SocialProject = {
     logo_url: string | null;
   } | null;
   _postCount?: number;
+  social_media_specialist_ids?: string[] | null;
   _articleCount?: number;
 };
 
@@ -101,6 +103,7 @@ export default function SocialMediaPage() {
   const isAdmin = role === "admin" || role === "hr";
 
   const [projects, setProjects] = useState<SocialProject[]>([]);
+  const [users, setUsers] = useState<Map<string, TeamUser>>(new Map());
   const [posts, setPosts] = useState<PostRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -114,7 +117,7 @@ export default function SocialMediaPage() {
     if (roleLoading) return;
     let active = true;
     async function load() {
-      const [projectsRes, postsRes] = await Promise.all([
+      const [projectsRes, postsRes, usersRes] = await Promise.all([
         supabaseClient
           .from("social_projects")
           .select(
@@ -127,6 +130,7 @@ export default function SocialMediaPage() {
           .eq("service", "social")
           .order("name", { ascending: true }),
         supabaseClient.from("social_posts").select("project_id, scheduled_date, workflow_status"),
+        supabaseClient.from("users").select("id, full_name, avatar_url"),
       ]);
       if (!active) return;
       if (projectsRes.error) {
@@ -159,6 +163,7 @@ export default function SocialMediaPage() {
         );
       }
       setPosts((postsRes.data ?? []) as PostRow[]);
+      setUsers(new Map(((usersRes.data ?? []) as TeamUser[]).map((user) => [user.id, user])));
       setLoading(false);
     }
     void load();
@@ -294,10 +299,8 @@ export default function SocialMediaPage() {
                 <th className={th}>{window_.monthName}</th>
                 <th className={`${th} min-w-[340px]`}>In the pipeline</th>
                 <th className={th}>Next post</th>
+                <th className={th}>Team</th>
                 <th className={th}>Status</th>
-                <th className={th}>
-                  <span className="sr-only">Open</span>
-                </th>
               </tr>
             </thead>
             <tbody>
@@ -366,6 +369,9 @@ export default function SocialMediaPage() {
                       <td className={`${td} whitespace-nowrap text-slate-700`}>
                         {clientStats?.nextPost ? formatDay(clientStats.nextPost) : <span className="text-slate-400">None planned</span>}
                       </td>
+                      <td className={td}>
+                        <TeamStack users={users} roles={[{ label: "Social Media", ids: project.social_media_specialist_ids }]} />
+                      </td>
                       <td className={td} onClick={(event) => event.stopPropagation()}>
                         <label className={`relative inline-flex cursor-pointer rounded-full px-2.5 py-1 text-xs font-semibold capitalize ring-1 ring-inset ${STATUS_PILL[project.status || "active"] || STATUS_PILL.active}`}>
                           {project.status || "active"}
@@ -380,9 +386,6 @@ export default function SocialMediaPage() {
                             <option value="completed">Completed</option>
                           </select>
                         </label>
-                      </td>
-                      <td className={`${td} whitespace-nowrap text-right`}>
-                        <span className="text-sm font-semibold text-brand-olive group-hover:underline">Open calendar →</span>
                       </td>
                     </tr>
                   );

@@ -6,6 +6,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
+import TeamStack, { type TeamUser } from "@/components/TeamStack";
 import { ARTICLE_STATUSES } from "@/lib/seoArticles";
 
 type SocialProject = {
@@ -24,6 +25,8 @@ type SocialProject = {
     logo_url: string | null;
   } | null;
   _postCount?: number;
+  email_whatsapp_specialist_ids?: string[] | null;
+  content_creator_ids?: string[] | null;
   _articleCount?: number;
 };
 
@@ -102,6 +105,7 @@ export default function EmailClientsPage() {
 
   const [projects, setProjects] = useState<SocialProject[]>([]);
   const [posts, setPosts] = useState<PostRow[]>([]);
+  const [users, setUsers] = useState<Map<string, TeamUser>>(new Map());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
@@ -114,7 +118,7 @@ export default function EmailClientsPage() {
     if (roleLoading) return;
     let active = true;
     async function load() {
-      const [projectsRes, postsRes] = await Promise.all([
+      const [projectsRes, postsRes, usersRes] = await Promise.all([
         supabaseClient
           .from("social_projects")
           .select(
@@ -127,6 +131,7 @@ export default function EmailClientsPage() {
           .eq("service", "email")
           .order("name", { ascending: true }),
         supabaseClient.from("email_campaigns").select("project_id, scheduled_date, status"),
+        supabaseClient.from("users").select("id, full_name, avatar_url"),
       ]);
       if (!active) return;
       if (projectsRes.error) {
@@ -159,6 +164,7 @@ export default function EmailClientsPage() {
         );
       }
       setPosts((postsRes.data ?? []) as PostRow[]);
+      setUsers(new Map(((usersRes.data ?? []) as TeamUser[]).map((user) => [user.id, user])));
       setLoading(false);
     }
     void load();
@@ -290,10 +296,8 @@ export default function EmailClientsPage() {
                 <th className={th}>{window_.monthName}</th>
                 <th className={`${th} min-w-[340px]`}>In the pipeline</th>
                 <th className={th}>Next campaign</th>
+                <th className={th}>Team</th>
                 <th className={th}>Status</th>
-                <th className={th}>
-                  <span className="sr-only">Open</span>
-                </th>
               </tr>
             </thead>
             <tbody>
@@ -357,6 +361,15 @@ export default function EmailClientsPage() {
                       <td className={`${td} whitespace-nowrap text-slate-700`}>
                         {clientStats?.nextPost ? formatDay(clientStats.nextPost) : <span className="text-slate-400">None planned</span>}
                       </td>
+                      <td className={td}>
+                        <TeamStack
+                          users={users}
+                          roles={[
+                            { label: "Email & WhatsApp Marketing", ids: project.email_whatsapp_specialist_ids },
+                            { label: "Email Content Writing", ids: project.content_creator_ids },
+                          ]}
+                        />
+                      </td>
                       <td className={td} onClick={(event) => event.stopPropagation()}>
                         <label className={`relative inline-flex cursor-pointer rounded-full px-2.5 py-1 text-xs font-semibold capitalize ring-1 ring-inset ${STATUS_PILL[project.status || "active"] || STATUS_PILL.active}`}>
                           {project.status || "active"}
@@ -371,9 +384,6 @@ export default function EmailClientsPage() {
                             <option value="completed">Completed</option>
                           </select>
                         </label>
-                      </td>
-                      <td className={`${td} whitespace-nowrap text-right`}>
-                        <span className="text-sm font-semibold text-brand-olive group-hover:underline">Open →</span>
                       </td>
                     </tr>
                   );

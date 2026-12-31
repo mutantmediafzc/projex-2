@@ -46,7 +46,7 @@ export default function ClaudeSkillsPage() {
   async function save() {
     if (!draft) return;
     setSaving(true);
-    const response = await fetch("/api/claude/skills", { method: "POST", headers: await authHeaders(), body: JSON.stringify(draft) });
+    const response = await fetch("/api/claude/skills", { method: "POST", headers: await authHeaders(), body: JSON.stringify({ ...draft, service: skillGroup(draft) }) });
     const payload = (await response.json().catch(() => ({}))) as { error?: string };
     setSaving(false);
     if (!response.ok) return setError(payload.error ?? "Could not save the skill.");
@@ -75,7 +75,7 @@ export default function ClaudeSkillsPage() {
   if (!canManage) return <p className="text-sm text-slate-500">{error ?? "Only Super Admins can manage Claude skills."}</p>;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-20">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <Link href="/claude" className="text-sm text-slate-500 hover:underline">
@@ -121,11 +121,10 @@ export default function ClaudeSkillsPage() {
           <label className="block text-sm">
             <span className="font-medium text-slate-900">Service</span>
             <select
-              value={draft.service ?? ""}
-              onChange={(event) => setDraft({ ...draft, service: event.target.value || null })}
-              className="mt-1 h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm focus:border-brand-olive focus:outline-none sm:w-80"
+              value={skillGroup(draft)}
+              onChange={(event) => setDraft({ ...draft, service: event.target.value })}
+              className="mt-1 block h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm focus:border-brand-olive focus:outline-none sm:w-80"
             >
-              <option value="">Work it out from the name ({serviceLabel(skillGroup({ ...draft, service: null }))})</option>
               {SKILL_SERVICES.map((service) => (
                 <option key={service.key} value={service.key}>
                   {service.label}

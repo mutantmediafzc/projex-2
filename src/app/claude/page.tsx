@@ -7,12 +7,18 @@ import remarkGfm from "remark-gfm";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
 import { SKILL_SERVICES, serviceLabel, skillGroup } from "@/lib/claudeSkillGroups";
+import { useUrlParam } from "@/lib/useUrlParam";
 
 type SkillOption = { command: string; name: string; description: string; service?: string | null };
 
 type Turn = { role: "user" | "assistant"; content: string; steps?: string[]; error?: boolean };
 
-const STORAGE_KEY = "cream-claude-conversation";
+type ChatSummary = { id: string; title: string; updated_at: string };
+
+async function authHeaders(json = false): Promise<Record<string, string>> {
+  const { data } = await supabaseClient.auth.getSession();
+  return { Authorization: `Bearer ${data.session?.access_token ?? ""}`, ...(json ? { "Content-Type": "application/json" } : {}) };
+}
 
 const STARTERS_ALL = [
   "Which deals are assigned to me, and what stage is each at?",
@@ -26,19 +32,17 @@ const STARTERS_ADMIN = [
   "Give me a summary of Julian's Barbershop: people, projects and invoices.",
 ];
 
-function readConversation(): Turn[] {
-  try {
-    const raw = window.sessionStorage.getItem(STORAGE_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? (parsed as Turn[]) : [];
-  } catch {
-    return [];
-  }
-}
-
 export default function ClaudePage() {
   const { role } = useUserRole();
-  const [turns, setTurns] = useState<Turn[]>(() => (typeof window === "undefined" ? [] : readConversation()));
+  const [turns, setTurns] = useState<Turn[]>([]);
+  const [chatId, setChatId] = useUrlParam<string>("chat", "");
+  const [panel, setPanel] = useUrlParam("panel", "chats", ["chats", "skills"] as const);
+  const [chats, setChats] = useState<ChatSummary[]>([]);
+  const [chatsLoaded, setChatsLoaded] = useState(false);
+  // The chat on screen. Set before the URL changes, so a chat this page started or opened isn't loaded twice.
+  const chatIdRef = useRef<string | null>(null);
+  const dirtyRef = useRef(false);
+  const saveChain = useRef<Promise<void>>(Promise.resolve());
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [skills, setSkills] = useState<SkillOption[]>([]);
@@ -63,6 +67,69 @@ export default function ClaudePage() {
     };
   }, []);
 
+  async function loadChats() {
+    const response = await fetch("/api/claude/chats", { headers: await authHeaders() }).catch(() => null);
+    if (response?.ok) setChats(((await response.json()) as { chats?: ChatSummary[] }).chats ?? []);
+    setChatsLoaded(true);
+  }
+
+  useEffect(() => {
+    void Promise.resolve().then(loadChats);
+  }, []);
+
+  // Opening a chat from the list, the back button or a shared link loads it; an empty id is a new chat.
+  useEffect(() => {
+    if (chatId === chatIdRef.current) return;
+    chatIdRef.current = chatId;
+    abortRef.current?.abort();
+    dirtyRef.current = false;
+    const id = chatId;
+    void (async () => {
+      let loaded: Turn[] = [];
+      if (id) {
+        const response = await fetch(`/api/claude/chats?id=${encodeURIComponent(id)}`, { headers: await authHeaders() }).catch(() => null);
+        if (response?.ok) loaded = (((await response.json()) as { chat?: { turns?: Turn[] } }).chat?.turns ?? []) as Turn[];
+      }
+      if (chatIdRef.current === id) setTurns(loaded);
+    })();
+  }, [chatId]);
+
+  // Save once each answer has finished.
+  useEffect(() => {
+    if (busy || !dirtyRef.current) return;
+    dirtyRef.current = false;
+    const toSave = turns.filter((turn) => !turn.error);
+    if (!toSave.some((turn) => turn.role === "assistant" && turn.content)) return;
+    saveChain.current = saveChain.current.then(async () => {
+      const id = chatIdRef.current || undefined;
+      const response = await fetch("/api/claude/chats", { method: "POST", headers: await authHeaders(true), body: JSON.stringify({ id, turns: toSave }) }).catch(() => null);
+      if (!response?.ok) return;
+      const saved = ((await response.json()) as { chat?: ChatSummary }).chat;
+      if (saved && saved.id !== chatIdRef.current && chatIdRef.current === (id ?? "")) {
+        chatIdRef.current = saved.id;
+        setChatId(saved.id);
+      }
+      await loadChats();
+    });
+  }, [busy, turns, setChatId]);
+
+  function openChat(id: string) {
+    if (id === chatIdRef.current) return;
+    setChatId(id);
+  }
+
+  async function renameChat(id: string, title: string) {
+    const response = await fetch("/api/claude/chats", { method: "PATCH", headers: await authHeaders(true), body: JSON.stringify({ id, title }) }).catch(() => null);
+    if (response?.ok) await loadChats();
+  }
+
+  async function deleteChat(id: string) {
+    const response = await fetch(`/api/claude/chats?id=${encodeURIComponent(id)}`, { method: "DELETE", headers: await authHeaders() }).catch(() => null);
+    if (!response?.ok) return;
+    if (id === chatIdRef.current) setChatId("");
+    await loadChats();
+  }
+
   // Typing "/" at the start shows the skills; the list narrows as you type the command.
   const slash = input.match(/^\/([a-z0-9-]*)$/i);
   const matches = slash ? skills.filter((skill) => skill.command.startsWith(slash[1].toLowerCase())) : [];
@@ -75,11 +142,6 @@ export default function ClaudePage() {
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    try {
-      window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(turns.filter((turn) => !turn.error)));
-    } catch {
-      // The conversation still works without storage.
-    }
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [turns]);
 
@@ -98,6 +160,7 @@ export default function ClaudePage() {
     setTurns([...history, { role: "assistant", content: "", steps: [] }]);
     setInput("");
     setBusy(true);
+    dirtyRef.current = true;
 
     const controller = new AbortController();
     abortRef.current = controller;
@@ -200,7 +263,10 @@ export default function ClaudePage() {
             type="button"
             onClick={() => {
               abortRef.current?.abort();
+              chatIdRef.current = "";
+              dirtyRef.current = false;
               setTurns([]);
+              setChatId("");
             }}
             className="shrink-0 whitespace-nowrap rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50"
           >
@@ -334,7 +400,27 @@ export default function ClaudePage() {
       <p className="mt-2 text-center text-[11px] text-slate-400">Claude can make mistakes. Check important figures in Cream before sharing them.</p>
       </div>
 
-      <SkillsPanel skills={skills} search={skillSearch} onSearch={setSkillSearch} onPick={chooseSkill} canManage={canManageSkills} />
+      <aside className="hidden min-h-0 flex-col rounded-2xl border border-slate-200 bg-white lg:flex">
+        <div className="flex gap-1 border-b border-slate-100 p-2" role="tablist">
+          {(["chats", "skills"] as const).map((key) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={panel === key}
+              onClick={() => setPanel(key)}
+              className={`flex-1 rounded-lg px-3 py-1.5 text-[13px] font-medium transition-all ${panel === key ? "bg-[color:var(--g-7cb342)] text-white shadow-lg shadow-[color:var(--g-7cb342)]/25" : "bg-white text-[#55544F] shadow-sm hover:bg-[#F7F6F3] hover:text-[#111111]"}`}
+            >
+              {key === "chats" ? "Chats" : "Skills"}
+            </button>
+          ))}
+        </div>
+        {panel === "chats" ? (
+          <ChatsPanel chats={chats} loaded={chatsLoaded} activeId={chatId} onOpen={openChat} onRename={renameChat} onDelete={deleteChat} />
+        ) : (
+          <SkillsPanel skills={skills} search={skillSearch} onSearch={setSkillSearch} onPick={chooseSkill} canManage={canManageSkills} />
+        )}
+      </aside>
       </div>
     </div>
   );
@@ -361,7 +447,7 @@ function SkillsPanel({
     .map((group) => ({ ...group, items: shown.filter((skill) => skillGroup(skill) === group.key) }))
     .filter((group) => group.items.length);
   return (
-    <aside className="hidden min-h-0 flex-col rounded-2xl border border-slate-200 bg-white lg:flex">
+    <>
       <div className="border-b border-slate-100 p-4">
         <div className="flex items-center justify-between gap-2">
           <p className="text-[15px] font-semibold text-slate-900">Skills</p>
@@ -420,8 +506,149 @@ function SkillsPanel({
           ))
         )}
       </div>
-    </aside>
+    </>
   );
+}
+
+/** The person's saved chats, newest first: open, rename or delete each one. */
+function ChatsPanel({
+  chats,
+  loaded,
+  activeId,
+  onOpen,
+  onRename,
+  onDelete,
+}: {
+  chats: ChatSummary[];
+  loaded: boolean;
+  activeId: string;
+  onOpen: (id: string) => void;
+  onRename: (id: string, title: string) => Promise<void>;
+  onDelete: (id: string) => Promise<void>;
+}) {
+  const [search, setSearch] = useState("");
+  const [editing, setEditing] = useState<{ id: string; title: string } | null>(null);
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const term = search.trim().toLowerCase();
+  const shown = chats.filter((chat) => !term || chat.title.toLowerCase().includes(term));
+
+  async function saveTitle() {
+    if (!editing) return;
+    const { id, title } = editing;
+    setEditing(null);
+    if (title.trim() && title.trim() !== chats.find((chat) => chat.id === id)?.title) await onRename(id, title);
+  }
+
+  return (
+    <>
+      <div className="border-b border-slate-100 p-4">
+        <div className="relative">
+          <svg className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-3.5-3.5" />
+          </svg>
+          <input
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search chats"
+            aria-label="Search chats"
+            className="h-10 w-full rounded-full border border-slate-200 bg-slate-50 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:bg-white focus:outline-none"
+          />
+        </div>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto p-3">
+        {shown.length === 0 ? (
+          <p className="px-2 py-6 text-center text-sm text-slate-500">{!loaded ? "Loading chats…" : chats.length ? "No chat matches." : "Your chats are saved here."}</p>
+        ) : (
+          <ul className="space-y-1">
+            {shown.map((chat) => (
+              <li key={chat.id} className={`group rounded-xl ${chat.id === activeId ? "bg-brand-olive-tint" : "hover:bg-slate-50"}`}>
+                {editing?.id === chat.id ? (
+                  <form
+                    className="p-1.5"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      void saveTitle();
+                    }}
+                  >
+                    <input
+                      autoFocus
+                      value={editing.title}
+                      maxLength={80}
+                      onChange={(event) => setEditing({ id: chat.id, title: event.target.value })}
+                      onBlur={() => void saveTitle()}
+                      onKeyDown={(event) => event.key === "Escape" && setEditing(null)}
+                      aria-label="Chat name"
+                      className="h-9 w-full rounded-lg border border-brand-olive bg-white px-2.5 text-sm text-slate-900 focus:outline-none"
+                    />
+                  </form>
+                ) : confirming === chat.id ? (
+                  <div className="px-2.5 py-2">
+                    <p className="truncate text-sm font-medium text-slate-900">Delete “{chat.title}”?</p>
+                    <div className="mt-2 flex gap-2">
+                      <button type="button" onClick={() => setConfirming(null)} className="rounded-full border border-slate-300 bg-white px-3 py-1 text-xs font-semibold text-slate-900 hover:bg-slate-50">
+                        Keep it
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setConfirming(null);
+                          void onDelete(chat.id);
+                        }}
+                        className="rounded-full bg-red-600 px-3 py-1 text-xs font-semibold text-white hover:bg-red-700"
+                      >
+                        Yes, delete
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-1 pr-1">
+                    <button type="button" onClick={() => onOpen(chat.id)} className="min-w-0 flex-1 px-2.5 py-2 text-left">
+                      <span className="block truncate text-sm font-medium text-slate-900">{chat.title}</span>
+                      <span className="block text-[12px] text-slate-500">{formatWhen(chat.updated_at)}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditing({ id: chat.id, title: chat.title })}
+                      aria-label={`Rename ${chat.title}`}
+                      title="Rename"
+                      className="rounded-lg p-1.5 text-slate-400 opacity-0 hover:bg-white hover:text-slate-900 focus:opacity-100 group-hover:opacity-100"
+                    >
+                      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                        <path d="M12 20h9" />
+                        <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" />
+                      </svg>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirming(chat.id)}
+                      aria-label={`Delete ${chat.title}`}
+                      title="Delete"
+                      className="rounded-lg p-1.5 text-slate-400 opacity-0 hover:bg-white hover:text-red-600 focus:opacity-100 group-hover:opacity-100"
+                    >
+                      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                        <path d="M3 6h18" />
+                        <path d="M8 6V4h8v2" />
+                        <path d="M19 6l-1 14H6L5 6" />
+                      </svg>
+                    </button>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </>
+  );
+}
+
+function formatWhen(iso: string) {
+  const date = new Date(iso);
+  const days = Math.floor((Date.now() - date.getTime()) / 86_400_000);
+  if (days < 1 && new Date().toDateString() === date.toDateString()) return date.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  if (days < 7) return date.toLocaleDateString("en-GB", { weekday: "short" });
+  return date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: date.getFullYear() === new Date().getFullYear() ? undefined : "numeric" });
 }
 
 function SparkIcon({ className }: { className?: string }) {

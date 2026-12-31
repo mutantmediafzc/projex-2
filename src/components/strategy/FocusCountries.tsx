@@ -124,7 +124,7 @@ export default function FocusCountries({ value, onChange, readOnly = false }: { 
                   <span className="text-base leading-none">{flag(name)}</span>
                   {name}
                   {!readOnly && (
-                    <button type="button" onClick={() => update(row.key, list.filter((item) => item !== name))} aria-label={`Remove ${name}`} className="text-slate-400 hover:text-rose-600">
+                    <button type="button" onClick={() => update(row.key, list.filter((item) => item !== name))} aria-label={`Remove ${name}`} className="no-print text-slate-400 hover:text-rose-600">
                       ×
                     </button>
                   )}
@@ -133,7 +133,7 @@ export default function FocusCountries({ value, onChange, readOnly = false }: { 
               {list.length === 0 && <span className="text-sm text-slate-400">{readOnly ? "None" : "None chosen"}</span>}
             </div>
             {!readOnly && (
-              <div className="sm:ml-auto">
+              <div className="no-print sm:ml-auto">
                 <CountryPicker selected={list} taken={other} onChange={(next) => update(row.key, next)} />
               </div>
             )}

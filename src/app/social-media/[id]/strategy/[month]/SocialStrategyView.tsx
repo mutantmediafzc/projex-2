@@ -25,9 +25,9 @@ const numInput = "w-28 rounded-lg border border-slate-300 bg-white px-2 py-1.5 t
 
 function Page({ kicker, title, children }: { kicker: string; title: string; children: React.ReactNode }) {
   return (
-    <section className="mb-5 rounded-2xl border border-slate-200 bg-white p-6">
-      <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{kicker}</p>
-      <h2 className="mb-5 mt-1 text-xl font-semibold text-slate-900">{title}</h2>
+    <section className="report-page mb-5 rounded-2xl border border-slate-200 bg-white p-6">
+      <p className="rp-kicker text-xs font-semibold uppercase tracking-wide text-slate-500">{kicker}</p>
+      <h2 className="rp-title mb-5 mt-1 text-xl font-semibold text-slate-900">{title}</h2>
       {children}
     </section>
   );
@@ -43,6 +43,8 @@ export default function SocialStrategyView({ id, month }: { id: string; month: s
   const [saving, setSaving] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [missing, setMissing] = useState(false);
+  // What was last saved, to show Saved / Save changes like the SEO & GEO strategy.
+  const [savedSnapshot, setSavedSnapshot] = useState("");
 
   const load = useCallback(async () => {
     const [{ data: strategy }, { data: project }, { data: posts }] = await Promise.all([
@@ -62,7 +64,9 @@ export default function SocialStrategyView({ id, month }: { id: string; month: s
     setTitle(r.title ?? "");
     const base: SocialStrategyData = { basedOn: null, focus: "", priorities: [], pillars: [], targets: [], deliverables: emptyDeliverables() };
     const loaded = Object.assign(base, r.data ?? {});
-    setData({ ...loaded, pillars: normalisePillars(loaded.pillars) });
+    const next = { ...loaded, pillars: normalisePillars(loaded.pillars) };
+    setData(next);
+    setSavedSnapshot(JSON.stringify({ title: r.title ?? "", data: next }));
   }, [id, month]);
 
   useEffect(() => {
@@ -105,6 +109,7 @@ export default function SocialStrategyView({ id, month }: { id: string; month: s
     setSaving(false);
     if (error) return setNote(error.message);
     if (status) setRow({ ...row, status });
+    setSavedSnapshot(JSON.stringify({ title, data }));
     setNote(status === "published" ? "Published to the client portal." : status === "draft" ? "Unpublished." : "Saved.");
   }
 
@@ -123,36 +128,81 @@ export default function SocialStrategyView({ id, month }: { id: string; month: s
   if (!row || !data) return <LoadingBlock className="mx-auto mt-8 h-64 max-w-4xl" label="Loading strategy" />;
 
   const platforms = [...new Set(data.targets.map((t) => t.platform))];
+  const dirty = JSON.stringify({ title, data }) !== savedSnapshot;
+  function print() {
+    const before = document.title;
+    document.title = title || socialStrategyTitle(clientName, month);
+    window.print();
+    document.title = before;
+  }
 
   return (
-    <div className="px-4 pb-10 pt-4 sm:px-6 lg:px-8">
-      <div className="mb-5 flex flex-wrap items-center gap-3">
-        <Link href={`/social-media/${id}?tab=analytics`} className="text-sm font-semibold text-brand-olive hover:underline">
-          ← Strategy
+    <div className="report-root px-4 pb-10 pt-4 sm:px-6 lg:px-8 print:p-0">
+      <style>{`
+        @media print {
+          @page { size: A4; margin: 12mm 0; }
+          html { font-size: 11.5px; }
+          html, body { background: #FFFFFF !important; }
+          body *:not(:has(.report-root)):not(.report-root):not(.report-root *) { display: none !important; }
+          *:has(.report-root) { display: block !important; overflow: visible !important; height: auto !important; min-height: 0 !important; max-height: none !important; position: static !important; margin: 0 !important; padding: 0 !important; width: auto !important; background: transparent !important; }
+          .report-root { padding: 0 12mm !important; }
+          .no-print { display: none !important; }
+          .print-only { display: block !important; }
+          .report-page { margin: 0 0 5mm !important; padding: 6mm !important; border: 1px solid #ECEAE4 !important; border-radius: 8px !important; background: #FFFFFF !important; break-inside: auto; }
+          .rp-title, .rp-kicker, h2, h3 { break-after: avoid; }
+          input, textarea { border: 0 !important; padding: 0 !important; resize: none; }
+          * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        }
+      `}</style>
+
+      <div className="no-print mb-3 flex items-center gap-2 text-sm">
+        <Link href="/social-media" className="text-slate-500 hover:text-brand-olive">
+          Social Media
         </Link>
-        <span className="flex-1" />
-        {note && <span className="text-sm text-slate-600">{note}</span>}
-        <button type="button" disabled={saving} onClick={() => void save()} className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50 disabled:opacity-50">
-          {saving ? "Saving…" : "Save"}
-        </button>
-        <button
-          type="button"
-          disabled={saving}
-          onClick={() => void save(row.status === "published" ? "draft" : "published")}
-          className="rounded-full bg-brand-brown px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
-        >
-          {row.status === "published" ? "Unpublish" : "Save and publish"}
-        </button>
+        <span className="text-slate-300">/</span>
+        <Link href={`/social-media/${id}`} className="text-slate-500 hover:text-brand-olive">
+          {clientName}
+        </Link>
+        <span className="text-slate-300">/</span>
+        <Link href={`/social-media/${id}?tab=analytics`} className="text-slate-500 hover:text-brand-olive">
+          Strategy
+        </Link>
+      </div>
+      <div className="no-print mb-4 rounded-2xl border border-slate-200 bg-white p-5">
+        <input
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder={socialStrategyTitle(clientName, month)}
+          aria-label="Strategy title"
+          className="w-full rounded-lg border border-transparent px-1 py-1 text-xl font-semibold text-slate-900 hover:border-slate-200 focus:border-brand-olive focus:outline-none"
+        />
+        <p className="px-1 text-sm text-slate-500">
+          {monthLabel(month)}
+          {data.basedOn ? ` · drafted from the ${monthLabel(data.basedOn)} report` : ""}
+          <span className={`ml-2 rounded-full px-2 py-0.5 text-xs font-semibold ${row.status === "published" ? "bg-green-50 text-green-700" : "bg-amber-50 text-amber-700"}`}>{row.status === "published" ? "Published to client" : "Draft"}</span>
+        </p>
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <button type="button" disabled={!dirty || saving} onClick={() => void save()} className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50 disabled:opacity-50">
+            {saving ? "Saving…" : dirty ? "Save changes" : "Saved"}
+          </button>
+          <button type="button" disabled={saving} onClick={() => void save(row.status === "published" ? "draft" : "published")} className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50 disabled:opacity-50">
+            {row.status === "published" ? "Unpublish" : "Publish to client"}
+          </button>
+          <div className="flex-1" />
+          <button type="button" onClick={print} className="rounded-full bg-brand-brown px-5 py-2 text-sm font-semibold text-white hover:opacity-90">
+            Download PDF
+          </button>
+        </div>
+        {note && <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{note}</p>}
       </div>
 
-      <Page kicker={monthLabel(month)} title="Strategy">
-        <label className="mb-1.5 block text-xs font-medium text-slate-600">Title</label>
-        <input className={input} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={socialStrategyTitle(clientName, month)} />
-        <p className="mt-2 text-xs text-slate-500">
-          <span className={`rounded-full px-2 py-0.5 font-semibold ${row.status === "published" ? "bg-green-50 text-green-700" : "bg-amber-50 text-amber-700"}`}>{row.status === "published" ? "Published to client" : "Draft"}</span>
-          {data.basedOn && <span className="ml-2">Drafted from the {monthLabel(data.basedOn)} report</span>}
-        </p>
-        <label className="mb-1.5 mt-5 block text-xs font-medium text-slate-600">Focus for the month</label>
+      {/* Cover line for the PDF */}
+      <div className="print-only mb-5 hidden">
+        <h1 className="text-2xl font-semibold">{title || socialStrategyTitle(clientName, month)}</h1>
+        <p className="text-sm text-slate-500">Prepared by Mutant Media for {clientName}</p>
+      </div>
+
+      <Page kicker={monthLabel(month)} title="Our focus this month">
         <textarea className={`${input} min-h-[72px]`} value={data.focus} onChange={(e) => set("focus", e.target.value)} placeholder="One sentence: what this month is about" />
       </Page>
 
@@ -167,7 +217,7 @@ export default function SocialStrategyView({ id, month }: { id: string; month: s
               <div className="flex items-center gap-2">
                 <span className="text-sm font-semibold text-slate-500">{i + 1}.</span>
                 <input className={input} value={p.title} placeholder="Priority" onChange={(e) => set("priorities", data.priorities.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)))} />
-                <button type="button" onClick={() => set("priorities", data.priorities.filter((_, j) => j !== i))} className="text-sm font-semibold text-slate-500 hover:text-rose-600">
+                <button type="button" onClick={() => set("priorities", data.priorities.filter((_, j) => j !== i))} className="no-print text-sm font-semibold text-slate-500 hover:text-rose-600">
                   Remove
                 </button>
               </div>
@@ -179,7 +229,7 @@ export default function SocialStrategyView({ id, month }: { id: string; month: s
               />
             </div>
           ))}
-          <button type="button" onClick={() => set("priorities", [...data.priorities, { title: "", detail: "" }])} className="text-sm font-semibold text-brand-olive hover:underline">
+          <button type="button" onClick={() => set("priorities", [...data.priorities, { title: "", detail: "" }])} className="no-print text-sm font-semibold text-brand-olive hover:underline">
             + Add priority
           </button>
         </div>
@@ -192,7 +242,7 @@ export default function SocialStrategyView({ id, month }: { id: string; month: s
               <div className="flex items-center gap-2">
                 <span className="text-sm font-semibold text-slate-500">{i + 1}.</span>
                 <input className={input} value={p.title} placeholder="Pillar, e.g. Behind the scenes" onChange={(e) => set("pillars", data.pillars.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)))} />
-                <button type="button" onClick={() => set("pillars", data.pillars.filter((_, j) => j !== i))} className="text-sm font-semibold text-slate-500 hover:text-rose-600">
+                <button type="button" onClick={() => set("pillars", data.pillars.filter((_, j) => j !== i))} className="no-print text-sm font-semibold text-slate-500 hover:text-rose-600">
                   Remove
                 </button>
               </div>
@@ -204,7 +254,7 @@ export default function SocialStrategyView({ id, month }: { id: string; month: s
               />
             </div>
           ))}
-          <div className="flex flex-wrap items-center gap-4">
+          <div className="no-print flex flex-wrap items-center gap-4">
             <button type="button" onClick={() => set("pillars", [...data.pillars, { title: "", detail: "" }])} className="text-sm font-semibold text-brand-olive hover:underline">
               + Add pillar
             </button>

@@ -1563,3 +1563,48 @@ html.cream-no-splash .cream-splash { display: none; }
     input[type="date"], input[type="time"], input[type="datetime-local"], input[type="month"] { min-width: 0; max-width: 100%; }
   }
 }
+
+/* ============================================
+   Phones: service lists (Social Media, SEO & GEO, Email & WhatsApp, Creatives, Performance Marketing,
+   Web & App) show each client as a card instead of a table that scrolls sideways. The first cell is the card's
+   title (logo and name); every other cell shows its column name right above its value, two to a row.
+   ============================================ */
+@media (max-width: 640px) {
+  .cream-card-table-wrap { border: 0 !important; background: transparent !important; overflow: visible !important; border-radius: 0 !important; }
+  .cream-card-table-wrap > div { overflow: visible !important; }
+  .cream-card-table, .cream-card-table tbody { display: block; width: 100%; }
+  .cream-card-table thead { display: none; }
+  .cream-card-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 12px 14px;
+    margin-bottom: 10px;
+    padding: 14px 16px;
+    border: 1px solid #ECEAE4;
+    border-radius: 20px;
+    background: #FFFFFF;
+  }
+  .cream-card-table tbody td {
+    display: block;
+    position: static !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+    white-space: normal !important;
+  }
+  .cream-card-table tbody td[colspan], .cream-card-table tbody td[data-card="title"], .cream-card-table tbody td[data-card="wide"] { grid-column: 1 / -1; }
+  .cream-card-table tbody td[data-card="title"] { font-size: 15px; }
+  .cream-card-table tbody td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 3px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #8F8D87;
+  }
+}

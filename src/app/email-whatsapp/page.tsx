@@ -285,9 +285,9 @@ export default function EmailClientsPage() {
       {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
 
       {/* Clients */}
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+      <div className="cream-card-table-wrap overflow-hidden rounded-xl border border-slate-200 bg-white">
         <div className="overflow-x-auto">
-          <table className="w-full border-separate border-spacing-0 text-sm">
+          <table className="cream-card-table w-full border-separate border-spacing-0 text-sm">
             <thead>
               <tr>
                 <th className={`${th} sticky left-0 z-10 min-w-[280px] border-r bg-white max-sm:w-[188px] max-sm:min-w-[188px] max-sm:max-w-[188px] max-sm:px-3`}>
@@ -323,7 +323,7 @@ export default function EmailClientsPage() {
                   const pipeline = STAGES.filter((stage) => (clientStats?.stages[stage.key] || 0) > 0);
                   return (
                     <tr key={project.id} onClick={() => router.push(`/email-whatsapp/${project.id}`)} className="group cursor-pointer hover:bg-slate-50">
-                      <td className="sticky left-0 z-10 border-b border-r border-slate-200 bg-white px-4 py-2.5 group-hover:bg-slate-50 max-sm:w-[188px] max-sm:min-w-[188px] max-sm:max-w-[188px] max-sm:px-3">
+                      <td data-card="title" className="sticky left-0 z-10 border-b border-r border-slate-200 bg-white px-4 py-2.5 group-hover:bg-slate-50 max-sm:w-[188px] max-sm:min-w-[188px] max-sm:max-w-[188px] max-sm:px-3">
                         <div className="flex items-center gap-3">
                           <ClientLogo project={project} />
                           <div className="min-w-0">
@@ -337,7 +337,7 @@ export default function EmailClientsPage() {
                           </div>
                         </div>
                       </td>
-                      <td className={`${td} whitespace-nowrap text-slate-700`}>
+                      <td data-label={window_.monthName} className={`${td} whitespace-nowrap text-slate-700`}>
                         {clientStats?.monthTotal ? (
                           <>
                             {clientStats.monthTotal} {clientStats.monthTotal === 1 ? "campaign" : "campaigns"}
@@ -347,7 +347,7 @@ export default function EmailClientsPage() {
                           <span className="text-slate-400">No campaigns</span>
                         )}
                       </td>
-                      <td className={td}>
+                      <td data-label="In the pipeline" data-card="wide" className={td}>
                         {pipeline.length === 0 ? (
                           <span className="text-slate-400">Nothing in progress</span>
                         ) : (
@@ -360,10 +360,10 @@ export default function EmailClientsPage() {
                           </div>
                         )}
                       </td>
-                      <td className={`${td} whitespace-nowrap text-slate-700`}>
+                      <td data-label="Next campaign" className={`${td} whitespace-nowrap text-slate-700`}>
                         {clientStats?.nextPost ? formatDay(clientStats.nextPost) : <span className="text-slate-400">None planned</span>}
                       </td>
-                      <td className={td}>
+                      <td data-label="Team" className={td}>
                         <TeamStack
                           users={users}
                           roles={[
@@ -372,7 +372,7 @@ export default function EmailClientsPage() {
                           ]}
                         />
                       </td>
-                      <td className={td} onClick={(event) => event.stopPropagation()}>
+                      <td data-label="Status" className={td} onClick={(event) => event.stopPropagation()}>
                         <label className={`relative inline-flex cursor-pointer rounded-full px-2.5 py-1 text-xs font-semibold capitalize ring-1 ring-inset ${STATUS_PILL[project.status || "active"] || STATUS_PILL.active}`}>
                           {project.status || "active"}
                           <select

@@ -1,5 +1,6 @@
 "use client";
 
+import SocialTargets from "./SocialTargets";
 import { formatTime12 } from "@/lib/social/time";
 import { useState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
@@ -440,6 +441,8 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
           </div>
         </div>
       </div>
+
+      <SocialTargets projectId={projectId} month={`${year}-${String(month + 1).padStart(2, "0")}`} monthName={monthNames[month]} posts={periodPosts} />
 
       {/* One card per status for the current period; clicking a card filters the calendar */}
       <div className="flex flex-wrap gap-2">

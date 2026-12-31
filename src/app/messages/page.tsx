@@ -395,7 +395,7 @@ export default function MessagesPage() {
                 disabled={markingRead}
                 aria-label="Mark all read" title="Mark all read" className={`${PHONE_ICON_BUTTON} inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-[12px] font-semibold text-violet-700 shadow-lg transition-all hover:bg-white/90 disabled:opacity-60`}
               >
-                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <svg className="hidden sm:block h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <polyline points="9 11 12 14 22 4" />
                   <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
                 </svg>

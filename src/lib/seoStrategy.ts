@@ -13,6 +13,8 @@ export type StrategyData = {
   deliverables: StrategyDeliverables;
   /** AI search plan: targets, the AI questions we track, and the actions for the month. */
   ai?: StrategyAi;
+  /** Countries the month targets: priority first, then secondary. */
+  countries?: { priority: string[]; secondary: string[] };
 };
 export type AiTargetKey = "ai_named" | "ai_impressions" | "ai_pages" | "ai_citations" | "ai_readiness";
 export type StrategyAiTarget = { key: AiTargetKey; label: string; baseline: number | null; target: number | null; outOf?: number | null };

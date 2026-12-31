@@ -43,6 +43,8 @@ export type SocialStrategyData = {
   pillars: SocialPillar[];
   targets: SocialTarget[];
   deliverables: SocialDeliverables;
+  /** Countries the month targets: priority first, then secondary. */
+  countries?: { priority: string[]; secondary: string[] };
 };
 export type SocialStrategyRow = { id: string; project_id: string; month: string; title: string | null; status: "draft" | "published"; data: SocialStrategyData; created_at: string; updated_at: string };
 

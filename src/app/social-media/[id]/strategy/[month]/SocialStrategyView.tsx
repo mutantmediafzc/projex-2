@@ -17,6 +17,7 @@ import {
   type SocialStrategyRow,
 } from "@/lib/socialStrategy";
 import LoadingBlock from "@/components/LoadingBlock";
+import FocusCountries from "@/components/strategy/FocusCountries";
 
 const fmt = (n: number | null | undefined) => (n === null || n === undefined ? "–" : n.toLocaleString("en-GB"));
 const input = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-brand-olive focus:outline-none";
@@ -153,6 +154,10 @@ export default function SocialStrategyView({ id, month }: { id: string; month: s
         </p>
         <label className="mb-1.5 mt-5 block text-xs font-medium text-slate-600">Focus for the month</label>
         <textarea className={`${input} min-h-[72px]`} value={data.focus} onChange={(e) => set("focus", e.target.value)} placeholder="One sentence: what this month is about" />
+      </Page>
+
+      <Page kicker="Markets" title="Focused countries">
+        <FocusCountries value={data.countries} onChange={(countries) => set("countries", countries)} />
       </Page>
 
       <Page kicker="Plan" title="Priorities">

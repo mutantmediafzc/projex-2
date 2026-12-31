@@ -5,6 +5,7 @@ import Link from "next/link";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { articleKind, monthLabel, shiftMonth } from "@/lib/seoArticles";
 import { DELIVERABLES, TARGET_METRICS, strategyTitle, type StrategyAi, type StrategyData, type StrategyDeliverables, type StrategyRow } from "@/lib/seoStrategy";
+import FocusCountries from "@/components/strategy/FocusCountries";
 import LoadingBlock from "@/components/LoadingBlock";
 
 type Article = { id: string; title: string | null; scheduled_date: string | null; content_type: "on_page" | "press_release"; platforms: ("website" | "linkedin" | "press_distribution" | "google_business_profile")[] | null; status: string };
@@ -319,6 +320,12 @@ export default function StrategyView({ id = "", month, shareToken }: { id?: stri
             ))}
         </div>
       </Page>
+
+      {(!readOnly || draft.countries?.priority?.length || draft.countries?.secondary?.length) && (
+        <Page id="countries" kicker="Markets" title="Focused countries">
+          <FocusCountries value={draft.countries} readOnly={readOnly} onChange={(countries) => set({ countries })} />
+        </Page>
+      )}
 
       {(ai || !readOnly) && (
         <Page id="ai" kicker="AI Search" title={`How we will grow AI visibility in ${name}`}>

@@ -1,5 +1,7 @@
 "use client";
 
+import { FocusCountriesOnDark } from "@/components/strategy/FocusCountries";
+
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { SharedCalendarView } from "@/app/social-media/view/[token]/SharedCalendarView";
@@ -279,6 +281,7 @@ function StrategyDetail({ s, onBack }: { s: SocialStrategyItem; onBack: () => vo
           <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[color:var(--g-d4f26a)]">{monthName(s.month)} · Focus</p>
           <h2 className="mt-3 text-[24px] font-semibold leading-tight tracking-[-0.02em] md:text-[28px]">{s.title || "This month's plan"}</h2>
           {d.focus && <p className="mt-3 text-[15px] leading-relaxed text-white/75">{d.focus}</p>}
+          <FocusCountriesOnDark value={d.countries} />
           {normalisePillars(d.pillars).length > 0 && (
             <div className="mt-5 flex flex-wrap gap-2">
               {normalisePillars(d.pillars).map((p) => (

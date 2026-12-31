@@ -116,6 +116,8 @@ export async function draftSocialStrategy(projectId: string, reportMonth: string
     pillars: pillars?.length ? pillars : normalisePillars(before?.pillars),
     targets: projectSocialTargets(platforms.map((p) => p.platform), figures),
     deliverables: plannedPosts.length ? countDeliverables(plannedPosts) : (before?.deliverables ?? emptyDeliverables()),
+    // Focused countries carry over from the previous month's strategy.
+    ...(before?.countries ? { countries: before.countries } : {}),
   };
   const company = (Array.isArray(client.data?.company) ? client.data?.company[0] : client.data?.company) as { name?: string } | null;
   const clientName = (client.data?.calendar_name as string | null)?.trim() || company?.name || (client.data?.name as string) || "Client";

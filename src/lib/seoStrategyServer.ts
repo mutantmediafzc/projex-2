@@ -211,6 +211,10 @@ export async function draftStrategyFromReport(projectId: string, reportMonth: st
   };
   const ai = await buildAiPlan(projectId, reportMonth, data.deliverables.pr);
   if (ai) data.ai = ai;
+  // Focused countries rarely change: carry them over from the latest earlier strategy.
+  const { data: earlier } = await supabaseAdmin.from("seo_strategies").select("data").eq("project_id", projectId).lt("month", `${month}-01`).order("month", { ascending: false }).limit(1).maybeSingle();
+  const carried = (earlier?.data as StrategyData | undefined)?.countries;
+  if (carried && (carried.priority?.length || carried.secondary?.length)) data.countries = carried;
 
   const { error } = await supabaseAdmin
     .from("seo_strategies")

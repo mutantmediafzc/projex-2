@@ -7,6 +7,7 @@ import Image from "next/image";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
 import { ARTICLE_STATUSES } from "@/lib/seoArticles";
+import UserAvatar from "@/components/UserAvatar";
 
 type SocialProject = {
   id: string;
@@ -25,7 +26,43 @@ type SocialProject = {
   } | null;
   _postCount?: number;
   _articleCount?: number;
+  website_blogs_specialist_ids?: string[] | null;
+  content_creator_ids?: string[] | null;
 };
+
+type TeamUser = { id: string; full_name: string | null; avatar_url: string | null };
+
+/** The people on the account: Technical SEO & GEO, then SEO Content Writing. */
+function TeamStack({ project, users }: { project: SocialProject; users: Map<string, TeamUser> }) {
+  const roles = [
+    { label: "Technical SEO & GEO", ids: project.website_blogs_specialist_ids ?? [] },
+    { label: "SEO Content Writing", ids: project.content_creator_ids ?? [] },
+  ];
+  const seen = new Set<string>();
+  const people: { user: TeamUser; roles: string[] }[] = [];
+  for (const role of roles) {
+    for (const id of role.ids) {
+      const user = users.get(id);
+      if (!user) continue;
+      if (seen.has(id)) {
+        people.find((entry) => entry.user.id === id)?.roles.push(role.label);
+        continue;
+      }
+      seen.add(id);
+      people.push({ user, roles: [role.label] });
+    }
+  }
+  if (people.length === 0) return <span className="text-slate-400">No one assigned</span>;
+  return (
+    <div className="flex -space-x-2">
+      {people.map(({ user, roles: userRoles }) => (
+        <span key={user.id} title={`${user.full_name ?? "Team member"} · ${userRoles.join(", ")}`} className="relative rounded-full">
+          <UserAvatar name={user.full_name} url={user.avatar_url} size="h-9 w-9 text-xs" ringed />
+        </span>
+      ))}
+    </div>
+  );
+}
 
 
 type StatusKey = "active" | "paused" | "completed" | "all";
@@ -102,6 +139,7 @@ export default function SeoClientsPage() {
 
   const [projects, setProjects] = useState<SocialProject[]>([]);
   const [posts, setPosts] = useState<PostRow[]>([]);
+  const [users, setUsers] = useState<Map<string, TeamUser>>(new Map());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
@@ -114,7 +152,7 @@ export default function SeoClientsPage() {
     if (roleLoading) return;
     let active = true;
     async function load() {
-      const [projectsRes, postsRes] = await Promise.all([
+      const [projectsRes, postsRes, usersRes] = await Promise.all([
         supabaseClient
           .from("social_projects")
           .select(
@@ -127,6 +165,7 @@ export default function SeoClientsPage() {
           .eq("service", "seo")
           .order("name", { ascending: true }),
         supabaseClient.from("website_blogs").select("project_id, scheduled_date, status"),
+        supabaseClient.from("users").select("id, full_name, avatar_url"),
       ]);
       if (!active) return;
       if (projectsRes.error) {
@@ -159,6 +198,7 @@ export default function SeoClientsPage() {
         );
       }
       setPosts((postsRes.data ?? []) as PostRow[]);
+      setUsers(new Map(((usersRes.data ?? []) as TeamUser[]).map((user) => [user.id, user])));
       setLoading(false);
     }
     void load();
@@ -290,6 +330,7 @@ export default function SeoClientsPage() {
                 <th className={th}>{window_.monthName}</th>
                 <th className={`${th} min-w-[340px]`}>In the pipeline</th>
                 <th className={th}>Next article</th>
+                <th className={th}>Team</th>
                 <th className={th}>Status</th>
                 <th className={th}>
                   <span className="sr-only">Open</span>
@@ -300,14 +341,14 @@ export default function SeoClientsPage() {
               {loading ? (
                 Array.from({ length: 6 }).map((_, index) => (
                   <tr key={index}>
-                    <td colSpan={6} className="border-b border-slate-100 px-4 py-3">
+                    <td colSpan={7} className="border-b border-slate-100 px-4 py-3">
                       <div className="h-4 w-1/2 animate-pulse rounded bg-slate-100" />
                     </td>
                   </tr>
                 ))
               ) : visible.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-12 text-center text-sm text-slate-500">
+                  <td colSpan={7} className="px-4 py-12 text-center text-sm text-slate-500">
                     {projects.length === 0 && !isAdmin ? "You're not on the team for any SEO & GEO client yet." : "No clients here."}
                   </td>
                 </tr>
@@ -356,6 +397,9 @@ export default function SeoClientsPage() {
                       </td>
                       <td className={`${td} whitespace-nowrap text-slate-700`}>
                         {clientStats?.nextPost ? formatDay(clientStats.nextPost) : <span className="text-slate-400">None planned</span>}
+                      </td>
+                      <td className={td}>
+                        <TeamStack project={project} users={users} />
                       </td>
                       <td className={td} onClick={(event) => event.stopPropagation()}>
                         <label className={`relative inline-flex cursor-pointer rounded-full px-2.5 py-1 text-xs font-semibold capitalize ring-1 ring-inset ${STATUS_PILL[project.status || "active"] || STATUS_PILL.active}`}>

@@ -15,6 +15,9 @@ type Live = {
   connected: { gsc: boolean; ga4: boolean };
   from: string;
   to: string;
+  /** Search Console's last day with figures and its comparison length (Google reports 2 to 3 days late). */
+  searchTo?: string;
+  searchDays?: number;
   current: {
     search: SearchBrief;
     ai: { clicks: number; impressions: number } | null;
@@ -95,6 +98,9 @@ export default function LiveAnalytics({ shareToken }: { shareToken: string }) {
   const data = state?.data;
   const cur = data?.current;
   const old = data?.previous;
+  // Search Console compares like for like: only the days Google has reported so far, against as many days before.
+  const searchDays = data?.searchDays && data.searchDays < days ? data.searchDays : days;
+  const searchPrev = searchDays === days ? prev : searchDays === 1 ? "the day before" : `previous ${searchDays} days`;
 
   return (
     <div className="space-y-4 md:space-y-5">
@@ -123,7 +129,7 @@ export default function LiveAnalytics({ shareToken }: { shareToken: string }) {
                 active={aiActive}
                 onToggle={toggle(setAiActive)}
                 days={cur.aiDaily ?? []}
-                prev={prev}
+                prev={searchPrev}
               />
               <DataTable cur={cur} active={aiActive} source="ai" />
               {(cur.aiReferrals?.sources.length ?? 0) > 0 && (
@@ -143,15 +149,15 @@ export default function LiveAnalytics({ shareToken }: { shareToken: string }) {
                 active={active}
                 onToggle={toggle(setActive)}
                 days={cur.daily ?? []}
-                prev={prev}
+                prev={searchPrev}
               />
               <DataTable cur={cur} active={active} source="search" />
               <div className="grid grid-cols-2 gap-4 xl:grid-cols-3">
-                <Kpi compact label="Different searches showing the site" tone="blue" now={cur.search?.counts.terms} before={old?.search?.counts.terms} prev={prev} />
-                <Kpi compact label="Searches in the top 10" tone="purple" now={cur.search?.counts.top10} before={old?.search?.counts.top10} prev={prev} />
+                <Kpi compact label="Different searches showing the site" tone="blue" now={cur.search?.counts.terms} before={old?.search?.counts.terms} prev={searchPrev} />
+                <Kpi compact label="Searches in the top 10" tone="purple" now={cur.search?.counts.top10} before={old?.search?.counts.top10} prev={searchPrev} />
                 <Kpi compact label="Searches in the top 3" tone="teal" now={cur.search?.counts.top3} before={undefined} note={`Of ${n(cur.search?.counts.top10)} in the top 10`} />
               </div>
-              <Movers cur={cur} old={old} prev={prev} />
+              <Movers cur={cur} old={old} prev={searchPrev} />
             </>
           )}
 

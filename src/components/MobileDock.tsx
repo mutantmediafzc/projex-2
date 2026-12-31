@@ -40,7 +40,7 @@ export default function MobileDock() {
     const active = !chat.open && isNavLinkActive(item, pathname);
     return (
       <Link key={href} href={href} aria-label={item.label} aria-current={active ? "page" : undefined} className={active ? ACTIVE : IDLE}>
-        <NavIcon name={item.icon} size={22} />
+        <NavIcon name={item.icon} size={26} />
       </Link>
     );
   };
@@ -59,7 +59,7 @@ export default function MobileDock() {
         aria-label="Menu"
         className={!anyActive && !chat.open ? ACTIVE : IDLE}
       >
-        <svg className="h-[22px] w-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <svg className="h-[26px] w-[26px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <rect x="4" y="4" width="6" height="6" rx="1.5" />
           <rect x="14" y="4" width="6" height="6" rx="1.5" />
           <rect x="4" y="14" width="6" height="6" rx="1.5" />
@@ -74,7 +74,7 @@ export default function MobileDock() {
         aria-pressed={chat.open}
         className={chat.open ? ACTIVE : `relative ${IDLE}`}
       >
-        <svg className="h-[22px] w-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <svg className="h-[26px] w-[26px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
         </svg>
         {!chat.open && chat.unread > 0 && (

@@ -6,9 +6,9 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
-import { SKILL_GROUPS, skillGroup } from "@/lib/claudeSkillGroups";
+import { SKILL_SERVICES, serviceLabel, skillGroup } from "@/lib/claudeSkillGroups";
 
-type SkillOption = { command: string; name: string; description: string };
+type SkillOption = { command: string; name: string; description: string; service?: string | null };
 
 type Turn = { role: "user" | "assistant"; content: string; steps?: string[]; error?: boolean };
 
@@ -183,7 +183,7 @@ export default function ClaudePage() {
   const starters = role === "admin" ? [...STARTERS_ADMIN, ...STARTERS_ALL].slice(0, 4) : STARTERS_ALL;
 
   return (
-    <div className="mx-auto flex h-[calc(100vh-7rem)] max-w-7xl flex-col">
+    <div className="flex h-[calc(100vh-7rem)] flex-col">
       <div className="flex items-center justify-between gap-3 pb-3">
         <div>
           <h1 className="text-2xl font-semibold text-slate-900">Claude</h1>
@@ -289,6 +289,7 @@ export default function ClaudePage() {
                 className={`flex w-full items-baseline gap-3 rounded-xl px-3 py-2 text-left ${index === Math.min(pick, matches.length - 1) ? "bg-brand-olive-tint" : "hover:bg-slate-50"}`}
               >
                 <span className="shrink-0 font-mono text-sm font-semibold text-slate-900">/{skill.command}</span>
+                <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">{serviceLabel(skillGroup(skill))}</span>
                 <span className="min-w-0 truncate text-sm text-slate-500">
                   {skill.name}
                   {skill.description ? `: ${skill.description}` : ""}
@@ -353,9 +354,10 @@ function SkillsPanel({
   onPick: (skill: SkillOption) => void;
   canManage: boolean;
 }) {
+  const [service, setService] = useState("all");
   const term = search.trim().toLowerCase();
   const shown = skills.filter((skill) => !term || `${skill.command} ${skill.name} ${skill.description}`.toLowerCase().includes(term));
-  const groups = [...SKILL_GROUPS, { key: "general", label: "General" }]
+  const groups = SKILL_SERVICES.filter((group) => service === "all" || group.key === service)
     .map((group) => ({ ...group, items: shown.filter((skill) => skillGroup(skill) === group.key) }))
     .filter((group) => group.items.length);
   return (
@@ -369,7 +371,20 @@ function SkillsPanel({
             </Link>
           )}
         </div>
-        <div className="relative mt-3">
+        <select
+          value={service}
+          onChange={(event) => setService(event.target.value)}
+          aria-label="Filter skills by service"
+          className="mt-3 h-10 w-full rounded-full border border-slate-200 bg-slate-50 px-3 text-sm text-slate-900 focus:border-brand-olive focus:bg-white focus:outline-none"
+        >
+          <option value="all">All services</option>
+          {SKILL_SERVICES.filter((group) => skills.some((skill) => skillGroup(skill) === group.key)).map((group) => (
+            <option key={group.key} value={group.key}>
+              {group.label}
+            </option>
+          ))}
+        </select>
+        <div className="relative mt-2">
           <svg className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <circle cx="11" cy="11" r="7" />
             <path d="m20 20-3.5-3.5" />

@@ -11,7 +11,16 @@ export const SKILL_GROUPS: { key: string; label: string; words: RegExp }[] = [
   { key: "finance", label: "Finance", words: /\b(invoices?|finance|revenue|expenses?|payments?)\b/i },
 ];
 
-export function skillGroup(skill: { command: string; name: string }) {
+/** Every service a skill can belong to, in the order the lists show them. */
+export const SKILL_SERVICES = [...SKILL_GROUPS.map(({ key, label }) => ({ key, label })), { key: "general", label: "General" }];
+
+export function serviceLabel(key: string) {
+  return SKILL_SERVICES.find((s) => s.key === key)?.label ?? "General";
+}
+
+/** The service chosen for the skill, or one worked out from its command and name. */
+export function skillGroup(skill: { command: string; name: string; service?: string | null }) {
+  if (skill.service && SKILL_SERVICES.some((s) => s.key === skill.service)) return skill.service;
   // Commands use hyphens ("seo-geo-strategy"), so they're read as words.
   const text = `${skill.command.replace(/-/g, " ")} ${skill.name}`;
   return SKILL_GROUPS.find((group) => group.words.test(text))?.key ?? "general";

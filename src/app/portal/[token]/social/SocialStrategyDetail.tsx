@@ -2,7 +2,7 @@
 
 import type { SocialStrategyItem } from "@/app/api/portal/[token]/social/route";
 import { SOCIAL_DELIVERABLES, normalisePillars } from "@/lib/socialStrategy";
-import { FocusCountriesOnDark } from "@/components/strategy/FocusCountries";
+import { FocusCountriesOnLight } from "@/components/strategy/FocusCountries";
 import Odometer from "../Odometer";
 
 const PLATFORM: Record<string, string> = { instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok", youtube: "YouTube", linkedin: "LinkedIn" };
@@ -32,41 +32,29 @@ export default function SocialStrategyDetail({ s, onBack }: { s: SocialStrategyI
   return (
     <div className="space-y-4 md:space-y-5">
       <BackPill onClick={onBack} label="All strategies" />
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:gap-5">
-        <Card className="bg-[#141413] text-white">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[color:var(--g-d4f26a)]">{monthName(s.month)} · Focus</p>
-          <h2 className="mt-3 text-[24px] font-semibold leading-tight tracking-[-0.02em] md:text-[28px]">{s.title || "This month's plan"}</h2>
-          {d.focus && <p className="mt-3 text-[15px] leading-relaxed text-white/75">{d.focus}</p>}
-          <FocusCountriesOnDark value={d.countries} />
-          {normalisePillars(d.pillars).length > 0 && (
-            <div className="mt-5 flex flex-wrap gap-2">
-              {normalisePillars(d.pillars).map((p) => (
-                <span key={p.title} className="rounded-full bg-white/10 px-3 py-1.5 text-[13px]">
-                  {p.title}
-                </span>
-              ))}
-            </div>
-          )}
-        </Card>
+      {/* Same order as the strategy in Cream: focus, focused countries, priorities, content pillars, targets, deliverables. */}
+      <Card className="bg-[#141413] text-white">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[color:var(--g-d4f26a)]">{monthName(s.month)} · Focus</p>
+        <h2 className="mt-3 text-[24px] font-semibold leading-tight tracking-[-0.02em] md:text-[28px]">{s.title || "This month's plan"}</h2>
+        {d.focus && <p className="mt-3 text-[15px] leading-relaxed text-white/75">{d.focus}</p>}
+        {normalisePillars(d.pillars).length > 0 && (
+          <div className="mt-5 flex flex-wrap gap-2">
+            {normalisePillars(d.pillars).map((p) => (
+              <span key={p.title} className="rounded-full bg-white/10 px-3 py-1.5 text-[13px]">
+                {p.title}
+              </span>
+            ))}
+          </div>
+        )}
+      </Card>
+
+      {(d.countries?.priority?.length ?? 0) + (d.countries?.secondary?.length ?? 0) > 0 && (
         <Card>
-          <h3 className="text-lg font-semibold tracking-[-0.02em]">What we&apos;ll make</h3>
-          <p className="text-[13px] text-[#6B6A65]">Content planned for {monthName(s.month)}</p>
-          {deliverables.length ? (
-            <div className="mt-4 grid grid-cols-2 gap-3">
-              {deliverables.map((x) => (
-                <div key={x.key} className="rounded-2xl bg-[#F7F6F3] px-4 py-3">
-                  <p className="text-[26px] font-semibold leading-none tracking-[-0.03em]">
-                    <Odometer value={String(d.deliverables[x.key])} />
-                  </p>
-                  <p className="mt-1 text-[13px] text-[#6B6A65]">{x.label}</p>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p className="mt-4 text-[14px] text-[#6B6A65]">To be confirmed.</p>
-          )}
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#8F8D87]">Markets</p>
+          <h3 className="mb-4 mt-1 text-lg font-semibold tracking-[-0.02em]">Focused countries</h3>
+          <FocusCountriesOnLight value={d.countries} />
         </Card>
-      </div>
+      )}
 
       {(d.priorities?.length ?? 0) > 0 && (
         <section>
@@ -125,6 +113,25 @@ export default function SocialStrategyDetail({ s, onBack }: { s: SocialStrategyI
           <p className="mt-4 text-[12px] text-[#9A9893]">The bar shows where we started against the target.</p>
         </Card>
       )}
+
+      <Card>
+        <h3 className="text-lg font-semibold tracking-[-0.02em]">What we&apos;ll make</h3>
+        <p className="text-[13px] text-[#6B6A65]">Content planned for {monthName(s.month)}</p>
+        {deliverables.length ? (
+          <div className="mt-4 grid grid-cols-2 gap-3">
+            {deliverables.map((x) => (
+              <div key={x.key} className="rounded-2xl bg-[#F7F6F3] px-4 py-3">
+                <p className="text-[26px] font-semibold leading-none tracking-[-0.03em]">
+                  <Odometer value={String(d.deliverables[x.key])} />
+                </p>
+                <p className="mt-1 text-[13px] text-[#6B6A65]">{x.label}</p>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="mt-4 text-[14px] text-[#6B6A65]">To be confirmed.</p>
+        )}
+      </Card>
     </div>
   );
 }

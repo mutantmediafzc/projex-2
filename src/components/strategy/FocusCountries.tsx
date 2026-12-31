@@ -172,3 +172,32 @@ export function FocusCountriesOnDark({ value }: { value: FocusCountriesValue | u
     </div>
   );
 }
+
+/** Read-only Focused countries on a white card (client portal and its PDF): priority first, then secondary. */
+export function FocusCountriesOnLight({ value }: { value: FocusCountriesValue | undefined }) {
+  const priority = value?.priority ?? [];
+  const secondary = value?.secondary ?? [];
+  if (!priority.length && !secondary.length) return null;
+  return (
+    <div className="grid gap-4 sm:grid-cols-2">
+      {[
+        { label: "Priority countries", list: priority, chip: "bg-[color:var(--g-d4f26a)] text-[#111111]" },
+        { label: "Secondary countries", list: secondary, chip: "bg-[#F1F0EC] text-[#111111]" },
+      ]
+        .filter((row) => row.list.length)
+        .map((row) => (
+          <div key={row.label}>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#8F8D87]">{row.label}</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {row.list.map((name) => (
+                <span key={name} className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-medium ${row.chip}`}>
+                  <span className="text-[15px] leading-none">{flag(name)}</span>
+                  {name}
+                </span>
+              ))}
+            </div>
+          </div>
+        ))}
+    </div>
+  );
+}

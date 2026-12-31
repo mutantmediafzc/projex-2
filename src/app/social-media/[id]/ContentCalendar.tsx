@@ -3,6 +3,7 @@
 import SocialTargets from "./SocialTargets";
 import { formatTime12 } from "@/lib/social/time";
 import { useState, useEffect } from "react";
+import ScrollMonths from "@/components/ScrollMonths";
 import { useSearchParams } from "next/navigation";
 import OverdueBadge, { OVERDUE_CARD, isOverdue } from "@/components/OverdueBadge";
 import { supabaseClient } from "@/lib/supabaseClient";
@@ -118,16 +119,16 @@ function isSameDay(date: Date) {
 export default function ContentCalendar({ projectId, projectName, platforms, brandColor, company }: Props) {
   const [posts, setPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState(true);
-  const [viewMode, setViewMode] = useState<"calendar" | "list" | "grid">("calendar");
+  const [viewMode, setViewMode] = useState<"calendar" | "list">("calendar");
   const [currentDate, setCurrentDate] = useState(new Date());
   const [showPostModal, setShowPostModal] = useState(false);
   const [editingPost, setEditingPost] = useState<Post | null>(null);
   const [draggedPost, setDraggedPost] = useState<Post | null>(null);
-  const [dragOverDay, setDragOverDay] = useState<number | null>(null);
+  const [dragOverDay, setDragOverDay] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [statusFilter, setStatusFilter] = useState<WorkflowStatus | "all">("all");
   const [selectedContentTypes, setSelectedContentTypes] = useState<string[]>([]);
-  const [expandedDays, setExpandedDays] = useState<Set<number>>(new Set());
+  const [expandedDays, setExpandedDays] = useState<Set<string>>(new Set());
   const [selectedPosts, setSelectedPosts] = useState<Set<string>>(new Set());
   const [bulkNotice, setBulkNotice] = useState<string | null>(null);
   const [selectionMode, setSelectionMode] = useState(false);
@@ -327,13 +328,6 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
 
   const year = currentDate.getFullYear();
   const month = currentDate.getMonth();
-  const firstDay = new Date(year, month, 1).getDay();
-  const daysInMonth = new Date(year, month + 1, 0).getDate();
-
-  const calendarDays: (number | null)[] = [];
-  for (let i = 0; i < firstDay; i++) calendarDays.push(null);
-  for (let i = 1; i <= daysInMonth; i++) calendarDays.push(i);
-  while (calendarDays.length % 7 !== 0) calendarDays.push(null);
 
   // The month on screen: the stage counts match the Social Media list for that month.
   const periodPosts = posts.filter((post) => {
@@ -355,202 +349,30 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
   }));
   const hasFilters = statusFilter !== "all" || selectedContentTypes.length > 0;
 
-  const getPostsForDay = (day: number) =>
-    filteredPosts
-      .filter((post) => {
-        if (!post.scheduled_date) return false;
-        const d = new Date(post.scheduled_date);
-        return d.getFullYear() === year && d.getMonth() === month && d.getDate() === day;
-      })
-      .sort((a, b) => {
-        const tA = a.scheduled_time || "00:00";
-        const tB = b.scheduled_time || "00:00";
-        return tA.localeCompare(tB);
-      });
-
   const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
   const getWorkflowStyle = (status: WorkflowStatus | undefined) => {
     return WORKFLOW_COLORS[status || "captions"];
   };
 
-  const viewButton = (mode: "calendar" | "list" | "grid", label: string) => (
-    <button
-      type="button"
-      onClick={() => setViewMode(mode)}
-      className={`px-3 py-1.5 text-sm font-medium ${viewMode === mode ? "bg-brand-olive text-white" : "bg-white text-slate-600 hover:bg-slate-50"}`}
-    >
-      {label}
-    </button>
-  );
+  const daysFor = (y: number, m: number) => {
+    const cells: (number | null)[] = [];
+    for (let i = 0; i < new Date(y, m, 1).getDay(); i++) cells.push(null);
+    for (let d = 1; d <= new Date(y, m + 1, 0).getDate(); d++) cells.push(d);
+    while (cells.length % 7 !== 0) cells.push(null);
+    return cells;
+  };
+  const postsForDay = (y: number, m: number, day: number) =>
+    filteredPosts
+      .filter((post) => {
+        if (!post.scheduled_date) return false;
+        const d = new Date(post.scheduled_date);
+        return d.getFullYear() === y && d.getMonth() === m && d.getDate() === day;
+      })
+      .sort((a, b) => (a.scheduled_time || "00:00").localeCompare(b.scheduled_time || "00:00"));
 
-  return (
-    <div className="space-y-4">
-      {/* Toolbar */}
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h2 className="text-lg font-semibold text-slate-900">Content calendar</h2>
-          <p className="text-sm text-slate-500">
-            {monthLabel}:{" "}
-            <strong className="text-slate-800">
-              {periodPosts.length} {periodPosts.length === 1 ? "post" : "posts"}
-            </strong>
-            . Drag a post to another day to reschedule it.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              setCurrentDate(new Date(year, month - 1, 1));
-              setExpandedDays(new Set());
-            }}
-            aria-label="Previous month"
-            className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
-          >
-            ←
-          </button>
-          <span className="min-w-[150px] text-center text-base font-semibold text-slate-900">
-            {monthNames[month]} {year}
-          </span>
-          <button
-            type="button"
-            onClick={() => {
-              setCurrentDate(new Date(year, month + 1, 1));
-              setExpandedDays(new Set());
-            }}
-            aria-label="Next month"
-            className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
-          >
-            →
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setCurrentDate(new Date());
-              setExpandedDays(new Set());
-            }}
-            className="h-9 rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50"
-          >
-            Today
-          </button>
-          <div className="ml-1 flex overflow-hidden rounded-lg border border-slate-300">
-            {viewButton("calendar", "Calendar")}
-            {viewButton("list", "List")}
-            {viewButton("grid", "Grid")}
-          </div>
-        </div>
-      </div>
-
-      <SocialTargets projectId={projectId} month={`${year}-${String(month + 1).padStart(2, "0")}`} monthName={monthNames[month]} posts={periodPosts} />
-
-      {/* One card per status for the current period; clicking a card filters the calendar */}
-      <div className="flex flex-wrap gap-2">
-        {WORKFLOW_ORDER.map((status) => {
-          const colors = WORKFLOW_COLORS[status];
-          const count = periodPosts.filter((post) => post.workflow_status === status).length;
-          const active = statusFilter === status;
-          return (
-            <button
-              key={status}
-              type="button"
-              onClick={() => setStatusFilter(active ? "all" : status)}
-              className={`inline-flex items-center gap-2 rounded-full border bg-white py-1 pl-3 pr-1.5 text-left transition-colors ${
-                active ? `${colors.border} ring-1 ring-inset ${colors.border.replace("border-", "ring-")}` : "border-slate-200 hover:border-slate-300"
-              }`}
-            >
-              <span className="flex items-center gap-1.5 whitespace-nowrap text-[13px] text-slate-700">
-                <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${colors.dot}`} />
-                {WORKFLOW_LABELS[status]}
-              </span>
-              <span className={`min-w-[1.375rem] rounded-full px-1.5 text-center text-[11px] font-semibold leading-[1.375rem] ${colors.bg} ${colors.text}`}>{count}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Filters and actions */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <FilterPopover label="All formats" noun="format" options={formatOptions} selected={selectedContentTypes} onChange={setSelectedContentTypes} />
-          {hasFilters && (
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedContentTypes([]);
-                setStatusFilter("all");
-              }}
-              className="text-sm font-semibold text-brand-olive hover:underline"
-            >
-              Clear filters
-            </button>
-          )}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              setSelectionMode(!selectionMode);
-              if (selectionMode) clearSelection();
-            }}
-            className={`h-9 rounded-full border px-4 text-sm font-semibold ${
-              selectionMode ? "border-brand-olive bg-brand-olive-tint text-brand-brown" : "border-slate-300 bg-white text-slate-900 hover:bg-slate-50"
-            }`}
-          >
-            {selectionMode ? "Cancel selection" : "Select posts"}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setEditingPost(null);
-              setShowPostModal(true);
-            }}
-            className="inline-flex h-9 items-center gap-1.5 rounded-full bg-brand-brown px-4 text-sm font-semibold text-white hover:opacity-90"
-          >
-            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-              <path d="M12 5v14M5 12h14" />
-            </svg>
-            New post
-          </button>
-        </div>
-      </div>
-
-      {bulkNotice && (
-        <div className="flex items-start justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
-          <span>{bulkNotice}</span>
-          <button type="button" onClick={() => setBulkNotice(null)} className="text-xs font-semibold hover:underline">
-            Dismiss
-          </button>
-        </div>
-      )}
-
-      {/* Selection actions */}
-      {selectionMode && (
-        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-brand-olive bg-brand-olive-tint px-4 py-2.5 text-sm text-brand-brown">
-          <span className="font-semibold">{selectedPosts.size} selected</span>
-          <button type="button" onClick={selectAllVisible} className="font-semibold text-brand-olive hover:underline">
-            Select all ({filteredPosts.length})
-          </button>
-          <span className="flex-1 text-xs text-slate-500">{selectedPosts.size === 0 ? "Click posts to select them." : ""}</span>
-          {selectedPosts.size > 0 && (
-            <>
-              <button type="button" onClick={() => setShowBulkEditModal(true)} className="rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 hover:bg-slate-50">
-                Edit
-              </button>
-              <button type="button" onClick={duplicateSelectedPosts} className="rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 hover:bg-slate-50">
-                Duplicate
-              </button>
-              <button type="button" onClick={deleteSelectedPosts} className="rounded-full bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700">
-                Delete
-              </button>
-            </>
-          )}
-        </div>
-      )}
-
-      {loading ? (
-        <div className="h-[520px] animate-pulse rounded-[24px] border border-[#ECEAE4] bg-white/60" role="status" aria-label="Loading" />
-      ) : viewMode === "calendar" ? (
+  /** One month's grid; the calendar shows the current month and adds the following months as you scroll. */
+  const renderMonth = (y: number, m: number) => (
         <div className="overflow-x-auto">
           <div className="min-w-[800px] overflow-hidden rounded-2xl border border-slate-200 bg-white">
             <div className="grid grid-cols-7 border-b border-slate-200 bg-white">
@@ -561,24 +383,25 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
               ))}
             </div>
             <div className="grid grid-cols-7">
-              {calendarDays.map((day, idx) => {
-                const dayPosts = day ? getPostsForDay(day) : [];
-                const isToday = day !== null && isSameDay(new Date(year, month, day));
-                const expanded = day !== null && expandedDays.has(day);
+              {daysFor(y, m).map((day, idx) => {
+                const dayPosts = day ? postsForDay(y, m, day) : [];
+                const dayKey = `${y}-${m}-${day}`;
+                const isToday = day !== null && isSameDay(new Date(y, m, day));
+                const expanded = day !== null && expandedDays.has(dayKey);
                 return (
                   <div
                     key={idx}
                     className={`min-h-[140px] border-b border-r border-slate-100 p-2 transition-all ${day ? "bg-white" : "bg-slate-50/50"} ${
-                      day && dragOverDay === day ? "bg-brand-cream ring-2 ring-inset ring-brand-olive" : ""
+                      day && dragOverDay === dayKey ? "bg-brand-cream ring-2 ring-inset ring-brand-olive" : ""
                     } ${isDragging ? "cursor-copy" : ""}`}
                     onDragOver={(e) => {
                       e.preventDefault();
-                      if (day) setDragOverDay(day);
+                      if (day) setDragOverDay(dayKey);
                     }}
                     onDragLeave={() => setDragOverDay(null)}
                     onDrop={() => {
                       if (day && draggedPost) {
-                        updatePostDate(draggedPost.id, new Date(year, month, day, 10, 0, 0));
+                        updatePostDate(draggedPost.id, new Date(y, m, day, 10, 0, 0));
                         setDraggedPost(null);
                       }
                       setDragOverDay(null);
@@ -706,8 +529,8 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
                               onClick={() =>
                                 setExpandedDays((current) => {
                                   const next = new Set(current);
-                                  if (next.has(day)) next.delete(day);
-                                  else next.add(day);
+                                  if (next.has(dayKey)) next.delete(dayKey);
+                                  else next.add(dayKey);
                                   return next;
                                 })
                               }
@@ -725,6 +548,185 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
             </div>
           </div>
         </div>
+  );
+
+  const viewButton = (mode: "calendar" | "list", label: string) => (
+    <button
+      type="button"
+      onClick={() => setViewMode(mode)}
+      className={`px-3 py-1.5 text-sm font-medium ${viewMode === mode ? "bg-brand-olive text-white" : "bg-white text-slate-600 hover:bg-slate-50"}`}
+    >
+      {label}
+    </button>
+  );
+
+  return (
+    <div className="space-y-4">
+      {/* Toolbar */}
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h2 className="text-lg font-semibold text-slate-900">Content calendar</h2>
+          <p className="text-sm text-slate-500">
+            {monthLabel}:{" "}
+            <strong className="text-slate-800">
+              {periodPosts.length} {periodPosts.length === 1 ? "post" : "posts"}
+            </strong>
+            . Drag a post to another day to reschedule it.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setCurrentDate(new Date(year, month - 1, 1));
+              setExpandedDays(new Set());
+            }}
+            aria-label="Previous month"
+            className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
+          >
+            ←
+          </button>
+          <span className="min-w-[150px] text-center text-base font-semibold text-slate-900">
+            {monthNames[month]} {year}
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setCurrentDate(new Date(year, month + 1, 1));
+              setExpandedDays(new Set());
+            }}
+            aria-label="Next month"
+            className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
+          >
+            →
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setCurrentDate(new Date());
+              setExpandedDays(new Set());
+            }}
+            className="h-9 rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          >
+            Today
+          </button>
+          <div className="ml-1 flex overflow-hidden rounded-lg border border-slate-300">
+            {viewButton("calendar", "Calendar")}
+            {viewButton("list", "List")}
+          </div>
+        </div>
+      </div>
+
+      <SocialTargets projectId={projectId} month={`${year}-${String(month + 1).padStart(2, "0")}`} monthName={monthNames[month]} posts={periodPosts} />
+
+      {/* One card per status for the current period; clicking a card filters the calendar */}
+      <div className="flex flex-wrap gap-2">
+        {WORKFLOW_ORDER.map((status) => {
+          const colors = WORKFLOW_COLORS[status];
+          const count = periodPosts.filter((post) => post.workflow_status === status).length;
+          const active = statusFilter === status;
+          return (
+            <button
+              key={status}
+              type="button"
+              onClick={() => setStatusFilter(active ? "all" : status)}
+              className={`inline-flex items-center gap-2 rounded-full border bg-white py-1 pl-3 pr-1.5 text-left transition-colors ${
+                active ? `${colors.border} ring-1 ring-inset ${colors.border.replace("border-", "ring-")}` : "border-slate-200 hover:border-slate-300"
+              }`}
+            >
+              <span className="flex items-center gap-1.5 whitespace-nowrap text-[13px] text-slate-700">
+                <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${colors.dot}`} />
+                {WORKFLOW_LABELS[status]}
+              </span>
+              <span className={`min-w-[1.375rem] rounded-full px-1.5 text-center text-[11px] font-semibold leading-[1.375rem] ${colors.bg} ${colors.text}`}>{count}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Filters and actions */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <FilterPopover label="All formats" noun="format" options={formatOptions} selected={selectedContentTypes} onChange={setSelectedContentTypes} />
+          {hasFilters && (
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedContentTypes([]);
+                setStatusFilter("all");
+              }}
+              className="text-sm font-semibold text-brand-olive hover:underline"
+            >
+              Clear filters
+            </button>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setSelectionMode(!selectionMode);
+              if (selectionMode) clearSelection();
+            }}
+            className={`h-9 rounded-full border px-4 text-sm font-semibold ${
+              selectionMode ? "border-brand-olive bg-brand-olive-tint text-brand-brown" : "border-slate-300 bg-white text-slate-900 hover:bg-slate-50"
+            }`}
+          >
+            {selectionMode ? "Cancel selection" : "Select posts"}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setEditingPost(null);
+              setShowPostModal(true);
+            }}
+            className="inline-flex h-9 items-center gap-1.5 rounded-full bg-brand-brown px-4 text-sm font-semibold text-white hover:opacity-90"
+          >
+            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+            New post
+          </button>
+        </div>
+      </div>
+
+      {bulkNotice && (
+        <div className="flex items-start justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
+          <span>{bulkNotice}</span>
+          <button type="button" onClick={() => setBulkNotice(null)} className="text-xs font-semibold hover:underline">
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {/* Selection actions */}
+      {selectionMode && (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-brand-olive bg-brand-olive-tint px-4 py-2.5 text-sm text-brand-brown">
+          <span className="font-semibold">{selectedPosts.size} selected</span>
+          <button type="button" onClick={selectAllVisible} className="font-semibold text-brand-olive hover:underline">
+            Select all ({filteredPosts.length})
+          </button>
+          <span className="flex-1 text-xs text-slate-500">{selectedPosts.size === 0 ? "Click posts to select them." : ""}</span>
+          {selectedPosts.size > 0 && (
+            <>
+              <button type="button" onClick={() => setShowBulkEditModal(true)} className="rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 hover:bg-slate-50">
+                Edit
+              </button>
+              <button type="button" onClick={duplicateSelectedPosts} className="rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 hover:bg-slate-50">
+                Duplicate
+              </button>
+              <button type="button" onClick={deleteSelectedPosts} className="rounded-full bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700">
+                Delete
+              </button>
+            </>
+          )}
+        </div>
+      )}
+
+      {loading ? (
+        <div className="h-[520px] animate-pulse rounded-[24px] border border-[#ECEAE4] bg-white/60" role="status" aria-label="Loading" />
+      ) : viewMode === "calendar" ? (
+        <ScrollMonths month={new Date(year, month, 1)} render={(m) => renderMonth(m.getFullYear(), m.getMonth())} />
       ) : viewMode === "list" ? (
         <div className="space-y-3">
           {filteredPosts.length === 0 ? (
@@ -834,118 +836,6 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
               </div>
             );
           })}
-        </div>
-      ) : viewMode === "grid" ? (
-        /* Grid View */
-        <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
-          {filteredPosts.length === 0 ? (
-            <div className="col-span-full text-center py-12 text-sm text-slate-500">
-              No posts found matching your filters
-            </div>
-          ) : (
-            filteredPosts
-              .slice()
-              .sort((a, b) => {
-                if (!a.scheduled_date && !b.scheduled_date) return 0;
-                if (!a.scheduled_date) return 1;
-                if (!b.scheduled_date) return -1;
-                const dateA = a.scheduled_date.slice(0, 10) + (a.scheduled_time ? "T" + a.scheduled_time : "T00:00");
-                const dateB = b.scheduled_date.slice(0, 10) + (b.scheduled_time ? "T" + b.scheduled_time : "T00:00");
-                return dateA.localeCompare(dateB);
-              })
-              .map((post) => {
-                const style = getWorkflowStyle(post.workflow_status);
-                const isSelected = selectedPosts.has(post.id);
-                const overdue = isOverdue(post.scheduled_date, post.workflow_status === "published");
-                return (
-                  <div
-                    key={post.id}
-                    onClick={() => {
-                      if (selectionMode) {
-                        togglePostSelection(post.id);
-                      } else {
-                        setEditingPost(post);
-                        setShowPostModal(true);
-                      }
-                    }}
-                    className={`rounded-xl border overflow-hidden hover:shadow-lg transition-shadow cursor-pointer group ${overdue ? OVERDUE_CARD : "bg-white border-slate-200"} ${
-                      isSelected ? "ring-2 ring-brand-olive" : ""
-                    }`}
-                  >
-                    {/* Image - 4:5 aspect ratio */}
-                    <div className="aspect-[4/5] bg-slate-100 relative overflow-hidden">
-                      {selectionMode && (
-                        <div className={`absolute top-2 left-2 z-10 h-5 w-5 rounded border-2 flex items-center justify-center transition-all ${
-                          isSelected ? "bg-brand-olive border-brand-olive" : "bg-white/80 border-slate-300"
-                        }`}>
-                          {isSelected && (
-                            <svg className="h-3 w-3 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><path d="M20 6L9 17l-5-5" /></svg>
-                          )}
-                        </div>
-                      )}
-                      {thumbOf(post) ? (
-                        <img src={assetPreviewSrc(getImageUrl(thumbOf(post)), 640)} onError={(e) => fallBackToFullImage(e.currentTarget, getImageUrl(thumbOf(post)))} loading="lazy" alt="" className="w-full h-full object-cover transition-transform" />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center">
-                          <svg className="w-12 h-12 text-slate-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-                            <rect x="3" y="3" width="18" height="18" rx="2" />
-                            <circle cx="8.5" cy="8.5" r="1.5" />
-                            <path d="M21 15l-5-5L5 21" />
-                          </svg>
-                        </div>
-                      )}
-                      {post.post_type === "boosted" && (
-                        <span className="absolute top-2 right-2 px-2 py-0.5 text-[10px] font-semibold bg-amber-500 text-white rounded-full shadow">Boosted</span>
-                      )}
-                    </div>
-                    
-                    {/* Content */}
-                    <div className="p-3 space-y-2">
-                      {/* Date */}
-                      <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-900">
-                        {overdue && <OverdueBadge />}
-                        {post.scheduled_date ? new Date(post.scheduled_date).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : "No date"}
-                        {post.scheduled_time && <span className="font-normal text-slate-500 ml-1">{formatTime12(post.scheduled_time)}</span>}
-                      </p>
-                      
-                      {/* Subject */}
-                      <p className="text-sm font-medium text-slate-900 line-clamp-2">{post.subject || "Untitled"}</p>
-                      
-                      {/* Caption preview */}
-                      {post.caption && (
-                        <p className="text-xs text-slate-600 line-clamp-3">{post.caption}</p>
-                      )}
-                      
-                      {/* Format */}
-                      <div className="flex items-center gap-2 text-xs text-slate-500">
-                        <span className="font-medium">Format</span>
-                        <span>{post.content_type || "—"}</span>
-                      </div>
-                      
-                      {/* Platforms */}
-                      <div className="flex flex-wrap gap-1">
-                        {post.platforms.map((p) => (
-                          <span key={p} className="px-2 py-0.5 text-[10px] font-medium bg-slate-100 text-slate-600 rounded-full capitalize">{p}</span>
-                        ))}
-                      </div>
-                      
-                      {/* View Asset link */}
-                      {post.image_asset_url && (
-                        <a 
-                          href={post.image_asset_url} 
-                          target="_blank" 
-                          rel="noopener noreferrer"
-                          onClick={(e) => e.stopPropagation()}
-                          className="text-xs font-semibold text-brand-olive hover:underline"
-                        >
-                          View Asset
-                        </a>
-                      )}
-                    </div>
-                  </div>
-                );
-              })
-          )}
         </div>
       ) : null}
 

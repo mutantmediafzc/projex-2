@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import FilterPopover from "@/components/FilterPopover";
 import CreativesListTable from "@/components/creatives/CreativesListTable";
 import CreativesCalendar from "@/components/creatives/CreativesCalendar";
+import ScrollMonths from "@/components/ScrollMonths";
 import CreativeRequestDrawer from "@/components/creatives/CreativeRequestDrawer";
 import RequestModal from "@/components/creatives/RequestModal";
 import PostModal from "@/app/social-media/[id]/PostModal";
@@ -258,7 +259,7 @@ export default function CreativesBoard({ companyId = null }: Props) {
       {loading ? (
         <div className="h-96 animate-pulse rounded-2xl bg-slate-100" />
       ) : view === "calendar" ? (
-        <CreativesCalendar month={month} items={visible} showClient={!companyId} onOpen={open} onAdd={(date) => setDrawer({ item: null, date })} />
+        <ScrollMonths month={month} render={(m) => <CreativesCalendar month={m} items={visible} showClient={!companyId} onOpen={open} onAdd={(date) => setDrawer({ item: null, date })} />} />
       ) : (
         <CreativesListTable
           items={listItems}

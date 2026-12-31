@@ -505,8 +505,10 @@ textarea::placeholder {
 /* Touch-friendly tap targets (minimum 44x44px for iOS) */
 @media (max-width: 640px) {
   /* Labels are not included: a field's label sits snug above its input (the input itself is the tap target). */
+  /* Buttons and button-like links only (rounded ones): a plain text link inside a row stretched to 44px and
+     pushed its neighbours apart (Directory cards, breadcrumbs). */
   button,
-  a[href] {
+  a[href][class*="rounded"] {
     min-height: 44px;
     min-width: 44px;
   }

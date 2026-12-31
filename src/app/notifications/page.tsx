@@ -6,6 +6,7 @@ import NotificationIcon from "@/components/NotificationIcon";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { useTasksNotifications } from "@/components/TasksNotificationsContext";
 import { NOTIFICATION_SELECT, SOURCE_LABELS, normaliseNotification, notificationAction, notificationHref, relativeTime, type NotificationItem } from "@/lib/notifications";
+import ActionLabel, { PHONE_ICON_BUTTON } from "@/components/ActionLabel";
 
 type ReadFilter = "all" | "unread" | "read";
 
@@ -166,17 +167,17 @@ export default function NotificationsPage() {
               void refreshOpenTasksCount();
             }}
             disabled={loading}
-            className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50"
+            aria-label="Refresh" title="Refresh" className={`${PHONE_ICON_BUTTON} rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50`}
           >
-            Refresh
+            <ActionLabel icon="refresh" label="Refresh" />
           </button>
           <button
             type="button"
             onClick={() => void markAllRead()}
             disabled={markingAll || unreadCount === 0}
-            className="rounded-full bg-brand-brown px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-40"
+            aria-label="Mark all read" title="Mark all read" className={`${PHONE_ICON_BUTTON} rounded-full bg-brand-brown px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-40`}
           >
-            Mark all read
+            <ActionLabel icon="check" label="Mark all read" />
           </button>
         </div>
       </div>

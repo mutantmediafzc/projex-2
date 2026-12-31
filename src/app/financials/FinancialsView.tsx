@@ -21,6 +21,7 @@ import { EXPENSE_STATUSES, EXPENSE_TYPES, type ExpenseStatus } from "@/lib/expen
 import type { InvoiceType, InvoiceSettings, InvoiceItem, InvoicePaymentBreakdown, Invoice as MgmtInvoice } from "@/app/projects/[id]/InvoiceManagement";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
 import { formatMoney as sharedFormatMoney } from "@/lib/money";
+import ActionLabel, { PHONE_ICON_BUTTON } from "@/components/ActionLabel";
 
 type Invoice = {
   id: string;
@@ -1346,13 +1347,13 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {isReportView && (
-            <button type="button" onClick={() => setShowImportModal(true)} className="rounded-full border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50">
-              Import
+            <button type="button" onClick={() => setShowImportModal(true)} aria-label="Import" title="Import" className={`${PHONE_ICON_BUTTON} rounded-full border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50`}>
+              <ActionLabel icon="upload" label="Import" />
             </button>
           )}
           {(view === "quote" || view === "invoice") && (
-            <button type="button" onClick={() => setShowSettingsModal(true)} className="rounded-full border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50">
-              Settings
+            <button type="button" onClick={() => setShowSettingsModal(true)} aria-label="Settings" title="Settings" className={`${PHONE_ICON_BUTTON} rounded-full border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50`}>
+              <ActionLabel icon="gear" label="Settings" />
             </button>
           )}
           {hasExpenseAccess && isExpenseView && (
@@ -1366,8 +1367,8 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
             </button>
           )}
           {view === "invoice" && (
-            <button type="button" onClick={() => setShowStatement(true)} className="rounded-full border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50">
-              Statement of account
+            <button type="button" onClick={() => setShowStatement(true)} aria-label="Statement of account" title="Statement of account" className={`${PHONE_ICON_BUTTON} rounded-full border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50`}>
+              <ActionLabel icon="doc" label="Statement of account" />
             </button>
           )}
           {view === "invoice" && (

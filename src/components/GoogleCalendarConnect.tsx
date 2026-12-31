@@ -54,9 +54,21 @@ type Props = {
   /** Called after Google changes have been pulled, so the calendar can reload. */
   onSynced: () => void;
   onStatusChange?: (connected: boolean, googleEmail?: string | null) => void;
+  /** A settings gear that opens the connection details in a small panel, instead of the full strip. */
+  compact?: boolean;
 };
 
-export default function GoogleCalendarConnect({ onSynced, onStatusChange }: Props) {
+export default function GoogleCalendarConnect({ onSynced, onStatusChange, compact = false }: Props) {
+  const [panelOpen, setPanelOpen] = useState(false);
+  const panelRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!panelOpen) return;
+    const onDown = (event: MouseEvent) => {
+      if (!panelRef.current?.contains(event.target as Node)) setPanelOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, [panelOpen]);
   const [status, setStatus] = useState<Status | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(() => {
@@ -130,8 +142,8 @@ export default function GoogleCalendarConnect({ onSynced, onStatusChange }: Prop
 
   if (!status) return null;
 
-  return (
-    <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600">
+  const details = (
+    <div className={compact ? "flex flex-wrap items-center gap-2 text-xs text-slate-600" : "flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600"}>
       <svg className="h-4 w-4 text-brand-olive" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
         <path d="M8 2v4M16 2v4M3 10h18" />
         <rect x="3" y="4" width="18" height="18" rx="2" />
@@ -165,6 +177,33 @@ export default function GoogleCalendarConnect({ onSynced, onStatusChange }: Prop
         </>
       )}
       {message && <span className="basis-full text-slate-500">{message}</span>}
+    </div>
+  );
+
+  if (!compact) return details;
+  // A dot on the gear when something needs attention: not connected yet, or the last sync failed.
+  const attention = status.configured && (!status.connected || Boolean(status.lastSyncError));
+  return (
+    <div ref={panelRef} className="relative">
+      <button
+        type="button"
+        onClick={() => setPanelOpen((value) => !value)}
+        aria-label="Google Calendar settings"
+        title="Google Calendar settings"
+        aria-expanded={panelOpen}
+        className="relative inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+      >
+        <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <circle cx="12" cy="12" r="3" />
+          <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+        </svg>
+        {attention && <span className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-rose-500" aria-hidden />}
+      </button>
+      {panelOpen && (
+        <div className="absolute right-0 top-full z-40 mt-2 w-[min(20rem,calc(100vw-2rem))] rounded-2xl border border-[#ECEAE4] bg-white p-3 shadow-[0_12px_32px_rgba(17,17,17,0.12)]">
+          {details}
+        </div>
+      )}
     </div>
   );
 }

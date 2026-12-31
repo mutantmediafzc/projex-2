@@ -5,6 +5,7 @@ import Link from "next/link";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { useMessagesUnread } from "@/components/MessagesUnreadContext";
 import { NoteBodyWithMentions } from "@/components/MentionTextarea";
+import ActionLabel, { PHONE_ICON_BUTTON } from "@/components/ActionLabel";
 
 type MentionItem = {
   id: string;
@@ -378,27 +379,27 @@ export default function MessagesPage() {
                 refreshUnread().catch(() => {});
               }}
               disabled={loading}
-              className="inline-flex items-center gap-2 rounded-xl bg-white/20 px-4 py-2.5 text-[12px] font-semibold backdrop-blur-sm transition-all hover:bg-white/30 disabled:opacity-60"
+              aria-label="Refresh" title="Refresh" className={`${PHONE_ICON_BUTTON} inline-flex items-center gap-2 rounded-xl bg-white/20 px-4 py-2.5 text-[12px] font-semibold backdrop-blur-sm transition-all hover:bg-white/30 disabled:opacity-60`}
             >
               <svg className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <polyline points="23 4 23 10 17 10" />
                 <polyline points="1 20 1 14 7 14" />
                 <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" />
               </svg>
-              Refresh
+              <ActionLabel icon="refresh" label="Refresh" />
             </button>
             {unreadCount > 0 && (
               <button
                 type="button"
                 onClick={handleMarkAllRead}
                 disabled={markingRead}
-                className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-[12px] font-semibold text-violet-700 shadow-lg transition-all hover:bg-white/90 disabled:opacity-60"
+                aria-label="Mark all read" title="Mark all read" className={`${PHONE_ICON_BUTTON} inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-[12px] font-semibold text-violet-700 shadow-lg transition-all hover:bg-white/90 disabled:opacity-60`}
               >
                 <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <polyline points="9 11 12 14 22 4" />
                   <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
                 </svg>
-                Mark all read
+                <ActionLabel icon="check" label="Mark all read" />
               </button>
             )}
           </div>

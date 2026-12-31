@@ -10,6 +10,7 @@ import { linkedCompaniesByContact } from "@/lib/contactCompanies";
 import RequireAdmin from "@/components/RequireAdmin";
 import ContactDrawer, { type ContactRecord } from "@/components/ContactDrawer";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
+import ActionLabel, { PHONE_ICON_BUTTON } from "@/components/ActionLabel";
 
 type Contact = {
   id: string;
@@ -454,9 +455,9 @@ export default function PeoplePage() {
             <button
               type="button"
               onClick={() => setDrawer({ contactId: null, companyId: companyFilter || null })}
-              className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50"
+              aria-label="Create a contact" title="Create a contact" className={`${PHONE_ICON_BUTTON} rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50`}
             >
-              Create a contact
+              <ActionLabel icon="plus" label="Create a contact" />
             </button>
             <button
               type="button"
@@ -466,9 +467,9 @@ export default function PeoplePage() {
                 setImportError(null);
                 setImportResult(null);
               }}
-              className="rounded-full bg-brand-brown px-4 py-2 text-sm font-semibold text-white hover:opacity-90"
+              aria-label="Import contacts" title="Import contacts" className={`${PHONE_ICON_BUTTON} rounded-full bg-brand-brown px-4 py-2 text-sm font-semibold text-white hover:opacity-90`}
             >
-              Import contacts
+              <ActionLabel icon="upload" label="Import contacts" />
             </button>
           </div>
         </div>

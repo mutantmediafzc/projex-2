@@ -4,6 +4,7 @@ import PageSkeleton from "@/components/PageSkeleton";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabaseClient } from "@/lib/supabaseClient";
+import ActionLabel, { PHONE_ICON_BUTTON } from "@/components/ActionLabel";
 
 type Board = {
   id: string;
@@ -319,10 +320,10 @@ export default function BoardsPage() {
         {!list.length && !term && <p className="py-4 text-center text-xs text-slate-400">Drag boards here</p>}
         <button
           onClick={() => void newBoard(folder?.id ?? null)}
-          className="mt-1 flex items-center justify-center gap-1.5 rounded-full py-1.5 text-xs font-medium text-[#6B6A65] hover:bg-[color:var(--g-d4f26a)] hover:text-[#111111]"
+          aria-label="New board" title="New board" className={`${PHONE_ICON_BUTTON} mt-1 flex items-center justify-center gap-1.5 rounded-full py-1.5 text-xs font-medium text-[#6B6A65] hover:bg-[color:var(--g-d4f26a)] hover:text-[#111111]`}
         >
           <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
-          New board
+          <ActionLabel icon="plus" label="New board" />
         </button>
       </div>
     </div>
@@ -344,8 +345,8 @@ export default function BoardsPage() {
             placeholder="Search boards"
             className="w-56 rounded-full border border-[#ECEAE4] bg-white px-4 py-2 text-sm focus:border-[#111111] focus:outline-none"
           />
-          <button onClick={() => void newFolder()} className="rounded-full border border-[#ECEAE4] bg-white px-4 py-2 text-sm font-semibold text-[#111111] hover:bg-[#F7F6F3]">
-            New folder
+          <button onClick={() => void newFolder()} aria-label="New folder" title="New folder" className={`${PHONE_ICON_BUTTON} rounded-full border border-[#ECEAE4] bg-white px-4 py-2 text-sm font-semibold text-[#111111] hover:bg-[#F7F6F3]`}>
+            <ActionLabel icon="folder" label="New folder" />
           </button>
           <button onClick={() => void newBoard(null)} className="inline-flex items-center gap-2 rounded-full bg-[#111111] px-5 py-2 text-sm font-semibold text-white hover:opacity-90">
             <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>

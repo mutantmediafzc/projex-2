@@ -7,6 +7,7 @@ import Link from "next/link";
 import { supabaseClient } from "@/lib/supabaseClient";
 import TaskPanel from "@/components/TaskPanel";
 import FollowUpTaskForm from "@/components/FollowUpTaskForm";
+import ActionLabel, { PHONE_ICON_BUTTON } from "@/components/ActionLabel";
 
 type TaskStatus = "not_started" | "in_progress" | "completed";
 type TaskPriority = "low" | "medium" | "high";
@@ -419,9 +420,9 @@ export default function TodoPage() {
             setSaveError(null);
             setDraft({ ...EMPTY_DRAFT, assigneeId: assignee !== "me" && assignee !== "all" && assignee !== "unassigned" ? assignee : "" });
           }}
-          className="rounded-full bg-brand-brown px-4 py-2 text-sm font-semibold text-white hover:opacity-90"
+          aria-label="Create a task" title="Create a task" className={`${PHONE_ICON_BUTTON} rounded-full bg-brand-brown px-4 py-2 text-sm font-semibold text-white hover:opacity-90`}
         >
-          Create a task
+          <ActionLabel icon="plus" label="Create a task" />
         </button>
       </div>
 

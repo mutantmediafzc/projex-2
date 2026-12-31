@@ -655,6 +655,18 @@ export default function CalendarPage() {
 
   return (
     <div className="flex min-h-[calc(100vh-96px)] gap-4 pb-4">
+      {/* Phones: a round + above the dock to add a meeting, as in Google Calendar's app. */}
+      <button
+        type="button"
+        onClick={() => setEditor({ event: null, date: formatYmd(selectedDate ?? new Date()) })}
+        aria-label="New meeting"
+        className="fixed right-4 z-[70] flex h-14 w-14 items-center justify-center rounded-2xl bg-[#111111] text-white shadow-[0_8px_28px_rgba(17,17,17,0.24)] sm:hidden"
+        style={{ bottom: "calc(env(safe-area-inset-bottom) + 96px)" }}
+      >
+        <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
+          <path d="M12 5v14M5 12h14" />
+        </svg>
+      </button>
       {/* Left sidebar similar to Google Calendar */}
       <aside className="hidden w-64 flex-shrink-0 flex-col self-start overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-700 md:flex">
         <div className="mb-3">
@@ -820,13 +832,6 @@ export default function CalendarPage() {
 
       {/* Main month view */}
       <div className="flex min-w-0 flex-1 flex-col space-y-4">
-        <GoogleCalendarConnect
-          onSynced={() => setRefreshKey((key) => key + 1)}
-          onStatusChange={(connected, email) => {
-            setGoogleConnected(connected);
-            setGoogleEmail(connected ? email ?? null : null);
-          }}
-        />
         {error && <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">{error}</div>}
         {loading && appointments.length === 0 && <p className="text-xs text-slate-500">Loading meetings...</p>}
         {googleNotice && (
@@ -840,7 +845,7 @@ export default function CalendarPage() {
         {/* Calendar header controls */}
         <div className="flex items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-2xl font-semibold text-slate-900">Google Calendar</h1>
+            <h1 className="hidden text-2xl font-semibold text-slate-900 sm:block">Google Calendar</h1>
             <button
               type="button"
               onClick={goToToday}
@@ -886,7 +891,8 @@ export default function CalendarPage() {
                 </svg>
               </button>
             </div>
-            <span className="text-lg font-semibold text-slate-900">
+            {/* Phones: the month is the page title, as in Google Calendar's app. */}
+            <span className="order-first w-full text-[26px] font-semibold leading-tight tracking-[-0.03em] text-slate-900 sm:order-none sm:w-auto sm:text-lg sm:tracking-normal">
               {view === "month" && formatMonthYear(visibleMonth)}
               {view === "day" &&
                 selectedDate &&
@@ -916,6 +922,15 @@ export default function CalendarPage() {
             </span>
           </div>
           <div className="flex items-center gap-2 text-xs text-slate-600">
+            {/* Google Calendar connection: a gear opposite the title, its details in a small panel. */}
+            <GoogleCalendarConnect
+              compact
+              onSynced={() => setRefreshKey((key) => key + 1)}
+              onStatusChange={(connected, email) => {
+                setGoogleConnected(connected);
+                setGoogleEmail(connected ? email ?? null : null);
+              }}
+            />
             <div className="relative">
               <button
                 type="button"
@@ -973,12 +988,34 @@ export default function CalendarPage() {
             </Link>
           </div>
         </div>
+        {/* Phones, as in Google Calendar's app: a row of month chips to jump between months. */}
+        {view === "month" && (
+          <div className="-mx-3 flex gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none] sm:hidden [&::-webkit-scrollbar]:hidden">
+            {Array.from({ length: 13 }, (_, i) => new Date(new Date().getFullYear(), new Date().getMonth() - 1 + i, 1)).map((month, i, all) => {
+              const active = month.getFullYear() === visibleMonth.getFullYear() && month.getMonth() === visibleMonth.getMonth();
+              const newYear = i > 0 && month.getFullYear() !== all[i - 1].getFullYear();
+              return (
+                <span key={month.toISOString()} className="flex shrink-0 items-center gap-2">
+                  {newYear && <span className="text-[13px] font-semibold text-slate-500">{month.getFullYear()}</span>}
+                  <button
+                    type="button"
+                    onClick={() => setVisibleMonth(month)}
+                    className={`!min-h-0 !min-w-0 rounded-full px-3.5 py-1.5 text-[13px] font-semibold ${active ? "bg-[#111111] text-white" : "border border-slate-300 bg-white text-slate-700"}`}
+                  >
+                    {month.toLocaleDateString("en-GB", { month: "short" })}
+                  </button>
+                </span>
+              );
+            })}
+          </div>
+        )}
         {view === "month" ? (
-          <div className="flex-1 overflow-hidden rounded-2xl border border-slate-200 bg-white">
-            <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
+          <div className="-mx-3 flex-1 overflow-hidden border-y border-slate-200 bg-white sm:mx-0 sm:rounded-2xl sm:border">
+            <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wide text-slate-500 sm:text-xs">
               {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((label) => (
-                <div key={label} className="px-3 py-2.5">
-                  {label}
+                <div key={label} className="px-0 py-2 text-center sm:px-3 sm:py-2.5 sm:text-left">
+                  <span className="sm:hidden">{label[0]}</span>
+                  <span className="hidden sm:inline">{label}</span>
                 </div>
               ))}
             </div>
@@ -1003,11 +1040,11 @@ export default function CalendarPage() {
                     onKeyDown={(keyEvent) => {
                       if (keyEvent.key === "Enter") setEditor({ event: null, date: ymd });
                     }}
-                    className={`group/day flex min-h-[120px] cursor-pointer flex-col border-b border-r border-slate-200 p-1.5 text-left transition-colors [&:nth-child(7n)]:border-r-0 ${
+                    className={`group/day flex min-h-[104px] cursor-pointer flex-col border-b border-r border-slate-200 p-0.5 text-left sm:min-h-[120px] sm:p-1.5 transition-colors [&:nth-child(7n)]:border-r-0 ${
                       isCurrentMonth ? "bg-white hover:bg-slate-50" : "bg-slate-50 text-slate-400 hover:bg-slate-100"
                     }`}
                   >
-                    <div className="mb-1 flex items-center justify-between px-1">
+                    <div className="mb-0.5 flex items-center justify-center px-1 sm:mb-1 sm:justify-between">
                       <button
                         type="button"
                         title="Open this day"
@@ -1015,7 +1052,7 @@ export default function CalendarPage() {
                           clickEvent.stopPropagation();
                           handleMonthDayClick(date);
                         }}
-                        className={`inline-flex h-7 min-w-7 items-center justify-center rounded-full px-1 text-sm font-medium ${
+                        className={`inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-[12px] font-medium max-sm:!min-h-0 sm:h-7 sm:min-w-7 sm:text-sm ${
                           isToday
                             ? "bg-brand-olive text-white"
                             : isCurrentMonth
@@ -1025,11 +1062,11 @@ export default function CalendarPage() {
                       >
                         {date.getDate()}
                       </button>
-                      <span className="text-lg leading-none text-slate-300 opacity-0 transition-opacity group-hover/day:opacity-100" aria-hidden>
+                      <span className="hidden text-lg leading-none text-slate-300 opacity-0 transition-opacity group-hover/day:opacity-100 sm:inline" aria-hidden>
                         +
                       </span>
                     </div>
-                    <div className="space-y-1">
+                    <div className="space-y-0.5 sm:space-y-1">
                       {shown.map((appt) => {
                         const start = new Date(appt.start_time);
                         const end = appt.end_time ? new Date(appt.end_time) : null;
@@ -1043,14 +1080,16 @@ export default function CalendarPage() {
                               clickEvent.stopPropagation();
                               setOpenEvent({ event: appt, anchor: clickEvent.currentTarget.getBoundingClientRect() });
                             }}
-                            className={`flex w-full items-start gap-1.5 rounded-lg border px-2 py-1 text-left transition-colors ${
+                            className={`flex w-full items-start gap-1.5 text-left transition-colors max-sm:!min-h-0 max-sm:!min-w-0 sm:rounded-lg sm:border sm:px-2 sm:py-1 ${
                               openEvent?.event.id === appt.id
-                                ? "border-brand-olive bg-brand-olive-tint"
-                                : "border-slate-200 bg-white hover:border-brand-olive hover:bg-brand-olive-tint/60"
+                                ? "sm:border-brand-olive sm:bg-brand-olive-tint"
+                                : "sm:border-slate-200 sm:bg-white sm:hover:border-brand-olive sm:hover:bg-brand-olive-tint/60"
                             }`}
                           >
-                            <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${ownerCalendar?.color ?? "bg-brand-olive"}`} />
-                            <span className="min-w-0">
+                            {/* Phones: a small filled chip with the title only, as in Google Calendar's app. */}
+                            <span className={`block w-full truncate rounded-[4px] px-1 text-[10px] font-semibold leading-4 text-white sm:hidden ${ownerCalendar?.color ?? "bg-brand-olive"}`}>{eventTitle(appt.reason)}</span>
+                            <span className={`mt-1.5 hidden h-2 w-2 shrink-0 rounded-full sm:block ${ownerCalendar?.color ?? "bg-brand-olive"}`} />
+                            <span className="hidden min-w-0 sm:block">
                               <span className="block truncate text-xs font-semibold text-slate-900">{eventTitle(appt.reason)}</span>
                               <span className="block truncate text-[11px] text-slate-500">{formatTimeRangeLabel(start, end)}</span>
                             </span>
@@ -1064,7 +1103,7 @@ export default function CalendarPage() {
                             clickEvent.stopPropagation();
                             setExpandedDays((current) => (current.includes(ymd) ? current.filter((day) => day !== ymd) : [...current, ymd]));
                           }}
-                          className="w-full rounded-lg px-2 py-0.5 text-left text-xs font-semibold text-brand-olive hover:bg-brand-olive-tint"
+                          className="w-full rounded-lg px-1 py-0 text-left text-[10px] font-semibold text-brand-olive hover:bg-brand-olive-tint max-sm:!min-h-0 sm:px-2 sm:py-0.5 sm:text-xs"
                         >
                           {expanded ? "Show less" : `+${hidden} more`}
                         </button>

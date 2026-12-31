@@ -10,6 +10,7 @@ import { supabaseClient } from "@/lib/supabaseClient";
 import MergeProjectsModal from "@/components/MergeProjectsModal";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
 import { PROJECT_STATUSES, normaliseProjectStatus, projectStatusPill } from "@/lib/projectStatus";
+import ActionLabel, { PHONE_ICON_BUTTON } from "@/components/ActionLabel";
 
 type Project = {
   id: string;
@@ -303,9 +304,9 @@ export default function ProjectsPage() {
         <button
           type="button"
           onClick={() => setShowNewProjectModal(true)}
-          className="rounded-full bg-brand-brown px-4 py-2 text-sm font-semibold text-white hover:opacity-90"
+          aria-label="Create a project" title="Create a project" className={`${PHONE_ICON_BUTTON} rounded-full bg-brand-brown px-4 py-2 text-sm font-semibold text-white hover:opacity-90`}
         >
-          Create a project
+          <ActionLabel icon="plus" label="Create a project" />
         </button>
       </div>
 

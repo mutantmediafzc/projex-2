@@ -820,13 +820,6 @@ export default function CalendarPage() {
 
       {/* Main month view */}
       <div className="flex min-w-0 flex-1 flex-col space-y-4">
-        <GoogleCalendarConnect
-          onSynced={() => setRefreshKey((key) => key + 1)}
-          onStatusChange={(connected, email) => {
-            setGoogleConnected(connected);
-            setGoogleEmail(connected ? email ?? null : null);
-          }}
-        />
         {error && <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">{error}</div>}
         {loading && appointments.length === 0 && <p className="text-xs text-slate-500">Loading meetings...</p>}
         {googleNotice && (
@@ -916,6 +909,15 @@ export default function CalendarPage() {
             </span>
           </div>
           <div className="flex items-center gap-2 text-xs text-slate-600">
+            {/* Google Calendar connection: a gear opposite the title, its details in a small panel. */}
+            <GoogleCalendarConnect
+              compact
+              onSynced={() => setRefreshKey((key) => key + 1)}
+              onStatusChange={(connected, email) => {
+                setGoogleConnected(connected);
+                setGoogleEmail(connected ? email ?? null : null);
+              }}
+            />
             <div className="relative">
               <button
                 type="button"

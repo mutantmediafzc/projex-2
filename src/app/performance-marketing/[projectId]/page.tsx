@@ -17,6 +17,7 @@ import { loadUserNames } from "@/lib/creativesData";
 import LoadingBlock from "@/components/LoadingBlock";
 import PerformanceReports from "@/components/performance/PerformanceReports";
 import { CampaignPreview, CreativeList, dateRange, normaliseCampaign, one } from "@/components/performance/campaignShared";
+import ActionLabel, { PHONE_ICON_BUTTON } from "@/components/ActionLabel";
 
 type Project = { id: string; name: string; calendar_name: string | null; company: { id: string; name: string; logo_url: string | null } | null };
 
@@ -115,12 +116,12 @@ function ProjectView({ projectId }: { projectId: string }) {
           <button
             type="button"
             onClick={() => setCampaignDrawer({ campaign: null })}
-            className="inline-flex h-9 items-center gap-1.5 rounded-full bg-brand-brown px-4 text-sm font-semibold text-white hover:opacity-90"
+            aria-label="New campaign" title="New campaign" className={`${PHONE_ICON_BUTTON} inline-flex h-9 items-center gap-1.5 rounded-full bg-brand-brown px-4 text-sm font-semibold text-white hover:opacity-90`}
           >
             <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
               <path d="M12 5v14M5 12h14" />
             </svg>
-            New campaign
+            <ActionLabel icon="plus" label="New campaign" />
           </button>
         </div>
       </div>

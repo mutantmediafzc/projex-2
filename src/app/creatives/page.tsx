@@ -26,6 +26,7 @@ import {
   type CreativeItem,
   type CreativeType,
 } from "@/lib/creatives";
+import ActionLabel, { PHONE_ICON_BUTTON } from "@/components/ActionLabel";
 
 type TeamKey = "creative_ids" | "content_creator_ids" | "production_traffic_coordinator_ids" | "videographer_ids";
 const TEAM_ROLES: { key: TeamKey; label: string }[] = [
@@ -212,12 +213,12 @@ function CreativesList() {
           >
             + Add request
           </button>
-          <Link href="/creatives/calendar" className="inline-flex items-center gap-2 rounded-full bg-brand-brown px-4 py-2 text-sm font-semibold text-white hover:opacity-90">
+          <Link href="/creatives/calendar" aria-label="All clients calendar" title="All clients calendar" className={`${PHONE_ICON_BUTTON} inline-flex items-center gap-2 rounded-full bg-brand-brown px-4 py-2 text-sm font-semibold text-white hover:opacity-90`}>
             <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
               <rect x="3" y="4" width="18" height="18" rx="2" />
               <path d="M16 2v4M8 2v4M3 10h18" />
             </svg>
-            All clients calendar
+            <ActionLabel icon="calendar" label="All clients calendar" />
           </Link>
         </div>
       </div>

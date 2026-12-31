@@ -12,6 +12,7 @@ import { useUserRole } from "@/app/profile/hooks/useUserRole";
 import { supabaseClient } from "@/lib/supabaseClient";
 import RequireAdmin from "@/components/RequireAdmin";
 import MergeCompaniesModal from "@/components/MergeCompaniesModal";
+import ActionLabel, { PHONE_ICON_BUTTON } from "@/components/ActionLabel";
 
 type CompanyRow = {
   id: string;
@@ -528,9 +529,9 @@ export default function CompaniesPage() {
                 setImportError(null);
                 setImportResult(null);
               }}
-              className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50"
+              aria-label="Import companies" title="Import companies" className={`${PHONE_ICON_BUTTON} rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50`}
             >
-              Import companies
+              <ActionLabel icon="upload" label="Import companies" />
             </button>
             <button
               type="button"
@@ -538,9 +539,9 @@ export default function CompaniesPage() {
                 setSaveError(null);
                 setDraft({ ...EMPTY_DRAFT, industry: industryFilter });
               }}
-              className="rounded-full bg-brand-brown px-4 py-2 text-sm font-semibold text-white hover:opacity-90"
+              aria-label="Create company" title="Create company" className={`${PHONE_ICON_BUTTON} rounded-full bg-brand-brown px-4 py-2 text-sm font-semibold text-white hover:opacity-90`}
             >
-              Create company
+              <ActionLabel icon="plus" label="Create company" />
             </button>
           </div>
         </div>

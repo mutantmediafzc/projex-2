@@ -25,6 +25,7 @@ import { supabaseClient } from "@/lib/supabaseClient";
 import { PIPELINE_STAGES, type PipelineStageKey } from "@/lib/brandTheme";
 import { formatMoney as sharedFormatMoney } from "@/lib/money";
 import { DEAL_STAGES, LOST_REASONS, type DealStage } from "@/lib/dealStages";
+import ActionLabel, { PHONE_ICON_BUTTON } from "@/components/ActionLabel";
 
 const COLUMNS = DEAL_STAGES;
 /** Closed columns list only their newest deals until expanded. */
@@ -791,9 +792,9 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
               });
               setCreateLeadOpen(true);
             }}
-            className="rounded-full bg-brand-brown px-5 py-2 text-sm font-semibold text-white hover:opacity-90"
+            aria-label="Create a deal" title="Create a deal" className={`${PHONE_ICON_BUTTON} rounded-full bg-brand-brown px-5 py-2 text-sm font-semibold text-white hover:opacity-90`}
           >
-            Create a deal
+            <ActionLabel icon="plus" label="Create a deal" />
           </button>
         </div>
 

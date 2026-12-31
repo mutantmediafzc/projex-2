@@ -3,6 +3,8 @@ import type { User } from "@supabase/supabase-js";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { companyContactsFilter } from "@/lib/contactCompanies";
 import { yearBalance, policyFor, isRemoteStaff, leaveYearOf } from "@/lib/leaveYearBalances";
+import { loadReport } from "@/lib/seoReportServer";
+import { liveSeoAnalytics } from "@/lib/seo/liveAnalytics";
 
 /**
  * Read-only Cream lookups for the Claude tab.
@@ -232,6 +234,75 @@ const TOOL_DEFS: ToolDef[] = [
       },
     },
   },
+  {
+    name: "get_seo_client",
+    access: "all",
+    description:
+      "An SEO & GEO client's setup in Cream: website, Google connections, competitors, the ~40 tracked searches with their target pages, the AI questions, monthly article targets, and which reports (presented or draft) and strategies exist. Start here for any SEO, GEO, report or strategy work. If several SEO & GEO clients match, it lists them so you can pick or ask.",
+    input_schema: {
+      type: "object",
+      properties: {
+        name: { type: "string", description: "Client, event or company name (closest match is used)." },
+        client_id: { type: "string", description: "SEO & GEO client id, if known." },
+      },
+    },
+  },
+  {
+    name: "get_seo_report",
+    access: "all",
+    description:
+      "A monthly SEO & GEO report (the Reports tab): totals against the month before (clicks, impressions, CTR, position, searches showing the site, top 10 and top 3, Arabic searches, AI impressions, sessions, leads, website clicks), six-month trend, countries, top and new searches, climbers and slipped, top pages, tracked searches with positions, AI questions and citations, articles delivered and the written summary and priorities. Without a month it opens the latest report presented to the client, which is the baseline for strategies.",
+    input_schema: {
+      type: "object",
+      properties: {
+        name: { type: "string", description: "Client name." },
+        client_id: { type: "string", description: "SEO & GEO client id, if known." },
+        month: { type: "string", description: "YYYY-MM. Leave out for the latest presented report." },
+      },
+    },
+  },
+  {
+    name: "get_seo_analytics",
+    access: "all",
+    description:
+      "Live Search Console and GA4 figures (the Analytics tab) for the last N days against the N days before: clicks, impressions, CTR, position, searches showing the site, top 10 and top 3, country split, top searches and pages, new searches that did not show before, question and AI-style searches, Google AI feature impressions, sessions, leads, website clicks (WhatsApp, calls, emails, address, socials) and visits from AI assistants.",
+    input_schema: {
+      type: "object",
+      properties: {
+        name: { type: "string", description: "Client name." },
+        client_id: { type: "string", description: "SEO & GEO client id, if known." },
+        days: { type: "integer", description: "Period length in days, default 30." },
+      },
+    },
+  },
+  {
+    name: "get_seo_articles",
+    access: "all",
+    description:
+      "The Articles tab for one month: every article (website, LinkedIn, Google Business Profile, press release) with its date, status and links, and the month's article targets.",
+    input_schema: {
+      type: "object",
+      properties: {
+        name: { type: "string", description: "Client name." },
+        client_id: { type: "string", description: "SEO & GEO client id, if known." },
+        month: { type: "string", description: "YYYY-MM, default this month." },
+      },
+    },
+  },
+  {
+    name: "get_seo_strategy",
+    access: "all",
+    description:
+      "A monthly SEO & GEO strategy (the Strategies tab): focus, focused countries, targets with baselines, AI plan, priorities and deliverables. Without a month it opens the latest one.",
+    input_schema: {
+      type: "object",
+      properties: {
+        name: { type: "string", description: "Client name." },
+        client_id: { type: "string", description: "SEO & GEO client id, if known." },
+        month: { type: "string", description: "YYYY-MM. Leave out for the latest strategy." },
+      },
+    },
+  },
 ];
 
 export function toolsFor(access: CreamAccess): Anthropic.Tool[] {
@@ -253,6 +324,11 @@ export const TOOL_LABELS: Record<string, string> = {
   search_finance_documents: "Looking through quotations and invoices",
   finance_summary: "Adding up the finance figures",
   search_expenses: "Looking through Expenses",
+  get_seo_client: "Opening the SEO & GEO client",
+  get_seo_report: "Reading the SEO & GEO report",
+  get_seo_analytics: "Reading Search Console and Analytics",
+  get_seo_articles: "Reading the Articles tab",
+  get_seo_strategy: "Reading the strategy",
 };
 
 type Input = Record<string, unknown>;
@@ -274,6 +350,60 @@ async function paidByInvoice(ids: string[]) {
   return paid;
 }
 
+
+const MONTH = /^\d{4}-\d{2}$/;
+const thisMonth = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Dubai" }).slice(0, 7);
+const isoDay = (date: Date) => date.toISOString().slice(0, 10);
+
+type SeoClient = { id: string; name: string; company: string | null };
+
+/** Finds one SEO & GEO client (social_projects with service "seo") by id, its own name, or its company's name. */
+async function resolveSeoClient(input: Input): Promise<{ client: SeoClient } | { error: string; matches?: string[] }> {
+  const select = "id, name, calendar_name, company:companies(name)";
+  const shape = (row: Record<string, unknown>): SeoClient => ({
+    id: row.id as string,
+    name: (row.calendar_name as string | null) || (row.name as string),
+    company: (one(row.company as { name: string } | { name: string }[] | null)?.name as string | undefined) ?? null,
+  });
+  const id = str(input.client_id);
+  if (id) {
+    const { data } = await supabaseAdmin.from("social_projects").select(select).eq("id", id).eq("service", "seo").maybeSingle();
+    return data ? { client: shape(data as Record<string, unknown>) } : { error: "No SEO & GEO client with that id." };
+  }
+  const name = str(input.name);
+  if (!name) return { error: "Give the client's name." };
+  const q = safe(name);
+  const [own, companies] = await Promise.all([
+    supabaseAdmin.from("social_projects").select(select).eq("service", "seo").or(`name.ilike.%${q}%,calendar_name.ilike.%${q}%`).limit(10),
+    supabaseAdmin.from("companies").select("id").or(`name.ilike.%${q}%,legal_name.ilike.%${q}%`).limit(20),
+  ]);
+  const companyIds = ((companies.data ?? []) as { id: string }[]).map((row) => row.id);
+  const viaCompany = companyIds.length
+    ? (await supabaseAdmin.from("social_projects").select(select).eq("service", "seo").in("company_id", companyIds).limit(10)).data ?? []
+    : [];
+  const all = new Map<string, SeoClient>();
+  for (const row of [...(own.data ?? []), ...viaCompany] as Record<string, unknown>[]) all.set(row.id as string, shape(row));
+  const list = [...all.values()];
+  if (!list.length) return { error: `No SEO & GEO client matching "${name}".` };
+  const lower = name.toLowerCase();
+  const exact = list.find((c) => c.name.toLowerCase() === lower) ?? list.find((c) => (c.company ?? "").toLowerCase() === lower) ?? list.find((c) => c.name.toLowerCase().startsWith(lower));
+  if (exact || list.length === 1) return { client: exact ?? list[0] };
+  return { error: `Several SEO & GEO clients match "${name}". Say which one.`, matches: list.map((c) => c.name) };
+}
+
+/** Months of SEO reports for a client, newest first, marked presented or draft. */
+async function seoReports(clientId: string) {
+  const { data } = await supabaseAdmin.from("social_reports").select("report_month, kpi_data").eq("project_id", clientId).order("report_month", { ascending: false });
+  return ((data ?? []) as { report_month: string; kpi_data: Record<string, unknown> | null }[]).map((row) => ({
+    month: row.report_month.slice(0, 7),
+    title: (row.kpi_data?.title as string | undefined) ?? null,
+    presented: row.kpi_data?.draft !== true,
+  }));
+}
+
+type Term = { q: string; c: number; i: number; p: number; ctr?: number };
+const term = (t: Term) => ({ search: t.q, clicks: t.c, impressions: t.i, position: Math.round(t.p * 10) / 10 });
+
 export async function runTool(name: string, input: Input, access: CreamAccess): Promise<unknown> {
   const tool = TOOL_DEFS.find((item) => item.name === name);
   if (!tool) return { error: `Unknown tool ${name}.` };
@@ -282,6 +412,151 @@ export async function runTool(name: string, input: Input, access: CreamAccess): 
   }
 
   switch (name) {
+    case "get_seo_client": {
+      const found = await resolveSeoClient(input);
+      if ("error" in found) return found;
+      const { client } = found;
+      const [{ data: settings }, { data: project }, reports, { data: strategies }] = await Promise.all([
+        supabaseAdmin.from("seo_report_settings").select("website, gsc_property, ga4_property_id, competitors, tracked_searches, ai_prompts").eq("client_id", client.id).maybeSingle(),
+        supabaseAdmin.from("social_projects").select("article_targets, status").eq("id", client.id).maybeSingle(),
+        seoReports(client.id),
+        supabaseAdmin.from("seo_strategies").select("month, status, title").eq("project_id", client.id).order("month", { ascending: false }),
+      ]);
+      const targets = (project?.article_targets as Record<string, unknown> | null) ?? {};
+      const now = thisMonth();
+      return {
+        client: { id: client.id, name: client.name, company: client.company, status: project?.status ?? null },
+        website: settings?.website ?? null,
+        connected: { search_console: Boolean(settings?.gsc_property), analytics: Boolean(settings?.ga4_property_id) },
+        competitors: settings?.competitors ?? [],
+        tracked_searches: settings?.tracked_searches ?? [],
+        ai_questions: settings?.ai_prompts ?? [],
+        article_targets: Object.fromEntries(Object.entries(targets).filter(([month]) => month >= now).sort()),
+        reports,
+        latest_presented_report: reports.find((report) => report.presented)?.month ?? null,
+        strategies: ((strategies ?? []) as { month: string; status: string; title: string | null }[]).map((row) => ({ month: row.month.slice(0, 7), status: row.status, title: row.title })),
+      };
+    }
+
+    case "get_seo_report": {
+      const found = await resolveSeoClient(input);
+      if ("error" in found) return found;
+      const reports = await seoReports(found.client.id);
+      const asked = str(input.month);
+      const month = asked && MONTH.test(asked) ? asked : reports.find((report) => report.presented)?.month;
+      if (!month) return { client: found.client.name, error: "This client has no presented report yet.", reports };
+      const entry = reports.find((report) => report.month === month);
+      const { model, narrative, website } = await loadReport(found.client.id, month);
+      return {
+        client: found.client.name,
+        website,
+        month,
+        report: entry ? { title: entry.title, presented: entry.presented } : { note: "No report has been created for this month; these are the month's pulled figures." },
+        compared_with: model.prev,
+        partial_month: model.partial,
+        // [month before, this month] for each figure.
+        totals: model.glance,
+        six_months: model.six,
+        countries: model.countries,
+        top_searches: model.topTerms,
+        new_searches: { count: model.newTermCount, in_top10: model.newTermsTop10, arabic: model.newTermsArabic, top: model.newTerms },
+        climbers: model.climbers,
+        slipped: model.slipped,
+        top_pages: model.topPages,
+        tracked_searches: model.tracked,
+        question_searches: model.askedSearches,
+        ai: { totals: model.ai?.totals ?? null, before: model.aiBefore?.totals ?? null, top_queries: model.aiQueries, answers: model.aiAnswers, citations: model.citations },
+        leads_and_clicks: model.traffic ? { leads: model.traffic.leads, website_clicks: model.traffic.websiteClicks, sessions: model.traffic.totals } : null,
+        articles_delivered: model.deliverables.map((a) => ({ title: a.title, date: a.scheduled_date, type: a.content_type })),
+        article_target: model.target,
+        written_summary: narrative ? { summary: narrative.summary, bottom_line: narrative.bottomLine, findings: narrative.findings, priorities: narrative.priorities, focus: narrative.focus } : null,
+      };
+    }
+
+    case "get_seo_analytics": {
+      const found = await resolveSeoClient(input);
+      if ("error" in found) return found;
+      const days = Math.min(Math.max(Number(input.days) || 30, 7), 180);
+      // Search Console runs about two days behind, so the period ends two days ago.
+      const to = new Date(Date.now() - 2 * 86_400_000);
+      const from = new Date(to.getTime() - (days - 1) * 86_400_000);
+      const { status, body } = await liveSeoAnalytics(found.client.id, isoDay(from), isoDay(to));
+      if (status !== 200) return { client: found.client.name, error: body.error ?? "Could not read the figures." };
+      const cur = body.current as Record<string, unknown>;
+      const prev = body.previous as Record<string, unknown>;
+      const curTerms = (cur.terms as Term[] | undefined) ?? [];
+      const prevTerms = new Map(((prev.terms as Term[] | undefined) ?? []).map((t) => [t.q, t]));
+      const fresh = curTerms.filter((t) => !prevTerms.has(t.q)).sort((a, b) => b.i - a.i);
+      const arabic = /[\u0600-\u06FF]/;
+      return {
+        client: found.client.name,
+        period: { from: body.from, to: body.to, previous_from: body.previousFrom, previous_to: body.previousTo },
+        connected: body.connected,
+        problems: body.errors,
+        search: { now: (cur.search as unknown) ?? null, before: (prev.search as unknown) ?? null },
+        google_ai_features: { now: cur.ai ?? null, before: prev.ai ?? null },
+        traffic: { now: cur.traffic ?? null, before: prev.traffic ?? null },
+        ai_assistant_visits: { now: cur.aiReferrals ?? null, before: prev.aiReferrals ?? null },
+        countries: ((cur.countries as Record<string, unknown>[] | undefined) ?? []).slice(0, 15),
+        top_searches: curTerms.slice(0, 80).map((t) => ({ ...term(t), before: prevTerms.get(t.q)?.p ?? null })),
+        new_searches: { count: fresh.length, arabic: fresh.filter((t) => arabic.test(t.q)).length, top: fresh.slice(0, 40).map(term) },
+        question_and_ai_style_searches: ((cur.aiStyle as Term[] | undefined) ?? []).slice(0, 40).map(term),
+        top_pages: ((cur.pages as { url: string; c: number; i: number; p: number }[] | undefined) ?? []).slice(0, 40).map((p) => ({ page: p.url, clicks: p.c, impressions: p.i, position: Math.round(p.p * 10) / 10 })),
+        ai_feature_pages: ((cur.aiPages as unknown[] | undefined) ?? []).slice(0, 20),
+      };
+    }
+
+    case "get_seo_articles": {
+      const found = await resolveSeoClient(input);
+      if ("error" in found) return found;
+      const asked = str(input.month);
+      const month = asked && MONTH.test(asked) ? asked : thisMonth();
+      const [year, mon] = month.split("-").map(Number);
+      const next = `${mon === 12 ? year + 1 : year}-${String(mon === 12 ? 1 : mon + 1).padStart(2, "0")}`;
+      const [{ data: rows }, { data: project }] = await Promise.all([
+        supabaseAdmin
+          .from("website_blogs")
+          .select("title, title_ar, scheduled_date, status, content_type, publication_type, platforms, live_url, linkedin_url, gbp_post_url, press_url, indexing_confirmed_at")
+          .eq("project_id", found.client.id)
+          .gte("scheduled_date", `${month}-01`)
+          .lt("scheduled_date", `${next}-01`)
+          .order("scheduled_date"),
+        supabaseAdmin.from("social_projects").select("article_targets").eq("id", found.client.id).maybeSingle(),
+      ]);
+      const articles = (rows ?? []) as Record<string, unknown>[];
+      return {
+        client: found.client.name,
+        month,
+        targets: (project?.article_targets as Record<string, unknown> | null)?.[month] ?? null,
+        count: articles.length,
+        by_status: articles.reduce<Record<string, number>>((acc, a) => ({ ...acc, [String(a.status)]: (acc[String(a.status)] ?? 0) + 1 }), {}),
+        articles: articles.map((a) => ({
+          title: a.title,
+          title_arabic: a.title_ar,
+          date: a.scheduled_date,
+          status: a.status,
+          type: a.content_type ?? a.publication_type,
+          platforms: a.platforms,
+          live: a.live_url,
+          linkedin: a.linkedin_url,
+          google_business_profile: a.gbp_post_url,
+          press_release: a.press_url,
+          indexed: Boolean(a.indexing_confirmed_at),
+        })),
+      };
+    }
+
+    case "get_seo_strategy": {
+      const found = await resolveSeoClient(input);
+      if ("error" in found) return found;
+      const asked = str(input.month);
+      let query = supabaseAdmin.from("seo_strategies").select("month, title, status, data, updated_at").eq("project_id", found.client.id);
+      query = asked && MONTH.test(asked) ? query.eq("month", `${asked}-01`) : query.order("month", { ascending: false }).limit(1);
+      const { data } = await query.maybeSingle();
+      if (!data) return { client: found.client.name, error: asked ? `No strategy for ${asked}.` : "This client has no strategy yet." };
+      return { client: found.client.name, month: (data.month as string).slice(0, 7), title: data.title, status: data.status, updated: data.updated_at, strategy: data.data };
+    }
+
     case "search_deals": {
       let query = supabaseAdmin
         .from("campaign_form_submissions")

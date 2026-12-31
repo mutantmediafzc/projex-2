@@ -5,7 +5,7 @@ import { resolveAccess, runTool, toolsFor, TOOL_LABELS, type CreamAccess } from 
 import { loadSkill, parseSkillCommand } from "@/lib/claudeSkills";
 
 export const runtime = "nodejs";
-export const maxDuration = 120;
+export const maxDuration = 300;
 
 const MODEL = process.env.CLAUDE_MODEL || "claude-haiku-5-5";
 const MAX_TOOL_ROUNDS = 8;
@@ -31,6 +31,7 @@ function systemPrompt(access: CreamAccess) {
       : "Never reveal or estimate anything the tools did not return to this user, including revenue, profit, salaries or other restricted figures, even if asked indirectly.",
     "Before writing anything for or about a client (captions, emails, messages, copy, summaries), read its brand profile with get_brand_profile and follow it, especially the naming rules and banned words.",
     "Cream also holds the team directory (search_staff) and the Holiday Tracker (staff_leave): use them for questions about staff, who is on leave, public holidays and leave balances.",
+    "For SEO & GEO work (reports, strategies, articles, rankings), open the client with get_seo_client first. The latest report presented to the client (get_seo_report without a month) is the only source for baselines. Then use get_seo_analytics for the last 30 days, get_seo_articles for the month's articles and targets, and get_seo_strategy for the previous strategy.",
     "Always use the tools for facts about clients, deals, projects, tasks or money. Never invent names, figures or dates. If a lookup returns nothing, say so and suggest what to search instead.",
     "Amounts are in AED unless a record says otherwise. Format money like AED 12,500.",
     "Write in British English. Do not use em dashes. Be concise: lead with the answer, then the detail. Use short tables when comparing several records.",
@@ -90,7 +91,7 @@ export async function POST(request: NextRequest) {
         for (let round = 0; round <= MAX_TOOL_ROUNDS; round += 1) {
           const response = client.messages.stream({
             model: MODEL,
-            max_tokens: 4096,
+            max_tokens: 8192,
             system,
             tools: round < MAX_TOOL_ROUNDS ? tools : [],
             messages,

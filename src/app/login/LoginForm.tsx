@@ -4,7 +4,7 @@ import { FormEvent, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabaseClient } from "@/lib/supabaseClient";
-import { authError, authInput, authLabel, authPrimary } from "./authStyles";
+import { authError, authInput, authLabel, authPrimary, authIcon } from "./authStyles";
 
 export default function LoginForm() {
   const router = useRouter();
@@ -64,32 +64,47 @@ export default function LoginForm() {
         >
           Email
         </label>
-        <input
-          id="email"
-          name="email"
-          type="email"
-          required
-          autoComplete="email"
-          className={authInput}
-        />
+        <div className="relative">
+          <span className={authIcon} aria-hidden>
+            <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="3" y="5" width="18" height="14" rx="2" />
+              <path d="m3 7 9 6 9-6" />
+            </svg>
+          </span>
+          <input
+            id="email"
+            name="email"
+            type="email"
+            required
+            autoComplete="email"
+            placeholder="you@mutant.ae"
+            className={`${authInput} pl-11`}
+          />
+        </div>
       </div>
       <div className="space-y-2">
         <div className="flex items-center justify-between">
           <label htmlFor="password" className={authLabel}>
             Password
           </label>
-          <Link href="/login/forgot-password" className="text-[12px] font-semibold text-[#111111] hover:underline">
+          <Link href="/login/forgot-password" className="cream-auth-label text-[13px] font-semibold text-[#111111] underline underline-offset-2 sm:text-[12px] sm:no-underline sm:hover:underline">
             Forgot password?
           </Link>
         </div>
         <div className="relative">
+          <span className={authIcon} aria-hidden>
+            <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="5" y="11" width="14" height="10" rx="2" />
+              <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+            </svg>
+          </span>
           <input
             id="password"
             name="password"
             type={showPassword ? "text" : "password"}
             required
             autoComplete="current-password"
-            className={`${authInput} pr-11`}
+            className={`${authInput} pl-11 pr-11`}
           />
           <button
             type="button"

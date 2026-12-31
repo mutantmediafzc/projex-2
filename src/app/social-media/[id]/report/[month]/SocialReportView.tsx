@@ -11,6 +11,7 @@ import { assetPreviewSrc, fallBackToFullImage } from "@/lib/dropbox";
 import { formatTime12 } from "@/lib/social/time";
 import { PLATFORM_NAMES, SOCIAL_DELIVERABLES, countDeliverables, monthLabel, shiftMonth, throughDay, totalFigures, socialReportTitle, type SocialDeliverables, type SocialNarrative, type SocialTarget } from "@/lib/socialStrategy";
 import LoadingBlock from "@/components/LoadingBlock";
+import { tryCreamProxy } from "@/lib/playable";
 
 type Metrics = Partial<Record<"views" | "reach" | "engagement" | "engagement_rate" | "net_followers" | "followers_total" | "profile_taps" | "watch_minutes" | "posts", number>>;
 type TopPost = { id: string; url: string | null; caption: string; image: string | null; date: string; views: number | null; engagement: number | null };
@@ -591,7 +592,7 @@ export default function SocialReportView({ id, month }: { id: string; month: str
                   <div className="relative h-24 w-24 shrink-0 overflow-hidden bg-slate-100">
                     {post.image ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={assetPreviewSrc(post.image, 256)} alt="" className="h-full w-full object-cover" onError={(e) => fallBackToFullImage(e.currentTarget, post.image ?? "")} />
+                      <img src={assetPreviewSrc(post.image, 256)} alt="" className="h-full w-full object-cover" onError={(e) => fallBackToFullImage(e.currentTarget, post.image ?? "") || tryCreamProxy(e.currentTarget, post.image ?? "")} />
                     ) : (
                       <span className="absolute inset-0 flex items-center justify-center text-[10px] font-medium text-slate-400">No image</span>
                     )}

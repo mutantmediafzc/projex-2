@@ -1,6 +1,7 @@
 "use client";
 
 import { assetPreviewSrc, fallBackToFullImage, isVideoFile } from "@/lib/dropbox";
+import { tryCreamProxy } from "@/lib/playable";
 
 /** Small square preview for list rows: the post image, a video marker, or a placeholder. */
 export default function CreativeThumb({ image, video, dot }: { image: string | null; video?: string | null; dot?: string }) {
@@ -16,7 +17,7 @@ export default function CreativeThumb({ image, video, dot }: { image: string | n
           className="absolute inset-0 h-full w-full object-cover"
           draggable={false}
           onError={(event) => {
-            if (fallBackToFullImage(event.currentTarget, image)) return;
+            if (fallBackToFullImage(event.currentTarget, image) || tryCreamProxy(event.currentTarget, image)) return;
             event.currentTarget.style.display = "none";
           }}
         />

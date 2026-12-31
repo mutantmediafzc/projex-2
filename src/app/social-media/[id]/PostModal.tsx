@@ -1024,7 +1024,7 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
         </div>
 
         {/* Phones: the creative and the details scroll together as one page; larger screens: each side scrolls. */}
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain sm:flex-row sm:overflow-visible">
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden overscroll-contain sm:flex-row sm:overflow-visible">
           {/* Left: the creative, picked from Dropbox */}
           <aside className="shrink-0 border-b border-slate-200 bg-slate-50 p-4 sm:w-80 sm:overflow-y-auto sm:border-b-0 sm:border-r">
             <p className={`${sectionTitle} mb-2`}>Creative</p>
@@ -1172,7 +1172,7 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
           </aside>
 
           {/* Right: details in tabs */}
-          <div className="flex flex-col sm:min-h-0 sm:flex-1">
+          <div className="flex min-w-0 flex-col sm:min-h-0 sm:flex-1">
             <div className="flex shrink-0 gap-1 border-b border-slate-200 px-5">
               {tabs.map((tab) => (
                 <button

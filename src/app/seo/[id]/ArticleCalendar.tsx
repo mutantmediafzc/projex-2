@@ -21,6 +21,7 @@ import {
   shiftMonth,
   statusMeta,
 } from "@/lib/seoArticles";
+import { tryCreamProxy } from "@/lib/playable";
 
 export function ArticleThumb({ url, className = "" }: { url: string | null; className?: string }) {
   if (!url) {
@@ -40,7 +41,7 @@ export function ArticleThumb({ url, className = "" }: { url: string | null; clas
       loading="lazy"
       draggable={false}
       className={`object-cover ${className}`}
-      onError={(event) => fallBackToFullImage(event.currentTarget, url)}
+      onError={(event) => fallBackToFullImage(event.currentTarget, url) || tryCreamProxy(event.currentTarget, url)}
     />
   );
 }

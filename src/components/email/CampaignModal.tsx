@@ -10,6 +10,7 @@ import { IMAGE_EXTENSIONS, assetPreviewSrc, chooseFromDropbox, fallBackToFullIma
 import { ARTICLE_STATUSES, type ArticleStatus, htmlIsEmpty } from "@/lib/seoArticles";
 import { CAMPAIGN_FIELDS, CHANNELS, type Campaign, type Channel, channelLabel } from "@/lib/emailCampaigns";
 import TimeField from "@/components/TimeField";
+import { tryCreamProxy } from "@/lib/playable";
 
 export type CampaignClient = { id: string; name: string; brand_color: string | null; logo_url: string | null };
 
@@ -240,7 +241,7 @@ export default function CampaignModal({ client, campaign, defaultDate, onClose, 
                       src={assetPreviewSrc(imageUrl, 640)}
                       alt=""
                       onClick={() => void imageRef.current?.requestFullscreen?.()}
-                      onError={(event) => fallBackToFullImage(event.currentTarget, imageUrl)}
+                      onError={(event) => fallBackToFullImage(event.currentTarget, imageUrl) || tryCreamProxy(event.currentTarget, imageUrl)}
                       className="h-full w-full cursor-zoom-in object-cover"
                     />
                     <button

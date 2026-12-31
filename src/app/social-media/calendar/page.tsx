@@ -10,6 +10,7 @@ import FilterPopover from "@/components/FilterPopover";
 import { assetPreviewSrc, fallBackToFullImage, isVideoFile } from "@/lib/dropbox";
 import CreativesListTable from "@/components/creatives/CreativesListTable";
 import { socialPostToItem } from "@/lib/creatives";
+import { tryCreamProxy } from "@/lib/playable";
 
 type WorkflowStatus = "production" | "creatives_approval" | "creative_approval" | "captions" | "final_approval" | "for_publishing" | "published";
 
@@ -664,7 +665,7 @@ export default function ContentCalendar2026() {
                                     className="w-full h-full object-cover"
                                     draggable={false}
                                     onError={(e) => {
-                                      if (fallBackToFullImage(e.currentTarget, post.image_asset_url)) return;
+                                      if (fallBackToFullImage(e.currentTarget, post.image_asset_url) || tryCreamProxy(e.currentTarget, post.image_asset_url)) return;
                                       const target = e.target as HTMLImageElement;
                                       target.style.display = 'none';
                                       target.nextElementSibling?.classList.remove('hidden');

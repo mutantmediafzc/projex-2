@@ -34,6 +34,7 @@ import {
   legacyPublicationType,
 } from "@/lib/seoArticles";
 import TimeField from "@/components/TimeField";
+import { tryCreamProxy } from "@/lib/playable";
 
 export type ArticleClient = {
   id: string;
@@ -686,7 +687,7 @@ export default function ArticleModal({
                         void imageRef.current?.requestFullscreen?.()
                       }
                       onError={(event) =>
-                        fallBackToFullImage(event.currentTarget, imageUrl)
+                        fallBackToFullImage(event.currentTarget, imageUrl) || tryCreamProxy(event.currentTarget, imageUrl)
                       }
                       className="h-full w-full cursor-zoom-in object-cover"
                     />

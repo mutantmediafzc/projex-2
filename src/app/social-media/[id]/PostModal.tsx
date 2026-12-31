@@ -1136,7 +1136,8 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
               </div>
             )}
             {pickError && <p className="mt-2 text-xs text-rose-600">{pickError}</p>}
-            {videoIsFile && !mediaUrls.length && (
+            {/* A Story has no cover: it plays straight away, so the cover box only shows for feed videos. */}
+            {videoIsFile && !mediaUrls.length && !lowerType.startsWith("story") && (
               <div className={`mt-3 flex items-center gap-3 rounded-xl border px-3 py-2.5 border-slate-200 bg-white`}>
                 {imageAssetUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element

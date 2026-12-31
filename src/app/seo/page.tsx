@@ -7,7 +7,7 @@ import Image from "next/image";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
 import { ARTICLE_STATUSES } from "@/lib/seoArticles";
-import UserAvatar from "@/components/UserAvatar";
+import TeamStack, { type TeamUser } from "@/components/TeamStack";
 
 type SocialProject = {
   id: string;
@@ -29,41 +29,6 @@ type SocialProject = {
   website_blogs_specialist_ids?: string[] | null;
   content_creator_ids?: string[] | null;
 };
-
-type TeamUser = { id: string; full_name: string | null; avatar_url: string | null };
-
-/** The people on the account: Technical SEO & GEO, then SEO Content Writing. */
-function TeamStack({ project, users }: { project: SocialProject; users: Map<string, TeamUser> }) {
-  const roles = [
-    { label: "Technical SEO & GEO", ids: project.website_blogs_specialist_ids ?? [] },
-    { label: "SEO Content Writing", ids: project.content_creator_ids ?? [] },
-  ];
-  const seen = new Set<string>();
-  const people: { user: TeamUser; roles: string[] }[] = [];
-  for (const role of roles) {
-    for (const id of role.ids) {
-      const user = users.get(id);
-      if (!user) continue;
-      if (seen.has(id)) {
-        people.find((entry) => entry.user.id === id)?.roles.push(role.label);
-        continue;
-      }
-      seen.add(id);
-      people.push({ user, roles: [role.label] });
-    }
-  }
-  if (people.length === 0) return <span className="text-slate-400">No one assigned</span>;
-  return (
-    <div className="flex -space-x-2">
-      {people.map(({ user, roles: userRoles }) => (
-        <span key={user.id} title={`${user.full_name ?? "Team member"} · ${userRoles.join(", ")}`} className="relative rounded-full">
-          <UserAvatar name={user.full_name} url={user.avatar_url} size="h-9 w-9 text-xs" ringed />
-        </span>
-      ))}
-    </div>
-  );
-}
-
 
 type StatusKey = "active" | "paused" | "completed" | "all";
 
@@ -399,7 +364,13 @@ export default function SeoClientsPage() {
                         {clientStats?.nextPost ? formatDay(clientStats.nextPost) : <span className="text-slate-400">None planned</span>}
                       </td>
                       <td className={td}>
-                        <TeamStack project={project} users={users} />
+                        <TeamStack
+                          users={users}
+                          roles={[
+                            { label: "Technical SEO & GEO", ids: project.website_blogs_specialist_ids },
+                            { label: "SEO Content Writing", ids: project.content_creator_ids },
+                          ]}
+                        />
                       </td>
                       <td className={td} onClick={(event) => event.stopPropagation()}>
                         <label className={`relative inline-flex cursor-pointer rounded-full px-2.5 py-1 text-xs font-semibold capitalize ring-1 ring-inset ${STATUS_PILL[project.status || "active"] || STATUS_PILL.active}`}>

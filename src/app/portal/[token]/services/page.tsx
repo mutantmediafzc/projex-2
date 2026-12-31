@@ -38,7 +38,7 @@ export default function PortalServices() {
               <div className="min-w-0 flex-1">
                 <p className="flex items-center gap-2 text-[16px] font-semibold">
                   {s.label}
-                  {waiting > 0 && <span className="rounded-md bg-[#D4F26A] px-1.5 text-[11px] font-semibold">{waiting} to approve</span>}
+                  {waiting > 0 && <span className="rounded-md bg-[color:var(--g-d4f26a)] px-1.5 text-[11px] font-semibold">{waiting} to approve</span>}
                 </p>
                 <p className="truncate text-[13px] text-[#8F8D87]">{ABOUT[s.key]}</p>
               </div>

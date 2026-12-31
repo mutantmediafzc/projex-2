@@ -242,7 +242,7 @@ export default function ContactDrawer({ contactId = null, companyId = null, onCl
                       onClick={() => toggleRole(role.key)}
                       className={`flex items-start gap-3 rounded-[16px] border px-4 py-3 text-left transition-colors ${on ? "border-[#111111] bg-[#F7F6F3]" : "border-[#ECEAE4] bg-white hover:bg-[#F7F6F3]"}`}
                     >
-                      <span className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-[6px] border-2 ${on ? "border-[#111111] bg-[#111111] text-[#D4F26A]" : "border-[#CFCCC5]"}`}>
+                      <span className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-[6px] border-2 ${on ? "border-[#111111] bg-[#111111] text-[color:var(--g-d4f26a)]" : "border-[#CFCCC5]"}`}>
                         {on && (
                           <svg className="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                             <path d="m5 12.5 4.5 4.5L19 7.5" />

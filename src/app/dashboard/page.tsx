@@ -374,8 +374,8 @@ export default function DashboardPage() {
           href="/tasks"
           icon="tasks"
           tile="bg-brand-olive"
-          circle="bg-[#E2EFCF]"
-          tint="#F2F8EA"
+          circle="bg-[color:var(--g-e2efcf)]"
+          tint="var(--g-f2f8ea)"
           label="My open tasks"
           value={loading ? "-" : String(myStats.open)}
           note={myStats.overdue > 0 ? `${myStats.overdue} overdue` : "None overdue"}
@@ -400,7 +400,7 @@ export default function DashboardPage() {
         <section className={card}>
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-[#111111]">My tasks</h2>
-            <Link href="/tasks" className="text-[13px] font-medium text-[#3B6E1F] hover:underline">
+            <Link href="/tasks" className="text-[13px] font-medium text-[color:var(--g-3b6e1f)] hover:underline">
               Open To Do
             </Link>
           </div>
@@ -465,7 +465,7 @@ export default function DashboardPage() {
           <section className={card}>
             <div className="flex items-center justify-between gap-3">
               <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-[#111111]">Today&apos;s meetings</h2>
-              <Link href="/appointments" className="text-[13px] font-medium text-[#3B6E1F] hover:underline">
+              <Link href="/appointments" className="text-[13px] font-medium text-[color:var(--g-3b6e1f)] hover:underline">
                 Calendar
               </Link>
             </div>
@@ -495,7 +495,7 @@ export default function DashboardPage() {
           <section className={card}>
             <div className="flex items-center justify-between gap-3">
               <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-[#111111]">Ongoing projects</h2>
-              <Link href="/projects" className="text-[13px] font-medium text-[#3B6E1F] hover:underline">
+              <Link href="/projects" className="text-[13px] font-medium text-[color:var(--g-3b6e1f)] hover:underline">
                 All projects
               </Link>
             </div>
@@ -544,7 +544,7 @@ export default function DashboardPage() {
               <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-[#111111]">Team workload</h2>
               <p className="text-xs text-slate-500">Deal and project tasks per person. Notifications are not counted.</p>
             </div>
-            <Link href="/tasks" className="text-[13px] font-medium text-[#3B6E1F] hover:underline">
+            <Link href="/tasks" className="text-[13px] font-medium text-[color:var(--g-3b6e1f)] hover:underline">
               Open To Do
             </Link>
           </div>
@@ -576,7 +576,7 @@ export default function DashboardPage() {
                       <td className="border-b border-slate-100 px-4 py-2.5 text-slate-700">{row.open}</td>
                       <td className={`border-b border-slate-100 px-4 py-2.5 ${row.overdue > 0 ? "font-semibold text-rose-600" : "text-slate-400"}`}>{row.overdue}</td>
                       <td className="border-b border-slate-100 px-4 py-2.5 text-slate-700">{row.dueWeek}</td>
-                      <td className={`border-b border-slate-100 px-4 py-2.5 ${row.doneWeek > 0 ? "font-semibold text-[#5E9330]" : "text-slate-400"}`}>{row.doneWeek}</td>
+                      <td className={`border-b border-slate-100 px-4 py-2.5 ${row.doneWeek > 0 ? "font-semibold text-[color:var(--g-5e9330)]" : "text-slate-400"}`}>{row.doneWeek}</td>
                     </tr>
                   ))}
                 </tbody>

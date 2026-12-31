@@ -238,7 +238,7 @@ export default function StatementOfAccountModal({ companyId: initialCompany, com
                 {([
                   ["Invoices", String(shown.length), "#2F4AA8", invoiced ? `${formatMoney(invoiced, currency)} invoiced` : "In this period"],
                   ["Invoiced", formatMoney(invoiced, currency), "#6B3FB8", `Across ${shown.length} invoice${shown.length === 1 ? "" : "s"}`],
-                  ["Paid", formatMoney(paid, currency), "#3B6212", invoiced ? `${Math.round((paid / invoiced) * 100)}% of invoiced` : "Nothing invoiced"],
+                  ["Paid", formatMoney(paid, currency), "var(--g-3b6212)", invoiced ? `${Math.round((paid / invoiced) * 100)}% of invoiced` : "Nothing invoiced"],
                   ["Not due", formatMoney(notDue, currency), "#1F6B6B", "Due later"],
                   ["Balance due", formatMoney(pastDue, currency), "#B23A68", pastDue > 0 ? "Overdue now" : "Nothing overdue"],
                 ] as const).map(([label, value, ink, note]) => (

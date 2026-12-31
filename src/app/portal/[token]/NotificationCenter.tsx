@@ -6,9 +6,9 @@ import type { PortalNotification } from "@/lib/portal";
 import { usePortal } from "./portalData";
 
 const KIND: Record<PortalNotification["kind"], { label: string; tone: string; icon: React.ReactNode }> = {
-  approval: { label: "Approval", tone: "bg-[#EEF7D8] text-[#3B6212]", icon: <path d="m5 12 5 5 9-10" /> },
+  approval: { label: "Approval", tone: "bg-[color:var(--g-eef7d8)] text-[color:var(--g-3b6212)]", icon: <path d="m5 12 5 5 9-10" /> },
   invoice: { label: "Invoice", tone: "bg-[#FDF0E3] text-[#B4600F]", icon: <><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" /><path d="M9 8h6M9 12h6" /></> },
-  payment: { label: "Paid", tone: "bg-[#EEF7D8] text-[#3B6212]", icon: <path d="m5 12 5 5 9-10" /> },
+  payment: { label: "Paid", tone: "bg-[color:var(--g-eef7d8)] text-[color:var(--g-3b6212)]", icon: <path d="m5 12 5 5 9-10" /> },
   strategy: { label: "Strategy", tone: "bg-[#E3F1F1] text-[#1F6B6B]", icon: <><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="4" /><circle cx="12" cy="12" r="0.6" fill="currentColor" /></> },
   report: { label: "Report", tone: "bg-[#F3E8FB] text-[#7A3DB8]", icon: <path d="M5 20V11M12 20V5M19 20v-6" /> },
 };
@@ -183,8 +183,8 @@ export default function NotificationCenter() {
         </svg>
         <span className="hidden text-sm font-medium md:inline">Alerts</span>
         {/* Desktop: the count sits in the pill, lime while some are unseen. Phone: a badge on the bell. */}
-        <span className={`hidden text-xs md:inline ${unseen > 0 ? "min-w-[20px] rounded-full bg-[#D4F26A] px-1.5 text-center font-semibold leading-5 text-[#111111]" : "text-[#8F8D87]"}`}>{items.length}</span>
-        {unseen > 0 && <span className="absolute -right-0.5 -top-0.5 min-w-[20px] rounded-full bg-[#D4F26A] px-1 text-center text-[11px] font-bold leading-5 text-[#111111] md:hidden">{unseen > 9 ? "9+" : unseen}</span>}
+        <span className={`hidden text-xs md:inline ${unseen > 0 ? "min-w-[20px] rounded-full bg-[color:var(--g-d4f26a)] px-1.5 text-center font-semibold leading-5 text-[#111111]" : "text-[#8F8D87]"}`}>{items.length}</span>
+        {unseen > 0 && <span className="absolute -right-0.5 -top-0.5 min-w-[20px] rounded-full bg-[color:var(--g-d4f26a)] px-1 text-center text-[11px] font-bold leading-5 text-[#111111] md:hidden">{unseen > 9 ? "9+" : unseen}</span>}
       </button>
 
       {open && (
@@ -222,7 +222,7 @@ export default function NotificationCenter() {
             <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-8 md:px-3 md:pb-3">
               {groups.length === 0 && (
                 <div className="flex flex-col items-center gap-3 px-6 py-16 text-center">
-                  <span className="flex h-14 w-14 items-center justify-center rounded-full bg-[#EEF7D8] text-[#3B6212]">
+                  <span className="flex h-14 w-14 items-center justify-center rounded-full bg-[color:var(--g-eef7d8)] text-[color:var(--g-3b6212)]">
                     <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                       <path d="m5 12 5 5 9-10" />
                     </svg>
@@ -254,7 +254,7 @@ export default function NotificationCenter() {
                           </span>
                         </span>
                         {freshAtOpen.has(n.id) ? (
-                          <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#9BCB3C] ring-4 ring-[#EEF7D8]" aria-label="New" />
+                          <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[color:var(--g-9bcb3c)] ring-4 ring-[color:var(--g-eef7d8)]" aria-label="New" />
                         ) : (
                           <svg className="h-4 w-4 shrink-0 text-[#B8B5AD]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                             <path d="m9 6 6 6-6 6" />

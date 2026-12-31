@@ -12,12 +12,12 @@
 .portal-theme .text-brand-olive, .portal-theme .hover\:text-brand-olive:hover { color: #2F5BD3; }
 .portal-theme .border-brand-olive, .portal-theme .hover\:border-brand-olive:hover, .portal-theme .focus\:border-brand-olive:focus { border-color: #111111; }
 .portal-theme .border-brand-olive\/30 { border-color: rgba(17, 17, 17, 0.2); }
-.portal-theme .bg-brand-olive-tint, .portal-theme .hover\:bg-brand-olive-tint:hover { background-color: #EEF6E2; }
+.portal-theme .bg-brand-olive-tint, .portal-theme .hover\:bg-brand-olive-tint:hover { background-color: var(--g-eef6e2); }
 .portal-theme .bg-brand-olive-tint\/40 { background-color: rgba(238, 246, 226, 0.7); }
 .portal-theme .bg-brand-cream { background-color: #F4F3EF; }
 .portal-theme .bg-brand-cream\/95 { background-color: rgba(244, 243, 239, 0.95); }
 .portal-theme .bg-brand-cream\/40 { background-color: rgba(244, 243, 239, 0.5); }
-.portal-theme .text-brand-gold { color: #7CB342; }
+.portal-theme .text-brand-gold { color: var(--g-7cb342); }
 
 .portal-theme .bg-slate-50, .portal-theme .hover\:bg-slate-50:hover, .portal-theme .active\:bg-slate-50:active, .portal-theme .disabled\:bg-slate-50:disabled { background-color: #F7F6F3; }
 .portal-theme .bg-slate-50\/50, .portal-theme .bg-slate-50\/60 { background-color: rgba(247, 246, 243, 0.7); }
@@ -37,7 +37,7 @@
 .portal-theme .text-slate-900 { color: #111111; }
 
 .portal-theme .bg-emerald-50 { background-color: #E8F5E5; }
-.portal-theme .bg-emerald-500 { background-color: #7CB342; }
+.portal-theme .bg-emerald-500 { background-color: var(--g-7cb342); }
 .portal-theme .text-emerald-700 { color: #2F7D32; }
 .portal-theme .ring-emerald-100, .portal-theme .ring-emerald-200 { --tw-ring-color: #CFE8C8; }
 

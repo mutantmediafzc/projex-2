@@ -297,7 +297,7 @@ export default function ChatThread({
                 )}
                 <div className={`group flex ${mine ? "justify-end" : "justify-start"} ${firstOfRun ? "mt-2" : "mt-0.5"} ${Object.keys(grouped).length ? "mb-3" : ""}`}>
                   <div
-                    className={`relative max-w-[82%] rounded-lg ${media ? "p-1" : "px-2.5 pb-1 pt-1.5"} text-sm shadow-sm ${mine ? "bg-[#e3ecc9] text-slate-900" : "bg-white text-slate-900"} ${
+                    className={`relative max-w-[82%] rounded-lg ${media ? "p-1" : "px-2.5 pb-1 pt-1.5"} text-sm shadow-sm ${mine ? "bg-[color:var(--g-e3ecc9)] text-slate-900" : "bg-white text-slate-900"} ${
                       firstOfRun ? (mine ? "rounded-tr-none" : "rounded-tl-none") : ""
                     }`}
                   >

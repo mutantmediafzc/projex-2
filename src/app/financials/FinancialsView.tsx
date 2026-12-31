@@ -1844,7 +1844,7 @@ type StatCard = {
   warn?: boolean;
 };
 
-const STAT_INK = { blue: "#2F4AA8", green: "#3B6212", purple: "#6B3FB8", teal: "#1F6B6B", rose: "#B23A68" } as const;
+const STAT_INK = { blue: "#2F4AA8", green: "var(--g-3b6212)", purple: "#6B3FB8", teal: "#1F6B6B", rose: "#B23A68" } as const;
 
 const daysSince = (iso: string) => Math.max(0, Math.floor((Date.now() - Date.parse(`${iso.slice(0, 10)}T00:00:00`)) / 86_400_000));
 

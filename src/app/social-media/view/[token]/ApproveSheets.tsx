@@ -69,7 +69,7 @@ export function ApproveDone({ noun, name, title, kind, when, onBack }: { noun: A
           <div className="relative mb-7 flex h-36 w-36 items-center justify-center rounded-full bg-[#F4F3EF]">
             <span className="absolute left-1 top-5 h-3 w-3 rounded-full bg-[#111111]" />
             <span className="absolute right-4 top-2 h-2 w-2 rounded-full bg-[#CFCCC5]" />
-            <span className="absolute bottom-5 right-1 h-3.5 w-3.5 rotate-12 rounded-[4px] bg-[#D4F26A]" />
+            <span className="absolute bottom-5 right-1 h-3.5 w-3.5 rotate-12 rounded-[4px] bg-[color:var(--g-d4f26a)]" />
             <span className="flex h-20 w-20 items-center justify-center rounded-full bg-[#111111] text-white">
               <svg className="h-9 w-9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                 <path d="m5 12.5 4.5 4.5L19 7.5" />
@@ -156,7 +156,7 @@ export function NamePicker({ token, value, onChange, className, down = false }: 
       {open && (
         <div className={`absolute inset-x-0 z-20 max-h-56 ${down ? "top-full mt-2" : "bottom-full mb-2"} overflow-y-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-[0_18px_48px_rgba(17,17,17,0.14)]`}>
           {known.map((n) => (
-            <button key={n} type="button" onClick={() => (onChange(n), setOpen(false))} className={`block w-full rounded-xl px-3 py-2 text-left text-sm ${n === value ? "bg-[#D4F26A] text-[#111111]" : "text-slate-800 hover:bg-slate-50"}`}>
+            <button key={n} type="button" onClick={() => (onChange(n), setOpen(false))} className={`block w-full rounded-xl px-3 py-2 text-left text-sm ${n === value ? "bg-[color:var(--g-d4f26a)] text-[#111111]" : "text-slate-800 hover:bg-slate-50"}`}>
               {n}
             </button>
           ))}

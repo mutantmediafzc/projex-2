@@ -114,7 +114,7 @@ function Choice({ value, options, onChange, placeholder }: { value: string; opti
                   setOpen(false);
                   setQ("");
                 }}
-                className={`block w-full rounded-xl px-3 py-2 text-left text-[14px] ${o === value ? "bg-[#D4F26A]" : "hover:bg-[#F7F6F3]"}`}
+                className={`block w-full rounded-xl px-3 py-2 text-left text-[14px] ${o === value ? "bg-[color:var(--g-d4f26a)]" : "hover:bg-[#F7F6F3]"}`}
               >
                 {o}
               </button>
@@ -177,7 +177,7 @@ function CompanyForm({ token, company, onSaved }: { token: string; company: Port
             // eslint-disable-next-line @next/next/no-img-element
             <img src={company.logo_url} alt="" className="h-14 w-14 shrink-0 rounded-full border-2 border-white shadow-[0_0_0_1px_#E8E6E0] bg-white object-cover" />
           ) : (
-            <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#EEF6E2] text-lg font-bold">{company.name?.charAt(0)}</span>
+            <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[color:var(--g-eef6e2)] text-lg font-bold">{company.name?.charAt(0)}</span>
           )}
           <div>
             <p className={kicker}>Company</p>
@@ -254,7 +254,7 @@ function People({ token, people, onChange }: { token: string; people: PortalPers
               <p className="flex flex-wrap items-center gap-2 text-[16px] font-semibold">
                 {p.first_name} {p.last_name}
                 {PORTAL_ROLES.filter((r) => p.portal_roles.includes(r.key) || (r.key === "main" && p.is_primary && !p.portal_roles.length)).map((r) => (
-                  <span key={r.key} className={`rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${r.key === "main" ? "bg-[#D4F26A]" : r.key === "finance" ? "bg-[#FDF0E3] text-[#B4600F]" : "bg-[#F1F0EC] text-[#55544F]"}`}>
+                  <span key={r.key} className={`rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${r.key === "main" ? "bg-[color:var(--g-d4f26a)]" : r.key === "finance" ? "bg-[#FDF0E3] text-[#B4600F]" : "bg-[#F1F0EC] text-[#55544F]"}`}>
                     {r.label}
                   </span>
                 ))}
@@ -383,7 +383,7 @@ function PersonForm({ token, person, onDone }: { token: string; person: Omit<Por
                 onClick={() => toggleRole(r.key)}
                 className={`flex items-start gap-3 rounded-[16px] border px-4 py-3 text-left transition-colors ${on ? "border-[#111111] bg-[#F7F6F3]" : "border-[#ECEAE4] bg-white hover:bg-[#F7F6F3]"}`}
               >
-                <span className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-[6px] border-2 ${on ? "border-[#111111] bg-[#111111] text-[#D4F26A]" : "border-[#CFCCC5]"}`}>
+                <span className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-[6px] border-2 ${on ? "border-[#111111] bg-[#111111] text-[color:var(--g-d4f26a)]" : "border-[#CFCCC5]"}`}>
                   {on && (
                     <svg className="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                       <path d="m5 12.5 4.5 4.5L19 7.5" />

@@ -47,7 +47,7 @@ const ctrOf = (c: number, i: number) => (i ? (c / i) * 100 : 0);
 // The portal's colours for each figure: the tile when it's switched on, and its line on the chart.
 const TONE: Record<GscMetric, { bg: string; text: "light" | "dark"; line: string }> = {
   c: { bg: "#141413", text: "light", line: "#141413" },
-  i: { bg: "#D4F26A", text: "dark", line: "#8DB33A" },
+  i: { bg: "var(--g-d4f26a)", text: "dark", line: "var(--g-8db33a)" },
   ctr: { bg: "#6B6A65", text: "light", line: "#8F8D87" },
   p: { bg: "#D9D7D0", text: "dark", line: "#B8B5AD" },
 };
@@ -344,7 +344,7 @@ function DataTable({ cur, active, source }: { cur: Live["current"]; active: GscM
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-4 md:px-6 md:pt-5">
         <div className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:px-0">
           {TABLE_TABS.filter((t) => (source === "search" ? t.key !== "prompts" : t.key !== "queries")).map((t) => (
-            <button key={t.key} type="button" onClick={() => pick(t.key)} className={`h-9 shrink-0 rounded-full px-4 text-[13px] font-medium ${tab === t.key ? "bg-[#D4F26A]" : "bg-[#F4F3EF] text-[#3A3A36] hover:bg-[#ECEAE4]"}`}>
+            <button key={t.key} type="button" onClick={() => pick(t.key)} className={`h-9 shrink-0 rounded-full px-4 text-[13px] font-medium ${tab === t.key ? "bg-[color:var(--g-d4f26a)]" : "bg-[#F4F3EF] text-[#3A3A36] hover:bg-[#ECEAE4]"}`}>
               {t.label}
             </button>
           ))}
@@ -457,7 +457,7 @@ function MoverList({ title, rows, tone, prev }: { title: string; rows: { label: 
                   {r.label}
                 </span>
               )}
-              <span className={`shrink-0 font-semibold tabular-nums ${tone === "up" ? "text-[#8DB33A]" : "text-[#B3261E]"}`}>
+              <span className={`shrink-0 font-semibold tabular-nums ${tone === "up" ? "text-[color:var(--g-8db33a)]" : "text-[#B3261E]"}`}>
                 {tone === "up" ? "▲" : "▼"} {n(Math.abs(r.now - r.was))}{" "}
                 <span className="font-normal text-[#8F8D87]">
                   ({n(r.was)} → {n(r.now)})

@@ -10,7 +10,7 @@ export type GscMetric = "c" | "i" | "ctr" | "p";
 
 export const GSC_METRICS: { key: GscMetric; label: string; total: string; color: string }[] = [
   { key: "c", label: "Clicks", total: "Total clicks", color: "#141413" },
-  { key: "i", label: "Impressions", total: "Total impressions", color: "#8DB33A" },
+  { key: "i", label: "Impressions", total: "Total impressions", color: "var(--g-8db33a)" },
   { key: "ctr", label: "CTR", total: "Average CTR", color: "#8F8D87" },
   { key: "p", label: "Position", total: "Average position", color: "#B8B5AD" },
 ];

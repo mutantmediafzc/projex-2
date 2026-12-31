@@ -104,7 +104,7 @@ export default function GscPeriodPicker({
               )}
             </div>
             <div className="mt-8 flex justify-end gap-3">
-              <button type="button" onClick={() => setOpen(false)} className="rounded-full px-5 py-2 text-sm font-semibold text-[#3B6E1F] hover:bg-[#F7F6F3]">
+              <button type="button" onClick={() => setOpen(false)} className="rounded-full px-5 py-2 text-sm font-semibold text-[color:var(--g-3b6e1f)] hover:bg-[#F7F6F3]">
                 Cancel
               </button>
               <button type="button" onClick={apply} className="rounded-full bg-[#111111] px-6 py-2 text-sm font-semibold text-white hover:opacity-90">

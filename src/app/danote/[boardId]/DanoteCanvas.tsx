@@ -985,7 +985,7 @@ export default function DanoteCanvas({ boardId }: { boardId: string }) {
             title={`Draw a ${item.label.toLowerCase()}: click, then drag on the board`}
             className={`flex w-16 flex-col items-center gap-1 rounded-xl px-1 py-1.5 text-[10px] font-medium ${drawingMode === item.type ? "bg-[#111111] text-white" : "text-[#6B6A65] hover:bg-[#F4F3EF] hover:text-[#111111]"}`}
           >
-            <span className={`flex h-9 w-9 items-center justify-center rounded-xl border ${drawingMode === item.type ? "border-[#111111] bg-[#111111] text-[#D4F26A]" : "border-[#ECEAE4] bg-white text-[#111111]"}`}>
+            <span className={`flex h-9 w-9 items-center justify-center rounded-xl border ${drawingMode === item.type ? "border-[#111111] bg-[#111111] text-[color:var(--g-d4f26a)]" : "border-[#ECEAE4] bg-white text-[#111111]"}`}>
               <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={item.icon} /></svg>
             </span>
             <span className="leading-tight">{item.label}</span>
@@ -1079,7 +1079,7 @@ export default function DanoteCanvas({ boardId }: { boardId: string }) {
           <button type="button" onClick={() => { setScale(1); setOffset({ x: 0, y: 0 }); }} className="min-w-12 rounded-full px-2 py-1 font-medium hover:bg-slate-100" title="Reset zoom">{Math.round(scale * 100)}%</button>
           <button type="button" onClick={() => setScale((v) => Math.min(v + 0.1, 3))} className="h-7 w-7 rounded-full hover:bg-slate-100" aria-label="Zoom in">+</button>
           <span className="mx-1 h-4 w-px bg-slate-200" />
-          <button type="button" onClick={() => setShowGrid((v) => !v)} className={`rounded-full px-2 py-1 font-medium ${showGrid ? "bg-[#D4F26A] text-[#111111]" : "text-slate-400"} hover:bg-slate-100`}>Grid</button>
+          <button type="button" onClick={() => setShowGrid((v) => !v)} className={`rounded-full px-2 py-1 font-medium ${showGrid ? "bg-[color:var(--g-d4f26a)] text-[#111111]" : "text-slate-400"} hover:bg-slate-100`}>Grid</button>
         </div>
 
         {/* Comments */}

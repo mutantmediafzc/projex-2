@@ -88,7 +88,7 @@ function MetricRow({ title, items, prev }: { title: string; items: Metric[]; pre
               <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#8F8D87]">{m.label}</p>
               <p className="mt-2 text-[28px] font-semibold leading-none tracking-[-0.035em] tabular-nums text-[#111111]">{m.now == null ? "–" : m.percent ? `${m.now.toFixed(1)}%` : n(m.now)}</p>
               {diff !== null && Math.abs(diff) >= 0.05 ? (
-                <p className={`mt-1.5 text-xs font-semibold ${diff > 0 ? "text-[#8DB33A]" : "text-[#B3261E]"}`} title={`vs ${prev}`}>
+                <p className={`mt-1.5 text-xs font-semibold ${diff > 0 ? "text-[color:var(--g-8db33a)]" : "text-[#B3261E]"}`} title={`vs ${prev}`}>
                   {diff > 0 ? "↑" : "↓"} {m.percent ? `${Math.abs(diff).toFixed(1)} pt` : pct !== null ? `${Math.abs(pct).toFixed(0)}%` : n(Math.abs(diff))}
                 </p>
               ) : (
@@ -117,7 +117,7 @@ function BarList({ title, head, rows }: { title: string; head: [string, string];
           <li key={r.label} className="py-2">
             <div className="flex items-center justify-between gap-3 text-sm">
               {r.href ? (
-                <a href={r.href} target="_blank" rel="noreferrer" className="truncate text-slate-800 hover:text-[#3B6E1F] hover:underline" title={r.href}>
+                <a href={r.href} target="_blank" rel="noreferrer" className="truncate text-slate-800 hover:text-[color:var(--g-3b6e1f)] hover:underline" title={r.href}>
                   {r.label}
                 </a>
               ) : (
@@ -126,7 +126,7 @@ function BarList({ title, head, rows }: { title: string; head: [string, string];
               <span className="shrink-0 tabular-nums text-slate-900">{n(r.value)}</span>
             </div>
             <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-[#EFEDE8]">
-              <div className="h-full rounded-full bg-gradient-to-r from-[#C9E66B] to-[#8DB33A]" style={{ width: `${Math.max(3, (r.value / max) * 100)}%` }} />
+              <div className="h-full rounded-full bg-gradient-to-r from-[color:var(--g-c9e66b)] to-[color:var(--g-8db33a)]" style={{ width: `${Math.max(3, (r.value / max) * 100)}%` }} />
             </div>
           </li>
         ))}
@@ -212,7 +212,7 @@ function GscTable({ cur, active, source = "search" }: { cur: Result["current"]; 
               key={t.key}
               type="button"
               onClick={() => pick(t.key)}
-              className={`shrink-0 rounded-lg px-3 py-1.5 text-[13px] font-medium transition-all ${tab === t.key ? "bg-[#7CB342] text-white shadow-lg shadow-[#7CB342]/25" : "bg-white text-[#55544F] shadow-sm hover:bg-[#F7F6F3] hover:text-[#111111]"}`}
+              className={`shrink-0 rounded-lg px-3 py-1.5 text-[13px] font-medium transition-all ${tab === t.key ? "bg-[color:var(--g-7cb342)] text-white shadow-lg shadow-[color:var(--g-7cb342)]/25" : "bg-white text-[#55544F] shadow-sm hover:bg-[#F7F6F3] hover:text-[#111111]"}`}
             >
               {t.label}
             </button>
@@ -261,7 +261,7 @@ function GscTable({ cur, active, source = "search" }: { cur: Result["current"]; 
               <tr key={r.key} className="border-b border-slate-100 last:border-0 hover:bg-slate-50">
                 <td className="max-w-[28rem] truncate px-5 py-2.5 text-slate-800" dir="auto" title={r.href ?? r.label}>
                   {r.href ? (
-                    <a href={r.href} target="_blank" rel="noreferrer" className="hover:text-[#3B6E1F] hover:underline">
+                    <a href={r.href} target="_blank" rel="noreferrer" className="hover:text-[color:var(--g-3b6e1f)] hover:underline">
                       {r.label}
                     </a>
                   ) : (
@@ -326,7 +326,7 @@ type Tile = { key: GscMetric; label?: string; now?: number; was?: number };
 // The portal's tile colours: clicks black, impressions lime, CTR grey, position light grey.
 const TILE_TONE: Record<GscMetric, { bg: string; light: boolean }> = {
   c: { bg: "#141413", light: true },
-  i: { bg: "#D4F26A", light: false },
+  i: { bg: "var(--g-d4f26a)", light: false },
   ctr: { bg: "#6B6A65", light: true },
   p: { bg: "#D9D7D0", light: false },
 };
@@ -425,7 +425,7 @@ function SectionNav({ value, onChange }: { value: Section; onChange: (s: Section
           key={s.key}
           type="button"
           onClick={() => onChange(s.key)}
-          className={`shrink-0 rounded-lg px-4 py-2 text-sm font-medium transition-all ${value === s.key ? "bg-[#7CB342] text-white shadow-lg shadow-[#7CB342]/25" : "bg-white text-[#55544F] shadow-sm hover:bg-[#F7F6F3] hover:text-[#111111]"}`}
+          className={`shrink-0 rounded-lg px-4 py-2 text-sm font-medium transition-all ${value === s.key ? "bg-[color:var(--g-7cb342)] text-white shadow-lg shadow-[color:var(--g-7cb342)]/25" : "bg-white text-[#55544F] shadow-sm hover:bg-[#F7F6F3] hover:text-[#111111]"}`}
         >
           {s.label}
         </button>
@@ -446,7 +446,7 @@ function MoverList({ title, rows, tone, prev }: { title: string; rows: { label: 
           {rows.map((r) => (
             <li key={r.label} className="flex items-center justify-between gap-3 py-2">
               {r.href ? (
-                <a href={r.href} target="_blank" rel="noreferrer" className="truncate text-slate-800 hover:text-[#3B6E1F] hover:underline" dir="auto">
+                <a href={r.href} target="_blank" rel="noreferrer" className="truncate text-slate-800 hover:text-[color:var(--g-3b6e1f)] hover:underline" dir="auto">
                   {r.label}
                 </a>
               ) : (
@@ -454,7 +454,7 @@ function MoverList({ title, rows, tone, prev }: { title: string; rows: { label: 
                   {r.label}
                 </span>
               )}
-              <span className={`shrink-0 tabular-nums font-semibold ${tone === "up" ? "text-[#8DB33A]" : "text-[#B3261E]"}`}>
+              <span className={`shrink-0 tabular-nums font-semibold ${tone === "up" ? "text-[color:var(--g-8db33a)]" : "text-[#B3261E]"}`}>
                 {tone === "up" ? "↑" : "↓"} {n(Math.abs(r.now - r.was))} <span className="font-normal text-slate-400">({n(r.was)} → {n(r.now)})</span>
               </span>
             </li>

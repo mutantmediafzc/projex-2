@@ -139,7 +139,7 @@ export function NavList({ variant = "desktop" }: NavListProps) {
                     <NavIcon
                       name={item.icon}
                       size={isMobile ? 18 : 16}
-                      className={`shrink-0 ${active ? "text-[#D4F26A]" : ""}`}
+                      className={`shrink-0 ${active ? "text-[color:var(--g-d4f26a)]" : ""}`}
                     />
                     <span className="cream-nav-text truncate">{item.label}</span>
                   </Link>

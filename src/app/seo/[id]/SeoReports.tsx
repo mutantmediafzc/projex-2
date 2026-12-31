@@ -221,7 +221,7 @@ export default function SeoReports({ projectId, clientName }: { projectId: strin
                       <div className="flex items-center gap-2">
                         <p className="flex items-center gap-2 text-[17px] font-semibold tracking-[-0.01em] text-[#111111] md:text-[19px]">
                           {liveTitle(data.title, `${monthLabel(month)} report`, month)}
-                          {index === 0 && <span className="rounded-md bg-[#D4F26A] px-2 py-0.5 text-[11px] font-semibold text-[#111111]">Latest</span>}
+                          {index === 0 && <span className="rounded-md bg-[color:var(--g-d4f26a)] px-2 py-0.5 text-[11px] font-semibold text-[#111111]">Latest</span>}
                         </p>
                         <button type="button" aria-label="Rename report" onClick={(event) => {
                             event.stopPropagation();

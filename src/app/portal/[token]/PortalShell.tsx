@@ -111,7 +111,7 @@ export default function PortalShell({ token, children }: { token: string; childr
     // eslint-disable-next-line @next/next/no-img-element
     <img src={data.company.logoUrl} alt="" className="h-10 w-10 shrink-0 rounded-full border-2 border-white shadow-[0_0_0_1px_#E8E6E0] bg-white object-cover" />
   ) : (
-    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#EEF6E2] text-base font-bold text-[#2F5BD3]">{data ? data.company.name.charAt(0) : ""}</span>
+    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[color:var(--g-eef6e2)] text-base font-bold text-[#2F5BD3]">{data ? data.company.name.charAt(0) : ""}</span>
   );
 
   return (
@@ -232,7 +232,7 @@ export default function PortalShell({ token, children }: { token: string; childr
             ) : (
               <Link key={d.key} href={`${base}${pathOf(d.key)}`} aria-label={d.label} className="relative flex h-11 w-12 items-center justify-center text-[#6B6A65]">
                 <SectionIcon section={d.key} className="h-6 w-6" />
-                {count > 0 && <span className="absolute right-0.5 top-0.5 min-w-[18px] rounded-full bg-[#D4F26A] px-1 text-center text-[10px] font-bold leading-[18px] text-[#111111]">{count}</span>}
+                {count > 0 && <span className="absolute right-0.5 top-0.5 min-w-[18px] rounded-full bg-[color:var(--g-d4f26a)] px-1 text-center text-[10px] font-bold leading-[18px] text-[#111111]">{count}</span>}
               </Link>
             );
           })}

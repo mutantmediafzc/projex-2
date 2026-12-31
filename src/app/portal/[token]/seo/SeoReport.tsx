@@ -108,7 +108,7 @@ export function Kpi({ label, tone, now, before, shown, prev, note, spark, lowerI
       <p className={`truncate text-[11px] font-semibold uppercase tracking-[0.14em] ${INK[tone][0]}`}>{label}</p>
       <div className="mt-2 flex flex-wrap items-baseline gap-x-2">
         <span className={`font-semibold leading-none tracking-[-0.035em] ${compact ? "text-[26px]" : "text-[28px] md:text-[32px]"}`}>{value === "–" ? "–" : <Odometer value={value} />}</span>
-        {d != null && d !== 0 && <span className={`text-[12px] font-semibold ${good(d) ? "text-[#8DB33A]" : "text-[#B3261E]"}`}>{`${d > 0 ? "+" : ""}${d}%`}</span>}
+        {d != null && d !== 0 && <span className={`text-[12px] font-semibold ${good(d) ? "text-[color:var(--g-8db33a)]" : "text-[#B3261E]"}`}>{`${d > 0 ? "+" : ""}${d}%`}</span>}
       </div>
       <div className="mt-1.5 flex items-end justify-between gap-3">
         <p className="min-w-0 text-[12px] leading-snug text-[#8F8D87]">
@@ -178,14 +178,14 @@ export function Stat({ value, label, dark = false }: { value: string; label: str
 
 export function Note({ text }: { text?: string }) {
   if (!text) return null;
-  return <p className="mt-3 rounded-2xl bg-[#F2F9DC] px-4 py-3 text-[13px] leading-relaxed text-[#3A3A36]">{text}</p>;
+  return <p className="mt-3 rounded-2xl bg-[color:var(--g-f2f9dc)] px-4 py-3 text-[13px] leading-relaxed text-[#3A3A36]">{text}</p>;
 }
 
 export function Trend({ now, before, lowerIsBetter, children }: { now?: number | null; before?: number | null; lowerIsBetter?: boolean; children: React.ReactNode }) {
   if (now == null || before == null || now === before) return <>{children}</>;
   const better = lowerIsBetter ? now < before : now > before;
   return (
-    <span className={`font-semibold ${better ? "text-[#8DB33A]" : "text-[#B3261E]"}`}>
+    <span className={`font-semibold ${better ? "text-[color:var(--g-8db33a)]" : "text-[#B3261E]"}`}>
       {children}
       <span className="ml-0.5 text-[10px]">{better ? "▲" : "▼"}</span>
     </span>
@@ -197,11 +197,11 @@ function Change({ now, before, lowerIsBetter, text }: { now?: number | null; bef
   if (now === before) return <span className="text-[#9A9893]">Same</span>;
   const better = lowerIsBetter ? now < before : now > before;
   const label = text ?? (before === 0 ? "New" : `${now > before ? "+" : ""}${(((now - before) / Math.abs(before)) * 100).toFixed(0)}%`);
-  return <span className={`text-[12px] font-semibold ${better ? "text-[#8DB33A]" : "text-[#B3261E]"}`}>{label}</span>;
+  return <span className={`text-[12px] font-semibold ${better ? "text-[color:var(--g-8db33a)]" : "text-[#B3261E]"}`}>{label}</span>;
 }
 
 const DIR: Record<string, { label: string; cls: string }> = {
-  UP: { label: "Up", cls: "bg-[#E6F4DF] text-[#2F7D32]" },
+  UP: { label: "Up", cls: "bg-[color:var(--g-e6f4df)] text-[#2F7D32]" },
   DOWN: { label: "Down", cls: "bg-[#FDE8E4] text-[#B3261E]" },
   NEW: { label: "New", cls: "bg-[#E8EDFD] text-[#2F5BD3]" },
   BASELINE: { label: "Baseline", cls: "bg-[#E8EDFD] text-[#2F5BD3]" },
@@ -227,7 +227,7 @@ export function Columns({ points, month, title, sub }: { points: { month: string
             <div key={p.month} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end">
               <span className={`mb-1.5 text-[11px] ${on ? "font-semibold text-[#111111]" : "text-[#8F8D87]"}`}>{p.v == null ? "–" : compactNum(p.v)}</span>
               <div
-                className={`portal-bar w-full max-w-[64px] rounded-t-[12px] rounded-b-md ${on ? "bg-gradient-to-b from-[#D4F26A] to-[#B5D86A]" : "bg-gradient-to-b from-[#DCDAD3] to-[#CFCCC5]"}`}
+                className={`portal-bar w-full max-w-[64px] rounded-t-[12px] rounded-b-md ${on ? "bg-gradient-to-b from-[color:var(--g-d4f26a)] to-[color:var(--g-b5d86a)]" : "bg-gradient-to-b from-[#DCDAD3] to-[#CFCCC5]"}`}
                 style={{ height: p.v == null ? 0 : `${Math.max(3, (p.v / max) * 100)}%`, animationDelay: `${i * 60}ms` }}
                 title={`${monthName(p.month)}: ${exact(p.v)}`}
               />
@@ -447,7 +447,7 @@ export function AiSections({ m, notes, client, domain, id }: { m: ReportModel; n
                 <div
                   key={d.date}
                   title={`${d.date}: ${d.citations} citations`}
-                  className="portal-bar flex-1 rounded-t bg-gradient-to-b from-[#D4F26A] to-[#9BBF5A]"
+                  className="portal-bar flex-1 rounded-t bg-gradient-to-b from-[color:var(--g-d4f26a)] to-[color:var(--g-9bbf5a)]"
                   style={{ height: `${Math.max((d.citations / max) * 100, d.citations ? 4 : 1)}%`, opacity: d.citations ? 1 : 0.25, animationDelay: `${i * 12}ms` }}
                 />
               ));
@@ -484,7 +484,7 @@ export function AiSections({ m, notes, client, domain, id }: { m: ReportModel; n
               {m.aiAnswers.answers.slice(0, 10).map((a, i) => (
                 <div key={i} className="flex items-start justify-between gap-4 py-3">
                   <p className="text-[14px] leading-snug">{a.prompt}</p>
-                  <span className={`shrink-0 rounded-md px-2 py-0.5 text-[11px] font-semibold ${a.named ? "bg-[#E6F4DF] text-[#2F7D32]" : a.named === null ? "bg-[#F1F0EC] text-[#55544F]" : "bg-[#FDF0E3] text-[#B4600F]"}`}>
+                  <span className={`shrink-0 rounded-md px-2 py-0.5 text-[11px] font-semibold ${a.named ? "bg-[color:var(--g-e6f4df)] text-[#2F7D32]" : a.named === null ? "bg-[#F1F0EC] text-[#55544F]" : "bg-[#FDF0E3] text-[#B4600F]"}`}>
                     {a.named === null ? "Not checked" : a.named ? "Named" : `Not yet${a.competitorsNamed.length ? `; names ${a.competitorsNamed.join(", ")}` : ""}`}
                   </span>
                 </div>
@@ -511,7 +511,7 @@ export function AiSections({ m, notes, client, domain, id }: { m: ReportModel; n
                 ["Arabic pages", exact(sc?.arabicPages), tick(!!sc?.arabicPages, true)],
               ]}
             />
-            <Table head={["AI crawler", "Owner", ""]} rows={(crawl.ai?.crawlers ?? []).map((c) => [c.bot, c.owner, <span key="s" className={c.allowed ? "text-[#8DB33A]" : "text-[#B3261E]"}>{c.allowed ? "Allowed" : "Blocked"}</span>])} />
+            <Table head={["AI crawler", "Owner", ""]} rows={(crawl.ai?.crawlers ?? []).map((c) => [c.bot, c.owner, <span key="s" className={c.allowed ? "text-[color:var(--g-8db33a)]" : "text-[#B3261E]"}>{c.allowed ? "Allowed" : "Blocked"}</span>])} />
           </div>
           <Note text={notes?.aiHealth} />
         </Card>
@@ -521,7 +521,7 @@ export function AiSections({ m, notes, client, domain, id }: { m: ReportModel; n
 }
 
 function tick(ok: boolean, partial = false) {
-  return <span className={ok ? "text-[#8DB33A]" : partial ? "text-[#B4600F]" : "text-[#B3261E]"}>{ok ? "✓" : partial ? "◐" : "✗"}</span>;
+  return <span className={ok ? "text-[color:var(--g-8db33a)]" : partial ? "text-[#B4600F]" : "text-[#B3261E]"}>{ok ? "✓" : partial ? "◐" : "✗"}</span>;
 }
 
 function Gauge({ label, value, note }: { label: string; value?: number | null; note: string }) {
@@ -532,7 +532,7 @@ function Gauge({ label, value, note }: { label: string; value?: number | null; n
       <div className="relative h-[130px] w-[130px]">
         <svg viewBox="0 0 130 130" className="h-full w-full -rotate-90" aria-hidden>
           <circle cx="65" cy="65" r={R} fill="none" stroke="#E8E6E0" strokeWidth="14" />
-          {value != null && <circle cx="65" cy="65" r={R} fill="none" stroke="#9BBF5A" strokeWidth="14" strokeLinecap="round" pathLength={100} className="portal-arc" style={{ strokeDasharray: `${v} 100` }} />}
+          {value != null && <circle cx="65" cy="65" r={R} fill="none" stroke="var(--g-9bbf5a)" strokeWidth="14" strokeLinecap="round" pathLength={100} className="portal-arc" style={{ strokeDasharray: `${v} 100` }} />}
         </svg>
         <span className="absolute inset-0 flex items-center justify-center text-[28px] font-semibold tracking-[-0.03em]">{value == null ? "–" : <Odometer value={`${v}%`} />}</span>
       </div>
@@ -634,8 +634,8 @@ export default function SeoReport({ shareToken, month, onBack }: { shareToken: s
     <div className="space-y-4 md:space-y-5">
       {toolbar}
 
-      <Card id="overview" className="bg-[#F2F9DC] [border-color:#E3F0B8]">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#3B6212]">
+      <Card id="overview" className="bg-[color:var(--g-f2f9dc)] [border-color:var(--g-e3f0b8)]">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[color:var(--g-3b6212)]">
           {range} · compared with {monthName(m.prev)}
         </p>
         <h1 className="mt-2 text-[24px] font-semibold leading-tight tracking-[-0.03em] md:text-[32px]">{title}</h1>
@@ -646,7 +646,7 @@ export default function SeoReport({ shareToken, month, onBack }: { shareToken: s
               <p className="mt-2 whitespace-pre-wrap text-[15px] leading-relaxed text-[#3A3A36]">{nar.summary}</p>
             </div>
             <div className="rounded-[20px] bg-white p-5">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#3B6212]">The bottom line</p>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[color:var(--g-3b6212)]">The bottom line</p>
               <p className="mt-2 whitespace-pre-wrap text-[16px] font-medium leading-relaxed">{nar.bottomLine}</p>
             </div>
           </div>
@@ -844,12 +844,12 @@ export default function SeoReport({ shareToken, month, onBack }: { shareToken: s
             </Card>
           )}
           <Card className="bg-[#141413] text-white [border-color:#141413]">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#D4F26A]">Next steps</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[color:var(--g-d4f26a)]">Next steps</p>
             <h2 className="mt-1 text-lg font-semibold tracking-[-0.02em] md:text-xl">Priorities for {monthName(shift(m.month, 1)).split(" ")[0]}</h2>
             <ol className="mt-4 space-y-4">
               {nar.priorities.map((p, i) => (
                 <li key={i} className="flex gap-3">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#D4F26A] text-[12px] font-semibold text-[#111111]">{i + 1}</span>
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[color:var(--g-d4f26a)] text-[12px] font-semibold text-[#111111]">{i + 1}</span>
                   <div>
                     <p className="text-[14px] font-semibold leading-snug">{p.title}</p>
                     <p className="mt-0.5 text-[13px] leading-relaxed text-white/70">{p.detail}</p>

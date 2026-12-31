@@ -41,7 +41,7 @@ export default function PortalReceipts() {
               <div className="min-w-0 flex-1">
                 <p className="flex flex-wrap items-center gap-2 text-[17px] font-semibold tracking-[-0.01em]">
                   {r.number}
-                  <span className="rounded-md bg-[#EEF7D8] px-2 py-0.5 text-[11px] font-semibold text-[#3B6212]">Paid</span>
+                  <span className="rounded-md bg-[color:var(--g-eef7d8)] px-2 py-0.5 text-[11px] font-semibold text-[color:var(--g-3b6212)]">Paid</span>
                 </p>
                 <p className="mt-0.5 text-[13px] text-[#8F8D87]">
                   For {r.invoiceNumber}

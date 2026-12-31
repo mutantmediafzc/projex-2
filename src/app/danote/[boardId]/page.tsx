@@ -60,7 +60,7 @@ export default function BoardPage() {
     return (
       <div className="flex min-h-[60vh] flex-col items-center justify-center">
         <p className="text-slate-500">Board not found</p>
-        <Link href="/danote" className="mt-4 text-[#3B6E1F] hover:underline">
+        <Link href="/danote" className="mt-4 text-[color:var(--g-3b6e1f)] hover:underline">
           Back to boards
         </Link>
       </div>

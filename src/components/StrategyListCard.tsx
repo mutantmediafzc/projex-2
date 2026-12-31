@@ -57,8 +57,8 @@ export default function StrategyListCard({
       <div className="min-w-0 flex-1">
         <p className="flex flex-wrap items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#8F8D87]">
           {monthName(month)} strategy
-          {index === 0 && <span className="rounded-md bg-[#D4F26A] px-1.5 py-0.5 text-[10px] tracking-normal text-[#111111]">Latest</span>}
-          <span className={`rounded-md px-1.5 py-0.5 text-[10px] tracking-normal ${published ? "bg-[#EEF7D8] text-[#3B6212]" : "bg-[#FDF0E3] text-[#B4600F]"}`}>{published ? "Published to client" : "Draft"}</span>
+          {index === 0 && <span className="rounded-md bg-[color:var(--g-d4f26a)] px-1.5 py-0.5 text-[10px] tracking-normal text-[#111111]">Latest</span>}
+          <span className={`rounded-md px-1.5 py-0.5 text-[10px] tracking-normal ${published ? "bg-[color:var(--g-eef7d8)] text-[color:var(--g-3b6212)]" : "bg-[#FDF0E3] text-[#B4600F]"}`}>{published ? "Published to client" : "Draft"}</span>
         </p>
         <p className="mt-1 line-clamp-1 text-[17px] font-semibold tracking-[-0.01em] text-[#111111]">{title}</p>
         {focus && <p className="mt-0.5 line-clamp-2 text-[14px] text-[#6B6A65]">{focus}</p>}

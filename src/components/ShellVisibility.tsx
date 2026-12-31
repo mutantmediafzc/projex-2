@@ -2,14 +2,9 @@
 
 import { ReactNode } from "react";
 import { usePathname } from "next/navigation";
+import { isHeadlessRoute } from "@/lib/appearance";
 
-// Routes that should hide the app shell (sidebar, header)
-const headlessRoutes = ["/login", "/roca", "/strategy", "/reports", "/elitestory", "/public", "/project-completion", "/social-media/view", "/seo/view", "/email-whatsapp/view", "/portal", "/sign", "/timeline", "/privacy", "/terms"];
-
-function isHeadlessRoute(pathname: string) {
-  return headlessRoutes.some(route => pathname === route || pathname.startsWith(route + "/"));
-}
-
+// Routes that hide the app shell (sidebar, header): the pages clients and the public see.
 export function ShellSidebar({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   if (isHeadlessRoute(pathname)) {

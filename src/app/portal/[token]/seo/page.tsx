@@ -113,10 +113,10 @@ function SeoSection() {
               type="button"
               onClick={() => go({ tab: t.key })}
               aria-current={tab === t.key ? "page" : undefined}
-              className={`flex h-11 shrink-0 items-center gap-2 rounded-full px-5 text-sm font-medium transition-colors ${tab === t.key ? "bg-[#D4F26A] text-[#111111]" : "border border-[#ECEAE4] bg-white text-[#111111] hover:bg-[#F7F6F3]"}`}
+              className={`flex h-11 shrink-0 items-center gap-2 rounded-full px-5 text-sm font-medium transition-colors ${tab === t.key ? "bg-[color:var(--g-d4f26a)] text-[#111111]" : "border border-[#ECEAE4] bg-white text-[#111111] hover:bg-[#F7F6F3]"}`}
             >
               {t.label}
-              {t.key === "articles" && picked.waiting > 0 && <span className={`rounded-full px-1.5 text-[11px] font-semibold ${tab === t.key ? "bg-[#111111] text-white" : "bg-[#D4F26A]"}`}>{picked.waiting}</span>}
+              {t.key === "articles" && picked.waiting > 0 && <span className={`rounded-full px-1.5 text-[11px] font-semibold ${tab === t.key ? "bg-[#111111] text-white" : "bg-[color:var(--g-d4f26a)]"}`}>{picked.waiting}</span>}
             </button>
           ))}
         </nav>
@@ -206,7 +206,7 @@ function Reports({ shareToken, items }: { shareToken: string; items: HubReport[]
               <div className="min-w-0 flex-1">
                 <p className="flex items-center gap-2 text-[17px] font-semibold tracking-[-0.01em] md:text-[19px]">
                   {monthName(r.month)} Report
-                  {i === 0 && <span className="rounded-md bg-[#D4F26A] px-2 py-0.5 text-[11px] font-semibold text-[#111111]">Latest</span>}
+                  {i === 0 && <span className="rounded-md bg-[color:var(--g-d4f26a)] px-2 py-0.5 text-[11px] font-semibold text-[#111111]">Latest</span>}
                 </p>
                 <p className="mt-0.5 text-[13px] text-[#8F8D87]">AI search, Google Search, website</p>
               </div>
@@ -246,7 +246,7 @@ function Strategies({ shareToken, items }: { shareToken: string; items: HubStrat
           </span>
           <div className="min-w-0 flex-1">
             <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#8F8D87]">
-              {monthName(s.month)} strategy {i === 0 && <span className="rounded-md bg-[#D4F26A] px-1.5 py-0.5 text-[10px] tracking-normal text-[#111111]">Latest</span>}
+              {monthName(s.month)} strategy {i === 0 && <span className="rounded-md bg-[color:var(--g-d4f26a)] px-1.5 py-0.5 text-[10px] tracking-normal text-[#111111]">Latest</span>}
             </p>
             <p className="mt-1 line-clamp-1 text-[17px] font-semibold tracking-[-0.01em]">{s.title || s.focus || "Monthly plan"}</p>
             {s.focus && s.title && <p className="mt-0.5 line-clamp-2 text-[14px] text-[#6B6A65]">{s.focus}</p>}
@@ -281,9 +281,9 @@ const DELIVERABLES: { key: keyof StrategyData["deliverables"]; label: string }[]
 ];
 const CHIP: Record<string, string> = { on_page: "website articles", pr: "news releases", linkedin: "LinkedIn articles", gmb: "Google Business posts" };
 const ARTICLE_STATUS: Record<string, { label: string; cls: string }> = {
-  live: { label: "Live", cls: "bg-[#E6F4DF] text-[#2F7D32]" },
+  live: { label: "Live", cls: "bg-[color:var(--g-e6f4df)] text-[#2F7D32]" },
   scheduled: { label: "Scheduled", cls: "bg-[#E8EDFD] text-[#2F5BD3]" },
-  client_approval: { label: "Needs you", cls: "bg-[#D4F26A] text-[#111111]" },
+  client_approval: { label: "Needs you", cls: "bg-[color:var(--g-d4f26a)] text-[#111111]" },
 };
 
 function StrategyDetail({ shareToken, month, onBack }: { shareToken: string; month: string; onBack: () => void }) {
@@ -339,7 +339,7 @@ function StrategyDetail({ shareToken, month, onBack }: { shareToken: string; mon
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:gap-5">
         <Card className="bg-[#141413] text-white [border-color:#141413]">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#D4F26A]">{monthName(month)} · Focus</p>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[color:var(--g-d4f26a)]">{monthName(month)} · Focus</p>
           <h1 className="mt-3 text-[24px] font-semibold leading-tight tracking-[-0.02em] md:text-[28px]">{s.title || `${state.data.clientName} ${monthName(month)} SEO & GEO Strategy`}</h1>
           {d.focus && <p className="mt-3 text-[15px] leading-relaxed text-white/75">{d.focus}</p>}
         </Card>
@@ -383,7 +383,7 @@ function StrategyDetail({ shareToken, month, onBack }: { shareToken: string; mon
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {d.priorities.map((p, i) => (
               <Card key={i}>
-                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#D4F26A] text-sm font-semibold">{i + 1}</span>
+                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[color:var(--g-d4f26a)] text-sm font-semibold">{i + 1}</span>
                 <p className="mt-3 text-[16px] font-semibold leading-snug">{p.title}</p>
                 <p className="mt-1.5 text-[14px] leading-relaxed text-[#55544F]">{p.detail}</p>
               </Card>
@@ -417,7 +417,7 @@ function StrategyDetail({ shareToken, month, onBack }: { shareToken: string; mon
                   {d.ai.questions.map((q, i) => (
                     <div key={i} className="flex items-start justify-between gap-4 py-2.5">
                       <p className="text-[14px] leading-snug">{q.prompt}</p>
-                      <span className={`shrink-0 rounded-md px-2 py-0.5 text-[11px] font-semibold ${q.named ? "bg-[#E6F4DF] text-[#2F7D32]" : "bg-[#FDF0E3] text-[#B4600F]"}`}>{q.named ? "Named" : "Not yet"}</span>
+                      <span className={`shrink-0 rounded-md px-2 py-0.5 text-[11px] font-semibold ${q.named ? "bg-[color:var(--g-e6f4df)] text-[#2F7D32]" : "bg-[#FDF0E3] text-[#B4600F]"}`}>{q.named ? "Named" : "Not yet"}</span>
                     </div>
                   ))}
                 </div>
@@ -429,7 +429,7 @@ function StrategyDetail({ shareToken, month, onBack }: { shareToken: string; mon
                 <ol className="space-y-3">
                   {d.ai.actions.map((a, i) => (
                     <li key={i} className="flex gap-3">
-                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#D4F26A] text-[12px] font-semibold">{i + 1}</span>
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[color:var(--g-d4f26a)] text-[12px] font-semibold">{i + 1}</span>
                       <div>
                         <p className="text-[14px] font-semibold leading-snug">{a.title}</p>
                         <p className="mt-0.5 text-[13px] leading-relaxed text-[#6B6A65]">{a.detail}</p>

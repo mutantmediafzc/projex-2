@@ -231,7 +231,7 @@ function ArticleGridCard({ article, feedback, onOpen }: { article: SharedArticle
       ? { label: "Approved", cls: "text-[#2F7D32]" }
       : { label: "Changes asked", cls: "text-[#B3261E]" }
     : article.status === "client_approval"
-      ? { label: "Needs you", cls: "bg-[#D4F26A] text-[#111111]" }
+      ? { label: "Needs you", cls: "bg-[color:var(--g-d4f26a)] text-[#111111]" }
       : article.status === "live"
         ? { label: "Live", cls: "text-[#2F7D32]" }
         : article.status === "scheduled"

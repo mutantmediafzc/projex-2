@@ -99,7 +99,7 @@ export default function HeaderUser() {
   }
 
   const avatar = (size: string) => (
-    <span className={`flex ${size} shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#EEF6E2] text-[11px] font-bold text-[#3B6E1F]`}>
+    <span className={`flex ${size} shrink-0 items-center justify-center overflow-hidden rounded-full bg-[color:var(--g-eef6e2)] text-[11px] font-bold text-[color:var(--g-3b6e1f)]`}>
       {userInfo.avatarUrl ? (
         <Image src={userInfo.avatarUrl} alt={userInfo.fullName} width={40} height={40} className="h-full w-full object-cover" />
       ) : (

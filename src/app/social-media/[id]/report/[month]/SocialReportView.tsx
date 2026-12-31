@@ -230,7 +230,7 @@ export default function SocialReportView({ id, month }: { id: string; month: str
         // Going live tells the account manager and social media team (Notification settings).
         if (status === "published" && data?.report?.status !== "published") await api(`/api/social-media/${id}/report-published`, { method: "POST", body: JSON.stringify({ month }) }).catch(() => null);
       },
-      status === "published" ? "Published to the client's link." : status === "draft" ? "Unpublished." : "Saved.",
+      status === "published" ? "Published to the client portal." : status === "draft" ? "Unpublished." : "Saved.",
     );
   const draftStrategy = () =>
     run(

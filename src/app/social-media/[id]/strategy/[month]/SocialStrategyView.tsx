@@ -104,7 +104,7 @@ export default function SocialStrategyView({ id, month }: { id: string; month: s
     setSaving(false);
     if (error) return setNote(error.message);
     if (status) setRow({ ...row, status });
-    setNote(status === "published" ? "Published to the client's link." : status === "draft" ? "Unpublished." : "Saved.");
+    setNote(status === "published" ? "Published to the client portal." : status === "draft" ? "Unpublished." : "Saved.");
   }
 
   const set = <K extends keyof SocialStrategyData>(key: K, value: SocialStrategyData[K]) => setData((d) => (d ? { ...d, [key]: value } : d));

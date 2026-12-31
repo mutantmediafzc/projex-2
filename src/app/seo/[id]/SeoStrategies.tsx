@@ -95,7 +95,7 @@ export default function SeoStrategies({ projectId, clientName }: { projectId: st
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-xl font-semibold text-slate-900">Strategy</h2>
-          <p className="text-sm text-slate-500">Each month&apos;s plan, drafted from the previous month&apos;s report. Edit it, then publish it to the client&apos;s link.</p>
+          <p className="text-sm text-slate-500">Each month&apos;s plan, drafted from the previous month&apos;s report. Edit it, then publish it to the client portal.</p>
         </div>
         <button type="button" disabled={busy || loading} onClick={() => void addStrategy()} className="inline-flex items-center gap-2 self-start rounded-full bg-brand-brown px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-60">
           <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>

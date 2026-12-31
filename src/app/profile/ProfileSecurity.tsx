@@ -522,7 +522,7 @@ export default function ProfileSecurity() {
           <p className="mt-4 text-xs text-[#8F8D87]">
             {themeMode === "dark"
               ? "Dark mode is on its way. Cream shows in Light until it's ready."
-              : "Saved on this browser. The client portal and shared links always keep Cream's own colours."}
+              : "Saved on this browser. The client portal always keeps Cream's own colours."}
           </p>
         </div>
       </div>

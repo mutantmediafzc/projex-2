@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { StrategyData } from "@/lib/seoStrategy";
-import { FocusCountriesOnDark } from "@/components/strategy/FocusCountries";
+import { FocusCountriesOnLight } from "@/components/strategy/FocusCountries";
 import { shareFetch } from "@/lib/shareFetch";
 import Odometer from "../Odometer";
 import { Card, Head } from "./SeoReport";
@@ -98,60 +98,18 @@ export default function SeoStrategyDetail({ shareToken, month, onBack }: { share
         </button>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:gap-5">
-        <Card className="bg-[#141413] text-white [border-color:#141413]">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[color:var(--g-d4f26a)]">{monthName(month)} · Focus</p>
-          <h1 className="mt-3 text-[24px] font-semibold leading-tight tracking-[-0.02em] md:text-[28px]">{s.title || `${state.data.clientName} ${monthName(month)} SEO & GEO Strategy`}</h1>
-          {d.focus && <p className="mt-3 text-[15px] leading-relaxed text-white/75">{d.focus}</p>}
-          <FocusCountriesOnDark value={d.countries} />
-        </Card>
+      {/* Same order as the strategy in Cream: focus, focused countries, AI, targets, priorities, deliverables. */}
+      <Card className="bg-[#141413] text-white [border-color:#141413]">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[color:var(--g-d4f26a)]">{monthName(month)} · Focus</p>
+        <h1 className="mt-3 text-[24px] font-semibold leading-tight tracking-[-0.02em] md:text-[28px]">{s.title || `${state.data.clientName} ${monthName(month)} SEO & GEO Strategy`}</h1>
+        {d.focus && <p className="mt-3 text-[15px] leading-relaxed text-white/75">{d.focus}</p>}
+      </Card>
+
+      {(d.countries?.priority?.length ?? 0) + (d.countries?.secondary?.length ?? 0) > 0 && (
         <Card>
-          <Head title="What we'll publish" sub={`Planned for ${monthName(month)}`} />
-          {made.length ? (
-            <div className="grid grid-cols-2 gap-3">
-              {made.map((x) => (
-                <div key={x.key} className="rounded-2xl bg-[#F7F6F3] px-4 py-3">
-                  <p className="text-[26px] font-semibold leading-none tracking-[-0.03em]">
-                    <Odometer value={String(d.deliverables[x.key])} />
-                  </p>
-                  <p className="mt-1 text-[13px] text-[#6B6A65]">{x.label}</p>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p className="text-[14px] text-[#6B6A65]">To be confirmed.</p>
-          )}
+          <Head kicker="Markets" title="Focused countries" />
+          <FocusCountriesOnLight value={d.countries} />
         </Card>
-      </div>
-
-      {(d.targets?.length ?? 0) > 0 && (
-        <section>
-          <h3 className="mb-3 px-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#8F8D87]">Targets for {monthName(month)}</h3>
-          <div className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-3">
-            {d.targets.map((t) => (
-              <div key={t.key} className="rounded-[22px] border border-[#ECEAE4] bg-white px-5 py-4">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#2F4AA8]">{t.label}</p>
-                <p className="mt-2 text-[28px] font-semibold leading-none tracking-[-0.035em]">{t.target == null ? "–" : <Odometer value={exact(t.target)} />}</p>
-                <p className="mt-1.5 text-[12px] text-[#8F8D87]">{t.baseline == null ? "Target" : `From ${exact(t.baseline)} last month`}</p>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {(d.priorities?.length ?? 0) > 0 && (
-        <section>
-          <h3 className="mb-3 px-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#8F8D87]">Priorities</h3>
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {d.priorities.map((p, i) => (
-              <Card key={i}>
-                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[color:var(--g-d4f26a)] text-sm font-semibold">{i + 1}</span>
-                <p className="mt-3 text-[16px] font-semibold leading-snug">{p.title}</p>
-                <p className="mt-1.5 text-[14px] leading-relaxed text-[#55544F]">{p.detail}</p>
-              </Card>
-            ))}
-          </div>
-        </section>
       )}
 
       {d.ai && (d.ai.targets.length > 0 || d.ai.questions.length > 0 || d.ai.actions.length > 0) && (
@@ -204,6 +162,54 @@ export default function SeoStrategyDetail({ shareToken, month, onBack }: { share
           </div>
         </Card>
       )}
+
+      {(d.targets?.length ?? 0) > 0 && (
+        <section>
+          <h3 className="mb-3 px-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#8F8D87]">Targets for {monthName(month)}</h3>
+          <div className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-3">
+            {d.targets.map((t) => (
+              <div key={t.key} className="rounded-[22px] border border-[#ECEAE4] bg-white px-5 py-4">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#2F4AA8]">{t.label}</p>
+                <p className="mt-2 text-[28px] font-semibold leading-none tracking-[-0.035em]">{t.target == null ? "–" : <Odometer value={exact(t.target)} />}</p>
+                <p className="mt-1.5 text-[12px] text-[#8F8D87]">{t.baseline == null ? "Target" : `From ${exact(t.baseline)} last month`}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {(d.priorities?.length ?? 0) > 0 && (
+        <section>
+          <h3 className="mb-3 px-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#8F8D87]">Priorities</h3>
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {d.priorities.map((p, i) => (
+              <Card key={i}>
+                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[color:var(--g-d4f26a)] text-sm font-semibold">{i + 1}</span>
+                <p className="mt-3 text-[16px] font-semibold leading-snug">{p.title}</p>
+                <p className="mt-1.5 text-[14px] leading-relaxed text-[#55544F]">{p.detail}</p>
+              </Card>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <Card>
+        <Head title="What we'll publish" sub={`Planned for ${monthName(month)}`} />
+        {made.length ? (
+          <div className="grid grid-cols-2 gap-3">
+            {made.map((x) => (
+              <div key={x.key} className="rounded-2xl bg-[#F7F6F3] px-4 py-3">
+                <p className="text-[26px] font-semibold leading-none tracking-[-0.03em]">
+                  <Odometer value={String(d.deliverables[x.key])} />
+                </p>
+                <p className="mt-1 text-[13px] text-[#6B6A65]">{x.label}</p>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="text-[14px] text-[#6B6A65]">To be confirmed.</p>
+        )}
+      </Card>
 
       {state.data.articles.length > 0 && (
         <Card>

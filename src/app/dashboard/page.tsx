@@ -12,6 +12,9 @@ import TaskPanel from "@/components/TaskPanel";
 import FollowUpTaskForm from "@/components/FollowUpTaskForm";
 import { normaliseProjectStatus } from "@/lib/projectStatus";
 import { calendarDate } from "@/lib/taskDates";
+import NavIcon from "@/components/NavIcon";
+import { useVisibleNavGroups } from "@/components/SidebarNav";
+import { GROUP_TONE } from "@/components/MobileSidebar";
 
 /**
  * Dashboard: what needs attention today. Your tasks, today's meetings, projects
@@ -140,6 +143,31 @@ function Stat({
       <p className="mt-3 text-[32px] font-semibold leading-none tracking-[-0.045em] text-[#111111] sm:text-[40px]">{/\d/.test(value) ? <Odometer value={value} /> : value}</p>
       <p className={`mt-3 line-clamp-2 text-[12px] leading-snug sm:text-[13px] ${noteTone}`}>{note}</p>
     </Link>
+  );
+}
+
+/** Phones: the production services this person can open, four to a row, in the Menu's tile colours. */
+function ServiceTiles() {
+  const { groups } = useVisibleNavGroups();
+  const items = groups.find((g) => g.id === "production")?.items ?? [];
+  if (!items.length) return null;
+  const tone = GROUP_TONE.production;
+  return (
+    <div className="grid grid-cols-4 gap-2 sm:hidden">
+      {items.map((item) => (
+        <Link
+          key={item.href}
+          href={item.href}
+          className="flex min-h-[5.75rem] flex-col items-center justify-center gap-1.5 rounded-[18px] px-1 py-2.5 text-center transition-transform active:scale-[0.97]"
+          style={{ backgroundColor: tone.tint }}
+        >
+          <span className="flex h-10 w-10 items-center justify-center rounded-full" style={{ backgroundColor: tone.circle, color: tone.ink }}>
+            <NavIcon name={item.icon} size={18} strokeWidth={2} />
+          </span>
+          <span className="line-clamp-2 text-[11px] font-medium leading-tight text-[#111111] [overflow-wrap:anywhere]">{item.label}</span>
+        </Link>
+      ))}
+    </div>
   );
 }
 
@@ -395,7 +423,10 @@ export default function DashboardPage() {
         />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
+      <ServiceTiles />
+
+      {/* Phones: Today's meetings comes before My tasks (the right column dissolves into the one column). */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
         {/* My tasks */}
         <section className={card}>
           <div className="flex items-center justify-between gap-3">
@@ -460,9 +491,9 @@ export default function DashboardPage() {
           )}
         </section>
 
-        <div className="space-y-4">
+        <div className="contents lg:block lg:space-y-4">
           {/* Today's meetings */}
-          <section className={card}>
+          <section className={`${card} order-first lg:order-none`}>
             <div className="flex items-center justify-between gap-3">
               <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-[#111111]">Today&apos;s meetings</h2>
               <Link href="/appointments" className="text-[13px] font-medium text-[color:var(--g-3b6e1f)] hover:underline">

@@ -14,7 +14,7 @@ interface MobileSidebarProps {
 }
 
 // Each section of the menu gets one of the client portal's tile colours: a soft tint, a deeper circle, the ink.
-const GROUP_TONE: Record<string, { tint: string; circle: string; ink: string }> = {
+export const GROUP_TONE: Record<string, { tint: string; circle: string; ink: string }> = {
   home: { tint: "var(--g-f2f8ea)", circle: "var(--g-e2efcf)", ink: "var(--g-3b6e1f)" },
   crm: { tint: "#EFF2FB", circle: "#DCE4F7", ink: "#2F4AA8" },
   production: { tint: "#F4F0FB", circle: "#E6DCF7", ink: "#5B3FA8" },
@@ -22,7 +22,7 @@ const GROUP_TONE: Record<string, { tint: string; circle: string; ink: string }> 
   finance: { tint: "#FBF0F3", circle: "#F5D9E1", ink: "#A8324F" },
   settings: { tint: "#FCF4F1", circle: "#F7E1D8", ink: "#B4471F" },
 };
-const FALLBACK_TONE = { tint: "#F4F3EF", circle: "#E8E6E0", ink: "#3A3A36" };
+export const FALLBACK_TONE = { tint: "#F4F3EF", circle: "#E8E6E0", ink: "#3A3A36" };
 
 /**
  * The phone Menu, as in the client portal: a sheet that slides up from the dock with every page as a coloured

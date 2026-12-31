@@ -133,7 +133,7 @@ export default function EmailClientsPage() {
           .eq("service", "email")
           .order("name", { ascending: true }),
         supabaseClient.from("email_campaigns").select("project_id, scheduled_date, status"),
-        supabaseClient.from("users").select("id, full_name, avatar_url"),
+        supabaseClient.from("users").select("id, full_name, avatar_url").eq("is_active", true),
       ]);
       if (!active) return;
       if (projectsRes.error) {

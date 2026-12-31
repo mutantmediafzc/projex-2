@@ -132,7 +132,7 @@ export default function SocialMediaPage() {
           .eq("service", "social")
           .order("name", { ascending: true }),
         supabaseClient.from("social_posts").select("project_id, scheduled_date, workflow_status"),
-        supabaseClient.from("users").select("id, full_name, avatar_url"),
+        supabaseClient.from("users").select("id, full_name, avatar_url").eq("is_active", true),
       ]);
       if (!active) return;
       if (projectsRes.error) {

@@ -99,7 +99,7 @@ function CreativesList() {
           .eq("is_archived", false),
         loadCreativeItems(),
         supabaseClient.from("creative_clients").select("company_id, status"),
-        supabaseClient.from("users").select("id, full_name, avatar_url"),
+        supabaseClient.from("users").select("id, full_name, avatar_url").eq("is_active", true),
       ]);
       const clientStatus = new Map(((statusRes.data ?? []) as { company_id: string; status: CreativeClientStatus | "removed" }[]).map((row) => [row.company_id, row.status]));
       if (!alive) return;

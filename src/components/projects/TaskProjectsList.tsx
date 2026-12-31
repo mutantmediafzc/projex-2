@@ -103,7 +103,7 @@ export default function TaskProjectsList({ types, hrefFor, calendarTitle = false
           .select("project_id, status, activity_date")
           .not("project_id", "is", null)
           .in("source", ["operations", "admin"]),
-        teamRoles?.length ? supabaseClient.from("users").select("id, full_name, avatar_url") : Promise.resolve({ data: [] as TeamUser[] }),
+        teamRoles?.length ? supabaseClient.from("users").select("id, full_name, avatar_url").eq("is_active", true) : Promise.resolve({ data: [] as TeamUser[] }),
       ]);
       if (!alive) return;
       if (projectsRes.error) setError(projectsRes.error.message);

@@ -57,7 +57,7 @@ export default function TeamManagementPage() {
           .select("id, name, status, project_type, project_types, team, is_archived, company:companies(id, name, logo_url)")
           .eq("is_archived", false)
           .order("name"),
-        supabaseClient.from("users").select("id, full_name, avatar_url"),
+        supabaseClient.from("users").select("id, full_name, avatar_url").eq("is_active", true),
       ]);
       if (!alive) return;
       if (projectsRes.error) setError(projectsRes.error.message);

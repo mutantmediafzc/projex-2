@@ -163,7 +163,7 @@ export default function TeamManagementPage() {
           <table className="w-full border-separate border-spacing-0 text-sm">
             <thead>
               <tr>
-                <th className={`${th} min-w-[280px]`}>Project</th>
+                <th className={`${th} min-w-[280px] max-sm:w-[220px] max-sm:min-w-[220px] max-sm:max-w-[220px]`}>Project</th>
                 <th className={th}>Type</th>
                 <th className={th}>Status</th>
                 <th className={th}>Roles filled</th>
@@ -193,14 +193,14 @@ export default function TeamManagementPage() {
                   const status = normaliseProjectStatus(row.status);
                   return (
                     <tr key={row.id} onClick={() => router.push(`/team-management/${row.id}`)} className="group cursor-pointer hover:bg-slate-50">
-                      <td className={td}>
+                      <td className={`${td} max-sm:w-[220px] max-sm:min-w-[220px] max-sm:max-w-[220px]`}>
                         <div className="flex items-center gap-3">
                           <Logo row={row} />
                           <div className="min-w-0">
                             <Link
                               href={`/team-management/${row.id}`}
                               onClick={(event) => event.stopPropagation()}
-                              className="block truncate font-medium text-slate-900 hover:text-brand-olive hover:underline"
+                              className="block truncate font-medium text-slate-900 hover:text-brand-olive hover:underline max-sm:line-clamp-2 max-sm:whitespace-normal"
                             >
                               {row.name}
                             </Link>

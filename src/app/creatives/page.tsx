@@ -282,7 +282,7 @@ function CreativesList() {
           <table className="w-full border-separate border-spacing-0 text-sm">
             <thead>
               <tr>
-                <th className={`${th} sticky left-0 z-10 min-w-[260px] border-r bg-white`}>
+                <th className={`${th} sticky left-0 z-10 min-w-[260px] border-r bg-white max-sm:w-[188px] max-sm:min-w-[188px] max-sm:max-w-[188px] max-sm:px-3`}>
                   <button type="button" className="no-lift uppercase tracking-wide" onClick={() => setSortDirection((direction) => (direction === "asc" ? "desc" : "asc"))}>
                     Client {sortDirection === "asc" ? "↑" : "↓"}
                   </button>
@@ -315,13 +315,13 @@ function CreativesList() {
                   const pipeline = CREATIVE_STATUSES.filter((status) => !DONE_STATUSES.includes(status.value) && (clientStats?.stages[status.value] || 0) > 0);
                   return (
                     <tr key={client.id} onClick={() => router.push(`/creatives/${client.id}`)} className="group cursor-pointer hover:bg-slate-50">
-                      <td className="sticky left-0 z-10 border-b border-r border-slate-200 bg-white px-4 py-2.5 group-hover:bg-slate-50">
+                      <td className="sticky left-0 z-10 border-b border-r border-slate-200 bg-white px-4 py-2.5 group-hover:bg-slate-50 max-sm:w-[188px] max-sm:min-w-[188px] max-sm:max-w-[188px] max-sm:px-3">
                         <div className="flex items-center gap-3">
                           <ClientLogo client={client} />
                           <Link
                             href={`/creatives/${client.id}`}
                             onClick={(event) => event.stopPropagation()}
-                            className="no-lift block truncate font-medium text-slate-900 hover:text-brand-olive hover:underline"
+                            className="no-lift block truncate font-medium text-slate-900 hover:text-brand-olive hover:underline max-sm:line-clamp-2 max-sm:whitespace-normal"
                           >
                             {client.name}
                           </Link>

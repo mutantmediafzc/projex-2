@@ -244,7 +244,7 @@ export default function TaskProjectsList({ types, hrefFor, calendarTitle = false
           <table className="w-full border-separate border-spacing-0 text-sm">
             <thead>
               <tr>
-                <th className={`${th} min-w-[300px]`}>Project</th>
+                <th className={`${th} min-w-[300px] max-sm:w-[220px] max-sm:min-w-[220px] max-sm:max-w-[220px]`}>Project</th>
                 <th className={th}>Type</th>
                 {teamRoles?.length ? <th className={th}>Team</th> : null}
                 <th className={th}>Status</th>
@@ -290,14 +290,14 @@ export default function TaskProjectsList({ types, hrefFor, calendarTitle = false
                       onClick={() => router.push(hrefFor(row.id))}
                       className="group cursor-pointer hover:bg-slate-50"
                     >
-                      <td className={td}>
+                      <td className={`${td} max-sm:w-[220px] max-sm:min-w-[220px] max-sm:max-w-[220px]`}>
                         <div className="flex items-center gap-3">
                           <Logo row={row} />
                           <div className="min-w-0">
                             <Link
                               href={hrefFor(row.id)}
                               onClick={(event) => event.stopPropagation()}
-                              className="block truncate font-medium text-slate-900 hover:text-brand-olive hover:underline"
+                              className="block truncate font-medium text-slate-900 hover:text-brand-olive hover:underline max-sm:line-clamp-2 max-sm:whitespace-normal"
                             >
                               {calendarTitle ? row.calendarName?.trim() || row.company?.name || row.name : row.name}
                             </Link>

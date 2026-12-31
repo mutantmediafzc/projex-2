@@ -98,7 +98,7 @@ export function Change({ now, was, lowerIsBetter }: { now: number | null; was: n
   if (!Number.isFinite(change) || Math.abs(change) < 0.05) return <span className="text-xs text-[#8F8D87]">0%</span>;
   const good = lowerIsBetter ? change < 0 : change > 0;
   return (
-    <span className={`text-xs font-semibold ${good ? "text-[#8DB33A]" : "text-[#B3261E]"}`}>
+    <span className={`text-xs font-semibold ${good ? "text-[color:var(--g-8db33a)]" : "text-[#B3261E]"}`}>
       {change > 0 ? "↑" : "↓"} {Math.abs(change).toFixed(1)}%
     </span>
   );
@@ -236,7 +236,7 @@ type MainKey = "spend" | "results" | "clicks" | "impressions";
 /** The portal's toggle-tile tones, in order: black, lime, grey, light grey; each line takes its tile's colour. */
 const TILE_TONES = [
   { bg: "#141413", light: true, line: "#141413" },
-  { bg: "#D4F26A", light: false, line: "#8DB33A" },
+  { bg: "var(--g-d4f26a)", light: false, line: "var(--g-8db33a)" },
   { bg: "#6B6A65", light: true, line: "#8F8D87" },
   { bg: "#D9D7D0", light: false, line: "#B8B5AD" },
 ];

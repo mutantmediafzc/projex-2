@@ -885,20 +885,16 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
               {busy && pending.some((x) => x !== "narrative") ? "Generating…" : generatedAny ? "Refresh data" : "Generate report"}
             </button>
           )}
-          {generatedAny && (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => {
-                const before = document.title;
-                document.title = reportTitle;
-                window.print();
-                document.title = before;
-              }}
-              className="rounded-full bg-brand-brown px-5 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
+          {generatedAny && id && (
+            // The PDF is the client portal's version of the report (opens in a new tab and prints).
+            <a
+              href={`/print/seo-report/${id}/${month}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`rounded-full bg-brand-brown px-5 py-2 text-sm font-semibold text-white hover:opacity-90 ${busy ? "pointer-events-none opacity-50" : ""}`}
             >
               Download PDF
-            </button>
+            </a>
           )}
         </div>
 
@@ -1304,7 +1300,7 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
             </p>
             {!readOnly && (
               <details className="no-print mt-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs leading-relaxed text-slate-600" open>
-                <summary className="cursor-pointer font-semibold text-slate-800">How the Authority Index works (team only, not on the client&apos;s link)</summary>
+                <summary className="cursor-pointer font-semibold text-slate-800">How the Authority Index works (team only, not in the client portal)</summary>
                 <ul className="mt-2 list-disc space-y-1.5 pl-4">
                   <li><b>What it measures:</b> how strongly the rest of the web links to a website, on a 0 to 100 scale. It is Cream&apos;s own score, calibrated to sit close to Semrush&apos;s Authority Score, so the two can be read the same way.</li>
                   <li><b>Where it comes from:</b> Common Crawl, a free public crawl of billions of web pages. Every few months it publishes a web graph: a map of which websites link to which, with every website ranked by how well linked it is (harmonic centrality and PageRank). Cream places each website on that ranking and turns its position into a 0 to 100 score.</li>

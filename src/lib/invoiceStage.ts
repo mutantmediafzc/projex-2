@@ -29,9 +29,9 @@ export function invoiceStage(i: { type?: string; invoice_type?: string; status: 
 export function invoicePill(stage: InvoiceStage, days: number | null, status?: string): { label: string; tone: string } | null {
   if (stage === "upcoming") return { label: "Upcoming", tone: "bg-[#F1F0EC] text-[#55544F]" };
   if (stage === "soon") return { label: days === 1 ? "Due tomorrow" : `Due in ${days} days`, tone: "bg-[#FDF0E3] text-[#B4600F]" };
-  if (stage === "due") return { label: "To pay", tone: "bg-[#D4F26A] text-[#111111]" };
+  if (stage === "due") return { label: "To pay", tone: "bg-[color:var(--g-d4f26a)] text-[#111111]" };
   if (stage === "overdue") return { label: "Overdue", tone: "bg-[#FDE8E4] text-[#B3261E]" };
-  if (status === "paid") return { label: "Paid", tone: "bg-[#EEF7D8] text-[#3B6212]" };
-  if (status === "accepted") return { label: "Accepted", tone: "bg-[#EEF7D8] text-[#3B6212]" };
+  if (status === "paid") return { label: "Paid", tone: "bg-[color:var(--g-eef7d8)] text-[color:var(--g-3b6212)]" };
+  if (status === "accepted") return { label: "Accepted", tone: "bg-[color:var(--g-eef7d8)] text-[color:var(--g-3b6212)]" };
   return null;
 }

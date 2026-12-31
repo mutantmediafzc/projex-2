@@ -176,7 +176,7 @@ export function UrlInspection({ projectId }: { projectId: string }) {
           note={result.url}
           action={
             result.link ? (
-              <a href={result.link} target="_blank" rel="noreferrer" className="text-xs font-semibold text-[#3B6E1F] hover:underline">
+              <a href={result.link} target="_blank" rel="noreferrer" className="text-xs font-semibold text-[color:var(--g-3b6e1f)] hover:underline">
                 Open in Search Console
               </a>
             ) : undefined
@@ -319,7 +319,7 @@ function FragmentRows({ group, open, onToggle }: { group: PagesData["groups"][nu
             <ul className="max-h-64 space-y-1 overflow-y-auto text-xs">
               {group.urls.map((u) => (
                 <li key={u}>
-                  <a href={u} target="_blank" rel="noreferrer" className="break-all text-slate-700 hover:text-[#3B6E1F] hover:underline">
+                  <a href={u} target="_blank" rel="noreferrer" className="break-all text-slate-700 hover:text-[color:var(--g-3b6e1f)] hover:underline">
                     {u}
                   </a>
                 </li>
@@ -380,7 +380,7 @@ export function SitemapsReport({ projectId }: { projectId: string }) {
               {rows.map((s) => (
                 <tr key={s.path} className="border-b border-slate-100 last:border-0">
                   <td className="max-w-[22rem] truncate py-2.5 pr-3">
-                    <a href={s.path} target="_blank" rel="noreferrer" className="text-slate-800 hover:text-[#3B6E1F] hover:underline" title={s.path}>
+                    <a href={s.path} target="_blank" rel="noreferrer" className="text-slate-800 hover:text-[color:var(--g-3b6e1f)] hover:underline" title={s.path}>
                       {path(s.path)}
                     </a>
                   </td>

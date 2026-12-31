@@ -93,7 +93,7 @@ export default function DashboardOverview() {
   ];
   const TONE = {
     black: { card: "bg-[#141413] border-[#141413]", label: "text-white/60", value: "text-white", pulse: "bg-white/10" },
-    lime: { card: "bg-[#D4F26A] border-[#D4F26A]", label: "text-[#111111]/60", value: "text-[#111111]", pulse: "bg-black/10" },
+    lime: { card: "bg-[color:var(--g-d4f26a)] border-[color:var(--g-d4f26a)]", label: "text-[#111111]/60", value: "text-[#111111]", pulse: "bg-black/10" },
     grey: { card: "bg-[#6B6A65] border-[#6B6A65]", label: "text-white/65", value: "text-white", pulse: "bg-white/15" },
     white: { card: "bg-white border-[#ECEAE4]", label: "text-[#8F8D87]", value: "text-[#111111]", pulse: "bg-[#F1F0EC]" },
   } as const;
@@ -107,7 +107,7 @@ export default function DashboardOverview() {
     <div className="space-y-4">
       {/* Greeting and the day's motivation */}
       <div className="portal-rise rounded-[24px] bg-[#141413] p-6 text-white md:p-7">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#D4F26A]">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[color:var(--g-d4f26a)]">
           {new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
         </p>
         <h2 className="mt-2 text-[28px] font-semibold leading-tight tracking-[-0.03em]">
@@ -146,7 +146,7 @@ export default function DashboardOverview() {
         <div className="mt-3 grid gap-3 sm:grid-cols-3">
           {actions.map((action) => (
             <a key={action.href} href={action.href} className="group flex items-center gap-3 rounded-2xl bg-[#F7F6F3] p-4 transition-colors hover:bg-[#F1F0EC]">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-[#111111] shadow-[0_1px_2px_rgba(17,17,17,0.06)] transition-colors group-hover:bg-[#D4F26A]">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-[#111111] shadow-[0_1px_2px_rgba(17,17,17,0.06)] transition-colors group-hover:bg-[color:var(--g-d4f26a)]">
                 <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   {action.icon}
                 </svg>

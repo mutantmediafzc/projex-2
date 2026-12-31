@@ -118,7 +118,7 @@ export default function CampaignAnalytics({ campaign, onLinksSaved }: { campaign
                   key={p}
                   type="button"
                   onClick={() => setView(p)}
-                  className={`flex h-10 items-center gap-2 rounded-full border px-4 text-[13px] font-medium ${shown === p ? "border-[#D4F26A] bg-[#D4F26A] text-[#111111]" : "border-[#ECEAE4] bg-white text-[#111111] hover:bg-[#F7F6F3]"}`}
+                  className={`flex h-10 items-center gap-2 rounded-full border px-4 text-[13px] font-medium ${shown === p ? "border-[color:var(--g-d4f26a)] bg-[color:var(--g-d4f26a)] text-[#111111]" : "border-[#ECEAE4] bg-white text-[#111111] hover:bg-[#F7F6F3]"}`}
                 >
                   {p === "all" ? (
                     "All platforms"

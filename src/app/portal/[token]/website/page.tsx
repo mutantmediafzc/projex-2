@@ -13,7 +13,7 @@ const TABS: { key: Tab; label: string }[] = [
 ];
 type Step = { id: string; name: string; status: "done" | "in_progress" | "planned"; date: string; completedAt: string | null };
 const STATUS: Record<Step["status"], { label: string; cls: string; dot: string }> = {
-  done: { label: "Done", cls: "bg-[#E6F4DF] text-[#2F7D32]", dot: "bg-[#B5D86A]" },
+  done: { label: "Done", cls: "bg-[color:var(--g-e6f4df)] text-[#2F7D32]", dot: "bg-[color:var(--g-b5d86a)]" },
   in_progress: { label: "In progress", cls: "bg-[#E8EDFD] text-[#2F5BD3]", dot: "bg-[#2F5BD3]" },
   planned: { label: "Planned", cls: "bg-[#F1F0EC] text-[#55544F]", dot: "bg-[#D9D7D0]" },
 };
@@ -114,7 +114,7 @@ function Overview({ name, status, steps, pct, done, total, next, onTimeline }: {
               <Odometer value={`${pct}%`} />
             </p>
             <div className="mt-4 h-2 overflow-hidden rounded-full bg-white/15">
-              <div className="portal-grow h-full rounded-full bg-gradient-to-r from-[#C9E66B] to-[#8DB33A]" style={{ width: `${pct}%` }} />
+              <div className="portal-grow h-full rounded-full bg-gradient-to-r from-[color:var(--g-c9e66b)] to-[color:var(--g-8db33a)]" style={{ width: `${pct}%` }} />
             </div>
             <p className="mt-3 text-[13px] text-white/70">{total ? `${done} of ${total} steps done` : "The plan is being prepared"}</p>
           </Card>
@@ -137,8 +137,8 @@ function Overview({ name, status, steps, pct, done, total, next, onTimeline }: {
       </div>
 
       {next && (
-        <Card className="bg-[#F2F9DC]">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#5B7A1F]">Next step</p>
+        <Card className="bg-[color:var(--g-f2f9dc)]">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[color:var(--g-5b7a1f)]">Next step</p>
           <p className="mt-1 text-[19px] font-semibold tracking-[-0.02em]">{next.name}</p>
           <p className="text-[13px] text-[#55544F]">Due {date(next.date)}</p>
         </Card>

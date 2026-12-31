@@ -24,10 +24,10 @@ button:has(> div.border-t.border-slate-100) > div.border-t.border-slate-100 {
   /* Mutant Media CRM theme. See src/lib/brandTheme.ts and /brand-guidelines. */
   --brand-brown: #111111;
   --brand-olive: #111111;
-  --brand-gold: #7CB342;
+  --brand-gold: var(--g-7cb342);
   --brand-cream: #F4F3EF;
   --brand-sand: #F1F0EC;
-  --brand-olive-tint: #EEF6E2;
+  --brand-olive-tint: var(--g-eef6e2);
   --brand-body: #3A3A36;
   --brand-muted: #8F8D87;
   --brand-hairline: #ECEAE4;
@@ -52,10 +52,10 @@ button:has(> div.border-t.border-slate-100) > div.border-t.border-slate-100 {
   /* Brand tokens: bg-brand-olive, text-brand-brown, border-brand-hairline, ... */
   --color-brand-brown: #111111;
   --color-brand-olive: #111111;
-  --color-brand-gold: #7CB342;
+  --color-brand-gold: var(--g-7cb342);
   --color-brand-cream: #F4F3EF;
   --color-brand-sand: #F1F0EC;
-  --color-brand-olive-tint: #EEF6E2;
+  --color-brand-olive-tint: var(--g-eef6e2);
   --color-brand-body: #3A3A36;
   --color-brand-muted: #8F8D87;
   --color-brand-hairline: #ECEAE4;
@@ -100,65 +100,65 @@ button:has(> div.border-t.border-slate-100) > div.border-t.border-slate-100 {
   --color-gray-900: #111111;
   --color-gray-950: #0B0B0A;
 
-  --color-emerald-50: #F3F8EA;
-  --color-emerald-100: #EEF6E2;
-  --color-emerald-200: #D9ECC0;
-  --color-emerald-300: #BEDD94;
-  --color-emerald-400: #9CC963;
-  --color-emerald-500: #7CB342;
-  --color-emerald-600: #5E9330;
-  --color-emerald-700: #3B6E1F;
-  --color-emerald-800: #2F5719;
-  --color-emerald-900: #234213;
-  --color-emerald-950: #14270B;
+  --color-emerald-50: var(--g-f3f8ea);
+  --color-emerald-100: var(--g-eef6e2);
+  --color-emerald-200: var(--g-d9ecc0);
+  --color-emerald-300: var(--g-bedd94);
+  --color-emerald-400: var(--g-9cc963);
+  --color-emerald-500: var(--g-7cb342);
+  --color-emerald-600: var(--g-5e9330);
+  --color-emerald-700: var(--g-3b6e1f);
+  --color-emerald-800: var(--g-2f5719);
+  --color-emerald-900: var(--g-234213);
+  --color-emerald-950: var(--g-14270b);
 
-  --color-violet-50: #F3F8EA;
-  --color-violet-100: #EEF6E2;
-  --color-violet-200: #D9ECC0;
-  --color-violet-300: #BEDD94;
-  --color-violet-400: #9CC963;
-  --color-violet-500: #7CB342;
-  --color-violet-600: #5E9330;
-  --color-violet-700: #3B6E1F;
-  --color-violet-800: #2F5719;
-  --color-violet-900: #234213;
-  --color-violet-950: #14270B;
+  --color-violet-50: var(--g-f3f8ea);
+  --color-violet-100: var(--g-eef6e2);
+  --color-violet-200: var(--g-d9ecc0);
+  --color-violet-300: var(--g-bedd94);
+  --color-violet-400: var(--g-9cc963);
+  --color-violet-500: var(--g-7cb342);
+  --color-violet-600: var(--g-5e9330);
+  --color-violet-700: var(--g-3b6e1f);
+  --color-violet-800: var(--g-2f5719);
+  --color-violet-900: var(--g-234213);
+  --color-violet-950: var(--g-14270b);
 
-  --color-purple-50: #F3F8EA;
-  --color-purple-100: #EEF6E2;
-  --color-purple-200: #D9ECC0;
-  --color-purple-300: #BEDD94;
-  --color-purple-400: #9CC963;
-  --color-purple-500: #7CB342;
-  --color-purple-600: #5E9330;
-  --color-purple-700: #3B6E1F;
-  --color-purple-800: #2F5719;
-  --color-purple-900: #234213;
-  --color-purple-950: #14270B;
+  --color-purple-50: var(--g-f3f8ea);
+  --color-purple-100: var(--g-eef6e2);
+  --color-purple-200: var(--g-d9ecc0);
+  --color-purple-300: var(--g-bedd94);
+  --color-purple-400: var(--g-9cc963);
+  --color-purple-500: var(--g-7cb342);
+  --color-purple-600: var(--g-5e9330);
+  --color-purple-700: var(--g-3b6e1f);
+  --color-purple-800: var(--g-2f5719);
+  --color-purple-900: var(--g-234213);
+  --color-purple-950: var(--g-14270b);
 
-  --color-indigo-50: #F3F8EA;
-  --color-indigo-100: #EEF6E2;
-  --color-indigo-200: #D9ECC0;
-  --color-indigo-300: #BEDD94;
-  --color-indigo-400: #9CC963;
-  --color-indigo-500: #7CB342;
-  --color-indigo-600: #5E9330;
-  --color-indigo-700: #3B6E1F;
-  --color-indigo-800: #2F5719;
-  --color-indigo-900: #234213;
-  --color-indigo-950: #14270B;
+  --color-indigo-50: var(--g-f3f8ea);
+  --color-indigo-100: var(--g-eef6e2);
+  --color-indigo-200: var(--g-d9ecc0);
+  --color-indigo-300: var(--g-bedd94);
+  --color-indigo-400: var(--g-9cc963);
+  --color-indigo-500: var(--g-7cb342);
+  --color-indigo-600: var(--g-5e9330);
+  --color-indigo-700: var(--g-3b6e1f);
+  --color-indigo-800: var(--g-2f5719);
+  --color-indigo-900: var(--g-234213);
+  --color-indigo-950: var(--g-14270b);
 
-  --color-sky-50: #F9FCEC;
-  --color-sky-100: #F2F9D4;
-  --color-sky-200: #E8F5AE;
-  --color-sky-300: #DDF38A;
-  --color-sky-400: #D4F26A;
-  --color-sky-500: #C2E04F;
-  --color-sky-600: #8FA82E;
-  --color-sky-700: #6C8121;
-  --color-sky-800: #4F5F18;
-  --color-sky-900: #36420F;
-  --color-sky-950: #1F2608;
+  --color-sky-50: var(--g-f9fcec);
+  --color-sky-100: var(--g-f2f9d4);
+  --color-sky-200: var(--g-e8f5ae);
+  --color-sky-300: var(--g-ddf38a);
+  --color-sky-400: var(--g-d4f26a);
+  --color-sky-500: var(--g-c2e04f);
+  --color-sky-600: var(--g-8fa82e);
+  --color-sky-700: var(--g-6c8121);
+  --color-sky-800: var(--g-4f5f18);
+  --color-sky-900: var(--g-36420f);
+  --color-sky-950: var(--g-1f2608);
 
   --text-xs: 0.8rem;
   --text-xs--line-height: 1.3;
@@ -239,13 +239,13 @@ a[href] {
 }
 .btn-secondary,
 .btn-pill-secondary {
-  background: #D4F26A;
+  background: var(--g-d4f26a);
   color: #111111;
   box-shadow: none;
 }
 .btn-secondary:hover,
 .btn-pill-secondary:hover {
-  background: #C9E66B;
+  background: var(--g-c9e66b);
 }
 .btn-tertiary {
   background: #ffffff;
@@ -976,7 +976,7 @@ textarea::placeholder {
    Pinned to the screen so the sticky header's strip (.cream-canvas-fixed) matches it exactly. */
 .cream-canvas, .cream-canvas-fixed {
   background-color: #F4F3EF;
-  background-image: radial-gradient(ellipse at top right, #EEF4DF 0%, rgba(244, 243, 239, 0) 45%);
+  background-image: radial-gradient(ellipse at top right, var(--g-eef4df) 0%, rgba(244, 243, 239, 0) 45%);
   background-attachment: fixed;
 }
 @media (max-width: 639px) {
@@ -1011,7 +1011,7 @@ textarea::placeholder {
   color: #111111 !important;
 }
 :is(button, a, span).\-mb-px.border-b-2.border-brand-olive {
-  background: #7CB342 !important;
+  background: var(--g-7cb342) !important;
   color: #ffffff !important;
   box-shadow: 0 10px 15px -3px rgba(124, 179, 66, 0.25), 0 4px 6px -4px rgba(124, 179, 66, 0.25);
 }
@@ -1038,7 +1038,7 @@ textarea::placeholder {
 
 /* Progress fills (a rounded bar whose width is set inline): the portal's lime-to-green gradient. */
 .rounded-full[style*="width"]:is(.bg-brand-olive, .bg-emerald-500, .bg-emerald-600, .bg-green-500, .bg-green-600, .bg-amber-400, .bg-amber-500, .bg-blue-500, .bg-blue-600, .bg-sky-500, .bg-teal-500, .bg-pink-500, .bg-purple-500, .bg-brand-gold, .bg-violet-500, .bg-violet-600, .bg-indigo-500) {
-  background: linear-gradient(90deg, #C9E66B, #8DB33A) !important;
+  background: linear-gradient(90deg, var(--g-c9e66b), var(--g-8db33a)) !important;
   transform-origin: left center;
   animation: cream-grow 1100ms cubic-bezier(0.16, 1, 0.3, 1) 250ms both;
 }
@@ -1122,4 +1122,266 @@ textarea::placeholder {
 .portal-fade { animation: portal-fade 700ms ease-out 500ms both; }
 @media (prefers-reduced-motion: reduce) {
   .portal-rise, .portal-draw, .portal-fade { animation: none; }
+}
+
+/* ---------- Appearance: brand greens as variables, swapped by the Custom palettes ----------
+ * Every Cream green is one of these. Light (the default) keeps the original greens; html[data-palette]
+ * (set from Profile > Appearance, internal pages only) maps them onto the chosen palette. */
+:root {
+  --g-e8f5ae: #E8F5AE;
+  --g-f2f9d4: #F2F9D4;
+  --g-f9fcec: #F9FCEC;
+  --g-e3f0b8: #E3F0B8;
+  --g-f2f9dc: #F2F9DC;
+  --g-e3ecc9: #E3ECC9;
+  --g-f5fbe3: #F5FBE3;
+  --g-eef4df: #EEF4DF;
+  --g-f4f8ea: #F4F8EA;
+  --g-eef7d8: #EEF7D8;
+  --g-f3f8ea: #F3F8EA;
+  --g-e2efcf: #E2EFCF;
+  --g-eef6e2: #EEF6E2;
+  --g-f2f8ea: #F2F8EA;
+  --g-d9ecc0: #D9ECC0;
+  --g-e6f4df: #E6F4DF;
+  --g-d4f26a: #D4F26A;
+  --g-ddf38a: #DDF38A;
+  --g-c9e66b: #C9E66B;
+  --g-c2e04f: #C2E04F;
+  --g-b5d86a: #B5D86A;
+  --g-a3d65c: #A3D65C;
+  --g-bedd94: #BEDD94;
+  --g-9cc963: #9CC963;
+  --g-8db33a: #8DB33A;
+  --g-8fa82e: #8FA82E;
+  --g-9bcb3c: #9BCB3C;
+  --g-9bbf5a: #9BBF5A;
+  --g-5e9330: #5E9330;
+  --g-7cb342: #7CB342;
+  --g-3b6212: #3B6212;
+  --g-3b6e1f: #3B6E1F;
+  --g-2f5719: #2F5719;
+  --g-6c8121: #6C8121;
+  --g-5b7a1f: #5B7A1F;
+  --g-4f5f18: #4F5F18;
+  --g-234213: #234213;
+  --g-14270b: #14270B;
+  --g-36420f: #36420F;
+  --g-1f2608: #1F2608;
+}
+html[data-palette="ocean"] {
+  --g-e8f5ae: #CFE8F7;
+  --g-f2f9d4: #EAF5FC;
+  --g-f9fcec: #EAF5FC;
+  --g-e3f0b8: #CFE8F7;
+  --g-f2f9dc: #EAF5FC;
+  --g-e3ecc9: #CFE8F7;
+  --g-f5fbe3: #EAF5FC;
+  --g-eef4df: #EAF5FC;
+  --g-f4f8ea: #EAF5FC;
+  --g-eef7d8: #EAF5FC;
+  --g-f3f8ea: #EAF5FC;
+  --g-e2efcf: #CFE8F7;
+  --g-eef6e2: #EAF5FC;
+  --g-f2f8ea: #EAF5FC;
+  --g-d9ecc0: #CFE8F7;
+  --g-e6f4df: #EAF5FC;
+  --g-d4f26a: #A9DDF7;
+  --g-ddf38a: #A9DDF7;
+  --g-c9e66b: #A9DDF7;
+  --g-c2e04f: #A9DDF7;
+  --g-b5d86a: #A9DDF7;
+  --g-a3d65c: #A9DDF7;
+  --g-bedd94: #A9DDF7;
+  --g-9cc963: #A9DDF7;
+  --g-8db33a: #2F7FB8;
+  --g-8fa82e: #2F7FB8;
+  --g-9bcb3c: #2F7FB8;
+  --g-9bbf5a: #2F7FB8;
+  --g-5e9330: #2F7FB8;
+  --g-7cb342: #3B8FD0;
+  --g-3b6212: #1D4E73;
+  --g-3b6e1f: #1D4E73;
+  --g-2f5719: #1D4E73;
+  --g-6c8121: #1D4E73;
+  --g-5b7a1f: #1D4E73;
+  --g-4f5f18: #1D4E73;
+  --g-234213: #0E2A40;
+  --g-14270b: #0E2A40;
+  --g-36420f: #0E2A40;
+  --g-1f2608: #0E2A40;
+}
+html[data-palette="coral"] {
+  --g-e8f5ae: #FADBCB;
+  --g-f2f9d4: #FDF0EA;
+  --g-f9fcec: #FDF0EA;
+  --g-e3f0b8: #FADBCB;
+  --g-f2f9dc: #FDF0EA;
+  --g-e3ecc9: #FADBCB;
+  --g-f5fbe3: #FDF0EA;
+  --g-eef4df: #FDF0EA;
+  --g-f4f8ea: #FDF0EA;
+  --g-eef7d8: #FDF0EA;
+  --g-f3f8ea: #FDF0EA;
+  --g-e2efcf: #FADBCB;
+  --g-eef6e2: #FDF0EA;
+  --g-f2f8ea: #FDF0EA;
+  --g-d9ecc0: #FADBCB;
+  --g-e6f4df: #FDF0EA;
+  --g-d4f26a: #FFC2A3;
+  --g-ddf38a: #FFC2A3;
+  --g-c9e66b: #FFC2A3;
+  --g-c2e04f: #FFC2A3;
+  --g-b5d86a: #FFC2A3;
+  --g-a3d65c: #FFC2A3;
+  --g-bedd94: #FFC2A3;
+  --g-9cc963: #FFC2A3;
+  --g-8db33a: #D9603A;
+  --g-8fa82e: #D9603A;
+  --g-9bcb3c: #D9603A;
+  --g-9bbf5a: #D9603A;
+  --g-5e9330: #D9603A;
+  --g-7cb342: #E8774F;
+  --g-3b6212: #8A3519;
+  --g-3b6e1f: #8A3519;
+  --g-2f5719: #8A3519;
+  --g-6c8121: #8A3519;
+  --g-5b7a1f: #8A3519;
+  --g-4f5f18: #8A3519;
+  --g-234213: #45190A;
+  --g-14270b: #45190A;
+  --g-36420f: #45190A;
+  --g-1f2608: #45190A;
+}
+html[data-palette="lavender"] {
+  --g-e8f5ae: #E2D9FD;
+  --g-f2f9d4: #F3EFFE;
+  --g-f9fcec: #F3EFFE;
+  --g-e3f0b8: #E2D9FD;
+  --g-f2f9dc: #F3EFFE;
+  --g-e3ecc9: #E2D9FD;
+  --g-f5fbe3: #F3EFFE;
+  --g-eef4df: #F3EFFE;
+  --g-f4f8ea: #F3EFFE;
+  --g-eef7d8: #F3EFFE;
+  --g-f3f8ea: #F3EFFE;
+  --g-e2efcf: #E2D9FD;
+  --g-eef6e2: #F3EFFE;
+  --g-f2f8ea: #F3EFFE;
+  --g-d9ecc0: #E2D9FD;
+  --g-e6f4df: #F3EFFE;
+  --g-d4f26a: #CDBBFF;
+  --g-ddf38a: #CDBBFF;
+  --g-c9e66b: #CDBBFF;
+  --g-c2e04f: #CDBBFF;
+  --g-b5d86a: #CDBBFF;
+  --g-a3d65c: #CDBBFF;
+  --g-bedd94: #CDBBFF;
+  --g-9cc963: #CDBBFF;
+  --g-8db33a: #7652D6;
+  --g-8fa82e: #7652D6;
+  --g-9bcb3c: #7652D6;
+  --g-9bbf5a: #7652D6;
+  --g-5e9330: #7652D6;
+  --g-7cb342: #8A6BE0;
+  --g-3b6212: #45288F;
+  --g-3b6e1f: #45288F;
+  --g-2f5719: #45288F;
+  --g-6c8121: #45288F;
+  --g-5b7a1f: #45288F;
+  --g-4f5f18: #45288F;
+  --g-234213: #221247;
+  --g-14270b: #221247;
+  --g-36420f: #221247;
+  --g-1f2608: #221247;
+}
+html[data-palette="gold"] {
+  --g-e8f5ae: #F8EBBE;
+  --g-f2f9d4: #FDF7E3;
+  --g-f9fcec: #FDF7E3;
+  --g-e3f0b8: #F8EBBE;
+  --g-f2f9dc: #FDF7E3;
+  --g-e3ecc9: #F8EBBE;
+  --g-f5fbe3: #FDF7E3;
+  --g-eef4df: #FDF7E3;
+  --g-f4f8ea: #FDF7E3;
+  --g-eef7d8: #FDF7E3;
+  --g-f3f8ea: #FDF7E3;
+  --g-e2efcf: #F8EBBE;
+  --g-eef6e2: #FDF7E3;
+  --g-f2f8ea: #FDF7E3;
+  --g-d9ecc0: #F8EBBE;
+  --g-e6f4df: #FDF7E3;
+  --g-d4f26a: #FFE07A;
+  --g-ddf38a: #FFE07A;
+  --g-c9e66b: #FFE07A;
+  --g-c2e04f: #FFE07A;
+  --g-b5d86a: #FFE07A;
+  --g-a3d65c: #FFE07A;
+  --g-bedd94: #FFE07A;
+  --g-9cc963: #FFE07A;
+  --g-8db33a: #B98A12;
+  --g-8fa82e: #B98A12;
+  --g-9bcb3c: #B98A12;
+  --g-9bbf5a: #B98A12;
+  --g-5e9330: #B98A12;
+  --g-7cb342: #D4A52A;
+  --g-3b6212: #6E500A;
+  --g-3b6e1f: #6E500A;
+  --g-2f5719: #6E500A;
+  --g-6c8121: #6E500A;
+  --g-5b7a1f: #6E500A;
+  --g-4f5f18: #6E500A;
+  --g-234213: #382803;
+  --g-14270b: #382803;
+  --g-36420f: #382803;
+  --g-1f2608: #382803;
+}
+html[data-palette="rose"] {
+  --g-e8f5ae: #F9D4E1;
+  --g-f2f9d4: #FDEEF3;
+  --g-f9fcec: #FDEEF3;
+  --g-e3f0b8: #F9D4E1;
+  --g-f2f9dc: #FDEEF3;
+  --g-e3ecc9: #F9D4E1;
+  --g-f5fbe3: #FDEEF3;
+  --g-eef4df: #FDEEF3;
+  --g-f4f8ea: #FDEEF3;
+  --g-eef7d8: #FDEEF3;
+  --g-f3f8ea: #FDEEF3;
+  --g-e2efcf: #F9D4E1;
+  --g-eef6e2: #FDEEF3;
+  --g-f2f8ea: #FDEEF3;
+  --g-d9ecc0: #F9D4E1;
+  --g-e6f4df: #FDEEF3;
+  --g-d4f26a: #FFB8D2;
+  --g-ddf38a: #FFB8D2;
+  --g-c9e66b: #FFB8D2;
+  --g-c2e04f: #FFB8D2;
+  --g-b5d86a: #FFB8D2;
+  --g-a3d65c: #FFB8D2;
+  --g-bedd94: #FFB8D2;
+  --g-9cc963: #FFB8D2;
+  --g-8db33a: #C23F74;
+  --g-8fa82e: #C23F74;
+  --g-9bcb3c: #C23F74;
+  --g-9bbf5a: #C23F74;
+  --g-5e9330: #C23F74;
+  --g-7cb342: #D2558A;
+  --g-3b6212: #7C2147;
+  --g-3b6e1f: #7C2147;
+  --g-2f5719: #7C2147;
+  --g-6c8121: #7C2147;
+  --g-5b7a1f: #7C2147;
+  --g-4f5f18: #7C2147;
+  --g-234213: #3F0F23;
+  --g-14270b: #3F0F23;
+  --g-36420f: #3F0F23;
+  --g-1f2608: #3F0F23;
+}
+
+/* Strategy and report editors: text boxes grow with their text (and print in full). */
+.report-root textarea {
+  field-sizing: content;
+  min-height: 3lh;
 }

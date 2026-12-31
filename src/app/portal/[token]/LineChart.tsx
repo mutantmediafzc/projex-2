@@ -9,7 +9,7 @@ import { smooth } from "@/lib/smoothPath";
  */
 export type ChartSeries = { key: string; label: string; color: string; values: (number | null)[]; format?: (v: number) => string; invert?: boolean; dashed?: boolean };
 
-export const CHART_GREEN = "#8DB33A";
+export const CHART_GREEN = "var(--g-8db33a)";
 
 const nice = (v: number) => {
   if (v <= 0) return 1;

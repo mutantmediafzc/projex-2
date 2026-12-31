@@ -48,7 +48,7 @@ const COLORS = { total: CHART_GREEN, a: "#1F1F1C", b: "#B8B5AD" };
 /** Ticked tiles take these, in order, and the same colour draws their line. */
 const TONES = [
   { bg: "#141413", light: true, line: "#141413" },
-  { bg: "#D4F26A", light: false, line: "#8DB33A" },
+  { bg: "var(--g-d4f26a)", light: false, line: "var(--g-8db33a)" },
   { bg: "#6B6A65", light: true, line: "#8F8D87" },
   { bg: "#D9D7D0", light: false, line: "#B8B5AD" },
   { bg: "#E3F1F1", light: false, line: "#1F6B6B" },
@@ -59,7 +59,7 @@ function Change({ now, was }: { now?: number | null; was?: number | null }) {
   if (now == null || was == null || was === 0) return null;
   const pct = ((now - was) / Math.abs(was)) * 100;
   if (Math.abs(pct) < 0.05) return <span className="text-[12px] text-[#8F8D87]">0%</span>;
-  return <span className={`text-[12px] font-semibold ${pct > 0 ? "text-[#8DB33A]" : "text-[#B3261E]"}`}>{`${pct > 0 ? "+" : ""}${pct.toFixed(1)}%`}</span>;
+  return <span className={`text-[12px] font-semibold ${pct > 0 ? "text-[color:var(--g-8db33a)]" : "text-[#B3261E]"}`}>{`${pct > 0 ? "+" : ""}${pct.toFixed(1)}%`}</span>;
 }
 
 /**
@@ -199,7 +199,7 @@ function Platform({ row, before, buckets, views, extra, detail, rangeLabel, prev
           {types && (
             <div className="flex gap-1.5 overflow-x-auto [scrollbar-width:none]">
               {TYPE_TABS.map((t) => (
-                <button key={t.key} type="button" onClick={() => setType(t.key)} className={`h-9 shrink-0 rounded-full px-4 text-[13px] font-medium ${type === t.key ? "bg-[#D4F26A]" : "bg-[#F4F3EF] text-[#3A3A36] hover:bg-[#ECEAE4]"}`}>
+                <button key={t.key} type="button" onClick={() => setType(t.key)} className={`h-9 shrink-0 rounded-full px-4 text-[13px] font-medium ${type === t.key ? "bg-[color:var(--g-d4f26a)]" : "bg-[#F4F3EF] text-[#3A3A36] hover:bg-[#ECEAE4]"}`}>
                   {t.label}
                 </button>
               ))}

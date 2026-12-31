@@ -170,8 +170,8 @@ function Thumb({ src, service, className = "h-14 w-14" }: { src: string | null; 
 
 function NothingToApprove() {
   return (
-    <div className="flex items-center gap-3 rounded-[24px] border border-[#E3F0B8] bg-[#F2F9DC] px-4 py-3.5 md:px-5">
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-[#3B6212]">
+    <div className="flex items-center gap-3 rounded-[24px] border border-[color:var(--g-e3f0b8)] bg-[color:var(--g-f2f9dc)] px-4 py-3.5 md:px-5">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-[color:var(--g-3b6212)]">
         <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <path d="m5 12 5 5 9-10" />
         </svg>
@@ -195,7 +195,7 @@ function Approvals({ items }: { items: PortalApproval[]; base: string }) {
           <h2 className="text-lg font-semibold tracking-[-0.02em]">Needs your approval</h2>
           <p className="text-[13px] text-[#6B6A65]">Open each one to approve it or ask for changes</p>
         </div>
-        <span className="rounded-full bg-[#D4F26A] px-2.5 py-0.5 text-sm font-semibold">{items.length}</span>
+        <span className="rounded-full bg-[color:var(--g-d4f26a)] px-2.5 py-0.5 text-sm font-semibold">{items.length}</span>
       </div>
       <div className="mt-4 divide-y divide-[#F1F0EC]">
         {items.slice(0, 5).map((a) => (
@@ -246,7 +246,7 @@ function ResultCard({ section, title, period, metrics, sentence, href, cta }: { 
               <Odometer value={m.value} />
             </p>
             {m.delta != null ? (
-              <p className={`text-[12px] font-medium leading-snug ${(m.lowerIsBetter ? m.delta <= 0 : m.delta >= 0) ? "text-[#8DB33A]" : "text-[#B3261E]"}`}>
+              <p className={`text-[12px] font-medium leading-snug ${(m.lowerIsBetter ? m.delta <= 0 : m.delta >= 0) ? "text-[color:var(--g-8db33a)]" : "text-[#B3261E]"}`}>
                 {m.delta > 0 ? "▲" : m.delta < 0 ? "▼" : ""} {Math.abs(m.delta)}%{m.note ? <span className="font-normal text-[#8F8D87]"> {m.note}</span> : null}
               </p>
             ) : (
@@ -256,7 +256,7 @@ function ResultCard({ section, title, period, metrics, sentence, href, cta }: { 
         ))}
       </div>
       {sentence && <p className="mt-4 rounded-2xl bg-[#F7F6F3] px-4 py-3 text-[13px] leading-relaxed text-[#3A3A36]">{sentence}</p>}
-      <Link href={href} className="mt-auto pt-4 text-[13px] font-medium text-[#3B6212]">
+      <Link href={href} className="mt-auto pt-4 text-[13px] font-medium text-[color:var(--g-3b6212)]">
         {cta} →
       </Link>
     </Card>
@@ -269,7 +269,7 @@ function Pending({ section, title, text, href, cta }: { section: "social" | "seo
       <CardHead section={section} title={title} />
       <p className="mt-5 text-[14px] text-[#6B6A65]">{text}</p>
       {href && cta && (
-        <Link href={href} className="mt-auto pt-4 text-[13px] font-medium text-[#3B6212]">
+        <Link href={href} className="mt-auto pt-4 text-[13px] font-medium text-[color:var(--g-3b6212)]">
           {cta} →
         </Link>
       )}
@@ -387,9 +387,9 @@ function Results({
         <p className="mt-5 text-[11px] font-semibold uppercase tracking-[0.1em] text-[#8F8D87]">Complete</p>
         <p className="mt-1 text-[26px] font-semibold leading-tight tracking-[-0.03em]">{w.total ? <Odometer value={`${share}%`} /> : "Starting"}</p>
         <div className="mt-3 h-2 overflow-hidden rounded-full bg-[#EFEDE8]">
-          <div className="portal-grow h-full rounded-full bg-gradient-to-r from-[#C9E66B] to-[#8DB33A]" style={{ width: `${share}%` }} />
+          <div className="portal-grow h-full rounded-full bg-gradient-to-r from-[color:var(--g-c9e66b)] to-[color:var(--g-8db33a)]" style={{ width: `${share}%` }} />
         </div>
-        <Link href={`${base}/website?project=${w.id}`} className="mt-auto pt-4 text-[13px] font-medium text-[#3B6212]">
+        <Link href={`${base}/website?project=${w.id}`} className="mt-auto pt-4 text-[13px] font-medium text-[color:var(--g-3b6212)]">
           See the timeline →
         </Link>
       </Card>,
@@ -558,7 +558,7 @@ function Account({ data, base }: { data: PortalOverview; base: string }) {
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={p.avatar} alt="" className="h-11 w-11 shrink-0 rounded-full object-cover" />
                 ) : (
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#EEF6E2] text-sm font-semibold text-[#3B6212]">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[color:var(--g-eef6e2)] text-sm font-semibold text-[color:var(--g-3b6212)]">
                     {p.name
                       .split(" ")
                       .map((x) => x[0])
@@ -584,7 +584,7 @@ function Account({ data, base }: { data: PortalOverview; base: string }) {
         <Card>
           <h2 className="text-lg font-semibold tracking-[-0.02em]">Invoices</h2>
           <p className="mt-1 text-[13px] text-[#6B6A65]">Nothing to pay right now.</p>
-          <Link href={`${base}/invoices`} className="mt-3 inline-block text-[13px] font-medium text-[#3B6212]">
+          <Link href={`${base}/invoices`} className="mt-3 inline-block text-[13px] font-medium text-[color:var(--g-3b6212)]">
             See all invoices →
           </Link>
         </Card>
@@ -605,7 +605,7 @@ function Shortcuts({ data, base }: { data: PortalOverview; base: string }) {
           <Link key={s.key} href={`${base}${s.path}`} className="relative flex flex-col items-center gap-2.5 rounded-[22px] bg-[#F7F6F3] px-2 py-4 text-center active:bg-[#F1F0EC]">
             <Icon3D section={s.key} />
             <span className="text-[12px] font-medium leading-tight text-[#3A3A36]">{SHORT_LABEL[s.key] ?? s.label}</span>
-            {waiting > 0 && <span className="absolute right-2.5 top-2.5 min-w-[18px] rounded-full bg-[#D4F26A] px-1 text-center text-[10px] font-bold leading-[18px]">{waiting}</span>}
+            {waiting > 0 && <span className="absolute right-2.5 top-2.5 min-w-[18px] rounded-full bg-[color:var(--g-d4f26a)] px-1 text-center text-[10px] font-bold leading-[18px]">{waiting}</span>}
           </Link>
         );
       })}
@@ -622,43 +622,43 @@ const SHORT_LABEL: Partial<Record<string, string>> = { social: "Social Media", s
 const DUO: Partial<Record<string, React.ReactNode>> = {
   social: (
     <>
-      <rect x="3.5" y="3.5" width="17" height="17" rx="5" fill="#D4F26A" fillOpacity=".22" stroke="#D4F26A" strokeWidth="1.8" />
-      <circle cx="12" cy="12" r="4" fill="#D4F26A" />
+      <rect x="3.5" y="3.5" width="17" height="17" rx="5" fill="var(--g-d4f26a)" fillOpacity=".22" stroke="var(--g-d4f26a)" strokeWidth="1.8" />
+      <circle cx="12" cy="12" r="4" fill="var(--g-d4f26a)" />
       <circle cx="12" cy="12" r="1.6" fill="#141413" />
-      <circle cx="17" cy="7" r="1.2" fill="#D4F26A" />
+      <circle cx="17" cy="7" r="1.2" fill="var(--g-d4f26a)" />
     </>
   ),
   seo: (
     <>
-      <circle cx="10.5" cy="10.5" r="6.5" fill="#D4F26A" fillOpacity=".22" stroke="#D4F26A" strokeWidth="1.8" />
-      <path d="M8 9.5a3 3 0 0 1 3-2.5" stroke="#D4F26A" strokeWidth="1.6" strokeLinecap="round" />
-      <path d="m15.5 15.5 4.5 4.5" stroke="#D4F26A" strokeWidth="3" strokeLinecap="round" />
+      <circle cx="10.5" cy="10.5" r="6.5" fill="var(--g-d4f26a)" fillOpacity=".22" stroke="var(--g-d4f26a)" strokeWidth="1.8" />
+      <path d="M8 9.5a3 3 0 0 1 3-2.5" stroke="var(--g-d4f26a)" strokeWidth="1.6" strokeLinecap="round" />
+      <path d="m15.5 15.5 4.5 4.5" stroke="var(--g-d4f26a)" strokeWidth="3" strokeLinecap="round" />
     </>
   ),
   email: (
     <>
-      <rect x="3" y="5" width="18" height="14" rx="3" fill="#D4F26A" fillOpacity=".22" stroke="#D4F26A" strokeWidth="1.8" />
-      <path d="M3.8 6.5 12 12.5l8.2-6" fill="#D4F26A" stroke="#D4F26A" strokeWidth="1.8" strokeLinejoin="round" />
+      <rect x="3" y="5" width="18" height="14" rx="3" fill="var(--g-d4f26a)" fillOpacity=".22" stroke="var(--g-d4f26a)" strokeWidth="1.8" />
+      <path d="M3.8 6.5 12 12.5l8.2-6" fill="var(--g-d4f26a)" stroke="var(--g-d4f26a)" strokeWidth="1.8" strokeLinejoin="round" />
     </>
   ),
   ads: (
     <>
-      <path d="M3 18 9 12l4 3 7-7v12H3z" fill="#D4F26A" fillOpacity=".22" />
-      <path d="M3 17 9 11l4 3 7-7" stroke="#D4F26A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx="20" cy="7" r="2" fill="#D4F26A" />
+      <path d="M3 18 9 12l4 3 7-7v12H3z" fill="var(--g-d4f26a)" fillOpacity=".22" />
+      <path d="M3 17 9 11l4 3 7-7" stroke="var(--g-d4f26a)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="20" cy="7" r="2" fill="var(--g-d4f26a)" />
     </>
   ),
   website: (
     <>
-      <rect x="3" y="4" width="18" height="16" rx="3" fill="#D4F26A" fillOpacity=".22" stroke="#D4F26A" strokeWidth="1.8" />
-      <path d="M3 9h18V7a3 3 0 0 0-3-3H6a3 3 0 0 0-3 3z" fill="#D4F26A" />
+      <rect x="3" y="4" width="18" height="16" rx="3" fill="var(--g-d4f26a)" fillOpacity=".22" stroke="var(--g-d4f26a)" strokeWidth="1.8" />
+      <path d="M3 9h18V7a3 3 0 0 0-3-3H6a3 3 0 0 0-3 3z" fill="var(--g-d4f26a)" />
     </>
   ),
   invoices: (
     <>
-      <path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" fill="#D4F26A" fillOpacity=".22" stroke="#D4F26A" strokeWidth="1.8" strokeLinejoin="round" />
-      <path d="M9 8h6M9 12h6" stroke="#D4F26A" strokeWidth="1.8" strokeLinecap="round" />
-      <circle cx="15" cy="16" r="1.4" fill="#D4F26A" />
+      <path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" fill="var(--g-d4f26a)" fillOpacity=".22" stroke="var(--g-d4f26a)" strokeWidth="1.8" strokeLinejoin="round" />
+      <path d="M9 8h6M9 12h6" stroke="var(--g-d4f26a)" strokeWidth="1.8" strokeLinecap="round" />
+      <circle cx="15" cy="16" r="1.4" fill="var(--g-d4f26a)" />
     </>
   ),
 };

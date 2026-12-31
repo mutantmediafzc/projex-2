@@ -319,7 +319,7 @@ export default function BoardsPage() {
         {!list.length && !term && <p className="py-4 text-center text-xs text-slate-400">Drag boards here</p>}
         <button
           onClick={() => void newBoard(folder?.id ?? null)}
-          className="mt-1 flex items-center justify-center gap-1.5 rounded-full py-1.5 text-xs font-medium text-[#6B6A65] hover:bg-[#D4F26A] hover:text-[#111111]"
+          className="mt-1 flex items-center justify-center gap-1.5 rounded-full py-1.5 text-xs font-medium text-[#6B6A65] hover:bg-[color:var(--g-d4f26a)] hover:text-[#111111]"
         >
           <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
           New board

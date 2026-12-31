@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { loadUserNames } from "@/lib/creativesData";
-import { MONTHLY_CHECK_GROUPS, TECHNICAL_CHECK_GROUPS, monthlyItemKey } from "@/lib/seoTechnicalChecks";
+import { AUTO_MONTHLY_ITEMS, MONTHLY_CHECK_GROUPS, TECHNICAL_CHECK_GROUPS, autoMonthlyDone, isCreatedReport, monthlyItemKey } from "@/lib/seoTechnicalChecks";
 
 type Done = { completed_on: string; completed_by: string | null };
 
@@ -47,13 +47,16 @@ export default function TechnicalChecks({ clientId }: { clientId: string }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [created, setCreated] = useState<{ reports: Set<string>; strategies: Set<string> }>({ reports: new Set(), strategies: new Set() });
 
   useEffect(() => {
     let alive = true;
     void (async () => {
-      const [res, users] = await Promise.all([
+      const [res, users, reports, strategies] = await Promise.all([
         supabaseClient.from("seo_technical_checks").select("item_key, completed_on, completed_by").eq("client_id", clientId),
         loadUserNames(),
+        supabaseClient.from("social_reports").select("report_month, kpi_data").eq("project_id", clientId),
+        supabaseClient.from("seo_strategies").select("month").eq("project_id", clientId),
       ]);
       if (!alive) return;
       if (res.error) setError(res.error.message);
@@ -63,6 +66,10 @@ export default function TechnicalChecks({ clientId }: { clientId: string }) {
       });
       setDone(map);
       setNames(users);
+      setCreated({
+        reports: new Set(((reports.data ?? []) as { report_month: string; kpi_data: unknown }[]).filter((r) => isCreatedReport(r.kpi_data)).map((r) => r.report_month.slice(0, 7))),
+        strategies: new Set(((strategies.data ?? []) as { month: string }[]).map((r) => r.month.slice(0, 7))),
+      });
       setLoading(false);
     })();
     return () => {
@@ -73,7 +80,10 @@ export default function TechnicalChecks({ clientId }: { clientId: string }) {
   const groups = view === "monthly" ? MONTHLY_CHECK_GROUPS : TECHNICAL_CHECK_GROUPS;
   const keyFor = (key: string) => (view === "monthly" ? monthlyItemKey(key, month) : key);
   const total = useMemo(() => groups.reduce((n, g) => n + g.items.length, 0), [groups]);
-  const completed = groups.reduce((n, g) => n + g.items.filter((i) => done[view === "monthly" ? monthlyItemKey(i.key, month) : i.key]).length, 0);
+  // Automatic monthly items are done when Cream has the report or strategy, not from a tick.
+  const isDone = (key: string) =>
+    view === "monthly" && AUTO_MONTHLY_ITEMS[key] ? autoMonthlyDone(key, month, created) : Boolean(done[view === "monthly" ? monthlyItemKey(key, month) : key]);
+  const completed = groups.reduce((n, g) => n + g.items.filter((i) => isDone(i.key)).length, 0);
 
   async function mark(key: string, date: string) {
     setBusy(key);
@@ -175,7 +185,7 @@ export default function TechnicalChecks({ clientId }: { clientId: string }) {
       {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
 
       {groups.map((group) => {
-        const groupDone = group.items.filter((i) => done[keyFor(i.key)]).length;
+        const groupDone = group.items.filter((i) => isDone(i.key)).length;
         return (
           <section key={group.key} className="overflow-hidden rounded-xl border border-slate-200 bg-white">
             <div className="flex items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 px-4 py-3">
@@ -190,18 +200,23 @@ export default function TechnicalChecks({ clientId }: { clientId: string }) {
             <ul className="divide-y divide-slate-100">
               {group.items.map((item) => {
                 const k = keyFor(item.key);
-                const d = done[k];
+                const auto = view === "monthly" ? AUTO_MONTHLY_ITEMS[item.key] : undefined;
+                const d = auto ? undefined : done[k];
+                const ticked = isDone(item.key);
                 return (
                   <li key={k} className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:gap-4">
-                    <label className="flex flex-1 cursor-pointer items-start gap-3">
+                    <label className={`flex flex-1 items-start gap-3 ${auto ? "cursor-default" : "cursor-pointer"}`}>
                       <input
                         type="checkbox"
-                        checked={!!d}
-                        disabled={busy === k}
+                        checked={ticked}
+                        disabled={Boolean(auto) || busy === k}
                         onChange={(e) => void (e.target.checked ? mark(k, view === "monthly" ? defaultDateFor(month) : today()) : clear(k))}
-                        className="mt-0.5 h-4 w-4 shrink-0 accent-brand-olive"
+                        className="mt-0.5 h-4 w-4 shrink-0 accent-brand-olive disabled:cursor-default"
                       />
-                      <span className={`text-sm ${d ? "text-slate-500 line-through decoration-slate-300" : "text-slate-900"}`}>{item.label}</span>
+                      <span className="min-w-0">
+                        <span className={`block text-sm ${ticked ? "text-slate-500 line-through decoration-slate-300" : "text-slate-900"}`}>{item.label}</span>
+                        {auto && <span className="mt-0.5 block text-xs text-slate-500">Automatic. {auto}</span>}
+                      </span>
                     </label>
                     <div className="flex items-center gap-2 pl-7 sm:pl-0">
                       {d?.completed_by && names[d.completed_by] && (

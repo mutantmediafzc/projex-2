@@ -154,9 +154,9 @@ export default function HeaderNotificationsButton() {
         </svg>
         {/* Desktop: "Alerts" with the count in the pill, lime while there are some. Phone: a badge on the bell. */}
         <span className="hidden text-sm font-medium md:inline">Alerts</span>
-        <span className={`hidden text-xs md:inline ${count > 0 ? "min-w-[20px] rounded-full bg-[#D4F26A] px-1.5 text-center font-semibold leading-5 text-[#111111]" : "text-[#8F8D87]"}`}>{count > 0 ? displayCount : 0}</span>
+        <span className={`hidden text-xs md:inline ${count > 0 ? "min-w-[20px] rounded-full bg-[color:var(--g-d4f26a)] px-1.5 text-center font-semibold leading-5 text-[#111111]" : "text-[#8F8D87]"}`}>{count > 0 ? displayCount : 0}</span>
         {count > 0 && (
-          <span className="absolute -right-0.5 -top-0.5 inline-flex min-h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#D4F26A] px-1 text-[10px] font-bold text-[#111111] md:hidden">
+          <span className="absolute -right-0.5 -top-0.5 inline-flex min-h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[color:var(--g-d4f26a)] px-1 text-[10px] font-bold text-[#111111] md:hidden">
             {displayCount}
           </span>
         )}

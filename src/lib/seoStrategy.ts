@@ -13,6 +13,8 @@ export type StrategyData = {
   deliverables: StrategyDeliverables;
   /** AI search plan: targets, the AI questions we track, and the actions for the month. */
   ai?: StrategyAi;
+  /** Countries the month targets: priority first, then secondary. */
+  countries?: { priority: string[]; secondary: string[] };
 };
 export type AiTargetKey = "ai_named" | "ai_impressions" | "ai_pages" | "ai_citations" | "ai_readiness";
 export type StrategyAiTarget = { key: AiTargetKey; label: string; baseline: number | null; target: number | null; outOf?: number | null };
@@ -108,4 +110,12 @@ export function projectAiTargets(now: Partial<Record<AiTargetKey, number | null>
     else target = grow(base, before[key]);
     return [{ key, label, baseline: base, target, outOf: key === "ai_named" ? asked : null }];
   });
+}
+
+/**
+ * The report's focus is written for "next month"; in that month's strategy it is this month.
+ * "Next month, turn AI citations…" becomes "This month, turn AI citations…".
+ */
+export function focusForStrategy(focus: string | null | undefined) {
+  return (focus ?? "").replace(/^\s*next month\b,?\s*/i, "This month, ");
 }

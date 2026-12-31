@@ -34,11 +34,11 @@ export function SectionHeader<T extends string>({ title, subtitle, tabs, active,
               type="button"
               onClick={() => onTab(t.key)}
               aria-current={active === t.key ? "page" : undefined}
-              className={`flex h-11 shrink-0 items-center gap-2 rounded-full px-5 text-sm font-medium transition-colors ${active === t.key ? "bg-[#D4F26A] text-[#111111]" : "border border-[#ECEAE4] bg-white text-[#111111] hover:bg-[#F7F6F3]"}`}
+              className={`flex h-11 shrink-0 items-center gap-2 rounded-full px-5 text-sm font-medium transition-colors ${active === t.key ? "bg-[color:var(--g-d4f26a)] text-[#111111]" : "border border-[#ECEAE4] bg-white text-[#111111] hover:bg-[#F7F6F3]"}`}
             >
               {t.label}
               {badge && badge.tab === t.key && badge.count > 0 && (
-                <span className={`rounded-full px-1.5 text-[11px] font-semibold ${active === t.key ? "bg-[#111111] text-white" : "bg-[#D4F26A]"}`}>{badge.count}</span>
+                <span className={`rounded-full px-1.5 text-[11px] font-semibold ${active === t.key ? "bg-[#111111] text-white" : "bg-[color:var(--g-d4f26a)]"}`}>{badge.count}</span>
               )}
             </button>
           ))}
@@ -153,7 +153,7 @@ export function ListCard({ title, latest, subtitle, onOpen, index, children }: {
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-2 text-[17px] font-semibold tracking-[-0.01em] md:text-[19px]">
             {title}
-            {latest && <span className="rounded-md bg-[#D4F26A] px-2 py-0.5 text-[11px] font-semibold text-[#111111]">Latest</span>}
+            {latest && <span className="rounded-md bg-[color:var(--g-d4f26a)] px-2 py-0.5 text-[11px] font-semibold text-[#111111]">Latest</span>}
           </p>
           {subtitle && <p className="mt-0.5 text-[13px] text-[#8F8D87]">{subtitle}</p>}
         </div>
@@ -205,7 +205,7 @@ export function lastDaysDubai(n: number) {
 export const dayLabel = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
 /** The portal's bar fill: a thin lime-to-green gradient. */
-export const BAR_FILL = "bg-gradient-to-r from-[#C9E66B] to-[#8DB33A]";
+export const BAR_FILL = "bg-gradient-to-r from-[color:var(--g-c9e66b)] to-[color:var(--g-8db33a)]";
 
 /** A ranked list as bars: the label on the left, a thin bar, the figure on the right. */
 export function BarRows({ rows, head }: { rows: { label: string; value: number; shown?: string }[]; head?: [string, string] }) {

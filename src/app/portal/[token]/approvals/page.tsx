@@ -27,8 +27,8 @@ export default function PortalApprovals() {
       />
       <div className="mt-5 space-y-3">
         {items.length === 0 && (
-          <div className="flex items-center gap-3 rounded-[24px] border border-[#E3F0B8] bg-[#F2F9DC] px-4 py-4 md:px-5">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-[#3B6212]">
+          <div className="flex items-center gap-3 rounded-[24px] border border-[color:var(--g-e3f0b8)] bg-[color:var(--g-f2f9dc)] px-4 py-4 md:px-5">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-[color:var(--g-3b6212)]">
               <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                 <path d="m5 12 5 5 9-10" />
               </svg>

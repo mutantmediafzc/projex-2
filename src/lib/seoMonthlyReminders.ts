@@ -1,14 +1,14 @@
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { notifyUsers } from "@/lib/notify";
 import { getNotificationSetting, onlyActive } from "@/lib/notificationSettingsServer";
-import { monthlyItemKey } from "@/lib/seoTechnicalChecks";
+import { autoMonthlyDone, isCreatedReport } from "@/lib/seoTechnicalChecks";
 
 /**
- * Monthly (Dubai): for every active SEO & GEO client, if the month just ended is missing a tick in
- * Technical Checks > Monthly for
- *  - "Next month's content plan and priorities agreed" -> on the 1st, remind SEO Content Writing to create the content plan;
- *  - "Monthly SEO & GEO report sent to the client" -> on the 4th, once Google's figures for the month have settled,
- *    remind Technical SEO & GEO to create the report.
+ * Monthly (Dubai): for every active SEO & GEO client, for the month just ended (both items tick themselves in
+ * Technical Checks > Monthly):
+ *  - "Next month's content plan and priorities agreed" (this month's strategy not created yet) -> on the 1st, remind SEO Content Writing;
+ *  - "Monthly SEO & GEO report sent to the client" (the month's report not created yet) -> on the 4th, once Google's figures
+ *    for the month have settled, remind Technical SEO & GEO to create the report.
  * Recipients come from Settings > Notification settings (seo.monthly_report_due, seo.content_plan_due).
  */
 
@@ -20,7 +20,7 @@ const REMINDERS = [
     tab: "quarterly",
     name: (client: string) => `Create the SEO & GEO Monthly Report: ${client}`,
     content: (client: string, month: string) =>
-      `Google's figures for ${month} have settled. Create the ${month} SEO & GEO report for ${client} (Reports > Add report > Generate report), send it, and tick it in Technical Checks > Monthly.`,
+      `Google's figures for ${month} have settled. Create the ${month} SEO & GEO report for ${client} (Reports > Add report > Generate report) and send it. Technical Checks ticks itself once it's created.`,
   },
   {
     day: "01",
@@ -29,7 +29,7 @@ const REMINDERS = [
     itemKey: "next-month-plan",
     name: (client: string) => `Create the Content Plan (Articles): ${client}`,
     content: (client: string, month: string) =>
-      `The content plan for ${client} has not been ticked as agreed in ${month}. Create this month's articles plan and tick it in Technical Checks > Monthly.`,
+      `This month's strategy for ${client} hasn't been created yet. Create it (Strategy) and plan this month's articles. Technical Checks ticks itself once the strategy exists.`,
   },
 ] as const;
 
@@ -54,12 +54,22 @@ export async function sendSeoMonthlyReminders(today: string, options: { force?: 
     .eq("status", "active");
   if (error) throw new Error(error.message);
 
+  // Both items tick themselves: the month's report created, and the next month's strategy created.
   const ids = (clients ?? []).map((c) => c.id as string);
-  const keys = due.map((r) => monthlyItemKey(r.itemKey, month));
-  const { data: ticks } = ids.length
-    ? await supabaseAdmin.from("seo_technical_checks").select("client_id, item_key").in("client_id", ids).in("item_key", keys)
-    : { data: [] };
-  const done = new Set((ticks ?? []).map((t) => `${t.client_id}|${t.item_key}`));
+  const [reports, strategies] = ids.length
+    ? await Promise.all([
+        supabaseAdmin.from("social_reports").select("project_id, report_month, kpi_data").in("project_id", ids),
+        supabaseAdmin.from("seo_strategies").select("project_id, month").in("project_id", ids),
+      ])
+    : [{ data: [] }, { data: [] }];
+  const createdFor = (clientId: string) => ({
+    reports: new Set(
+      ((reports.data ?? []) as { project_id: string; report_month: string; kpi_data: unknown }[])
+        .filter((r) => r.project_id === clientId && isCreatedReport(r.kpi_data))
+        .map((r) => r.report_month.slice(0, 7)),
+    ),
+    strategies: new Set(((strategies.data ?? []) as { project_id: string; month: string }[]).filter((r) => r.project_id === clientId).map((r) => r.month.slice(0, 7))),
+  });
 
   let sent = 0;
   const details: { client: string; reminder: string; recipients: number }[] = [];
@@ -67,7 +77,7 @@ export async function sendSeoMonthlyReminders(today: string, options: { force?: 
     const setting = await getNotificationSetting(reminder.setting);
     if (!setting.enabled) continue;
     for (const client of clients ?? []) {
-      if (done.has(`${client.id}|${monthlyItemKey(reminder.itemKey, month)}`)) continue;
+      if (autoMonthlyDone(reminder.itemKey, month, createdFor(client.id as string))) continue;
       const company = (Array.isArray(client.company) ? client.company[0] : client.company) as { name?: string } | null;
       const clientName = company?.name || (client.name as string) || "Client";
       const fromRoles = setting.roles.flatMap((role) => ((client as Record<string, unknown>)[role] as string[] | null) ?? []);

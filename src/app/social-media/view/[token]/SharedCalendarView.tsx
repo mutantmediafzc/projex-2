@@ -461,10 +461,10 @@ function GridCard({ post, feedback, onOpen }: { post: Post; feedback?: Feedback;
   const thumb = cover ? assetPreviewSrc(cover, 640) : null;
   const pill = feedback
     ? feedback.action === "approved"
-      ? { label: "Approved", cls: "bg-[#E6F4DF] text-[#2F7D32]" }
+      ? { label: "Approved", cls: "bg-[color:var(--g-e6f4df)] text-[#2F7D32]" }
       : { label: "Changes asked", cls: "bg-[#FDE8E4] text-[#B3261E]" }
     : post.workflow_status === "final_approval"
-      ? { label: "Needs you", cls: "bg-[#D4F26A] text-[#111111]" }
+      ? { label: "Needs you", cls: "bg-[color:var(--g-d4f26a)] text-[#111111]" }
       : post.workflow_status === "published"
         ? { label: "Live", cls: "bg-white text-[#2F7D32]" }
         : post.workflow_status === "for_publishing"

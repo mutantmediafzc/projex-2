@@ -4,6 +4,8 @@ import MobileDock from "@/components/MobileDock";
 import { Geist, Inter, Instrument_Serif, DM_Mono } from "next/font/google";
 import Image from "next/image";
 import "./globals.css";
+import AppearanceSync from "@/components/AppearanceSync";
+import { APPEARANCE_BOOT_SCRIPT } from "@/lib/appearance";
 import RequireAuth from "@/components/RequireAuth";
 import AccessGate from "@/components/access/AccessGate";
 import { ShellSidebar, ShellHeader, ShellFrame } from "@/components/ShellVisibility";
@@ -72,26 +74,14 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `
-              (function() {
-                try {
-                  var theme = localStorage.getItem('theme');
-                  if (theme === 'dark' || (!theme && window.matchMedia('(prefers-color-scheme: dark)').matches && localStorage.getItem('theme') === 'system')) {
-                    document.documentElement.classList.add('dark');
-                  }
-                } catch(e) {}
-              })();
-            `,
-          }}
-        />
+        <script dangerouslySetInnerHTML={{ __html: APPEARANCE_BOOT_SCRIPT }} />
       </head>
       <body
         className={`${geist.variable} ${inter.variable} ${instrumentSerif.variable} ${dmMono.variable} antialiased`}
       >
+        <AppearanceSync />
         <div className="cream-canvas min-h-screen safe-area-padding">
           <MessagesUnreadProvider>
           <TasksNotificationsProvider>

@@ -156,7 +156,7 @@ const KIND_TILE: Record<TaskKind, { label: string; tone: string; icon: React.Rea
   // Deals: rose, with the funnel used for Deals in the sidebar.
   deal: { label: "Deal", tone: "bg-[#FBE7EE] text-[#B23A68]", icon: <path d="M3 5h18l-7 8v6l-4 2v-8Z" /> },
   project: { label: "Project", tone: "bg-[#E6EEFB] text-[#2F5BD3]", icon: <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" /> },
-  personal: { label: "Personal", tone: "bg-[#EEF7D8] text-[#3B6212]", icon: <><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></> },
+  personal: { label: "Personal", tone: "bg-[color:var(--g-eef7d8)] text-[color:var(--g-3b6212)]", icon: <><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></> },
 };
 
 function KindIcon({ kind }: { kind: TaskKind }) {

@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useRef, useCallback, useSyncExternalStore } from "react";
 import UserAvatar from "@/components/UserAvatar";
+import { APPEARANCE_EVENT, APPEARANCE_KEY, PALETTES, parseAppearance, type ThemeMode } from "@/lib/appearance";
 import { supabaseClient } from "@/lib/supabaseClient";
 
 interface ProfileState {
@@ -10,20 +11,6 @@ interface ProfileState {
   avatarUrl: string | null;
 }
 
-type ThemeMode = "light" | "dark" | "custom";
-
-const APPEARANCE_KEY = "cream-appearance";
-
-/** Custom palettes: each replaces Cream's greens (the lime highlight, the green accent and the selected tab). */
-const PALETTES = [
-  { id: "ocean", name: "Ocean", light: "#BFE6FA", accent: "#2F7FB8", tab: "#3B8FD0" },
-  { id: "coral", name: "Coral", light: "#FFD2BD", accent: "#D9603A", tab: "#E8774F" },
-  { id: "lavender", name: "Lavender", light: "#DED2FF", accent: "#7652D6", tab: "#8A6BE0" },
-  { id: "gold", name: "Gold", light: "#FFE59A", accent: "#B98A12", tab: "#D4A52A" },
-  { id: "rose", name: "Rose", light: "#FFCFE0", accent: "#C23F74", tab: "#D2558A" },
-] as const;
-
-const APPEARANCE_EVENT = "cream-appearance-change";
 function subscribeAppearance(onChange: () => void) {
   window.addEventListener("storage", onChange);
   window.addEventListener(APPEARANCE_EVENT, onChange);
@@ -38,17 +25,6 @@ function readAppearance() {
   } catch {
     return null;
   }
-}
-function parseAppearance(raw: string | null): { mode: ThemeMode; palette: string } {
-  let saved: { mode?: string; palette?: string } | null = null;
-  try {
-    saved = raw ? JSON.parse(raw) : null;
-  } catch {
-    saved = null;
-  }
-  const mode = saved?.mode === "dark" || saved?.mode === "custom" ? saved.mode : "light";
-  const palette = PALETTES.some((p) => p.id === saved?.palette) ? (saved!.palette as string) : PALETTES[0].id;
-  return { mode, palette };
 }
 
 type DirectoryDetails = {
@@ -102,7 +78,7 @@ export default function ProfileSecurity() {
   const [mobile, setMobile] = useState("");
   const [linkedin, setLinkedin] = useState("");
 
-  // Appearance: the choice is saved on this browser only. It is not applied to the site yet.
+  // Appearance: saved on this browser and applied to Cream's own pages (not the client portal or shared links).
   const savedAppearance = useSyncExternalStore(subscribeAppearance, readAppearance, () => null);
   const appearance = parseAppearance(savedAppearance);
   const themeMode = appearance.mode;
@@ -331,11 +307,11 @@ export default function ProfileSecurity() {
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#8F8D87]">New Password</label>
-              <input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required minLength={6} className="mt-1.5 block h-11 w-full rounded-xl border border-[#ECEAE4] bg-white px-3.5 text-sm text-[#111111] focus:border-[#8DB33A] focus:outline-none focus:ring-2 focus:ring-[#D4F26A]/60" placeholder="••••••••" />
+              <input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required minLength={6} className="mt-1.5 block h-11 w-full rounded-xl border border-[#ECEAE4] bg-white px-3.5 text-sm text-[#111111] focus:border-[color:var(--g-8db33a)] focus:outline-none focus:ring-2 focus:ring-[color:var(--g-d4f26a)]/60" placeholder="••••••••" />
             </div>
             <div>
               <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#8F8D87]">Confirm Password</label>
-              <input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required minLength={6} className="mt-1.5 block h-11 w-full rounded-xl border border-[#ECEAE4] bg-white px-3.5 text-sm text-[#111111] focus:border-[#8DB33A] focus:outline-none focus:ring-2 focus:ring-[#D4F26A]/60" placeholder="••••••••" />
+              <input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required minLength={6} className="mt-1.5 block h-11 w-full rounded-xl border border-[#ECEAE4] bg-white px-3.5 text-sm text-[#111111] focus:border-[color:var(--g-8db33a)] focus:outline-none focus:ring-2 focus:ring-[color:var(--g-d4f26a)]/60" placeholder="••••••••" />
             </div>
           </div>
           {passwordError && <p className="text-xs text-[#B3261E]">{passwordError}</p>}
@@ -373,7 +349,7 @@ export default function ProfileSecurity() {
                     type="text"
                     value={firstName}
                     onChange={(e) => setFirstName(e.target.value)}
-                    className="mt-1.5 block h-11 w-full rounded-xl border border-[#ECEAE4] bg-white px-3.5 text-sm text-[#111111] focus:border-[#8DB33A] focus:outline-none focus:ring-2 focus:ring-[#D4F26A]/60"
+                    className="mt-1.5 block h-11 w-full rounded-xl border border-[#ECEAE4] bg-white px-3.5 text-sm text-[#111111] focus:border-[color:var(--g-8db33a)] focus:outline-none focus:ring-2 focus:ring-[color:var(--g-d4f26a)]/60"
                     placeholder="First name"
                   />
                 </div>
@@ -383,7 +359,7 @@ export default function ProfileSecurity() {
                     type="text"
                     value={lastName}
                     onChange={(e) => setLastName(e.target.value)}
-                    className="mt-1.5 block h-11 w-full rounded-xl border border-[#ECEAE4] bg-white px-3.5 text-sm text-[#111111] focus:border-[#8DB33A] focus:outline-none focus:ring-2 focus:ring-[#D4F26A]/60"
+                    className="mt-1.5 block h-11 w-full rounded-xl border border-[#ECEAE4] bg-white px-3.5 text-sm text-[#111111] focus:border-[color:var(--g-8db33a)] focus:outline-none focus:ring-2 focus:ring-[color:var(--g-d4f26a)]/60"
                     placeholder="Last name"
                   />
                 </div>
@@ -395,7 +371,7 @@ export default function ProfileSecurity() {
                     type="text"
                     value={jobTitle}
                     onChange={(e) => setJobTitle(e.target.value)}
-                    className="mt-1.5 block h-11 w-full rounded-xl border border-[#ECEAE4] bg-white px-3.5 text-sm text-[#111111] focus:border-[#8DB33A] focus:outline-none focus:ring-2 focus:ring-[#D4F26A]/60"
+                    className="mt-1.5 block h-11 w-full rounded-xl border border-[#ECEAE4] bg-white px-3.5 text-sm text-[#111111] focus:border-[color:var(--g-8db33a)] focus:outline-none focus:ring-2 focus:ring-[color:var(--g-d4f26a)]/60"
                     placeholder="e.g. Account Manager"
                   />
                 </div>
@@ -405,7 +381,7 @@ export default function ProfileSecurity() {
                     type="tel"
                     value={mobile}
                     onChange={(e) => setMobile(e.target.value)}
-                    className="mt-1.5 block h-11 w-full rounded-xl border border-[#ECEAE4] bg-white px-3.5 text-sm text-[#111111] focus:border-[#8DB33A] focus:outline-none focus:ring-2 focus:ring-[#D4F26A]/60"
+                    className="mt-1.5 block h-11 w-full rounded-xl border border-[#ECEAE4] bg-white px-3.5 text-sm text-[#111111] focus:border-[color:var(--g-8db33a)] focus:outline-none focus:ring-2 focus:ring-[color:var(--g-d4f26a)]/60"
                     placeholder="+971 50 123 4567"
                   />
                 </div>
@@ -416,7 +392,7 @@ export default function ProfileSecurity() {
                   type="url"
                   value={linkedin}
                   onChange={(e) => setLinkedin(e.target.value)}
-                  className="mt-1.5 block h-11 w-full rounded-xl border border-[#ECEAE4] bg-white px-3.5 text-sm text-[#111111] focus:border-[#8DB33A] focus:outline-none focus:ring-2 focus:ring-[#D4F26A]/60"
+                  className="mt-1.5 block h-11 w-full rounded-xl border border-[#ECEAE4] bg-white px-3.5 text-sm text-[#111111] focus:border-[color:var(--g-8db33a)] focus:outline-none focus:ring-2 focus:ring-[color:var(--g-d4f26a)]/60"
                   placeholder="linkedin.com/in/your-name"
                 />
               </div>
@@ -490,8 +466,8 @@ export default function ProfileSecurity() {
           <label className="mb-3 block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#8F8D87]">Theme</label>
           <div className="grid gap-3 sm:grid-cols-3">
             {([
-              { id: "light", label: "Light", note: "Cream as it is now", canvas: "bg-[#F4F3EF]", card: "bg-white", bar: "bg-[#D4F26A]" },
-              { id: "dark", label: "Dark", note: "Dark backgrounds, same greens", canvas: "bg-[#141413]", card: "bg-[#2A2A28]", bar: "bg-[#D4F26A]" },
+              { id: "light", label: "Light", note: "Cream as it is now", canvas: "bg-[#F4F3EF]", card: "bg-white", bar: "bg-[color:var(--g-d4f26a)]" },
+              { id: "dark", label: "Dark", note: "Dark backgrounds, same greens", canvas: "bg-[#141413]", card: "bg-[#2A2A28]", bar: "bg-[color:var(--g-d4f26a)]" },
               { id: "custom", label: "Custom", note: "Swap the greens for another colour", canvas: "bg-[#F4F3EF]", card: "bg-white", bar: "" },
             ] as const).map((option) => {
               const selected = themeMode === option.id;
@@ -501,7 +477,7 @@ export default function ProfileSecurity() {
                   key={option.id}
                   type="button"
                   onClick={() => saveAppearance(option.id)}
-                  className={`rounded-2xl border-2 p-3 text-left transition-colors ${selected ? "border-[#8DB33A] bg-[#F5FBE3]" : "border-[#ECEAE4] bg-white hover:border-[#D9D7D0]"}`}
+                  className={`rounded-2xl border-2 p-3 text-left transition-colors ${selected ? "border-[color:var(--g-8db33a)] bg-[color:var(--g-f5fbe3)]" : "border-[#ECEAE4] bg-white hover:border-[#D9D7D0]"}`}
                 >
                   <span className={`flex h-20 items-end gap-1.5 rounded-xl p-2.5 ${option.canvas}`}>
                     <span className={`flex h-full flex-1 flex-col justify-between rounded-lg p-2 ${option.card}`}>
@@ -510,7 +486,7 @@ export default function ProfileSecurity() {
                     </span>
                     <span className="h-full w-6 rounded-lg" style={{ background: option.id === "custom" ? chosen.tab : "#7CB342" }} />
                   </span>
-                  <span className={`mt-2.5 block text-sm font-medium ${selected ? "text-[#3B6212]" : "text-[#111111]"}`}>{option.label}</span>
+                  <span className={`mt-2.5 block text-sm font-medium ${selected ? "text-[color:var(--g-3b6212)]" : "text-[#111111]"}`}>{option.label}</span>
                   <span className="block text-[12px] text-[#8F8D87]">{option.note}</span>
                 </button>
               );
@@ -543,7 +519,11 @@ export default function ProfileSecurity() {
             </div>
           )}
 
-          <p className="mt-4 text-xs text-[#8F8D87]">Your choice is saved. Themes aren&apos;t switched on yet, so Cream shows in Light for now.</p>
+          <p className="mt-4 text-xs text-[#8F8D87]">
+            {themeMode === "dark"
+              ? "Dark mode is on its way. Cream shows in Light until it's ready."
+              : "Saved on this browser. The client portal always keeps Cream's own colours."}
+          </p>
         </div>
       </div>
 
@@ -581,7 +561,7 @@ export default function ProfileSecurity() {
             <p className="mt-2 text-center text-[10px] text-[#8F8D87]">Drag to reposition • Use slider to zoom</p>
             <div className="mt-3">
               <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#8F8D87]">Zoom</label>
-              <input type="range" min="1" max="3" step="0.05" value={zoom} onChange={(e) => setZoom(parseFloat(e.target.value))} className="mt-1 w-full accent-[#8DB33A]" />
+              <input type="range" min="1" max="3" step="0.05" value={zoom} onChange={(e) => setZoom(parseFloat(e.target.value))} className="mt-1 w-full accent-[color:var(--g-8db33a)]" />
             </div>
             <div className="mt-4 flex justify-end gap-2">
               <button onClick={() => { setShowCropModal(false); setSelectedImage(null); }} className="h-10 rounded-full border border-[#ECEAE4] bg-white px-4 text-sm font-medium text-[#111111] hover:bg-[#F7F6F3]">Cancel</button>

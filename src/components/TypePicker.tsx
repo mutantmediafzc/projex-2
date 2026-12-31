@@ -114,7 +114,7 @@ export default function TypePicker({
                 choose(option);
               }}
               onPointerEnter={() => setActive(index)}
-              className={`flex cursor-pointer items-baseline justify-between gap-3 px-3 py-2 text-sm ${index === active ? "bg-[#F4F3EF]" : ""} ${index < actions.length ? "font-semibold text-[#3B6212]" : "text-slate-900"}`}
+              className={`flex cursor-pointer items-baseline justify-between gap-3 px-3 py-2 text-sm ${index === active ? "bg-[#F4F3EF]" : ""} ${index < actions.length ? "font-semibold text-[color:var(--g-3b6212)]" : "text-slate-900"}`}
             >
               <span className="truncate">{option.label}</span>
               {option.hint && <span className="shrink-0 truncate text-xs text-slate-400">{option.hint}</span>}

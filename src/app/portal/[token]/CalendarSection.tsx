@@ -34,7 +34,7 @@ export default function CalendarSection({ service }: { service: PortalService })
               className={`flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold ${c.id === picked.id ? "bg-[#111111] text-white" : "bg-[#F3F2EE] text-[#3A3A36]"}`}
             >
               {c.name}
-              {c.waiting > 0 && <span className="rounded-full bg-[#A3D65C] px-1.5 text-[11px] font-bold text-[#111111]">{c.waiting}</span>}
+              {c.waiting > 0 && <span className="rounded-full bg-[color:var(--g-a3d65c)] px-1.5 text-[11px] font-bold text-[#111111]">{c.waiting}</span>}
             </button>
           ))}
         </div>

@@ -207,7 +207,7 @@ function Daily({ days, value, title, format }: { days: DayRow[]; value: (d: DayR
         {days.map((d, i) => (
           <div
             key={d.d}
-            className={`portal-bar min-w-0 flex-1 rounded-t-[4px] ${best && d.d === best.d ? "bg-[#B5D86A]" : "bg-[#DCDAD3]"}`}
+            className={`portal-bar min-w-0 flex-1 rounded-t-[4px] ${best && d.d === best.d ? "bg-[color:var(--g-b5d86a)]" : "bg-[#DCDAD3]"}`}
             style={{ height: `${Math.max(value(d) ? 3 : 0, (value(d) / max) * 100)}%`, animationDelay: `${i * 15}ms` }}
             title={`${day(d.d)}: ${format(value(d))}`}
           />

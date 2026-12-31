@@ -5,6 +5,7 @@ import Link from "next/link";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { articleKind, monthLabel, shiftMonth } from "@/lib/seoArticles";
 import { DELIVERABLES, TARGET_METRICS, strategyTitle, type StrategyAi, type StrategyData, type StrategyDeliverables, type StrategyRow } from "@/lib/seoStrategy";
+import FocusCountries from "@/components/strategy/FocusCountries";
 import LoadingBlock from "@/components/LoadingBlock";
 
 type Article = { id: string; title: string | null; scheduled_date: string | null; content_type: "on_page" | "press_release"; platforms: ("website" | "linkedin" | "press_distribution" | "google_business_profile")[] | null; status: string };
@@ -179,7 +180,7 @@ export default function StrategyView({ id = "", month, shareToken }: { id?: stri
     setSaving(false);
     if (saveError) return setError(saveError.message);
     setLoaded((l) => (l ? { ...l, strategy: { ...l.strategy, ...next, data: draft! } as StrategyRow } : l));
-    setNotice(status === "published" ? "Published. The client sees it on their link." : status === "draft" ? "Unpublished. It's hidden from the client." : "Saved.");
+    setNotice(status === "published" ? "Published. The client sees it in their portal." : status === "draft" ? "Unpublished. It's hidden from the client." : "Saved.");
   }
 
   async function redraftAi() {
@@ -283,9 +284,10 @@ export default function StrategyView({ id = "", month, shareToken }: { id?: stri
                 {strategy.status === "published" ? "Unpublish" : "Publish to client"}
               </button>
               <div className="flex-1" />
-              <button type="button" onClick={print} className="rounded-full bg-brand-brown px-5 py-2 text-sm font-semibold text-white hover:opacity-90">
+              {/* The PDF is the client portal's version of the strategy (opens in a new tab and prints). */}
+              <a href={`/print/seo-strategy/${id}/${month}`} target="_blank" rel="noopener noreferrer" className="rounded-full bg-brand-brown px-5 py-2 text-sm font-semibold text-white hover:opacity-90">
                 Download PDF
-              </button>
+              </a>
             </div>
             {notice && <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{notice}</p>}
           </div>
@@ -319,6 +321,12 @@ export default function StrategyView({ id = "", month, shareToken }: { id?: stri
             ))}
         </div>
       </Page>
+
+      {(!readOnly || draft.countries?.priority?.length || draft.countries?.secondary?.length) && (
+        <Page id="countries" kicker="Markets" title="Focused countries">
+          <FocusCountries value={draft.countries} readOnly={readOnly} onChange={(countries) => set({ countries })} />
+        </Page>
+      )}
 
       {(ai || !readOnly) && (
         <Page id="ai" kicker="AI Search" title={`How we will grow AI visibility in ${name}`}>

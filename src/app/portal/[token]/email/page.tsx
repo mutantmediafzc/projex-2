@@ -240,7 +240,7 @@ function EmailReport({ report, before, items, onBack }: { report: EmailReportIte
               diff == null || diff === 0 ? (
                 <span key="c" className="text-[#9A9893]">{diff === 0 ? "Same" : "–"}</span>
               ) : (
-                <span key="c" className={`text-[12px] font-semibold ${good ? "text-[#8DB33A]" : "text-[#B3261E]"}`}>
+                <span key="c" className={`text-[12px] font-semibold ${good ? "text-[color:var(--g-8db33a)]" : "text-[#B3261E]"}`}>
                   {diff > 0 ? "+" : "−"}
                   {m.rate ? `${exact(Math.abs(diff), 1)} pts` : exact(Math.abs(diff))}
                 </span>
@@ -260,7 +260,7 @@ function EmailReport({ report, before, items, onBack }: { report: EmailReportIte
           align={["l", "l", "r"]}
           rows={report.campaigns.map((c) => [
             c.title || "Untitled campaign",
-            <span key="ch" className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${c.channel === "WhatsApp" ? "bg-[#E6F4DF] text-[#2F7D32]" : "bg-[#E8EDFD] text-[#2F5BD3]"}`}>{c.channel}</span>,
+            <span key="ch" className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${c.channel === "WhatsApp" ? "bg-[color:var(--g-e6f4df)] text-[#2F7D32]" : "bg-[#E8EDFD] text-[#2F5BD3]"}`}>{c.channel}</span>,
             <span key="d" className="text-[#6B6A65]">{c.date ? new Date(`${c.date}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "–"}</span>,
           ])}
         />

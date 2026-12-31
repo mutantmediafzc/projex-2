@@ -1,5 +1,7 @@
 "use client";
 
+import { shareFetch } from "@/lib/shareFetch";
+
 import { useEffect, useState } from "react";
 import { CompetitorTable, CompetitorTopPosts, type CompetitorAccount } from "@/app/social-media/[id]/SocialCompetitors";
 import { liveTitle, periodLabel } from "@/lib/seoReportTitle";
@@ -14,6 +16,8 @@ type TopPost = { id: string; url: string | null; caption: string; image: string 
 type Row = { platform: string; metrics: Metrics; top_posts: TopPost[]; error: string | null; fetched_at: string };
 type Loaded = {
   clientName: string;
+  /** The six months up to the report's, for the charts (the portal passes its own; Cream's PDF uses this). */
+  series?: SocialPoint[];
   platforms: string[];
   current: Row[];
   previous: Row[];
@@ -59,7 +63,7 @@ const TABLE: { key: keyof Metrics; label: string; percent?: boolean; signed?: bo
   { key: "posts", label: "Posts published" },
 ];
 const DIRECTION: Record<string, { label: string; cls: string }> = {
-  UP: { label: "Up", cls: "bg-[#E6F4DF] text-[#2F7D32]" },
+  UP: { label: "Up", cls: "bg-[color:var(--g-e6f4df)] text-[#2F7D32]" },
   DOWN: { label: "Down", cls: "bg-[#FDE8E4] text-[#B3261E]" },
   NEW: { label: "New", cls: "bg-[#E8EDFD] text-[#2F5BD3]" },
   BASELINE: { label: "Baseline", cls: "bg-[#E8EDFD] text-[#2F5BD3]" },
@@ -133,7 +137,7 @@ function Columns({ series, month, metric, title, sub }: { series: SocialPoint[];
             <div key={s.month} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end">
               <span className={`mb-1.5 text-[11px] ${on ? "font-semibold text-[#111111]" : "text-[#8F8D87]"}`}>{v == null ? "–" : Math.round(v).toLocaleString("en-GB")}</span>
               <div
-                className={`portal-bar w-full max-w-[64px] rounded-t-[12px] rounded-b-md ${on ? "bg-gradient-to-b from-[#D4F26A] to-[#B5D86A]" : "bg-gradient-to-b from-[#DCDAD3] to-[#CFCCC5]"}`}
+                className={`portal-bar w-full max-w-[64px] rounded-t-[12px] rounded-b-md ${on ? "bg-gradient-to-b from-[color:var(--g-d4f26a)] to-[color:var(--g-b5d86a)]" : "bg-gradient-to-b from-[#DCDAD3] to-[#CFCCC5]"}`}
                 style={{ height: v == null ? 0 : `${Math.max(3, (v / max) * 100)}%`, animationDelay: `${i * 60}ms` }}
               />
             </div>
@@ -155,11 +159,11 @@ function Columns({ series, month, metric, title, sub }: { series: SocialPoint[];
  * The monthly social media report the team generates in Cream, with every section and exact figure it holds,
  * laid out in the portal's design. Read-only, with Download PDF.
  */
-export default function SocialReport({ shareToken, month, series, onBack }: { shareToken: string; month: string; series: SocialPoint[]; onBack: () => void }) {
+export default function SocialReport({ shareToken, month, series: given, onBack }: { shareToken: string; month: string; series?: SocialPoint[]; onBack: () => void }) {
   const [state, setState] = useState<{ data: Loaded | null; error: string | null }>({ data: null, error: null });
   useEffect(() => {
     let alive = true;
-    fetch(`/api/share/calendar/${encodeURIComponent(shareToken)}/social-report?month=${month}`, { cache: "no-store" })
+    shareFetch(`/api/share/calendar/${encodeURIComponent(shareToken)}/social-report?month=${month}`)
       .then(async (r) => ({ ok: r.ok, body: await r.json().catch(() => ({})) }))
       .then(({ ok, body }) => alive && setState(ok ? { data: body as Loaded, error: null } : { data: null, error: (body as { error?: string }).error ?? "This report isn't available." }))
       .catch(() => alive && setState({ data: null, error: "This report isn't available." }));
@@ -208,6 +212,7 @@ export default function SocialReport({ shareToken, month, series, onBack }: { sh
         </div>
       </div>
     );
+  const series = given?.length ? given : (data.series ?? []);
 
   const n = data.report?.narrative ?? null;
   const prev = shiftMonth(month, -1);
@@ -249,8 +254,8 @@ export default function SocialReport({ shareToken, month, series, onBack }: { sh
       {toolbar}
 
       {/* Title, bottom line and the written summary */}
-      <Card className="bg-[#F2F9DC] [border-color:#E3F0B8]">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#3B6212]">
+      <Card className="bg-[color:var(--g-f2f9dc)] [border-color:var(--g-e3f0b8)]">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[color:var(--g-3b6212)]">
           {periodLabel(month, through)} · compared with {monthLabel(prev)}
         </p>
         <h1 className="mt-2 text-[24px] font-semibold leading-tight tracking-[-0.03em] md:text-[32px]">{title}</h1>
@@ -261,7 +266,7 @@ export default function SocialReport({ shareToken, month, series, onBack }: { sh
               <p className="mt-2 whitespace-pre-wrap text-[15px] leading-relaxed text-[#3A3A36]">{n.summary}</p>
             </div>
             <div className="rounded-[20px] bg-white p-5">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#3B6212]">The bottom line</p>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[color:var(--g-3b6212)]">The bottom line</p>
               <p className="mt-2 whitespace-pre-wrap text-[16px] font-medium leading-relaxed">{n.bottomLine}</p>
             </div>
           </div>
@@ -297,7 +302,7 @@ export default function SocialReport({ shareToken, month, series, onBack }: { sh
                 <p className={`truncate text-[11px] font-semibold uppercase tracking-[0.14em] ${k.tone}`}>{k.label}</p>
                 <div className="mt-2 flex flex-wrap items-baseline gap-x-2">
                   <span className="text-[28px] font-semibold leading-none tracking-[-0.035em] md:text-[32px]">{v == null ? "–" : <Odometer value={exact(v, k.percent, k.signed)} />}</span>
-                  {rel != null && <span className={`text-[12px] font-semibold ${rel >= 0 ? "text-[#8DB33A]" : "text-[#B3261E]"}`}>{`${rel > 0 ? "+" : ""}${rel}%`}</span>}
+                  {rel != null && <span className={`text-[12px] font-semibold ${rel >= 0 ? "text-[color:var(--g-8db33a)]" : "text-[#B3261E]"}`}>{`${rel > 0 ? "+" : ""}${rel}%`}</span>}
                 </div>
                 <div className="mt-1.5 flex items-end justify-between gap-3">
                   <p className="min-w-0 text-[12px] leading-snug text-[#8F8D87]">
@@ -351,7 +356,7 @@ export default function SocialReport({ shareToken, month, series, onBack }: { sh
                         <td key={p} className="py-3 text-right align-top">
                           <span className="font-semibold">{value == null ? "–" : exact(value, t.percent, t.signed)}</span>
                           {change != null && Math.round(change) !== 0 && (
-                            <span className={`ml-1.5 text-[11px] font-semibold ${change > 0 ? "text-[#8DB33A]" : "text-[#B3261E]"}`}>
+                            <span className={`ml-1.5 text-[11px] font-semibold ${change > 0 ? "text-[color:var(--g-8db33a)]" : "text-[#B3261E]"}`}>
                               {change > 0 ? "+" : "−"}
                               {Math.abs(change).toFixed(0)}%
                             </span>
@@ -362,7 +367,7 @@ export default function SocialReport({ shareToken, month, series, onBack }: { sh
                             </span>
                           )}
                           {target != null && value != null && (
-                            <span className={`mt-1 inline-block rounded-md px-1.5 py-0.5 text-[11px] font-medium ${value >= target ? "bg-[#E6F4DF] text-[#2F7D32]" : "bg-[#FDF0E3] text-[#B4600F]"}`}>
+                            <span className={`mt-1 inline-block rounded-md px-1.5 py-0.5 text-[11px] font-medium ${value >= target ? "bg-[color:var(--g-e6f4df)] text-[#2F7D32]" : "bg-[#FDF0E3] text-[#B4600F]"}`}>
                               Target {exact(target, t.percent, t.signed)}
                               {value >= target ? " · hit" : ""}
                             </span>
@@ -422,7 +427,7 @@ export default function SocialReport({ shareToken, month, series, onBack }: { sh
                   <span className="text-[14px] font-normal text-[#8F8D87]"> / {planned ?? "–"}</span>
                 </p>
                 <div className="mt-3 h-2 overflow-hidden rounded-full bg-[#EFEDE8]">
-                  <div className={`portal-grow h-full rounded-full bg-gradient-to-r from-[#C9E66B] to-[#8DB33A]`} style={{ width: `${share}%` }} />
+                  <div className={`portal-grow h-full rounded-full bg-gradient-to-r from-[color:var(--g-c9e66b)] to-[color:var(--g-8db33a)]`} style={{ width: `${share}%` }} />
                 </div>
                 <p className="mt-2 text-[11px] text-[#8F8D87]">{cols.map((c) => `${PLATFORM_NAMES[c]} ${perPlatform[c][d.key] ?? 0}`).join(" · ")}</p>
               </div>
@@ -452,7 +457,7 @@ export default function SocialReport({ shareToken, month, series, onBack }: { sh
                     ) : (
                       <span className="text-[12px] text-[#9A9893]">No image</span>
                     )}
-                    <span className={`absolute left-2.5 top-2.5 rounded-full border border-[#ECEAE4] bg-white px-2.5 py-1 text-[11px] font-semibold ${live ? "text-[#8DB33A]" : "text-[#B4600F]"}`}>{live ? "Live" : "Not published"}</span>
+                    <span className={`absolute left-2.5 top-2.5 rounded-full border border-[#ECEAE4] bg-white px-2.5 py-1 text-[11px] font-semibold ${live ? "text-[color:var(--g-8db33a)]" : "text-[#B4600F]"}`}>{live ? "Live" : "Not published"}</span>
                   </div>
                   <p className="mt-3 line-clamp-2 text-[14px] font-semibold leading-snug">{post.subject || "No subject"}</p>
                   <p className="mt-1 text-[12px] text-[#8F8D87]">
@@ -463,7 +468,7 @@ export default function SocialReport({ shareToken, month, series, onBack }: { sh
                   {post.links.length > 0 && (
                     <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 print:hidden">
                       {post.links.map((l) => (
-                        <a key={l.platform} href={l.url} target="_blank" rel="noopener noreferrer" className="text-[12px] font-medium text-[#3B6212] hover:underline">
+                        <a key={l.platform} href={l.url} target="_blank" rel="noopener noreferrer" className="text-[12px] font-medium text-[color:var(--g-3b6212)] hover:underline">
                           View on {PLATFORM_NAMES[l.platform] ?? l.platform} →
                         </a>
                       ))}
@@ -521,12 +526,12 @@ export default function SocialReport({ shareToken, month, series, onBack }: { sh
             </Card>
           )}
           <Card className="bg-[#141413] text-white [border-color:#141413]">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#D4F26A]">Next steps</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[color:var(--g-d4f26a)]">Next steps</p>
             <h2 className="mt-1 text-lg font-semibold tracking-[-0.02em] md:text-xl">Priorities for {short(shiftMonth(month, 1))}</h2>
             <ol className="mt-4 space-y-4">
               {n.priorities.map((p, i) => (
                 <li key={i} className="flex gap-3">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#D4F26A] text-[12px] font-semibold text-[#111111]">{i + 1}</span>
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[color:var(--g-d4f26a)] text-[12px] font-semibold text-[#111111]">{i + 1}</span>
                   <div>
                     <p className="text-[14px] font-semibold leading-snug">{p.title}</p>
                     <p className="mt-0.5 text-[13px] leading-relaxed text-white/70">{p.detail}</p>

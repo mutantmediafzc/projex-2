@@ -412,44 +412,15 @@ export default function ContentCalendar2026() {
     );
   };
 
-  // Calculate 2-week period from today to a fixed Sunday endpoint
-  // The endpoint is always the same Sunday 2 weeks out, regardless of which day you run it
-  // Sunday: +14 days, Monday: +13 days, Tuesday: +12 days, Wednesday: +11 days,
-  // Thursday: +10 days, Friday: +9 days, Saturday: +8 days
-  const getCurrentPeriod = () => {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const dayOfWeek = today.getDay(); // 0 = Sunday, 6 = Saturday
-    
-    // Calculate days to add to reach the fixed Sunday endpoint (end of 2-week cycle)
-    // If today is Sunday (0), add 14 days
-    // If today is Monday (1), add 13 days
-    // If today is Saturday (6), add 8 days
-    const daysToAdd = dayOfWeek === 0 ? 14 : (14 - dayOfWeek);
-    
-    // Period starts from today
-    const periodStart = new Date(today);
-    
-    // Period ends on the fixed Sunday (2 weeks out, aligned to week cycle)
-    const periodEnd = new Date(today);
-    periodEnd.setDate(today.getDate() + daysToAdd);
-    periodEnd.setHours(23, 59, 59, 999);
-    
-    return { start: periodStart, end: periodEnd, displayEnd: periodEnd };
-  };
-  
-  const currentPeriod = getCurrentPeriod();
-  
-  // Filter posts for current period (independent of status filter for counts)
+  // Posts in the month shown (independent of status filter for counts)
   const periodPosts = posts.filter((post) => {
     if (!post.scheduled_date) return false;
-    const postDate = new Date(post.scheduled_date);
+    const postDate = new Date(post.scheduled_date.slice(0, 10) + "T00:00:00");
     // Apply brand filter if selected
     if (selectedBrands.length > 0 && !selectedBrands.includes(post.project_id)) {
       return false;
     }
-    // Check if post is within current period
-    return postDate >= currentPeriod.start && postDate <= currentPeriod.end;
+    return postDate.getFullYear() === currentDate.getFullYear() && postDate.getMonth() === currentDate.getMonth();
   });
   
   // Stats based on period
@@ -464,10 +435,6 @@ export default function ContentCalendar2026() {
     return acc;
   }, {} as Record<string, number>);
   
-  // Format period dates for display
-  const formatPeriodDate = (date: Date) => {
-    return date.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
-  };
 
   const clientOptions = [...projects]
     .filter((project) => project.status !== "paused" || selectedBrands.includes(project.id))
@@ -499,7 +466,7 @@ export default function ContentCalendar2026() {
           <div>
             <h1 className="text-2xl font-semibold text-slate-900">All clients calendar</h1>
             <p className="text-sm text-slate-500">
-              Period {formatPeriodDate(currentPeriod.start)} to {formatPeriodDate(currentPeriod.displayEnd)}:{" "}
+              {currentDate.toLocaleDateString("en-GB", { month: "long", year: "numeric" })}:{" "}
               <strong className="text-slate-800">
                 {periodPostCount} {periodPostCount === 1 ? "post" : "posts"}
               </strong>

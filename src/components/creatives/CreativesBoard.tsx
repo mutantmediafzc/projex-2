@@ -15,7 +15,6 @@ import {
   CALENDAR_REQUEST_STATUSES,
   CREATIVE_STATUSES,
   CREATIVE_TYPES,
-  creativePeriod,
   creativeTypeMeta,
   type CreativeItem,
   type RequestStatus,
@@ -77,8 +76,6 @@ export default function CreativesBoard({ companyId = null }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loading]);
 
-  const period = useMemo(() => creativePeriod(), []);
-  const periodItems = useMemo(() => items.filter((item) => item.date && item.date >= period.startKey && item.date <= period.endKey), [items, period]);
 
   const visible = useMemo(
     () =>
@@ -95,6 +92,8 @@ export default function CreativesBoard({ companyId = null }: Props) {
   // Social media has no Completed stage, so it is left out of the cards and the filter.
   const boardStatuses = CREATIVE_STATUSES.filter((status) => !["completed", "open", "approved", "in_progress", "rejected"].includes(status.value));
   const monthKey = `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, "0")}`;
+  // Counts and status cards follow the month in the header.
+  const periodItems = useMemo(() => items.filter((item) => item.date?.startsWith(monthKey)), [items, monthKey]);
   // The list shows the month picked in the header, like the calendar.
   const listItems = useMemo(() => visible.filter((item) => item.date?.startsWith(monthKey)), [visible, monthKey]);
   const statusOptions = boardStatuses.map((status) => ({ value: status.value, label: status.label, dot: status.dot, count: items.filter((item) => item.status === status.value).length }));
@@ -117,10 +116,9 @@ export default function CreativesBoard({ companyId = null }: Props) {
     else setRequestOpen(item);
   }
 
-  const formatPeriodDate = (date: Date) => date.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
   const periodLine = (
     <p className="text-sm text-slate-500">
-      Period {formatPeriodDate(period.start)} to {formatPeriodDate(period.end)}:{" "}
+      {month.toLocaleDateString("en-GB", { month: "long", year: "numeric" })}:{" "}
       <strong className="text-slate-800">
         {periodItems.length} {periodItems.length === 1 ? "creative" : "creatives"}
       </strong>
@@ -199,7 +197,7 @@ export default function CreativesBoard({ companyId = null }: Props) {
         </div>
       </div>
 
-      {/* One card per status for the current period; clicking a card filters the calendar */}
+      {/* One card per status for the month; clicking a card filters the calendar */}
       <div className="flex flex-wrap gap-2">
         {boardStatuses.map((status) => {
           const count = periodItems.filter((item) => item.status === status.value).length;

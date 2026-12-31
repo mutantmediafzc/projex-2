@@ -601,6 +601,8 @@ function Shortcuts({ data, base }: { data: PortalOverview; base: string }) {
     <div className="grid grid-cols-3 gap-3">
       {items.map((s) => {
         const waiting = waitingFor(data, s.key);
+        // A payment due (from two days before its due date) or overdue puts a red dot on Invoices.
+        const paymentDue = s.key === "invoices" && data.invoices.some((i) => ["soon", "due", "overdue"].includes(invoiceStage(i).stage));
         return (
           <Link
             key={s.key}
@@ -611,6 +613,7 @@ function Shortcuts({ data, base }: { data: PortalOverview; base: string }) {
             <TileIcon section={s.key} />
             <span className="text-[12px] font-medium leading-tight text-[#3A3A36]">{SHORT_LABEL[s.key] ?? s.label}</span>
             {waiting > 0 && <span className="absolute right-2.5 top-2.5 min-w-[18px] rounded-full bg-[color:var(--g-d4f26a)] px-1 text-center text-[10px] font-bold leading-[18px]">{waiting}</span>}
+            {paymentDue && <span aria-label="Payment due" className="absolute right-3 top-3 h-2.5 w-2.5 rounded-full bg-rose-600 ring-2 ring-white" />}
           </Link>
         );
       })}

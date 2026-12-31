@@ -505,8 +505,10 @@ textarea::placeholder {
 /* Touch-friendly tap targets (minimum 44x44px for iOS) */
 @media (max-width: 640px) {
   /* Labels are not included: a field's label sits snug above its input (the input itself is the tap target). */
+  /* Buttons and button-like links only (rounded ones): a plain text link inside a row stretched to 44px and
+     pushed its neighbours apart (Directory cards, breadcrumbs). */
   button,
-  a[href] {
+  a[href][class*="rounded"] {
     min-height: 44px;
     min-width: 44px;
   }
@@ -1550,4 +1552,14 @@ html.cream-no-splash .cream-splash { display: none; }
   }
   .fixed.inset-0.flex.justify-center button:is([aria-label="Close" i], [title="Close" i]) svg,
   .cream-sheet-phone button:is([aria-label="Close" i], [title="Close" i]) svg { width: 1.25rem; height: 1.25rem; }
+}
+
+/* Phones: a grid with no column count of its own (only sm:/md: ones) is one column that never grows wider than
+   the screen. Without this, a wide child such as iOS's date field widened the column and the page scrolled
+   sideways. In the base layer, so any grid-cols-* class still wins. */
+@layer base {
+  @media (max-width: 640px) {
+    .grid { grid-template-columns: minmax(0, 1fr); }
+    input[type="date"], input[type="time"], input[type="datetime-local"], input[type="month"] { min-width: 0; max-width: 100%; }
+  }
 }

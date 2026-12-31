@@ -16,11 +16,11 @@ export default function Breadcrumbs({ items, className = "" }: { items: Crumb[];
                 {item.label}
               </span>
             ) : item.href ? (
-              <Link href={item.href} className="text-slate-500 hover:text-brand-olive">
+              <Link href={item.href} className="inline-flex items-center text-slate-500 hover:text-brand-olive">
                 {item.label}
               </Link>
             ) : (
-              <button type="button" onClick={item.onClick} className="text-slate-500 hover:text-brand-olive">
+              <button type="button" onClick={item.onClick} className="inline-flex items-center text-slate-500 hover:text-brand-olive">
                 {item.label}
               </button>
             )}

@@ -47,3 +47,21 @@ export async function switchToCreamProxy(el: HTMLImageElement | HTMLVideoElement
     el.src = proxy.image;
   }
 }
+
+/**
+ * For a thumbnail's onError, after the Dropbox fallbacks: try Cream's own address once. Returns true while it's
+ * trying; if Cream can't serve it either, the image hides and the placeholder next to it shows (as before).
+ */
+export function tryCreamProxy(img: HTMLImageElement, link: string | null | undefined) {
+  if (!link || img.dataset.creamProxy) return false;
+  img.dataset.creamProxy = "1";
+  void creamProxyFor(link).then((proxy) => {
+    if (proxy) {
+      img.src = proxy.image;
+      return;
+    }
+    img.style.display = "none";
+    img.nextElementSibling?.classList.remove("hidden");
+  });
+  return true;
+}

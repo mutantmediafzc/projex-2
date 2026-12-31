@@ -193,18 +193,19 @@ export default function DirectoryPage() {
                     </p>
                   </div>
                 </div>
-                <dl className="mt-3 space-y-2 text-sm">
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-slate-500">Email</dt>
-                    <dd className="min-w-0 truncate text-right">{p.email ? <a href={`mailto:${p.email}`} className="text-slate-900">{p.email}</a> : <Missing />}</dd>
+                {/* Each label sits right above its value, like the rest of Cream's cards. */}
+                <dl className="mt-3 grid grid-cols-1 gap-3 text-sm">
+                  <div className="min-w-0">
+                    <dt className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">Email</dt>
+                    <dd className="mt-0.5 truncate">{p.email ? <a href={`mailto:${p.email}`} className="text-slate-900">{p.email}</a> : <Missing />}</dd>
                   </div>
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-slate-500">Mobile</dt>
-                    <dd className="text-right"><MobileCell mobile={p.mobile} /></dd>
+                  <div>
+                    <dt className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">Mobile</dt>
+                    <dd className="mt-0.5"><MobileCell mobile={p.mobile} /></dd>
                   </div>
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-slate-500">LinkedIn</dt>
-                    <dd className="text-right"><LinkedInCell url={p.linkedin_url} /></dd>
+                  <div className="min-w-0">
+                    <dt className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">LinkedIn</dt>
+                    <dd className="mt-0.5 truncate"><LinkedInCell url={p.linkedin_url} /></dd>
                   </div>
                 </dl>
               </div>

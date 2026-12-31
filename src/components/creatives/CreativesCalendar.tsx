@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import OverdueBadge, { OVERDUE_CARD } from "@/components/OverdueBadge";
 import { assetPreviewSrc, fallBackToFullImage, isVideoFile } from "@/lib/dropbox";
 import { creativeStatusMeta, creativeTypeMeta, isCreativeOverdue, type CreativeItem } from "@/lib/creatives";
+import { tryCreamProxy } from "@/lib/playable";
 
 type Props = {
   /** First day of the month shown. */
@@ -162,7 +163,7 @@ function CreativeCard({ item, onOpen }: { item: CreativeItem; onOpen: (item: Cre
             className="h-full w-full object-cover"
             draggable={false}
             onError={(event) => {
-              if (fallBackToFullImage(event.currentTarget, image)) return;
+              if (fallBackToFullImage(event.currentTarget, image) || tryCreamProxy(event.currentTarget, image)) return;
               event.currentTarget.style.display = "none";
               event.currentTarget.nextElementSibling?.classList.remove("hidden");
             }}

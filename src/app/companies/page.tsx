@@ -660,7 +660,7 @@ export default function CompaniesPage() {
                               : visibleColumns.filter((key) => key !== column.key),
                           )
                         }
-                        className="h-4 w-4 rounded border-slate-300"
+                        className="h-4 w-4 shrink-0 rounded border-slate-300"
                       />
                       {column.label}
                     </label>
@@ -695,14 +695,14 @@ export default function CompaniesPage() {
             <table className="w-full border-separate border-spacing-0 text-sm">
               <thead>
                 <tr>
-                  <th className="sticky left-0 z-10 min-w-[260px] border-b border-r border-slate-200 bg-white px-4 py-3 text-left">
+                  <th className="sticky left-0 z-10 min-w-[260px] border-b border-r border-slate-200 bg-white px-4 py-3 text-left max-sm:w-[188px] max-sm:min-w-[188px] max-sm:max-w-[188px] max-sm:px-3">
                     <div className="flex items-center gap-3">
                       <input
                         type="checkbox"
                         checked={allOnPageSelected}
                         onChange={togglePageSelection}
                         aria-label="Select all on this page"
-                        className="h-4 w-4 rounded border-slate-300"
+                        className="h-4 w-4 shrink-0 rounded border-slate-300"
                       />
                       <button type="button" onClick={() => toggleSort("name")} className="text-xs font-semibold uppercase tracking-wide text-slate-900">
                         Company name{sortIndicator("name")}
@@ -744,16 +744,16 @@ export default function CompaniesPage() {
                     const companyContacts = contactsByCompany.get(company.id) ?? [];
                     return (
                       <tr key={company.id} className={`group ${isSelected ? "bg-brand-cream/60" : "hover:bg-slate-50"}`}>
-                        <td className={`sticky left-0 z-10 border-b border-r border-slate-200 px-4 py-3 ${isSelected ? "bg-brand-cream" : "bg-white group-hover:bg-slate-50"}`}>
+                        <td className={`sticky left-0 z-10 border-b border-r border-slate-200 px-4 py-3 max-sm:w-[188px] max-sm:min-w-[188px] max-sm:max-w-[188px] max-sm:px-3 ${isSelected ? "bg-brand-cream" : "bg-white group-hover:bg-slate-50"}`}>
                           <div className="flex items-center gap-3">
                             <input
                               type="checkbox"
                               checked={isSelected}
                               onChange={() => toggleOne(company.id)}
                               aria-label={`Select ${company.name}`}
-                              className="h-4 w-4 rounded border-slate-300"
+                              className="h-4 w-4 shrink-0 rounded border-slate-300"
                             />
-                            <Link href={`/companies/${company.id}`} className="truncate font-semibold text-slate-900 hover:text-brand-olive hover:underline">
+                            <Link href={`/companies/${company.id}`} className="truncate font-semibold text-slate-900 hover:text-brand-olive hover:underline max-sm:line-clamp-2 max-sm:whitespace-normal">
                               {company.name}
                             </Link>
                           </div>

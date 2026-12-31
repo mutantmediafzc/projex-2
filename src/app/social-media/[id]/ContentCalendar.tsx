@@ -12,6 +12,7 @@ import { PLATFORM_ICONS } from "./socialMediaUtils";
 import FilterPopover from "@/components/FilterPopover";
 import { STAGE_LABELS, stageProblems, type StageKey } from "@/lib/postStageRules";
 import { assetPreviewSrc, fallBackToFullImage, isVideoFile } from "@/lib/dropbox";
+import { tryCreamProxy } from "@/lib/playable";
 
 // Helper to properly encode image URLs with spaces in path
 /** The picture shown on a calendar card: the cover, else the first image of the creative. */
@@ -490,7 +491,7 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
                                       draggable={false}
                                       className="h-full w-full object-cover"
                                       onError={(e) => {
-                                        if (fallBackToFullImage(e.currentTarget, getImageUrl(thumbOf(post)))) return;
+                                        if (fallBackToFullImage(e.currentTarget, getImageUrl(thumbOf(post))) || tryCreamProxy(e.currentTarget, getImageUrl(thumbOf(post)))) return;
                                         const target = e.target as HTMLImageElement;
                                         target.style.display = "none";
                                         target.nextElementSibling?.classList.remove("hidden");
@@ -778,7 +779,7 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
                         alt="" 
                         className="w-full h-full object-cover"
                         onError={(e) => {
-                          if (fallBackToFullImage(e.currentTarget, getImageUrl(thumbOf(post)))) return;
+                          if (fallBackToFullImage(e.currentTarget, getImageUrl(thumbOf(post))) || tryCreamProxy(e.currentTarget, getImageUrl(thumbOf(post)))) return;
                           const target = e.target as HTMLImageElement;
                           target.style.display = 'none';
                           target.nextElementSibling?.classList.remove('hidden');

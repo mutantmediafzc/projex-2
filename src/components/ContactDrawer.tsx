@@ -38,6 +38,8 @@ type Props = {
   companyId?: string | null;
   onClose: () => void;
   onSaved: (contact: ContactRecord) => void;
+  /** Called after the contact is deleted; the panel closes either way. */
+  onDeleted?: (contactId: string) => void;
 };
 
 function Field({ label, value, onChange, type = "text" }: { label: string; value: string; onChange: (value: string) => void; type?: string }) {
@@ -55,7 +57,7 @@ function Field({ label, value, onChange, type = "text" }: { label: string; value
 }
 
 /** The People page's contact panel, usable anywhere: Companies, Deals and Projects open it in place. */
-export default function ContactDrawer({ contactId = null, companyId = null, onClose, onSaved }: Props) {
+export default function ContactDrawer({ contactId = null, companyId = null, onClose, onSaved, onDeleted }: Props) {
   const [draft, setDraft] = useState<Draft | null>(
     contactId
       ? null
@@ -65,6 +67,7 @@ export default function ContactDrawer({ contactId = null, companyId = null, onCl
   const [saving, setSaving] = useState(false);
   // Other companies the person works with; draft.company_id is the main one.
   const [otherCompanyIds, setOtherCompanyIds] = useState<string[]>([]);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Roles as on the client portal; people saved before roles existed count as Main when they are primary.
   const rolesOf = (record: Draft) => (record.portal_roles?.length ? record.portal_roles : record.is_primary ? (["main"] as PortalRole[]) : []);
@@ -168,6 +171,21 @@ export default function ContactDrawer({ contactId = null, companyId = null, onCl
     onSaved(result.data as ContactRecord);
   }
 
+  async function remove() {
+    if (!contactId) return;
+    setSaving(true);
+    setError(null);
+    const { error: deleteError } = await supabaseClient.from("contacts").delete().eq("id", contactId);
+    setSaving(false);
+    if (deleteError) {
+      setConfirmDelete(false);
+      setError(`Could not delete the contact: ${deleteError.message}`);
+      return;
+    }
+    onDeleted?.(contactId);
+    onClose();
+  }
+
   /** The person's companies in order: the first is their main company. */
   function setCompanyIds(ids: string[]) {
     if (!draft) return;
@@ -268,19 +286,38 @@ export default function ContactDrawer({ contactId = null, companyId = null, onCl
           </div>
         )}
         {draft && error && <p className="mx-6 mb-0 mt-3 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
-        <div className="flex justify-end gap-2 border-t border-slate-200 px-5 py-3">
-          <button type="button" onClick={onClose} className="rounded-full px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100">
-            Cancel
-          </button>
-          <button
-            type="button"
-            onClick={() => void save()}
-            disabled={saving || !draft}
-            className="rounded-full bg-brand-brown px-5 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
-          >
-            {saving ? "Saving…" : contactId ? "Save" : "Create contact"}
-          </button>
-        </div>
+        {confirmDelete ? (
+          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 px-5 py-3">
+            <p className="mr-auto text-sm text-slate-700">
+              Delete {name || "this contact"}? Their projects and deals stay, without this contact. This can&apos;t be undone.
+            </p>
+            <button type="button" onClick={() => setConfirmDelete(false)} disabled={saving} className="rounded-full px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100">
+              Keep
+            </button>
+            <button type="button" onClick={() => void remove()} disabled={saving} className="rounded-full bg-red-600 px-5 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50">
+              {saving ? "Deleting…" : "Yes, delete"}
+            </button>
+          </div>
+        ) : (
+          <div className="flex items-center justify-end gap-2 border-t border-slate-200 px-5 py-3">
+            {contactId && draft && (
+              <button type="button" onClick={() => setConfirmDelete(true)} className="mr-auto rounded-full px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50">
+                Delete
+              </button>
+            )}
+            <button type="button" onClick={onClose} className="rounded-full px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100">
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={() => void save()}
+              disabled={saving || !draft}
+              className="rounded-full bg-brand-brown px-5 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
+            >
+              {saving ? "Saving…" : contactId ? "Save" : "Create contact"}
+            </button>
+          </div>
+        )}
       </div>
     </div>,
     document.body,

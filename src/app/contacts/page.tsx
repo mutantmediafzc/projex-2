@@ -798,7 +798,7 @@ export default function PeoplePage() {
 
       {/* Create / edit contact: the same panel as Companies, Deals and Projects */}
       {drawer && (
-        <ContactDrawer contactId={drawer.contactId} companyId={drawer.companyId} onClose={() => setDrawer(null)} onSaved={handleSaved} />
+        <ContactDrawer contactId={drawer.contactId} companyId={drawer.companyId} onClose={() => setDrawer(null)} onSaved={handleSaved} onDeleted={(id) => setContacts((previous) => previous.filter((contact) => contact.id !== id))} />
       )}
 
       {/* Import */}

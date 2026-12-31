@@ -26,7 +26,7 @@ export const PLATFORM_NAMES: Record<string, string> = { facebook: "Facebook", in
 
 type Media = { url: string; type: "image" | "video" };
 /** retrying: Meta's request limit was hit; Cream tries again on its own (at = first try, tried = last try). */
-type Result = { status: "published" | "failed" | "removed" | "processing" | "retrying"; id?: string; url?: string | null; at: string; error?: string; container?: string; tried?: string };
+type Result = { status: "published" | "failed" | "removed" | "processing" | "retrying"; id?: string; url?: string | null; at: string; error?: string; container?: string; tried?: string; attempts?: number };
 /** How often, and for how long, Cream tries again after Meta's request limit. */
 const RETRY_EVERY_MS = 15 * 60_000;
 const RETRY_FOR_MS = 6 * 60 * 60_000;
@@ -201,14 +201,47 @@ async function stageImage(postId: string, m: Media, index: number): Promise<Medi
   }
 }
 
+/**
+ * Videos too: Instagram fetches the video itself, and a Dropbox link (a redirect to Dropbox's file host) made it
+ * fail to process the video, over and over. A copy in Cream's storage behind a plain signed link is what Meta reads
+ * reliably. Videos over the size limit keep their own link.
+ */
+const VIDEO_STAGE_LIMIT = 45 * 1024 * 1024;
+async function stageVideo(postId: string, m: Media, index: number): Promise<Media> {
+  if (m.type !== "video") return m;
+  const hit = staged.get(m.url);
+  if (hit && hit.expires > Date.now()) return { ...m, url: hit.url };
+  try {
+    const res = await fetchFile(m.url);
+    const size = Number(res.headers.get("content-length") ?? 0);
+    if (size > VIDEO_STAGE_LIMIT) return m;
+    const body = Buffer.from(await res.arrayBuffer());
+    if (body.length > VIDEO_STAGE_LIMIT) return m;
+    const type = res.headers.get("content-type")?.startsWith("video/") ? res.headers.get("content-type")! : "video/mp4";
+    const ext = type.includes("quicktime") ? "mov" : "mp4";
+    const path = `social-publish/${postId}/${index}-${Date.now()}.${ext}`;
+    const { error } = await supabaseAdmin.storage.from(STAGE_BUCKET).upload(path, body, { contentType: type, upsert: true });
+    if (error) throw error;
+    const { data, error: signError } = await supabaseAdmin.storage.from(STAGE_BUCKET).createSignedUrl(path, 60 * 60 * 6);
+    if (signError || !data?.signedUrl) throw signError ?? new Error("No signed link");
+    staged.set(m.url, { url: data.signedUrl, expires: Date.now() + 5 * 60 * 60 * 1000 });
+    return { ...m, url: data.signedUrl };
+  } catch (e) {
+    console.error("Couldn't stage the video for Meta; using its own link", e);
+    return m;
+  }
+}
+
+const stageMedia = (postId: string, m: Media, index: number) => (m.type === "video" ? stageVideo(postId, m, index) : stageImage(postId, m, index));
+
 async function metaSplit(post: Post) {
   const { feed, story, storyOnly } = splitStory(post);
   // A few at a time, so a 10-slide carousel doesn't open ten Dropbox downloads at once.
   const out: Media[] = [];
   for (let i = 0; i < feed.length; i += 3) {
-    out.push(...(await Promise.all(feed.slice(i, i + 3).map((m, j) => stageImage(post.id, m, i + j)))));
+    out.push(...(await Promise.all(feed.slice(i, i + 3).map((m, j) => stageMedia(post.id, m, i + j)))));
   }
-  return { feed: out, story: story ? await stageImage(post.id, story, 99) : null, storyOnly };
+  return { feed: out, story: story ? await stageMedia(post.id, story, 99) : null, storyOnly };
 }
 
 /**
@@ -299,12 +332,16 @@ async function container(ig: string, token: string, params: Record<string, strin
 /** A container saved on an earlier run: publish it if Instagram has finished; null if it's gone and a new one is needed. */
 async function resumeContainer(ig: string, token: string, saved: Result): Promise<{ id: string; url: string | null } | null> {
   if (!saved.container) return null;
-  const res = await graph<{ status_code?: string }>(saved.container, { fields: "status_code", access_token: token }).catch(() => null);
+  const res = await graph<{ status_code?: string; status?: string }>(saved.container, { fields: "status_code,status", access_token: token }).catch(() => null);
   const code = res?.status_code;
   if (code === "FINISHED") return publishContainer(ig, token, saved.container);
   if (code === "IN_PROGRESS") {
     if (Date.now() - new Date(saved.at).getTime() > PROCESSING_LIMIT_MS) throw new Error("Instagram didn't finish processing the video. Press Publish now to try again.");
     throw new StillProcessing(saved.container);
+  }
+  // Instagram couldn't process the video: try a fresh upload, but not forever (each try costs Meta requests).
+  if (code === "ERROR" && (saved.attempts ?? 1) >= 3) {
+    throw new Error(`Instagram couldn't process the video after 3 tries (${res?.status ?? "processing error"}). Check the video's format (MP4, H.264, under 90 seconds for a Reel), then press Publish now.`);
   }
   return null; // ERROR, EXPIRED or unreadable: start again with a new container.
 }
@@ -441,8 +478,12 @@ export async function publishPost(postId: string, options: { retryFailed?: boole
       } catch (error) {
         if (error instanceof StillProcessing) {
           // Keep the first time it was tried, so a video that never finishes is given up on.
-          const started = results[platform]?.status === "processing" && results[platform].container === error.containerId ? results[platform].at : at;
-          results[platform] = { status: "processing", at: started, container: error.containerId, error: error.message };
+          const before = results[platform];
+          const same = before?.status === "processing" && before.container === error.containerId;
+          const started = same ? before.at : before?.status === "processing" ? before.at : at;
+          // A new container means Instagram rejected the last one: count the tries.
+          const attempts = same ? (before.attempts ?? 1) : before?.status === "processing" ? (before.attempts ?? 1) + 1 : 1;
+          results[platform] = { status: "processing", at: started, container: error.containerId, error: error.message, attempts };
         } else if (isRateLimit(error) && PROVIDER_OF[platform] === "meta") {
           metaLimited = true;
           // A temporary limit: try again later, and only call it failed after six hours of trying.

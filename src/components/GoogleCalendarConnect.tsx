@@ -200,9 +200,28 @@ export default function GoogleCalendarConnect({ onSynced, onStatusChange, compac
         {attention && <span className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-rose-500" aria-hidden />}
       </button>
       {panelOpen && (
-        <div className="absolute right-0 top-full z-40 mt-2 w-[min(20rem,calc(100vw-2rem))] rounded-2xl border border-[#ECEAE4] bg-white p-3 shadow-[0_12px_32px_rgba(17,17,17,0.12)]">
-          {details}
-        </div>
+        <>
+          {/* Phones: a sheet from the bottom over a dimmed backdrop, like an app; larger screens: a small panel under the gear. */}
+          <div className="cream-backdrop fixed inset-0 z-[99989] bg-[#111111]/40 sm:hidden" onClick={() => setPanelOpen(false)} aria-hidden />
+          <div
+            className="cream-sheet-phone fixed inset-x-0 bottom-0 z-[99990] rounded-t-[28px] bg-white px-5 pb-6 pt-5 sm:absolute sm:inset-x-auto sm:bottom-auto sm:right-0 sm:top-full sm:z-40 sm:mt-2 sm:w-[min(20rem,calc(100vw-2rem))] sm:rounded-2xl sm:border sm:border-[#ECEAE4] sm:p-3 sm:pb-3 sm:shadow-[0_12px_32px_rgba(17,17,17,0.12)]"
+          >
+            <div className="mb-3 flex items-center justify-between sm:hidden">
+              <p className="text-[20px] font-semibold tracking-[-0.02em] text-[#111111]">Google Calendar</p>
+              <button
+                type="button"
+                onClick={() => setPanelOpen(false)}
+                aria-label="Close"
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-[#F4F3EF] text-[#111111]"
+              >
+                <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+                  <path d="M18 6 6 18M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+            {details}
+          </div>
+        </>
       )}
     </div>
   );

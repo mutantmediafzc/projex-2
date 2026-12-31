@@ -1066,7 +1066,7 @@ export default function ProjectWorkspace({ project: initialProject, company, con
       )}
 
       {editContactOpen && contact && (
-        <ContactDrawer contactId={contact.id} onClose={() => setEditContactOpen(false)} onSaved={() => { setEditContactOpen(false); router.refresh(); }} />
+        <ContactDrawer contactId={contact.id} onClose={() => setEditContactOpen(false)} onSaved={() => { setEditContactOpen(false); router.refresh(); }} onDeleted={() => router.refresh()} />
       )}
 
       {quickAddOpen && (

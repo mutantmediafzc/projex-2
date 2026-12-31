@@ -10,7 +10,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { supabaseClient } from "@/lib/supabaseClient";
-import { companyContactsFilter } from "@/lib/contactCompanies";
+import { companyContactsFilter, linkedCompaniesByContact } from "@/lib/contactCompanies";
 import { formatTaskDateTime } from "@/lib/taskDates";
 import { normaliseProjectStatus, projectStatusPill } from "@/lib/projectStatus";
 import { projectTypeList, projectTypeMeta } from "@/lib/projectTypes";
@@ -1088,15 +1088,18 @@ export default function CompanyDetailPage() {
             setShowContactModal(false);
             setEditContactId(null);
           }}
-          onSaved={(saved) => {
+          onSaved={async (saved) => {
+            // Still listed here when this is their main company or one of their other companies.
+            const stillHere = saved.company_id === company.id || ((await linkedCompaniesByContact(supabaseClient, [saved.id])).get(saved.id) ?? []).includes(company.id);
             setContacts((current) => {
               const others = current.filter((item) => item.id !== saved.id);
-              if (saved.company_id !== company.id) return others;
+              if (!stillHere) return others;
               return saved.is_primary ? [saved as Contact, ...others] : [...others, saved as Contact].sort((a, b) => Number(b.is_primary) - Number(a.is_primary));
             });
             setShowContactModal(false);
             setEditContactId(null);
           }}
+          onDeleted={(id) => setContacts((current) => current.filter((item) => item.id !== id))}
         />
       )}
 

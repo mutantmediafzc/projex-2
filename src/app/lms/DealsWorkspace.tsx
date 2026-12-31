@@ -1499,6 +1499,7 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
             setEditContactId(null);
             void loadLeads();
           }}
+          onDeleted={() => void loadLeads()}
         />
       )}
 

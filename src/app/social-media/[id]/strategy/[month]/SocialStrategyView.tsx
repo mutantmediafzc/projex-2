@@ -129,12 +129,7 @@ export default function SocialStrategyView({ id, month }: { id: string; month: s
 
   const platforms = [...new Set(data.targets.map((t) => t.platform))];
   const dirty = JSON.stringify({ title, data }) !== savedSnapshot;
-  function print() {
-    const before = document.title;
-    document.title = title || socialStrategyTitle(clientName, month);
-    window.print();
-    document.title = before;
-  }
+
 
   return (
     <div className="report-root px-4 pb-10 pt-4 sm:px-6 lg:px-8 print:p-0">
@@ -189,9 +184,10 @@ export default function SocialStrategyView({ id, month }: { id: string; month: s
             {row.status === "published" ? "Unpublish" : "Publish to client"}
           </button>
           <div className="flex-1" />
-          <button type="button" onClick={print} className="rounded-full bg-brand-brown px-5 py-2 text-sm font-semibold text-white hover:opacity-90">
+          {/* The PDF is the client portal's version of the strategy (opens in a new tab and prints). */}
+          <a href={`/print/social-strategy/${id}/${month}`} target="_blank" rel="noopener noreferrer" className="rounded-full bg-brand-brown px-5 py-2 text-sm font-semibold text-white hover:opacity-90">
             Download PDF
-          </button>
+          </a>
         </div>
         {note && <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{note}</p>}
       </div>

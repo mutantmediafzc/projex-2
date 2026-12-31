@@ -75,7 +75,7 @@ export async function findPortal(token: string): Promise<{ company: PortalCompan
 }
 
 /** A calendar's client link: the oldest one that still works, or a new one. */
-async function calendarToken(projectId: string) {
+export async function calendarToken(projectId: string) {
   const now = new Date().toISOString();
   const { data } = await supabaseAdmin
     .from("social_public_links")

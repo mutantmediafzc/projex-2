@@ -1,5 +1,7 @@
 "use client";
 
+import { shareFetch } from "@/lib/shareFetch";
+
 import { useEffect, useState } from "react";
 import type { ReportModel } from "@/lib/seoReportModel";
 import type { Narrative } from "@/lib/seoReportServer";
@@ -39,7 +41,7 @@ export function useSeoReport(shareToken: string, month: string | null) {
   useEffect(() => {
     if (!month) return;
     let alive = true;
-    fetch(`/api/share/calendar/${encodeURIComponent(shareToken)}/report?month=${month}`, { cache: "no-store" })
+    shareFetch(`/api/share/calendar/${encodeURIComponent(shareToken)}/report?month=${month}`)
       .then(async (r) => ({ ok: r.ok, body: await r.json().catch(() => ({})) }))
       .then(({ ok, body }) => alive && setState({ key, data: ok ? (body as SeoReportPayload) : null, error: ok ? null : ((body as { error?: string }).error ?? "This report isn't available.") }))
       .catch(() => alive && setState({ key, data: null, error: "This report isn't available." }));

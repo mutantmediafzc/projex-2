@@ -1,5 +1,7 @@
 "use client";
 
+import { shareFetch } from "@/lib/shareFetch";
+
 import { useEffect, useState } from "react";
 import { CompetitorTable, CompetitorTopPosts, type CompetitorAccount } from "@/app/social-media/[id]/SocialCompetitors";
 import { liveTitle, periodLabel } from "@/lib/seoReportTitle";
@@ -14,6 +16,8 @@ type TopPost = { id: string; url: string | null; caption: string; image: string 
 type Row = { platform: string; metrics: Metrics; top_posts: TopPost[]; error: string | null; fetched_at: string };
 type Loaded = {
   clientName: string;
+  /** The six months up to the report's, for the charts (the portal passes its own; Cream's PDF uses this). */
+  series?: SocialPoint[];
   platforms: string[];
   current: Row[];
   previous: Row[];
@@ -155,11 +159,11 @@ function Columns({ series, month, metric, title, sub }: { series: SocialPoint[];
  * The monthly social media report the team generates in Cream, with every section and exact figure it holds,
  * laid out in the portal's design. Read-only, with Download PDF.
  */
-export default function SocialReport({ shareToken, month, series, onBack }: { shareToken: string; month: string; series: SocialPoint[]; onBack: () => void }) {
+export default function SocialReport({ shareToken, month, series: given, onBack }: { shareToken: string; month: string; series?: SocialPoint[]; onBack: () => void }) {
   const [state, setState] = useState<{ data: Loaded | null; error: string | null }>({ data: null, error: null });
   useEffect(() => {
     let alive = true;
-    fetch(`/api/share/calendar/${encodeURIComponent(shareToken)}/social-report?month=${month}`, { cache: "no-store" })
+    shareFetch(`/api/share/calendar/${encodeURIComponent(shareToken)}/social-report?month=${month}`)
       .then(async (r) => ({ ok: r.ok, body: await r.json().catch(() => ({})) }))
       .then(({ ok, body }) => alive && setState(ok ? { data: body as Loaded, error: null } : { data: null, error: (body as { error?: string }).error ?? "This report isn't available." }))
       .catch(() => alive && setState({ data: null, error: "This report isn't available." }));
@@ -208,6 +212,7 @@ export default function SocialReport({ shareToken, month, series, onBack }: { sh
         </div>
       </div>
     );
+  const series = given?.length ? given : (data.series ?? []);
 
   const n = data.report?.narrative ?? null;
   const prev = shiftMonth(month, -1);

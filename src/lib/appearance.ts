@@ -15,7 +15,7 @@ export const PALETTES = [
 ] as const;
 
 /** Pages that clients or the public see (no app shell): they always keep Cream's own colours. */
-export const HEADLESS_ROUTES = ["/login", "/roca", "/strategy", "/reports", "/elitestory", "/public", "/project-completion", "/social-media/view", "/seo/view", "/email-whatsapp/view", "/portal", "/sign", "/timeline", "/privacy", "/terms"];
+export const HEADLESS_ROUTES = ["/login", "/roca", "/strategy", "/reports", "/elitestory", "/public", "/project-completion", "/social-media/view", "/seo/view", "/email-whatsapp/view", "/portal", "/sign", "/timeline", "/privacy", "/terms", "/print"];
 
 export function isHeadlessRoute(pathname: string) {
   return HEADLESS_ROUTES.some((route) => pathname === route || pathname.startsWith(route + "/"));

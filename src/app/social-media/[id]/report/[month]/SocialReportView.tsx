@@ -332,6 +332,12 @@ export default function SocialReportView({ id, month }: { id: string; month: str
               {data.report?.status === "published" ? "Unpublish" : "Publish to client"}
             </button>
           )}
+          {data.report && (
+            // The PDF is the client portal's version of the report (opens in a new tab and prints).
+            <a href={`/print/social-report/${id}/${month}`} target="_blank" rel="noopener noreferrer" className={button}>
+              Download PDF
+            </a>
+          )}
         </div>
         {!data.platforms.length && <p className="mt-4 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600">None of this calendar&apos;s platforms are connected yet. Connect them in the Settings tab.</p>}
         {note && <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{note}</p>}

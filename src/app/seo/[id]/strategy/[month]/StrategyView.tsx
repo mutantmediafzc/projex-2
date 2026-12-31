@@ -284,9 +284,10 @@ export default function StrategyView({ id = "", month, shareToken }: { id?: stri
                 {strategy.status === "published" ? "Unpublish" : "Publish to client"}
               </button>
               <div className="flex-1" />
-              <button type="button" onClick={print} className="rounded-full bg-brand-brown px-5 py-2 text-sm font-semibold text-white hover:opacity-90">
+              {/* The PDF is the client portal's version of the strategy (opens in a new tab and prints). */}
+              <a href={`/print/seo-strategy/${id}/${month}`} target="_blank" rel="noopener noreferrer" className="rounded-full bg-brand-brown px-5 py-2 text-sm font-semibold text-white hover:opacity-90">
                 Download PDF
-              </button>
+              </a>
             </div>
             {notice && <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{notice}</p>}
           </div>

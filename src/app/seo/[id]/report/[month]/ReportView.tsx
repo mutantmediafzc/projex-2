@@ -885,20 +885,16 @@ export default function ReportView({ id = "", month, shareToken }: { id?: string
               {busy && pending.some((x) => x !== "narrative") ? "Generating…" : generatedAny ? "Refresh data" : "Generate report"}
             </button>
           )}
-          {generatedAny && (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => {
-                const before = document.title;
-                document.title = reportTitle;
-                window.print();
-                document.title = before;
-              }}
-              className="rounded-full bg-brand-brown px-5 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
+          {generatedAny && id && (
+            // The PDF is the client portal's version of the report (opens in a new tab and prints).
+            <a
+              href={`/print/seo-report/${id}/${month}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`rounded-full bg-brand-brown px-5 py-2 text-sm font-semibold text-white hover:opacity-90 ${busy ? "pointer-events-none opacity-50" : ""}`}
             >
               Download PDF
-            </button>
+            </a>
           )}
         </div>
 

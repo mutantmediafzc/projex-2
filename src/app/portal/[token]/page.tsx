@@ -115,7 +115,7 @@ export default function PortalHome() {
 
       {/* Phone order follows the DOM; desktop places each block on a three-column grid. With nothing to
           approve, the approvals card steps aside and the results take its place next to the account column. */}
-      <div className="grid items-start gap-4 lg:grid-cols-3 lg:gap-5">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3 lg:gap-5">
         {/* Phones: "Nothing to approve" comes first; on desktop it sits at the top of the account column. */}
         {!approvals.length && (
           <div className={`lg:hidden ${r(1).className}`} style={r(1).style}>
@@ -238,7 +238,7 @@ function ResultCard({ section, title, period, metrics, sentence, href, cta }: { 
   return (
     <Card className="flex flex-col">
       <CardHead section={section} title={title} period={period} />
-      <div className="mt-5 grid grid-cols-3 gap-3">
+      <div className="mt-5 grid grid-cols-3 gap-x-3 gap-y-5">
         {metrics.map((m) => (
           <div key={m.label} className="min-w-0">
             <p className="text-[11px] font-semibold uppercase leading-tight tracking-[0.1em] text-[#8F8D87]">{m.label}</p>

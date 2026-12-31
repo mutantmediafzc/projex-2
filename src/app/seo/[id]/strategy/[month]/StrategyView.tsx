@@ -179,7 +179,7 @@ export default function StrategyView({ id = "", month, shareToken }: { id?: stri
     setSaving(false);
     if (saveError) return setError(saveError.message);
     setLoaded((l) => (l ? { ...l, strategy: { ...l.strategy, ...next, data: draft! } as StrategyRow } : l));
-    setNotice(status === "published" ? "Published. The client sees it on their link." : status === "draft" ? "Unpublished. It's hidden from the client." : "Saved.");
+    setNotice(status === "published" ? "Published. The client sees it in their portal." : status === "draft" ? "Unpublished. It's hidden from the client." : "Saved.");
   }
 
   async function redraftAi() {

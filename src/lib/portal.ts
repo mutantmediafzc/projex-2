@@ -36,6 +36,8 @@ export type PortalContentItem = { id: string; service: PortalService; title: str
 /** Something waiting for the client's approval, with a picture when there is one. */
 export type PortalApproval = { id: string; service: PortalService; noun: string; title: string; date: string | null; calendar: string; calendarId: string; thumb: string | null; href: string };
 export type PortalPerson = { name: string; title: string | null; avatar: string | null; email: string | null };
+/** The people working on one of the client's services, with what each does on it. */
+export type PortalServiceTeam = { service: string; label: string; people: (PortalPerson & { role: string })[] };
 export type PortalContent = {
   /** The last 12 months, oldest first: items that went live, and everything planned, per month. */
   months: { month: string; live: number; planned: number; social: number; seo: number; email: number }[];
@@ -53,6 +55,7 @@ export type PortalOverview = {
   content: PortalContent;
   approvals: PortalApproval[];
   team: PortalPerson[];
+  serviceTeams: PortalServiceTeam[];
   notifications: PortalNotification[];
   calendars: PortalCalendar[];
   ads: { id: string; name: string }[];
@@ -102,18 +105,18 @@ export async function portalOverview(company: PortalCompany): Promise<PortalOver
   const [{ data: calendars }, { data: projects }] = await Promise.all([
     supabaseAdmin
       .from("social_projects")
-      .select("id, name, calendar_name, service, status, brand_color, account_manager_ids")
+      .select("id, name, calendar_name, service, status, brand_color, account_manager_ids, social_media_specialist_ids, content_creator_ids, website_blogs_specialist_ids, email_whatsapp_specialist_ids")
       .eq("company_id", company.id)
       .in("status", ["active", "paused"])
       .order("created_at", { ascending: true }),
     supabaseAdmin
       .from("projects")
-      .select("id, name, calendar_name, status, project_type, project_types, is_archived")
+      .select("id, name, calendar_name, status, project_type, project_types, is_archived, team")
       .eq("company_id", company.id)
       .eq("is_archived", false),
   ]);
 
-  const cal = (calendars ?? []) as { id: string; name: string; calendar_name: string | null; service: string | null; status: string; brand_color: string | null; account_manager_ids: string[] | null }[];
+  const cal = (calendars ?? []) as ({ id: string; name: string; calendar_name: string | null; service: string | null; status: string; brand_color: string | null; account_manager_ids: string[] | null } & Partial<Record<string, string[] | null>>)[];
   const ids = (service: PortalService) => cal.filter((c) => (c.service ?? "social") === service).map((c) => c.id);
   const [socialWaiting, seoWaiting, emailWaiting] = await Promise.all([
     ids("social").length
@@ -190,7 +193,7 @@ export async function portalOverview(company: PortalCompany): Promise<PortalOver
     }
   }
 
-  const proj = ((projects ?? []) as { id: string; name: string; calendar_name: string | null; status: string | null; project_type: string | null; project_types: string[] | null }[]).filter(
+  const proj = ((projects ?? []) as { id: string; name: string; calendar_name: string | null; status: string | null; project_type: string | null; project_types: string[] | null; team: Record<string, unknown> | null }[]).filter(
     (p) => p.status !== "cancelled",
   );
   const ads = proj.filter((p) => projectTypeList(p).includes("performance_marketing")).map((p) => ({ id: p.id, name: p.calendar_name?.trim() || p.name }));
@@ -328,6 +331,41 @@ export async function portalOverview(company: PortalCompany): Promise<PortalOver
   const team: PortalPerson[] = ((managers ?? []) as { full_name: string | null; job_title: string | null; avatar_url: string | null; email: string | null; is_active: boolean | null }[])
     .filter((m) => m.is_active !== false && m.full_name)
     .map((m) => ({ name: m.full_name as string, title: m.job_title, avatar: m.avatar_url, email: m.email }));
+  // Everyone working on each service the client has, besides the account manager.
+  const SERVICE_ROLES: { service: string; label: string; from: "calendar" | "project"; match: (row: { service?: string | null; types?: string[] }) => boolean; roles: [string, string][] }[] = [
+    { service: "social", label: "Social Media", from: "calendar", match: (r) => (r.service ?? "social") === "social", roles: [["social_media_specialist_ids", "Social Media"], ["content_creator_ids", "Content Creation"]] },
+    { service: "seo", label: "SEO & GEO", from: "calendar", match: (r) => r.service === "seo", roles: [["website_blogs_specialist_ids", "Technical SEO & GEO"], ["content_creator_ids", "SEO Content Writing"]] },
+    { service: "email", label: "Email & WhatsApp", from: "calendar", match: (r) => r.service === "email", roles: [["email_whatsapp_specialist_ids", "Email & WhatsApp Marketing"], ["content_creator_ids", "Email Content Writing"]] },
+    { service: "ads", label: "Performance Marketing", from: "project", match: (r) => (r.types ?? []).includes("performance_marketing"), roles: [["performance_marketer_ids", "Performance Marketing"]] },
+    { service: "web", label: "Website & App", from: "project", match: (r) => (r.types ?? []).some((t) => WEB_TYPES.includes(t)), roles: [["ui_ux_designer_ids", "UI/UX Design"], ["frontend_developer_ids", "Front End Development"], ["backend_developer_ids", "Back End Development"]] },
+  ];
+  const idList = (value: unknown) => (Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : []);
+  const assigned = SERVICE_ROLES.map((group) => {
+    const rows: Record<string, unknown>[] =
+      group.from === "calendar"
+        ? cal.filter((c) => group.match({ service: c.service })).map((c) => c as Record<string, unknown>)
+        : proj.filter((p) => group.match({ types: projectTypeList(p) })).map((p) => p.team ?? {});
+    const roles = new Map<string, string[]>();
+    for (const row of rows)
+      for (const [column, label] of group.roles)
+        for (const id of idList(row[column])) if (!(roles.get(id) ?? []).includes(label)) roles.set(id, [...(roles.get(id) ?? []), label]);
+    return { group, roles };
+  });
+  const staffIds = [...new Set(assigned.flatMap((a) => [...a.roles.keys()]))];
+  const { data: staff } = staffIds.length ? await supabaseAdmin.from("users").select("id, full_name, avatar_url, email, is_active").in("id", staffIds) : { data: [] };
+  const staffById = new Map(((staff ?? []) as { id: string; full_name: string | null; avatar_url: string | null; email: string | null; is_active: boolean | null }[]).filter((u) => u.is_active !== false && u.full_name).map((u) => [u.id, u]));
+  const serviceTeams: PortalServiceTeam[] = assigned
+    .map(({ group, roles }) => ({
+      service: group.service,
+      label: group.label,
+      people: [...roles.entries()]
+        .filter(([id]) => staffById.has(id))
+        .map(([id, labels]) => {
+          const u = staffById.get(id)!;
+          return { name: u.full_name as string, title: labels.join(" · "), role: labels.join(" · "), avatar: u.avatar_url, email: u.email };
+        }),
+    }))
+    .filter((t) => t.people.length);
   approvalList.sort((a, b) => (a.date ?? "9999").localeCompare(b.date ?? "9999"));
 
   const content = await portalContent(cal.map((c) => ({ id: c.id, service: ((c.service as PortalService | null) ?? "social") as PortalService })));
@@ -339,6 +377,7 @@ export async function portalOverview(company: PortalCompany): Promise<PortalOver
     content,
     approvals: approvalList,
     team,
+    serviceTeams,
     notifications: notifications.slice(0, 40),
     calendars: calendarList,
     ads,

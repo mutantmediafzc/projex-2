@@ -25,7 +25,16 @@ const PROVIDER_OF: Record<AutoPlatform, Provider> = { facebook: "meta", instagra
 export const PLATFORM_NAMES: Record<string, string> = { facebook: "Facebook", instagram: "Instagram", linkedin: "LinkedIn", tiktok: "TikTok", youtube: "YouTube" };
 
 type Media = { url: string; type: "image" | "video" };
-type Result = { status: "published" | "failed" | "removed"; id?: string; url?: string | null; at: string; error?: string };
+type Result = { status: "published" | "failed" | "removed" | "processing"; id?: string; url?: string | null; at: string; error?: string; container?: string };
+
+/** Instagram hasn't finished processing a video yet: the container is kept and the next run publishes it. */
+class StillProcessing extends Error {
+  constructor(public containerId: string) {
+    super("Instagram is still processing the video. It goes out automatically within a few minutes.");
+  }
+}
+/** How long Cream keeps checking a video Instagram is processing before giving up. */
+const PROCESSING_LIMIT_MS = 2 * 60 * 60_000;
 type Post = {
   id: string;
   project_id: string;
@@ -254,13 +263,32 @@ async function waitForContainer(id: string, token: string) {
     if (res.status_code === "ERROR" || res.status_code === "EXPIRED") throw new Error(`Instagram could not process the media (${res.status ?? res.status_code}).`);
     await sleep(3000);
   }
-  throw new Error("Instagram is still processing the video. Press Publish now again in a few minutes.");
+  throw new StillProcessing(id);
 }
 
-async function container(ig: string, token: string, params: Record<string, string | boolean | undefined>) {
+async function container(ig: string, token: string, params: Record<string, string | boolean | undefined>, resumable = false) {
   const res = await graph<{ id: string }>(`${ig}/media`, { ...params, access_token: token }, "POST");
-  await waitForContainer(res.id, token);
+  try {
+    await waitForContainer(res.id, token);
+  } catch (error) {
+    // Only the post's own container can be picked up again later; a slow carousel item fails as before.
+    if (error instanceof StillProcessing && !resumable) throw new Error("Instagram is still processing the video. Press Publish now again in a few minutes.");
+    throw error;
+  }
   return res.id;
+}
+
+/** A container saved on an earlier run: publish it if Instagram has finished; null if it's gone and a new one is needed. */
+async function resumeContainer(ig: string, token: string, saved: Result): Promise<{ id: string; url: string | null } | null> {
+  if (!saved.container) return null;
+  const res = await graph<{ status_code?: string }>(saved.container, { fields: "status_code", access_token: token }).catch(() => null);
+  const code = res?.status_code;
+  if (code === "FINISHED") return publishContainer(ig, token, saved.container);
+  if (code === "IN_PROGRESS") {
+    if (Date.now() - new Date(saved.at).getTime() > PROCESSING_LIMIT_MS) throw new Error("Instagram didn't finish processing the video. Press Publish now to try again.");
+    throw new StillProcessing(saved.container);
+  }
+  return null; // ERROR, EXPIRED or unreadable: start again with a new container.
 }
 
 async function publishContainer(ig: string, token: string, creationId: string) {
@@ -280,9 +308,13 @@ async function publishInstagram(post: Post, conn: Connection): Promise<{ id: str
   const item = (m: Media, extra: Record<string, string | boolean | undefined> = {}) =>
     m.type === "video" ? { media_type: extra.media_type ?? "REELS", video_url: m.url, ...extra } : { image_url: m.url, ...extra };
 
-  let result: { id: string; url: string | null };
-  if (storyOnly) {
-    const id = await container(ig, token, item(story!, { media_type: "STORIES" }));
+  let result: { id: string; url: string | null } | null = null;
+  const saved = post.publish_results?.instagram;
+  if (saved?.status === "processing") result = await resumeContainer(ig, token, saved);
+  if (result) {
+    // Picked up a video Instagram finished processing since the last run.
+  } else if (storyOnly) {
+    const id = await container(ig, token, item(story!, { media_type: "STORIES" }), true);
     result = await publishContainer(ig, token, id);
   } else if (media.length > 1) {
     const children: string[] = [];
@@ -294,7 +326,7 @@ async function publishInstagram(post: Post, conn: Connection): Promise<{ id: str
   } else {
     const m = media[0];
     const cover = m.type === "video" && post.image_asset_url ? proxiedUrl(post.image_asset_url, { jpeg: true }) : undefined;
-    const id = await container(ig, token, item(m, { caption, cover_url: cover }));
+    const id = await container(ig, token, item(m, { caption, cover_url: cover }), true);
     result = await publishContainer(ig, token, id);
   }
 
@@ -373,7 +405,7 @@ export async function publishPost(postId: string, options: { retryFailed?: boole
     const autoOnes = AUTO_PLATFORMS.filter((p) => (post.platforms ?? []).includes(p) && conns[PROVIDER_OF[p]]);
     const targets = autoOnes.filter((p) => {
       const done = results[p];
-      return !done || (done.status === "failed" && options.retryFailed);
+      return !done || done.status === "processing" || (done.status === "failed" && options.retryFailed);
     });
 
     for (const platform of targets) {
@@ -382,7 +414,13 @@ export async function publishPost(postId: string, options: { retryFailed?: boole
         const out = await PUBLISHERS[platform](post, conns[PROVIDER_OF[platform]]!);
         results[platform] = { status: "published", id: out.id, url: out.url, at };
       } catch (error) {
-        results[platform] = { status: "failed", at, error: error instanceof Error ? error.message : "Publishing failed" };
+        if (error instanceof StillProcessing) {
+          // Keep the first time it was tried, so a video that never finishes is given up on.
+          const started = results[platform]?.status === "processing" && results[platform].container === error.containerId ? results[platform].at : at;
+          results[platform] = { status: "processing", at: started, container: error.containerId, error: error.message };
+        } else {
+          results[platform] = { status: "failed", at, error: error instanceof Error ? error.message : "Publishing failed" };
+        }
       }
     }
 
@@ -462,7 +500,8 @@ export async function publishDuePosts(now = new Date()) {
     if (!at || at > now) return false;
     const results = (p.publish_results as Record<string, Result> | null) ?? {};
     return AUTO_PLATFORMS.some(
-      (platform) => ((p.platforms as string[] | null) ?? []).includes(platform) && providers.has(PROVIDER_OF[platform]) && !results[platform],
+      (platform) =>
+        ((p.platforms as string[] | null) ?? []).includes(platform) && providers.has(PROVIDER_OF[platform]) && (!results[platform] || results[platform].status === "processing"),
     );
   });
   const out = [];

@@ -6,6 +6,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
+import { SKILL_GROUPS, skillGroup } from "@/lib/claudeSkillGroups";
 
 type SkillOption = { command: string; name: string; description: string };
 
@@ -43,6 +44,7 @@ export default function ClaudePage() {
   const [skills, setSkills] = useState<SkillOption[]>([]);
   const [canManageSkills, setCanManageSkills] = useState(false);
   const [pick, setPick] = useState(0);
+  const [skillSearch, setSkillSearch] = useState("");
   const endRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
@@ -181,7 +183,7 @@ export default function ClaudePage() {
   const starters = role === "admin" ? [...STARTERS_ADMIN, ...STARTERS_ALL].slice(0, 4) : STARTERS_ALL;
 
   return (
-    <div className="mx-auto flex h-[calc(100vh-7rem)] max-w-4xl flex-col">
+    <div className="mx-auto flex h-[calc(100vh-7rem)] max-w-7xl flex-col">
       <div className="flex items-center justify-between gap-3 pb-3">
         <div>
           <h1 className="text-2xl font-semibold text-slate-900">Claude</h1>
@@ -189,7 +191,7 @@ export default function ClaudePage() {
         </div>
         <div className="flex shrink-0 items-center gap-2">
         {canManageSkills && (
-          <Link href="/claude/skills" className="shrink-0 whitespace-nowrap rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50">
+          <Link href="/claude/skills" className="shrink-0 whitespace-nowrap rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50 lg:hidden">
             Skills
           </Link>
         )}
@@ -208,6 +210,8 @@ export default function ClaudePage() {
         </div>
       </div>
 
+      <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="flex min-h-0 flex-col">
       <div className="flex-1 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
         {turns.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center text-center">
@@ -327,7 +331,81 @@ export default function ClaudePage() {
         )}
       </form>
       <p className="mt-2 text-center text-[11px] text-slate-400">Claude can make mistakes. Check important figures in Cream before sharing them.</p>
+      </div>
+
+      <SkillsPanel skills={skills} search={skillSearch} onSearch={setSkillSearch} onPick={chooseSkill} canManage={canManageSkills} />
+      </div>
     </div>
+  );
+}
+
+/** The right-hand list of skills, searchable and grouped by service; picking one starts the message with it. */
+function SkillsPanel({
+  skills,
+  search,
+  onSearch,
+  onPick,
+  canManage,
+}: {
+  skills: SkillOption[];
+  search: string;
+  onSearch: (value: string) => void;
+  onPick: (skill: SkillOption) => void;
+  canManage: boolean;
+}) {
+  const term = search.trim().toLowerCase();
+  const shown = skills.filter((skill) => !term || `${skill.command} ${skill.name} ${skill.description}`.toLowerCase().includes(term));
+  const groups = [...SKILL_GROUPS, { key: "general", label: "General" }]
+    .map((group) => ({ ...group, items: shown.filter((skill) => skillGroup(skill) === group.key) }))
+    .filter((group) => group.items.length);
+  return (
+    <aside className="hidden min-h-0 flex-col rounded-2xl border border-slate-200 bg-white lg:flex">
+      <div className="border-b border-slate-100 p-4">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-[15px] font-semibold text-slate-900">Skills</p>
+          {canManage && (
+            <Link href="/claude/skills" className="text-xs font-semibold text-slate-500 hover:text-slate-900">
+              Manage
+            </Link>
+          )}
+        </div>
+        <div className="relative mt-3">
+          <svg className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-3.5-3.5" />
+          </svg>
+          <input
+            value={search}
+            onChange={(event) => onSearch(event.target.value)}
+            placeholder="Search skills"
+            aria-label="Search skills"
+            className="h-10 w-full rounded-full border border-slate-200 bg-slate-50 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:bg-white focus:outline-none"
+          />
+        </div>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto p-3">
+        {groups.length === 0 ? (
+          <p className="px-2 py-6 text-center text-sm text-slate-500">{skills.length ? "No skill matches." : "No skills yet."}</p>
+        ) : (
+          groups.map((group) => (
+            <div key={group.key} className="mb-3 last:mb-0">
+              <p className="px-2 pb-1.5 pt-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">{group.label}</p>
+              <ul className="space-y-1">
+                {group.items.map((skill) => (
+                  <li key={skill.command}>
+                    <button type="button" onClick={() => onPick(skill)} className="w-full rounded-xl px-2.5 py-2 text-left hover:bg-slate-50">
+                      <span className="block text-sm font-medium text-slate-900">{skill.name}</span>
+                      <span className="block font-mono text-[12px] text-slate-500">/{skill.command}</span>
+                      {skill.description && <span className="mt-0.5 line-clamp-2 block text-[12px] leading-snug text-slate-500">{skill.description}</span>}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))
+        )}
+      </div>
+    </aside>
   );
 }
 

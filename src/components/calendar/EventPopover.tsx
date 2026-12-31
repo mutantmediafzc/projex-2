@@ -141,11 +141,14 @@ export default function EventPopover({ event, anchor, staff, currentUserId, myEm
   }
 
   return createPortal(
+    <>
+    {/* Phones: a dimmed backdrop and the details as a sheet sliding up from the bottom, like an app. */}
+    <div className="cream-backdrop fixed inset-0 z-[99989] bg-[#111111]/40 sm:hidden" aria-hidden />
     <div
       ref={ref}
       role="dialog"
       aria-label={eventTitle(event.reason)}
-      className="fixed z-[99990] max-h-[calc(100vh-24px)] w-[440px] max-w-[calc(100vw-24px)] overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl"
+      className="cream-sheet-phone fixed z-[99990] max-h-[calc(100vh-24px)] w-[440px] max-w-[calc(100vw-24px)] overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl max-sm:!inset-x-0 max-sm:!bottom-0 max-sm:!left-0 max-sm:!top-auto max-sm:max-h-[88dvh] max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none max-sm:rounded-t-[28px] max-sm:border-0"
       style={{ top: position.top, left: position.left }}
     >
       <div className="flex items-center justify-end gap-0.5 px-3 pt-3">
@@ -323,7 +326,8 @@ export default function EventPopover({ event, anchor, staff, currentUserId, myEm
           })}
         </div>
       )}
-    </div>,
+    </div>
+    </>,
     document.body,
   );
 }

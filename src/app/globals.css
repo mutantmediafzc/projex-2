@@ -1477,3 +1477,32 @@ html.cream-no-splash .cream-splash { display: none; }
   .cream-splash-logo { clip-path: none; animation: none; }
   .cream-splash-line { transform: none; animation: none; }
 }
+
+/* ============================================
+   Phones: every pop-up opens like an app, as a sheet sliding up from the bottom (as the Menu does).
+   Centred modals ("fixed inset-0 flex justify-center" overlays) put their panel at the bottom, full width, with
+   rounded top corners and a grab handle. Lightboxes and full-screen viewers (dark overlays) are left alone.
+   ============================================ */
+@media (max-width: 640px) {
+  .fixed.inset-0.flex.justify-center:is(.items-center, .items-start):not(.bg-black\/60):not(.bg-black\/80):not(.bg-slate-900\/80):not(.cream-no-sheet) {
+    align-items: flex-end;
+    padding: 0;
+    overflow: hidden;
+  }
+  .fixed.inset-0.flex.justify-center:is(.items-center, .items-start):not(.bg-black\/60):not(.bg-black\/80):not(.bg-slate-900\/80):not(.cream-no-sheet)
+    > :is(div, form, section):not(.absolute):not(.fixed):not([aria-hidden="true"]) {
+    width: 100%;
+    max-width: none;
+    max-height: 92dvh;
+    margin: 0;
+    overflow-y: auto;
+    border-radius: 28px 28px 0 0;
+    border-bottom-width: 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    animation: cream-sheet-up 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .cream-sheet-phone { animation: cream-sheet-up 280ms cubic-bezier(0.22, 1, 0.36, 1); padding-bottom: env(safe-area-inset-bottom); }
+}
+@media (max-width: 640px) and (prefers-reduced-motion: reduce) {
+  .fixed.inset-0.flex.justify-center > :is(div, form, section), .cream-sheet-phone { animation: none; }
+}

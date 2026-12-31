@@ -35,17 +35,27 @@ export async function liveSeoAnalytics(id: string, from: string, to: string): Pr
   const eventMap = (settings?.ga4_event_map as Record<string, string[]> | null) ?? {};
   const none = <T,>() => Promise.resolve({ data: null as T | null, error: null as string | null });
 
-  const [search, searchPrev, ai, aiPrev, traffic, trafficPrev, daily, referrals, referralsPrev, devices] = await Promise.all([
+  const [search, ai, traffic, trafficPrev, daily, referrals, referralsPrev, devices] = await Promise.all([
     gsc ? safe(() => searchConsoleMonth(gsc, from, to)) : none<Awaited<ReturnType<typeof searchConsoleMonth>>>(),
-    gsc ? safe(() => searchConsoleMonth(gsc, prevFrom, prevTo)) : none<Awaited<ReturnType<typeof searchConsoleMonth>>>(),
     gsc ? safe(() => searchConsoleAiMonth(gsc, from, to)) : none<Awaited<ReturnType<typeof searchConsoleAiMonth>>>(),
-    gsc ? safe(() => searchConsoleAiMonth(gsc, prevFrom, prevTo)) : none<Awaited<ReturnType<typeof searchConsoleAiMonth>>>(),
     ga4 ? safe(() => analyticsMonth(ga4, from, to, eventMap)) : none<Awaited<ReturnType<typeof analyticsMonth>>>(),
     ga4 ? safe(() => analyticsMonth(ga4, prevFrom, prevTo, eventMap)) : none<Awaited<ReturnType<typeof analyticsMonth>>>(),
     ga4 ? safe(() => analyticsDaily(ga4, from, to)) : none<Awaited<ReturnType<typeof analyticsDaily>>>(),
     ga4 ? safe(() => analyticsAiReferrals(ga4, from, to)) : none<Awaited<ReturnType<typeof analyticsAiReferrals>>>(),
     ga4 ? safe(() => analyticsAiReferrals(ga4, prevFrom, prevTo)) : none<Awaited<ReturnType<typeof analyticsAiReferrals>>>(),
     gsc ? safe(() => searchConsoleDevices(gsc, from, to)) : none<Awaited<ReturnType<typeof searchConsoleDevices>>>(),
+  ]);
+
+  // Google reports Search Console two to three days late, so the newest days of the period have no figures yet.
+  // Comparing them with a full earlier period showed falls that weren't real. Search Console is compared like for
+  // like: from the start of the period to its last day with figures, against the same number of days before.
+  const searchDays = (search.data?.daily ?? []).map((r) => String(r.d)).filter((d) => d >= from && d <= to).sort();
+  const searchTo = searchDays.length ? searchDays[searchDays.length - 1] : to;
+  const searchCount = Math.round((Date.parse(`${searchTo}T00:00:00Z`) - start) / DAY) + 1;
+  const searchPrevFrom = iso(start - searchCount * DAY);
+  const [searchPrev, aiPrev] = await Promise.all([
+    gsc ? safe(() => searchConsoleMonth(gsc, searchPrevFrom, prevTo)) : none<Awaited<ReturnType<typeof searchConsoleMonth>>>(),
+    gsc ? safe(() => searchConsoleAiMonth(gsc, searchPrevFrom, prevTo)) : none<Awaited<ReturnType<typeof searchConsoleAiMonth>>>(),
   ]);
 
   const list = trendBuckets(from, to);
@@ -63,6 +73,10 @@ export async function liveSeoAnalytics(id: string, from: string, to: string): Pr
     to,
     previousFrom: prevFrom,
     previousTo: prevTo,
+    // Search Console's own comparison window (see above): its last day with figures and how many days that is.
+    searchTo,
+    searchDays: searchCount,
+    searchPreviousFrom: searchPrevFrom,
     errors: [search.error, ai.error, traffic.error, daily.error].filter(Boolean),
     current: {
       search: brief(search.data),

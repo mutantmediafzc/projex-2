@@ -27,6 +27,9 @@ type Result = {
   connected: { gsc: boolean; ga4: boolean };
   from: string;
   to: string;
+  /** Search Console's last day with figures and its comparison length (Google reports 2 to 3 days late). */
+  searchTo?: string;
+  searchDays?: number;
   errors: string[];
   current: {
     search: SearchBrief;
@@ -552,6 +555,10 @@ export default function SeoAnalytics({ projectId }: { projectId: string }) {
 
   const days = data ? Math.round((Date.parse(`${data.to}T00:00:00Z`) - Date.parse(`${data.from}T00:00:00Z`)) / DAY) + 1 : 0;
   const prev = days === 1 ? "the day before" : `previous ${days} days`;
+  // Search Console figures compare like for like: only the days Google has reported so far, against as many before.
+  const searchDays = data?.searchDays && data.searchDays < days ? data.searchDays : days;
+  const searchPrev = searchDays === 1 ? "the day before" : `previous ${searchDays} days`;
+  const searchLag = data?.searchTo && data.searchTo < data.to ? `Search Console figures run to ${formatDay(data.searchTo)}: Google reports them 2 to 3 days late.` : "";
   const cur = data?.current;
   const old = data?.previous;
   const totals = cur?.search?.totals;
@@ -635,7 +642,7 @@ export default function SeoAnalytics({ projectId }: { projectId: string }) {
                   <>
                     {data.connected.gsc && (
                       <>
-                        <SectionHeading title="Google AI Overviews and AI Mode" note="How often Google's AI answers showed and linked to the site" />
+                        <SectionHeading title="Google AI Overviews and AI Mode" note={`How often Google's AI answers showed and linked to the site${searchLag ? `. ${searchLag}` : ""}`} />
                         <MetricTiles
                           tiles={[
                             { key: "c", label: "AI clicks", now: cur.ai?.clicks, was: old?.ai?.clicks },
@@ -650,7 +657,7 @@ export default function SeoAnalytics({ projectId }: { projectId: string }) {
                           active={aiActive}
                           onToggle={(key) => setAiActive((list) => (list.includes(key) ? (list.length > 1 ? list.filter((k) => k !== key) : list) : [...list, key]))}
                           days={cur.aiDaily ?? []}
-                          prev={prev}
+                          prev={searchPrev}
                           extra={
                             <StaticTile
                               label="AI assistant visits"
@@ -669,10 +676,10 @@ export default function SeoAnalytics({ projectId }: { projectId: string }) {
                         )}
 
                         <SectionHeading title="Search results and analytics" note="Google Search results, and what visitors did on the website (Google Analytics)" />
-                        <MetricTiles tiles={tiles} active={active} onToggle={toggle} days={cur.daily ?? []} prev={prev} />
+                        <MetricTiles tiles={tiles} active={active} onToggle={toggle} days={cur.daily ?? []} prev={searchPrev} />
                         <GscTable cur={cur} active={active} />
-                        <MetricRow title="Search visibility" items={extra.slice(0, 2)} prev={prev} />
-                        <Movers cur={cur} old={old} prev={prev} />
+                        <MetricRow title="Search visibility" items={extra.slice(0, 2)} prev={searchPrev} />
+                        <Movers cur={cur} old={old} prev={searchPrev} />
                       </>
                     )}
 

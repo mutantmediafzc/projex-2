@@ -112,3 +112,33 @@ export const MONTHLY_CHECK_GROUPS: TechnicalCheckGroup[] = [
     ],
   },
 ];
+
+/**
+ * Monthly items Cream ticks by itself (they can't be ticked by hand):
+ *  - "monthly-report": the month's SEO & GEO report has been created (Reports, generated);
+ *  - "next-month-plan": the following month's strategy has been created (Strategy).
+ */
+export const AUTO_MONTHLY_ITEMS: Record<string, string> = {
+  "monthly-report": "Ticks itself once this month's report has been created in Reports.",
+  "next-month-plan": "Ticks itself once next month's strategy has been created in Strategy.",
+};
+
+/** "YYYY-MM" one month after the given one. */
+export function nextMonthOf(month: string) {
+  const [y, m] = month.split("-").map(Number);
+  const d = new Date(Date.UTC(y, m, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
+/** Whether an automatic monthly item is done for the month, from the months that have a created report and a strategy. */
+export function autoMonthlyDone(itemKey: string, month: string, created: { reports: Set<string>; strategies: Set<string> }) {
+  if (itemKey === "monthly-report") return created.reports.has(month);
+  if (itemKey === "next-month-plan") return created.strategies.has(nextMonthOf(month));
+  return false;
+}
+
+/** A report counts as created once it has been generated (not the empty placeholder). */
+export function isCreatedReport(kpi: unknown) {
+  const data = (kpi ?? {}) as { generated?: boolean; draft?: boolean };
+  return data.generated === true && data.draft !== true;
+}

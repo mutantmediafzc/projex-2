@@ -1,5 +1,6 @@
 "use client";
 
+import { useUrlParam } from "@/lib/useUrlParam";
 import { CREATIVE_STATUSES } from "@/lib/creatives";
 
 import { useEffect, useMemo, useState } from "react";
@@ -108,7 +109,7 @@ export default function SocialMediaPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState<StatusKey>("active");
+  const [status, setStatus] = useUrlParam<StatusKey>("status", "active", STATUS_TABS.map((t) => t.key));
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
 
   const window_ = useMemo(() => timeWindow(), []);

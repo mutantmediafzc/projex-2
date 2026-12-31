@@ -1,7 +1,7 @@
 "use client";
 
+import { useUrlParam } from "@/lib/useUrlParam";
 import { FormEvent, Suspense, useCallback, useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "next/navigation";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { EQUIPMENT_LABELS, EQUIPMENT_NOUNS, EQUIPMENT_TYPES, type EquipmentItem, type EquipmentRequest, type EquipmentType } from "@/lib/equipment";
 
@@ -86,11 +86,7 @@ function emptyForm(): FormState {
 }
 
 function EquipmentPageContent() {
-  const searchParams = useSearchParams();
-  const [tab, setTab] = useState<Tab>(() => {
-    const requested = searchParams.get("tab");
-    return requested === "all" || requested === "requests" ? requested : "mine";
-  });
+  const [tab, setTab] = useUrlParam<Tab>("tab", "mine", ["mine", "all", "requests"]);
   const [isAdmin, setIsAdmin] = useState(false);
   const [myItems, setMyItems] = useState<EquipmentItem[]>([]);
   const [myRequests, setMyRequests] = useState<EquipmentRequest[]>([]);

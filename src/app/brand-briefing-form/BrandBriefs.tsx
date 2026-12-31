@@ -1,5 +1,6 @@
 "use client";
 
+import { useUrlParam } from "@/lib/useUrlParam";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { supabaseClient } from "@/lib/supabaseClient";
@@ -99,7 +100,7 @@ export default function BrandBriefs() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
-  const [view, setView] = useState<ViewKey>("all");
+  const [view, setView] = useUrlParam<ViewKey>("view", "all", ["all", "month"]);
   const [selected, setSelected] = useState<Submission | null>(null);
   const [showFormDetails, setShowFormDetails] = useState(false);
   const [copied, setCopied] = useState(false);

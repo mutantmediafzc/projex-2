@@ -1,5 +1,6 @@
 "use client";
 
+import { useUrlParam } from "@/lib/useUrlParam";
 import { useEffect, useMemo, useRef, useState } from "react";
 import StatementOfAccountModal from "@/components/StatementOfAccountModal";
 import Link from "next/link";
@@ -105,7 +106,7 @@ export default function AccountsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
-  const [scope, setScope] = useState<"open" | "all">("open");
+  const [scope, setScope] = useUrlParam<"open" | "all">("scope", "open", ["open", "all"]);
   const [categoryFilter, setCategoryFilter] = useState<string>("");
   const [statementFor, setStatementFor] = useState<{ companyId: string; view: boolean } | null>(null);
 

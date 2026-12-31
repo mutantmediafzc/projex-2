@@ -1,5 +1,6 @@
 "use client";
 
+import { useUrlParam } from "@/lib/useUrlParam";
 import PageSkeleton from "@/components/PageSkeleton";
 
 import { useEffect, useState, use, useRef } from "react";
@@ -81,7 +82,8 @@ export default function EmailClientPage({ params }: { params: Promise<{ id: stri
   const [project, setProject] = useState<SocialProject | null>(null);
   const [teamIds, setTeamIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState("articles");
+  // The tab is in the address (?tab=), so Back, refresh and shared links open the same tab.
+  const [activeTab, setActiveTab] = useUrlParam<string>("tab", "articles", TABS.map((t) => t.id));
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [showPlatforms, setShowPlatforms] = useState(false);

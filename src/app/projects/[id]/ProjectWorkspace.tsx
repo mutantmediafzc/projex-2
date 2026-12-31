@@ -315,7 +315,7 @@ export default function ProjectWorkspace({ project: initialProject, company, con
   function changeView(next: WorkspaceView) {
     setView(next);
     const url = next === "overview" ? `/projects/${project.id}` : `/projects/${project.id}?view=${next}`;
-    window.history.replaceState(null, "", url);
+    window.history.replaceState(window.history.state, "", url);
   }
 
   /** The Open tasks card (Overview and the Tasks tab). */

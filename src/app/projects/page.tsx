@@ -1,5 +1,6 @@
 "use client";
 
+import { useUrlParam } from "@/lib/useUrlParam";
 import NewProjectDrawer from "@/components/NewProjectDrawer";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -152,7 +153,7 @@ export default function ProjectsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [view, setView] = useState<ViewKey>("all");
+  const [view, setView] = useUrlParam<ViewKey>("view", "all", VIEWS.map((v) => v.key));
   const [typeFilter, setTypeFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [search, setSearch] = useState("");

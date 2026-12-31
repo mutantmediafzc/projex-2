@@ -1,5 +1,6 @@
 "use client";
 
+import { useUrlParam } from "@/lib/useUrlParam";
 import SearchSelect from "@/components/SearchSelect";
 import { syncToBrevo } from "@/lib/brevoSyncClient";
 import { INDUSTRIES } from "@/lib/industries";
@@ -238,7 +239,7 @@ export default function CompanyDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [savedHint, setSavedHint] = useState(false);
-  const [view, setView] = useState<View>("overview");
+  const [view, setView] = useUrlParam<View>("tab", "overview", ["overview", "brand", "history"]);
 
   const [noteOpen, setNoteOpen] = useState(false);
   const [noteDraft, setNoteDraft] = useState("");

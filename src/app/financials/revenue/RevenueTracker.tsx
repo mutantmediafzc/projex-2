@@ -1,5 +1,6 @@
 "use client";
 
+import { useUrlParam } from "@/lib/useUrlParam";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { supabaseClient } from "@/lib/supabaseClient";
@@ -339,7 +340,7 @@ export default function RevenueTracker() {
   const [error, setError] = useState<string | null>(null);
   const [month, setMonth] = useState(currentMonth);
   const [draft, setDraft] = useState<{ month: string; target: number; lines: CostLine[] } | null>(null);
-  const [tab, setTab] = useState<"overview" | "revenue" | CostKind>("overview");
+  const [tab, setTab] = useUrlParam<"overview" | "revenue" | CostKind>("tab", "overview", ["overview", "revenue", "team_cost", "external_cost"] as ("overview" | "revenue" | CostKind)[]);
   const [saving, setSaving] = useState(false);
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [revenueSearch, setRevenueSearch] = useState("");

@@ -1,5 +1,6 @@
 "use client";
 
+import { useUrlParam } from "@/lib/useUrlParam";
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { useParams, useRouter } from "next/navigation";
@@ -123,7 +124,7 @@ export default function ClientProfilePage() {
   const [adhocItems, setAdhocItems] = useState<AdhocRequirement[]>([]);
   const [associatedProjects, setAssociatedProjects] = useState<AssociatedProject[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<"overview" | "documents" | "soa">("overview");
+  const [activeTab, setActiveTab] = useUrlParam<"overview" | "documents" | "soa">("tab", "overview", ["overview", "documents", "soa"]);
   
   // Edit mode state
   const [showEditModal, setShowEditModal] = useState(false);

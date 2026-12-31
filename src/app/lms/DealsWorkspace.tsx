@@ -1,5 +1,6 @@
 "use client";
 
+import { useUrlParam } from "@/lib/useUrlParam";
 import TypePicker from "@/components/TypePicker";
 
 import { BoardSkeleton } from "@/components/PageSkeleton";
@@ -269,7 +270,8 @@ export default function DealsWorkspace({ dealId }: { dealId?: string }) {
   const [answersExpanded, setAnswersExpanded] = useState(false);
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [lostPrompt, setLostPrompt] = useState<{ id: string; reason: string } | null>(null);
-  const [assigneeFilter, setAssigneeFilter] = useState("all");
+  // The owner tab is in the address (?owner=), so Back and shared links keep it.
+  const [assigneeFilter, setAssigneeFilter] = useUrlParam<string>("owner", "all");
   const [sourceFilter, setSourceFilter] = useState("all");
   // One pipeline: every deal lives in All Deals.
   const pipelineFilter = "all";

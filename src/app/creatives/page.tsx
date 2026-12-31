@@ -1,5 +1,6 @@
 "use client";
 
+import { useUrlParam } from "@/lib/useUrlParam";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -76,7 +77,9 @@ function CreativesList() {
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   // ?tab=requests&request=<kind>:<id> (from a notification) opens that request.
-  const [tab, setTab] = useState<TabKey>(() => (searchParams.get("tab") === "requests" || searchParams.get("request") ? "requests" : "active"));
+  const [urlTab, setTab] = useUrlParam<TabKey>("tab", "active", TABS.map((t) => t.key));
+  // ?request=<kind>:<id> (from a notification) opens the Requests tab with that request.
+  const tab: TabKey = searchParams.get("request") ? "requests" : urlTab;
   const [types, setTypes] = useState<string[]>([]);
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
   const [adding, setAdding] = useState(false);

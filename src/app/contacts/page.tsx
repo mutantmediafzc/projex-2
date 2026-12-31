@@ -1,5 +1,6 @@
 "use client";
 
+import { useUrlParam } from "@/lib/useUrlParam";
 import DualScrollX from "@/components/DualScrollX";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -186,7 +187,7 @@ export default function PeoplePage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  const [view, setView] = useState<ViewTab>("all");
+  const [view, setView] = useUrlParam<ViewTab>("view", "all", ["all", "primary", "secondary"]);
   const [search, setSearch] = useState("");
   const [companyFilter, setCompanyFilter] = useState("");
   const [quickFilters, setQuickFilters] = useState<QuickFilter[]>([]);

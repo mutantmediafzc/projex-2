@@ -1,5 +1,6 @@
 "use client";
 
+import { useUrlParam } from "@/lib/useUrlParam";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -72,7 +73,7 @@ export default function ServiceProjectsList({ projectType, requestTable, request
   const [requests, setRequests] = useState<{ project_id: string; status: CreativeStatus; final_due: string }[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState<TabKey>("active");
+  const [tab, setTab] = useUrlParam<TabKey>("tab", "active", TABS.map((t) => t.key));
   const [search, setSearch] = useState("");
   const [campaigns, setCampaigns] = useState<Record<string, { name: string; active: boolean }[]>>({});
 

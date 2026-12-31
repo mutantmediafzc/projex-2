@@ -104,7 +104,22 @@ export async function POST(request: NextRequest) {
           }
 
           const message = await response.finalMessage();
-          if (message.stop_reason !== "tool_use") break;
+          if (message.stop_reason !== "tool_use") {
+            const wrote = message.content.some((block) => block.type === "text" && block.text.trim());
+            if (!wrote || message.stop_reason !== "end_turn") console.warn("claude: round ended", { round, stop: message.stop_reason, usage: message.usage, wrote });
+            if (!wrote) {
+              send({
+                type: "error",
+                message:
+                  message.stop_reason === "max_tokens" || message.stop_reason === "model_context_window_exceeded"
+                    ? "Claude ran out of room before answering. Ask for a narrower answer, or start a new chat."
+                    : `Claude did not write an answer (${message.stop_reason ?? "no reason given"}). Try again.`,
+              });
+            } else if (message.stop_reason === "max_tokens") {
+              send({ type: "text", delta: "\n\n_The answer was cut off at the length limit. Ask Claude to continue._" });
+            }
+            break;
+          }
 
           messages.push({ role: "assistant", content: message.content });
           const results: Anthropic.ToolResultBlockParam[] = [];

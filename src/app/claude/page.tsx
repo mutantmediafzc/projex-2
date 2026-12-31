@@ -2,7 +2,7 @@
 
 import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import ReactMarkdown from "react-markdown";
+import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
@@ -31,6 +31,18 @@ const STARTERS_ADMIN = [
   "Who owes us money right now, and how much is overdue?",
   "Give me a summary of Julian's Barbershop: people, projects and invoices.",
 ];
+
+/** Wide tables scroll sideways inside the answer instead of pushing the page wider than the phone. */
+const MARKDOWN_COMPONENTS: Components = {
+  table: ({ node, ...props }) => {
+    void node;
+    return (
+      <div className="-mx-1 overflow-x-auto px-1">
+        <table {...props} />
+      </div>
+    );
+  },
+};
 
 export default function ClaudePage() {
   const { role } = useUserRole();
@@ -252,16 +264,21 @@ export default function ClaudePage() {
   const starters = role === "admin" ? [...STARTERS_ADMIN, ...STARTERS_ALL].slice(0, 4) : STARTERS_ALL;
 
   return (
-    <div className="flex h-[calc(100vh-7rem)] flex-col">
-      <div className="flex items-center justify-between gap-3 pb-3">
-        <div>
+    <div className="flex h-[calc(100dvh-11.5rem-env(safe-area-inset-top))] flex-col sm:h-[calc(100vh-7rem)]">
+      <div className="flex items-start justify-between gap-3 pb-3">
+        <div className="min-w-0">
           <h1 className="text-2xl font-semibold text-slate-900">Claude</h1>
-          <p className="text-sm text-slate-500">Ask about your deals, projects, tasks{role === "admin" ? ", clients and finances" : ""}. Claude reads Cream and only creates a draft strategy when you say yes.</p>
+          <p className="hidden text-sm text-slate-500 sm:block">Ask about your deals, projects, tasks{role === "admin" ? ", clients and finances" : ""}. Claude reads Cream and only creates a draft strategy when you say yes.</p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
         {canManageSkills && (
-          <Link href="/claude/skills" className="shrink-0 whitespace-nowrap rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50 lg:hidden">
-            Skills
+          <Link href="/claude/skills" aria-label="Skills" title="Skills" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-slate-300 bg-white text-slate-900 hover:bg-slate-50 sm:h-auto sm:w-auto sm:px-4 sm:py-2 whitespace-nowrap text-sm font-semibold lg:hidden">
+            {/* Phones: icon only. */}
+            <svg className="h-5 w-5 sm:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z" />
+              <path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5" />
+            </svg>
+            <span className="hidden sm:inline">Skills</span>
           </Link>
         )}
         {turns.length > 0 && (
@@ -274,16 +291,22 @@ export default function ClaudePage() {
               setTurns([]);
               setChatId("");
             }}
-            className="shrink-0 whitespace-nowrap rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50"
+            aria-label="New chat"
+            title="New chat"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-slate-300 bg-white text-slate-900 hover:bg-slate-50 sm:h-auto sm:w-auto sm:px-4 sm:py-2 whitespace-nowrap text-sm font-semibold"
           >
-            New chat
+            <svg className="h-5 w-5 sm:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M12 20h9" />
+              <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" />
+            </svg>
+            <span className="hidden sm:inline">New chat</span>
           </button>
         )}
         </div>
       </div>
 
-      <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
-      <div className="flex min-h-0 flex-col">
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="flex min-h-0 min-w-0 flex-col">
       <div className="flex-1 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
         {turns.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center text-center">
@@ -327,8 +350,8 @@ export default function ClaudePage() {
                       </div>
                     )}
                     {turn.content ? (
-                      <div className={`cream-markdown text-sm leading-relaxed ${turn.error ? "text-rose-700" : "text-slate-800"}`}>
-                        <ReactMarkdown remarkPlugins={[remarkGfm]}>{turn.content}</ReactMarkdown>
+                      <div className={`cream-markdown text-sm leading-relaxed [overflow-wrap:anywhere] ${turn.error ? "text-rose-700" : "text-slate-800"}`}>
+                        <ReactMarkdown remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>{turn.content}</ReactMarkdown>
                       </div>
                     ) : (
                       busy && index === turns.length - 1 && (
@@ -389,21 +412,30 @@ export default function ClaudePage() {
           <button
             type="button"
             onClick={() => abortRef.current?.abort()}
-            className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+            aria-label="Stop"
+            className="flex h-10 w-10 items-center justify-center rounded-full border border-slate-300 text-sm font-semibold text-slate-700 hover:bg-slate-50 sm:h-auto sm:w-auto sm:rounded-xl sm:px-4 sm:py-2"
           >
-            Stop
+            <svg className="h-4 w-4 sm:hidden" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+              <rect x="6" y="6" width="12" height="12" rx="2" />
+            </svg>
+            <span className="hidden sm:inline">Stop</span>
           </button>
         ) : (
           <button
             type="submit"
             disabled={!input.trim()}
-            className="rounded-xl bg-brand-brown px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-40"
+            aria-label="Send"
+            className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-brown text-sm font-semibold text-white hover:opacity-90 disabled:opacity-40 sm:h-auto sm:w-auto sm:rounded-xl sm:px-4 sm:py-2"
           >
-            Send
+            <svg className="h-5 w-5 sm:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M12 19V5" />
+              <path d="m5 12 7-7 7 7" />
+            </svg>
+            <span className="hidden sm:inline">Send</span>
           </button>
         )}
       </form>
-      <p className="mt-2 text-center text-[11px] text-slate-400">Claude can make mistakes. Check important figures in Cream before sharing them.</p>
+      <p className="mt-2 hidden text-center text-[11px] text-slate-400 sm:block">Claude can make mistakes. Check important figures in Cream before sharing them.</p>
       </div>
 
       <div className="hidden min-h-0 flex-col gap-4 lg:flex">

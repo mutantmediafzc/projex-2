@@ -124,7 +124,7 @@ export default function DashboardOverview() {
       </div>
 
       {/* Task figures */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {tiles.map((tile, index) => {
           const tone = TONE[tile.tone];
           return (

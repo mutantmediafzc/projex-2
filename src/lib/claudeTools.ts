@@ -630,19 +630,28 @@ export async function runTool(name: string, input: Input, access: CreamAccess): 
         ? { data: null }
         : await supabaseAdmin.from("seo_strategies").select("month, data").eq("project_id", found.client.id).lte("month", `${month}-01`).order("month", { ascending: false }).limit(1).maybeSingle();
       const fallback = (lastStrategy?.data as { deliverables?: Record<string, number | null> } | null)?.deliverables ?? null;
-      const required = monthTargets ?? fallback;
+
       const planned = {
         on_page: articles.filter((a) => (Array.isArray(a.platforms) && (a.platforms as string[]).includes("website")) || (a.content_type === "on_page" && !(a.platforms as string[] | null)?.length)).length,
         linkedin: articles.filter((a) => Array.isArray(a.platforms) && (a.platforms as string[]).includes("linkedin")).length,
         gmb: articles.filter((a) => Array.isArray(a.platforms) && (a.platforms as string[]).includes("google_business_profile")).length,
         pr: articles.filter((a) => a.content_type === "press_release").length,
       };
+      // Same as the Articles tab: a saved target wins; otherwise the articles planned for the month are the target.
+      // Only an empty month falls back to the latest strategy's deliverables.
+      const required: Record<string, number | null> | null = monthTargets ?? (articles.length ? planned : fallback);
       return {
         client: found.client.name,
         month,
         targets: monthTargets,
         deliverables_required: required,
-        deliverables_source: monthTargets ? "the month's targets on the Articles tab" : fallback ? `no target set; the ${String(lastStrategy?.month).slice(0, 7)} strategy's deliverables` : "none set",
+        deliverables_source: monthTargets
+          ? "the month's targets on the Articles tab"
+          : articles.length
+            ? "the Articles tab target (the articles planned for the month)"
+            : fallback
+              ? `nothing planned yet; the ${String(lastStrategy?.month).slice(0, 7)} strategy's deliverables`
+              : "none set",
         planned,
         // How many more of each the month needs; suggest no more than this.
         still_needed: required ? Object.fromEntries(Object.entries(planned).map(([key, count]) => [key, Math.max(0, Number(required[key] ?? 0) - count)])) : null,

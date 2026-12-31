@@ -725,7 +725,7 @@ export async function runTool(name: string, input: Input, access: CreamAccess): 
     case "search_projects": {
       let query = supabaseAdmin
         .from("projects")
-        .select("id, name, status, pipeline, project_type, project_types, value, start_date, due_date, created_at, is_archived, company:companies(name)")
+        .select("id, name, status, pipeline, project_type, project_types, value, start_date, due_date, created_at, is_archived, company:companies!company_id(name)")
         .order("created_at", { ascending: false })
         .limit(500);
       if (input.include_archived !== true) query = query.eq("is_archived", false);
@@ -876,7 +876,7 @@ export async function runTool(name: string, input: Input, access: CreamAccess): 
       }
       let query = supabaseAdmin
         .from("contacts")
-        .select("first_name, last_name, job_title, email, mobile, phone, is_primary, company:companies(name)")
+        .select("first_name, last_name, job_title, email, mobile, phone, is_primary, company:companies!company_id(name)")
         .order("first_name")
         .limit(limitOf(input.limit));
       if (companyIds) query = query.in("company_id", companyIds);

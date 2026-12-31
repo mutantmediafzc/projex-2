@@ -1,5 +1,6 @@
 "use client";
 
+import { normaliseProjectStatus } from "@/lib/projectStatus";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { PortalResults } from "@/app/api/portal/[token]/results/route";
@@ -115,7 +116,7 @@ export default function PortalHome() {
 
       {/* Phone order follows the DOM; desktop places each block on a three-column grid. With nothing to
           approve, the approvals card steps aside and the results take its place next to the account column. */}
-      <div className="grid items-start gap-4 lg:grid-cols-3 lg:gap-5">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3 lg:gap-5">
         {/* Phones: "Nothing to approve" comes first; on desktop it sits at the top of the account column. */}
         {!approvals.length && (
           <div className={`lg:hidden ${r(1).className}`} style={r(1).style}>
@@ -238,7 +239,7 @@ function ResultCard({ section, title, period, metrics, sentence, href, cta }: { 
   return (
     <Card className="flex flex-col">
       <CardHead section={section} title={title} period={period} />
-      <div className="mt-5 grid grid-cols-3 gap-3">
+      <div className="mt-5 grid grid-cols-3 gap-x-3 gap-y-5">
         {metrics.map((m) => (
           <div key={m.label} className="min-w-0">
             <p className="text-[11px] font-semibold uppercase leading-tight tracking-[0.1em] text-[#8F8D87]">{m.label}</p>
@@ -340,11 +341,14 @@ function Results({
           title="SEO & GEO"
           period={`From your ${monthLong(seo.month)} report`}
           metrics={[
+            // AI first, then Google search, like the report.
+            { label: "AI impressions", value: compact(seo.aiImpressions[1]), delta: pct(seo.aiImpressions[1], seo.aiImpressions[0]), note: "Google AI features" },
+            { label: "Pages in AI", value: n(seo.aiPages[1]), delta: pct(seo.aiPages[1], seo.aiPages[0]) },
+            { label: "AI citations", value: compact(seo.citations[1]), delta: pct(seo.citations[1], seo.citations[0]) },
             { label: "Google top 10", value: seo.tracked ? `${n(seo.trackedTop10[1])}/${seo.tracked}` : n(seo.trackedTop10[1]), delta: pct(seo.trackedTop10[1], seo.trackedTop10[0]), note: seo.tracked ? "key searches" : undefined },
             { label: "Google top 3", value: n(seo.trackedTop3[1]), delta: pct(seo.trackedTop3[1], seo.trackedTop3[0]) },
             { label: "Google clicks", value: compact(seo.clicks[1]), delta: pct(seo.clicks[1], seo.clicks[0]) },
           ]}
-          sentence={seo.bottomLine}
           href={`${base}/seo?calendar=${seo.calendarId}&tab=reports`}
           cta="Open the full report"
         />,
@@ -379,7 +383,8 @@ function Results({
     else cards.push(<Pending key="ads" section="ads" title="Performance Marketing" text={`No campaigns are running in ${monthLong(month)}.`} href={`${base}/ads`} cta="See past months" />);
   }
 
-  for (const w of data.websites) {
+  // Finished (or cancelled) website projects drop off the Home; they stay on the Website tab.
+  for (const w of data.websites.filter((p) => { const st = normaliseProjectStatus(p.status); return st !== "Completed" && st !== "Cancelled"; })) {
     const share = w.total ? Math.round((w.done / w.total) * 100) : 0;
     cards.push(
       <Card key={w.id} className="flex flex-col">
@@ -424,49 +429,64 @@ function Results({
   );
 }
 
-/** 3. The work itself: what went live most recently, opening the live post or page. */
+/** 3. The work itself: what went live most recently, social posts first, then articles, then emails.
+ *  Each service is its own row of 4:5 cards that swipes sideways. */
+const PUBLISHED_ROWS: { service: PortalContentItem["service"]; title: string; noun: string }[] = [
+  { service: "social", title: "Social media", noun: "Post" },
+  { service: "seo", title: "Articles", noun: "Article" },
+  { service: "email", title: "Email campaigns", noun: "Campaign" },
+];
+
 function Published({ items, base }: { items: PortalContentItem[]; base: string }) {
-  if (!items.length) return null;
+  const rows = PUBLISHED_ROWS.map((r) => ({ ...r, items: items.filter((it) => it.service === r.service) })).filter((r) => r.items.length);
+  if (!rows.length) return null;
   return (
     <Card>
       <h2 className="text-lg font-semibold tracking-[-0.02em]">Recently published</h2>
       <p className="text-[13px] text-[#6B6A65]">Tap one to see it live</p>
-      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
-        {items.slice(0, 6).map((it) => {
-          const inner = (
-            <>
-              <div className="relative aspect-square overflow-hidden rounded-2xl bg-[#F4F3EF]">
-                <span className="absolute inset-0 flex items-center justify-center text-[#8F8D87]">
-                  <SectionIcon section={it.service} className="h-7 w-7" />
-                </span>
-                {it.thumb && (
-                  // A picture that fails to load hides itself, leaving the icon underneath.
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={it.thumb}
-                    alt=""
-                    loading="lazy"
-                    onError={(e) => (e.currentTarget.style.display = "none")}
-                    className="relative h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-                  />
-                )}
-                <span className="absolute left-2 top-2 z-10 rounded-md bg-white/90 px-1.5 py-0.5 text-[11px] font-medium backdrop-blur">{it.service === "social" ? "Post" : it.service === "seo" ? "Article" : "Campaign"}</span>
-              </div>
-              <p className="mt-2 line-clamp-2 text-[13px] font-medium leading-snug">{it.title}</p>
-              <p className="mt-0.5 text-[12px] text-[#8F8D87]">{dayShort(it.date)}</p>
-            </>
-          );
-          return it.url ? (
-            <a key={it.id} href={it.url} target="_blank" rel="noopener noreferrer" className="group min-w-0">
-              {inner}
-            </a>
-          ) : (
-            <Link key={it.id} href={`${base}${it.href}`} className="group min-w-0">
-              {inner}
-            </Link>
-          );
-        })}
-      </div>
+      {rows.map((row) => (
+        <div key={row.service} className="mt-5">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#8F8D87]">{row.title}</p>
+          {/* Bleeds to the card edge so the next card peeks in, telling people they can swipe. */}
+          <div className="-mx-4 mt-2 flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-px-4 px-4 pb-1 [scrollbar-width:none] md:-mx-6 md:scroll-px-6 md:px-6 [&::-webkit-scrollbar]:hidden">
+            {row.items.map((it) => {
+              const inner = (
+                <>
+                  <div className="relative aspect-[4/5] overflow-hidden rounded-2xl bg-[#F4F3EF]">
+                    <span className="absolute inset-0 flex items-center justify-center text-[#8F8D87]">
+                      <SectionIcon section={it.service} className="h-7 w-7" />
+                    </span>
+                    {it.thumb && (
+                      // A picture that fails to load hides itself, leaving the icon underneath.
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={it.thumb}
+                        alt=""
+                        loading="lazy"
+                        onError={(e) => (e.currentTarget.style.display = "none")}
+                        className="relative h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                      />
+                    )}
+                    <span className="absolute left-2 top-2 z-10 rounded-md bg-white/90 px-1.5 py-0.5 text-[11px] font-medium backdrop-blur">{row.noun}</span>
+                  </div>
+                  <p className="mt-2 line-clamp-2 text-[13px] font-medium leading-snug">{it.title}</p>
+                  <p className="mt-0.5 text-[12px] text-[#8F8D87]">{dayShort(it.date)}</p>
+                </>
+              );
+              const cls = "group w-[42%] min-w-0 shrink-0 snap-start sm:w-[30%] lg:w-[22%]";
+              return it.url ? (
+                <a key={it.id} href={it.url} target="_blank" rel="noopener noreferrer" className={cls}>
+                  {inner}
+                </a>
+              ) : (
+                <Link key={it.id} href={`${base}${it.href}`} className={cls}>
+                  {inner}
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+      ))}
     </Card>
   );
 }
@@ -601,6 +621,8 @@ function Shortcuts({ data, base }: { data: PortalOverview; base: string }) {
     <div className="grid grid-cols-3 gap-3">
       {items.map((s) => {
         const waiting = waitingFor(data, s.key);
+        // A payment due (from two days before its due date) or overdue puts a red dot on Invoices.
+        const paymentDue = s.key === "invoices" && data.invoices.some((i) => ["soon", "due", "overdue"].includes(invoiceStage(i).stage));
         return (
           <Link
             key={s.key}
@@ -611,6 +633,7 @@ function Shortcuts({ data, base }: { data: PortalOverview; base: string }) {
             <TileIcon section={s.key} />
             <span className="text-[12px] font-medium leading-tight text-[#3A3A36]">{SHORT_LABEL[s.key] ?? s.label}</span>
             {waiting > 0 && <span className="absolute right-2.5 top-2.5 min-w-[18px] rounded-full bg-[color:var(--g-d4f26a)] px-1 text-center text-[10px] font-bold leading-[18px]">{waiting}</span>}
+            {paymentDue && <span aria-label="Payment due" className="absolute right-3 top-3 h-2.5 w-2.5 rounded-full bg-rose-600 ring-2 ring-white" />}
           </Link>
         );
       })}

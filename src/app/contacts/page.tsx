@@ -221,7 +221,7 @@ export default function PeoplePage() {
       const [contactsRes, companiesRes, linked] = await Promise.all([
         supabaseClient
           .from("contacts")
-          .select("id, company_id, first_name, last_name, email, phone, mobile, job_title, country, is_primary, notes, created_at, company:companies(id, name)")
+          .select("id, company_id, first_name, last_name, email, phone, mobile, job_title, country, is_primary, notes, created_at, company:companies!company_id(id, name)")
           .order("first_name"),
         supabaseClient.from("companies").select("id, name").order("name"),
         linkedCompaniesByContact(supabaseClient),

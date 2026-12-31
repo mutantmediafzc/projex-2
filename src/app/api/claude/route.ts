@@ -91,7 +91,8 @@ export async function POST(request: NextRequest) {
         for (let round = 0; round <= MAX_TOOL_ROUNDS; round += 1) {
           const response = client.messages.stream({
             model: MODEL,
-            max_tokens: 8192,
+            // The model thinks before answering by default, and thinking counts towards this limit.
+            max_tokens: 32000,
             system,
             tools: round < MAX_TOOL_ROUNDS ? tools : [],
             messages,
@@ -112,7 +113,7 @@ export async function POST(request: NextRequest) {
                 type: "error",
                 message:
                   message.stop_reason === "max_tokens" || message.stop_reason === "model_context_window_exceeded"
-                    ? "Claude ran out of room before answering. Ask for a narrower answer, or start a new chat."
+                    ? `Claude ran out of room before answering (${message.stop_reason}, ${message.usage.output_tokens} tokens written). Ask for a narrower answer, or start a new chat.`
                     : `Claude did not write an answer (${message.stop_reason ?? "no reason given"}). Try again.`,
               });
             } else if (message.stop_reason === "max_tokens") {

@@ -118,7 +118,7 @@ function ProjectView({ projectId }: { projectId: string }) {
             onClick={() => setCampaignDrawer({ campaign: null })}
             aria-label="New campaign" title="New campaign" className={`${PHONE_ICON_BUTTON} inline-flex h-9 items-center gap-1.5 rounded-full bg-brand-brown px-4 text-sm font-semibold text-white hover:opacity-90`}
           >
-            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+            <svg className="hidden sm:block h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
               <path d="M12 5v14M5 12h14" />
             </svg>
             <ActionLabel icon="plus" label="New campaign" />

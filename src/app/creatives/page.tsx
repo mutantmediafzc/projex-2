@@ -99,7 +99,7 @@ function CreativesList() {
           .eq("is_archived", false),
         loadCreativeItems(),
         supabaseClient.from("creative_clients").select("company_id, status"),
-        supabaseClient.from("users").select("id, full_name, avatar_url"),
+        supabaseClient.from("users").select("id, full_name, avatar_url").eq("is_active", true),
       ]);
       const clientStatus = new Map(((statusRes.data ?? []) as { company_id: string; status: CreativeClientStatus | "removed" }[]).map((row) => [row.company_id, row.status]));
       if (!alive) return;
@@ -209,12 +209,14 @@ function CreativesList() {
           <button
             type="button"
             onClick={() => setAdding(true)}
-            className="inline-flex items-center gap-2 rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+            aria-label="Add request"
+            title="Add request"
+            className={`${PHONE_ICON_BUTTON} inline-flex items-center gap-2 rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50`}
           >
-            + Add request
+            <ActionLabel icon="plus" label="+ Add request" />
           </button>
           <Link href="/creatives/calendar" aria-label="All clients calendar" title="All clients calendar" className={`${PHONE_ICON_BUTTON} inline-flex items-center gap-2 rounded-full bg-brand-brown px-4 py-2 text-sm font-semibold text-white hover:opacity-90`}>
-            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+            <svg className="hidden h-4 w-4 sm:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
               <rect x="3" y="4" width="18" height="18" rx="2" />
               <path d="M16 2v4M8 2v4M3 10h18" />
             </svg>

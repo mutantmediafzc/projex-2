@@ -132,7 +132,7 @@ export default function SocialMediaPage() {
           .eq("service", "social")
           .order("name", { ascending: true }),
         supabaseClient.from("social_posts").select("project_id, scheduled_date, workflow_status"),
-        supabaseClient.from("users").select("id, full_name, avatar_url"),
+        supabaseClient.from("users").select("id, full_name, avatar_url").eq("is_active", true),
       ]);
       if (!active) return;
       if (projectsRes.error) {
@@ -243,7 +243,7 @@ export default function SocialMediaPage() {
             href="/social-media/calendar"
             aria-label="All clients calendar" title="All clients calendar" className={`${PHONE_ICON_BUTTON} inline-flex items-center gap-2 rounded-full bg-brand-brown px-4 py-2 text-sm font-semibold text-white hover:opacity-90`}
           >
-            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+            <svg className="hidden h-4 w-4 sm:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
               <rect x="3" y="4" width="18" height="18" rx="2" />
               <path d="M16 2v4M8 2v4M3 10h18" />
             </svg>

@@ -99,7 +99,7 @@ export default function UsersPageClient({ users }: Props) {
             onClick={() => setShowAddModal(true)}
             aria-label="Add Member" title="Add Member" className={`${PHONE_ICON_BUTTON} inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-violet-500 to-purple-500 px-5 py-2.5 text-sm font-medium text-white shadow-lg shadow-violet-500/25 hover:shadow-xl hover:shadow-violet-500/30 transition-all`}
           >
-            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+            <svg className="hidden sm:block h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
               <path d="M12 5v14M5 12h14" />
             </svg>
             <ActionLabel icon="userPlus" label="Add Member" />

@@ -40,14 +40,14 @@ export default function MobileDock() {
     const active = !chat.open && isNavLinkActive(item, pathname);
     return (
       <Link key={href} href={href} aria-label={item.label} aria-current={active ? "page" : undefined} className={active ? ACTIVE : IDLE}>
-        <NavIcon name={item.icon} size={22} />
+        <NavIcon name={item.icon} size={26} />
       </Link>
     );
   };
 
   return (
     <nav
-      className={`fixed inset-x-4 z-[80] flex origin-bottom items-center justify-between rounded-full border border-white/60 bg-white/65 p-2 shadow-[0_12px_36px_rgba(17,17,17,0.22),0_2px_8px_rgba(17,17,17,0.08)] backdrop-blur-xl backdrop-saturate-150 transition-transform duration-300 ease-out motion-reduce:transition-none print:hidden sm:hidden ${small ? "scale-[0.81]" : "scale-[0.9]"}`}
+      className={`fixed inset-x-4 z-[80] flex origin-bottom items-center justify-between rounded-full p-2 transition-[transform,background-color,box-shadow] duration-300 ease-out motion-reduce:transition-none print:hidden sm:hidden ${small ? "cream-glass scale-[0.81]" : "border border-transparent bg-white shadow-[0_10px_32px_rgba(17,17,17,0.18)] scale-[0.9]"}`}
       style={{ bottom: "calc(env(safe-area-inset-bottom) + 12px)" }}
       aria-label="Quick navigation"
     >
@@ -59,7 +59,7 @@ export default function MobileDock() {
         aria-label="Menu"
         className={!anyActive && !chat.open ? ACTIVE : IDLE}
       >
-        <svg className="h-[22px] w-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <svg className="h-[26px] w-[26px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <rect x="4" y="4" width="6" height="6" rx="1.5" />
           <rect x="14" y="4" width="6" height="6" rx="1.5" />
           <rect x="4" y="14" width="6" height="6" rx="1.5" />
@@ -74,7 +74,7 @@ export default function MobileDock() {
         aria-pressed={chat.open}
         className={chat.open ? ACTIVE : `relative ${IDLE}`}
       >
-        <svg className="h-[22px] w-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <svg className="h-[26px] w-[26px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
         </svg>
         {!chat.open && chat.unread > 0 && (

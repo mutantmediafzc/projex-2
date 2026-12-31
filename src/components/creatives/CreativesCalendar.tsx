@@ -60,6 +60,8 @@ export default function CreativesCalendar({ month, items, onOpen, onAdd }: Props
             const dayKey = key(date);
             const dayItems = byDay[dayKey] ?? [];
             const open = expanded.has(dayKey);
+            // Days of the month before or after stay blank, so their creatives don't look like duplicates.
+            if (!inMonth) return <div key={dayKey} className="min-h-[130px] border-b border-r border-slate-100 bg-slate-50/50" />;
             return (
               <div key={dayKey} className={`group/day min-h-[130px] border-b border-r border-slate-100 p-2 ${inMonth ? "bg-white" : "bg-slate-50/50"}`}>
                 <div className="mb-1.5 flex items-center justify-between">

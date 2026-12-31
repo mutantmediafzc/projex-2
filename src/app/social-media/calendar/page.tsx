@@ -589,6 +589,8 @@ export default function ContentCalendar2026() {
                   const dayPosts = getPostsForDate(dayInfo.date);
                   const isDragOver = dragOverDate === dateKey;
                   const isTodayDate = isToday(dayInfo.date);
+                  // Days of the month before or after stay blank, so their posts don't look like duplicates.
+                  if (!dayInfo.isCurrentMonth) return <div key={idx} className="min-h-[140px] border-b border-r border-slate-100 bg-slate-50/50" />;
 
                   return (
                     <div

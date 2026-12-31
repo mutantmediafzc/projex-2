@@ -48,7 +48,7 @@ export default function MobileTopBar() {
       className={`fixed inset-x-0 top-0 z-[90] flex items-center gap-3 px-4 transition-transform duration-300 ease-out motion-reduce:transition-none print:hidden sm:hidden ${hidden ? "-translate-y-[140%]" : ""}`}
       style={{ paddingTop: "max(0.75rem, env(safe-area-inset-top))" }}
     >
-      <Link href="/profile" aria-label="My profile" className="flex h-12 min-w-0 items-center gap-2.5 rounded-full bg-white py-1 pl-1 pr-5 shadow-[0_8px_28px_rgba(17,17,17,0.14)]">
+      <Link href="/profile" aria-label="My profile" className="cream-glass flex h-12 min-w-0 items-center gap-2.5 rounded-full py-1 pl-1 pr-5">
         {me?.avatarUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={me.avatarUrl} alt="" className="h-10 w-10 shrink-0 rounded-full border-2 border-white bg-white object-cover shadow-[0_0_0_1px_#E8E6E0]" />

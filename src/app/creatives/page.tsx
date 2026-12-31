@@ -277,12 +277,12 @@ function CreativesList() {
           }}
         />
       ) : (
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+      <div className="cream-card-table-wrap overflow-hidden rounded-xl border border-slate-200 bg-white">
         <div className="overflow-x-auto">
-          <table className="w-full border-separate border-spacing-0 text-sm">
+          <table className="cream-card-table w-full border-separate border-spacing-0 text-sm">
             <thead>
               <tr>
-                <th className={`${th} sticky left-0 z-10 min-w-[260px] border-r bg-white`}>
+                <th className={`${th} sticky left-0 z-10 min-w-[260px] border-r bg-white max-sm:w-[188px] max-sm:min-w-[188px] max-sm:max-w-[188px] max-sm:px-3`}>
                   <button type="button" className="no-lift uppercase tracking-wide" onClick={() => setSortDirection((direction) => (direction === "asc" ? "desc" : "asc"))}>
                     Client {sortDirection === "asc" ? "↑" : "↓"}
                   </button>
@@ -315,19 +315,19 @@ function CreativesList() {
                   const pipeline = CREATIVE_STATUSES.filter((status) => !DONE_STATUSES.includes(status.value) && (clientStats?.stages[status.value] || 0) > 0);
                   return (
                     <tr key={client.id} onClick={() => router.push(`/creatives/${client.id}`)} className="group cursor-pointer hover:bg-slate-50">
-                      <td className="sticky left-0 z-10 border-b border-r border-slate-200 bg-white px-4 py-2.5 group-hover:bg-slate-50">
+                      <td data-card="title" className="sticky left-0 z-10 border-b border-r border-slate-200 bg-white px-4 py-2.5 group-hover:bg-slate-50 max-sm:w-[188px] max-sm:min-w-[188px] max-sm:max-w-[188px] max-sm:px-3">
                         <div className="flex items-center gap-3">
                           <ClientLogo client={client} />
                           <Link
                             href={`/creatives/${client.id}`}
                             onClick={(event) => event.stopPropagation()}
-                            className="no-lift block truncate font-medium text-slate-900 hover:text-brand-olive hover:underline"
+                            className="no-lift block truncate font-medium text-slate-900 hover:text-brand-olive hover:underline max-sm:line-clamp-2 max-sm:whitespace-normal"
                           >
                             {client.name}
                           </Link>
                         </div>
                       </td>
-                      <td className={td}>
+                      <td data-label="Type" className={td}>
                         <div className="flex flex-wrap gap-x-3 gap-y-1">
                           {CREATIVE_TYPES.filter((type) => client.types.has(type.value)).map((type) => (
                             <span key={type.value} className="inline-flex items-center gap-1.5 whitespace-nowrap text-slate-700">
@@ -337,7 +337,7 @@ function CreativesList() {
                           ))}
                         </div>
                       </td>
-                      <td className={td}>
+                      <td data-label="In the pipeline" data-card="wide" className={td}>
                         {pipeline.length === 0 && !clientStats?.overdue && !clientStats?.earlier ? (
                           <span className="text-slate-400">Nothing in progress</span>
                         ) : (
@@ -356,7 +356,7 @@ function CreativesList() {
                           </div>
                         )}
                       </td>
-                      <td className={`${td} whitespace-nowrap text-slate-700`}>
+                      <td data-label="Next deadline" className={`${td} whitespace-nowrap text-slate-700`}>
                         {clientStats?.next ? (
                           <span className={clientStats.next < todayKey() ? "font-medium text-rose-600" : ""}>
                             {formatCreativeDate(clientStats.next)}
@@ -366,10 +366,10 @@ function CreativesList() {
                           <span className="text-slate-400">None</span>
                         )}
                       </td>
-                      <td className={td}>
+                      <td data-label="Team" className={td}>
                         <TeamStack users={users} roles={TEAM_ROLES.map((role) => ({ label: role.label, ids: [...client.team[role.key]] }))} />
                       </td>
-                      <td className={td} onClick={(event) => event.stopPropagation()}>
+                      <td data-label="Status" className={td} onClick={(event) => event.stopPropagation()}>
                         <label className={`relative inline-flex cursor-pointer rounded-full px-2.5 py-1 text-xs font-semibold capitalize ring-1 ring-inset ${STATUS_PILL[client.status] ?? STATUS_PILL.active}`}>
                           {client.status}
                           <select

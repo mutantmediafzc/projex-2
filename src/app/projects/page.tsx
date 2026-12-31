@@ -424,7 +424,7 @@ export default function ProjectsPage() {
           <table className="w-full border-separate border-spacing-0 text-sm">
             <thead>
               <tr className="text-left">
-                <th className="sticky left-0 z-10 min-w-[320px] border-b border-r border-slate-200 bg-white px-4 py-3">
+                <th className="sticky left-0 z-10 min-w-[320px] border-b border-r border-slate-200 bg-white px-4 py-3 max-sm:w-[240px] max-sm:min-w-[240px] max-sm:max-w-[240px] max-sm:px-3">
                   <div className="flex items-center gap-3">
                     {isAdmin && (
                       <input
@@ -502,7 +502,7 @@ export default function ProjectsPage() {
                       className={`group cursor-pointer ${isSelected ? "bg-brand-cream/60" : "hover:bg-slate-50"}`}
                     >
                       <td
-                        className={`sticky left-0 z-10 border-b border-r border-slate-200 px-4 py-2.5 ${
+                        className={`sticky left-0 z-10 border-b border-r border-slate-200 px-4 py-2.5 max-sm:w-[240px] max-sm:min-w-[240px] max-sm:max-w-[240px] max-sm:px-3 ${
                           isSelected ? "bg-brand-cream" : "bg-white group-hover:bg-slate-50"
                         }`}
                       >
@@ -522,7 +522,7 @@ export default function ProjectsPage() {
                             <Link
                               href={`/projects/${project.id}`}
                               onClick={(event) => event.stopPropagation()}
-                              className="block truncate font-medium text-slate-900 hover:underline"
+                              className="block truncate font-medium text-slate-900 hover:underline max-sm:line-clamp-2 max-sm:whitespace-normal"
                             >
                               {project.name}
                             </Link>

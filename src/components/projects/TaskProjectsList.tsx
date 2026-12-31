@@ -239,12 +239,12 @@ export default function TaskProjectsList({ types, hrefFor, calendarTitle = false
         </p>
       )}
 
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+      <div className="cream-card-table-wrap overflow-hidden rounded-xl border border-slate-200 bg-white">
         <div className="overflow-x-auto">
-          <table className="w-full border-separate border-spacing-0 text-sm">
+          <table className="cream-card-table w-full border-separate border-spacing-0 text-sm">
             <thead>
               <tr>
-                <th className={`${th} min-w-[300px]`}>Project</th>
+                <th className={`${th} min-w-[300px] max-sm:w-[220px] max-sm:min-w-[220px] max-sm:max-w-[220px]`}>Project</th>
                 <th className={th}>Type</th>
                 {teamRoles?.length ? <th className={th}>Team</th> : null}
                 <th className={th}>Status</th>
@@ -290,14 +290,14 @@ export default function TaskProjectsList({ types, hrefFor, calendarTitle = false
                       onClick={() => router.push(hrefFor(row.id))}
                       className="group cursor-pointer hover:bg-slate-50"
                     >
-                      <td className={td}>
+                      <td data-card="title" className={`${td} max-sm:w-[220px] max-sm:min-w-[220px] max-sm:max-w-[220px]`}>
                         <div className="flex items-center gap-3">
                           <Logo row={row} />
                           <div className="min-w-0">
                             <Link
                               href={hrefFor(row.id)}
                               onClick={(event) => event.stopPropagation()}
-                              className="block truncate font-medium text-slate-900 hover:text-brand-olive hover:underline"
+                              className="block truncate font-medium text-slate-900 hover:text-brand-olive hover:underline max-sm:line-clamp-2 max-sm:whitespace-normal"
                             >
                               {calendarTitle ? row.calendarName?.trim() || row.company?.name || row.name : row.name}
                             </Link>
@@ -307,7 +307,7 @@ export default function TaskProjectsList({ types, hrefFor, calendarTitle = false
                           </div>
                         </div>
                       </td>
-                      <td className={`${td} whitespace-nowrap`}>
+                      <td data-label="Type" className={`${td} whitespace-nowrap`}>
                         <span className="inline-flex items-center gap-1.5 rounded-md bg-brand-cream px-2 py-1 text-xs font-medium text-brand-brown">
                           <span
                             className={`h-2 w-2 rounded-full ${meta?.dot ?? "bg-slate-400"}`}
@@ -316,18 +316,18 @@ export default function TaskProjectsList({ types, hrefFor, calendarTitle = false
                         </span>
                       </td>
                       {teamRoles?.length ? (
-                        <td className={td}>
+                        <td data-label="Team" className={td}>
                           <TeamStack users={users} roles={teamRoles.map((role) => ({ label: role.label, ids: row.team[role.key] }))} />
                         </td>
                       ) : null}
-                      <td className={td}>
+                      <td data-label="Status" className={td}>
                         <span
                           className={`whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ${projectStatusPill(row.status)}`}
                         >
                           {status ?? "No status"}
                         </span>
                       </td>
-                      <td className={`${td} whitespace-nowrap text-slate-700`}>
+                      <td data-label="Tasks" className={`${td} whitespace-nowrap text-slate-700`}>
                         {total ? (
                           <>
                             {count?.open ?? 0} open
@@ -342,7 +342,7 @@ export default function TaskProjectsList({ types, hrefFor, calendarTitle = false
                           <span className="text-slate-400">No tasks</span>
                         )}
                       </td>
-                      <td className={`${td} whitespace-nowrap`}>
+                      <td data-label="Progress" data-card="wide" className={`${td} whitespace-nowrap`}>
                         {progress == null ? (
                           <span className="text-slate-400">No tasks</span>
                         ) : (

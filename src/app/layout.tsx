@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import PageEnter from "@/components/PageEnter";
 import MobileDock from "@/components/MobileDock";
 import MobileTopBar from "@/components/MobileTopBar";
-import CreamSplash, { SPLASH_BOOT_SCRIPT } from "@/components/CreamSplash";
+import CreamSplash, { NO_AUTOFOCUS_SCRIPT, SPLASH_BOOT_SCRIPT } from "@/components/CreamSplash";
 import { Geist, Inter, Instrument_Serif, DM_Mono } from "next/font/google";
 import Image from "next/image";
 import "./globals.css";
@@ -80,6 +80,7 @@ export default function RootLayout({
       <head>
         <script dangerouslySetInnerHTML={{ __html: APPEARANCE_BOOT_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: SPLASH_BOOT_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: NO_AUTOFOCUS_SCRIPT }} />
       </head>
       <body
         className={`${geist.variable} ${inter.variable} ${instrumentSerif.variable} ${dmMono.variable} antialiased`}

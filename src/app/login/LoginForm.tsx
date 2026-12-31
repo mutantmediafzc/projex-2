@@ -4,6 +4,7 @@ import { FormEvent, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabaseClient } from "@/lib/supabaseClient";
+import { authError, authInput, authLabel, authPrimary } from "./authStyles";
 
 export default function LoginForm() {
   const router = useRouter();
@@ -54,12 +55,12 @@ export default function LoginForm() {
   return (
     <form
       onSubmit={handleSubmit}
-      className="space-y-4"
+      className="space-y-5"
     >
-      <div className="space-y-1.5">
+      <div className="space-y-2">
         <label
           htmlFor="email"
-          className="block text-xs font-medium text-slate-600"
+          className={authLabel}
         >
           Email
         </label>
@@ -68,15 +69,16 @@ export default function LoginForm() {
           name="email"
           type="email"
           required
-          className="block h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-brand-olive focus:outline-none"
+          autoComplete="email"
+          className={authInput}
         />
       </div>
-      <div className="space-y-1.5">
+      <div className="space-y-2">
         <div className="flex items-center justify-between">
-          <label htmlFor="password" className="block text-xs font-medium text-slate-600">
+          <label htmlFor="password" className={authLabel}>
             Password
           </label>
-          <Link href="/login/forgot-password" className="text-xs font-semibold text-brand-olive hover:underline">
+          <Link href="/login/forgot-password" className="text-[12px] font-semibold text-[#111111] hover:underline">
             Forgot password?
           </Link>
         </div>
@@ -86,12 +88,13 @@ export default function LoginForm() {
             name="password"
             type={showPassword ? "text" : "password"}
             required
-            className="block h-11 w-full rounded-lg border border-slate-300 bg-white px-3 pr-10 text-sm text-slate-900 focus:border-brand-olive focus:outline-none"
+            autoComplete="current-password"
+            className={`${authInput} pr-11`}
           />
           <button
             type="button"
             onClick={() => setShowPassword((prev) => !prev)}
-            className="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400 hover:text-slate-600"
+            className="absolute inset-y-0 right-0 flex items-center pr-4 text-[#8F8D87] hover:text-[#111111]"
           >
             <span className="sr-only">
               {showPassword ? "Hide password" : "Show password"}
@@ -129,11 +132,11 @@ export default function LoginForm() {
           </button>
         </div>
       </div>
-      {error ? <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700">{error}</p> : null}
+      {error ? <p className={authError}>{error}</p> : null}
       <button
         type="submit"
         disabled={loading}
-        className="inline-flex h-11 w-full items-center justify-center rounded-full bg-brand-brown px-4 text-sm font-semibold text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+        className={`${authPrimary} mt-2`}
       >
         {loading ? "Signing in..." : "Sign in"}
       </button>

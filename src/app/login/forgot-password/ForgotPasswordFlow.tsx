@@ -1,5 +1,6 @@
 "use client";
 
+import { authError, authInput, authLabel, authPrimary } from "../authStyles";
 import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -7,9 +8,9 @@ import { supabaseClient } from "@/lib/supabaseClient";
 
 type Step = "email" | "code" | "password";
 
-const input = "block h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none";
-const label = "mb-1.5 block text-xs font-medium text-slate-600";
-const primary = "inline-flex h-11 w-full items-center justify-center rounded-full bg-brand-brown px-4 text-sm font-semibold text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60";
+const input = authInput;
+const label = `mb-2 ${authLabel}`;
+const primary = authPrimary;
 
 async function post(path: string, body: Record<string, string>) {
   const response = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -111,9 +112,9 @@ export default function ForgotPasswordFlow() {
 
   return (
     <div>
-      <div className="mb-6 space-y-1 text-center">
-        <h1 className="text-lg font-semibold text-slate-900">{heading}</h1>
-        <p className="text-sm text-slate-500">{sub}</p>
+      <div className="mb-7 space-y-1.5 text-center">
+        <h1 className="text-[24px] font-semibold tracking-[-0.02em] text-[#111111]">{heading}</h1>
+        <p className="text-[14px] text-[#6B6A65]">{sub}</p>
       </div>
 
       {step === "email" && (
@@ -124,7 +125,7 @@ export default function ForgotPasswordFlow() {
             </label>
             <input id="reset-email" type="email" autoComplete="email" autoFocus value={email} onChange={(e) => setEmail(e.target.value)} className={input} />
           </div>
-          {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700">{error}</p>}
+          {error && <p className={authError}>{error}</p>}
           <button type="submit" disabled={busy || cooldown > 0} className={primary}>
             {busy ? "Sending..." : cooldown > 0 ? `Send code again in ${cooldown}s` : "Send code"}
           </button>
@@ -149,7 +150,7 @@ export default function ForgotPasswordFlow() {
               className={`${input} text-center font-mono text-xl tracking-[0.5em]`}
             />
           </div>
-          {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700">{error}</p>}
+          {error && <p className={authError}>{error}</p>}
           <button type="submit" disabled={busy || code.length !== 6} className={primary}>
             {busy ? "Checking..." : "Continue"}
           </button>
@@ -199,7 +200,7 @@ export default function ForgotPasswordFlow() {
             <input type="checkbox" checked={showPassword} onChange={(e) => setShowPassword(e.target.checked)} className="h-4 w-4 rounded border-slate-300" />
             Show passwords
           </label>
-          {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700">{error}</p>}
+          {error && <p className={authError}>{error}</p>}
           <button type="submit" disabled={busy} className={primary}>
             {busy ? "Saving..." : "Save and sign in"}
           </button>

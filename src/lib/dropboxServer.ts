@@ -108,12 +108,13 @@ function sharedLink(link: string) {
  * Downloads a Dropbox shared-link file through the API as the connected team member.
  * Returns null when Dropbox isn't connected to Cream (callers then try the public link).
  */
-export async function dropboxSharedFile(link: string): Promise<Response | null> {
+export async function dropboxSharedFile(link: string, range?: string | null): Promise<Response | null> {
   const t = await accessToken();
   if (!t) return null;
   const res = await fetch("https://content.dropboxapi.com/2/sharing/get_shared_link_file", {
     method: "POST",
-    headers: { Authorization: `Bearer ${t}`, "Dropbox-API-Arg": JSON.stringify({ url: sharedLink(link) }).replace(/[\u007f-\uffff]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`) },
+    // A byte range when asked (phones stream video in pieces and won't play a file served all at once).
+    headers: { ...(range ? { Range: range } : {}), Authorization: `Bearer ${t}`, "Dropbox-API-Arg": JSON.stringify({ url: sharedLink(link) }).replace(/[\u007f-\uffff]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`) },
   });
   if (!res.ok) {
     console.error("Dropbox API download failed", { status: res.status, body: (await res.text().catch(() => "")).slice(0, 300) });
@@ -133,5 +134,6 @@ export async function dropboxSharedFile(link: string): Promise<Response | null> 
     "application/octet-stream";
   const headers = new Headers(res.headers);
   headers.set("content-type", type);
-  return new Response(res.body, { status: 200, headers });
+  headers.set("accept-ranges", "bytes");
+  return new Response(res.body, { status: res.status === 206 ? 206 : 200, headers });
 }

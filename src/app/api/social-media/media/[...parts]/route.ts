@@ -57,6 +57,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const v = upstream.headers.get(h);
     if (v) headers.set(h, v);
   }
+  if (!headers.has("accept-ranges")) headers.set("accept-ranges", "bytes");
   headers.set("Cache-Control", "private, max-age=3600");
   return new NextResponse(upstream.body, { status: upstream.status, headers });
 }

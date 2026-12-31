@@ -68,13 +68,20 @@ export default function ClaudePage() {
 
   async function loadChats() {
     const response = await fetch("/api/claude/chats", { headers: await authHeaders() }).catch(() => null);
-    if (response?.ok) setChats(((await response.json()) as { chats?: ChatSummary[] }).chats ?? []);
+    const list = response?.ok ? (((await response.json()) as { chats?: ChatSummary[] }).chats ?? []) : null;
+    if (list) setChats(list);
     setChatsLoaded(true);
+    return list ?? [];
   }
 
+  // Opening Claude without a chat in the link picks up the last chat, unless a new one was already started.
   useEffect(() => {
-    void Promise.resolve().then(loadChats);
-  }, []);
+    void Promise.resolve()
+      .then(loadChats)
+      .then((list) => {
+        if (list[0] && !new URLSearchParams(window.location.search).get("chat") && !chatIdRef.current && !dirtyRef.current) setChatId(list[0].id);
+      });
+  }, [setChatId]);
 
   // Opening a chat from the list, the back button or a shared link loads it; an empty id is a new chat.
   useEffect(() => {
@@ -249,7 +256,7 @@ export default function ClaudePage() {
       <div className="flex items-center justify-between gap-3 pb-3">
         <div>
           <h1 className="text-2xl font-semibold text-slate-900">Claude</h1>
-          <p className="text-sm text-slate-500">Ask about your deals, projects, tasks{role === "admin" ? ", clients and finances" : ""}. Claude reads Cream and changes nothing.</p>
+          <p className="text-sm text-slate-500">Ask about your deals, projects, tasks{role === "admin" ? ", clients and finances" : ""}. Claude reads Cream and only creates a draft strategy when you say yes.</p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
         {canManageSkills && (

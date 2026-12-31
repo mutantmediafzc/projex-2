@@ -1,6 +1,5 @@
 "use client";
 
-import { notifyContentStatus } from "@/lib/notifications";
 import { formatTime12 } from "@/lib/social/time";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -130,7 +129,6 @@ export default function CampaignModal({ client, campaign, defaultDate, onClose, 
       return;
     }
     const saved = result.data as unknown as Campaign;
-    if (saved.status === "content_approval" && campaign?.status !== "content_approval") void notifyContentStatus("email", saved.id);
     onSaved(saved);
   }
 

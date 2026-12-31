@@ -1,7 +1,6 @@
 "use client";
 
 import { isSuperRole } from "@/lib/roles";
-import { notifyContentStatus } from "@/lib/notifications";
 import { formatTime12 } from "@/lib/social/time";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -335,8 +334,6 @@ export default function ArticleModal({
       return;
     }
     let saved = result.data as unknown as Article;
-    if (saved.status === "content_approval" && article?.status !== "content_approval") void notifyContentStatus("seo", saved.id);
-    if (saved.status === "client_approval" && article?.status !== "client_approval") void notifyContentStatus("seo", saved.id);
 
     // Connected website: send it (Scheduled or Live), or take it back to Draft there.
     if (site && platforms.includes("website") && (saved.status === "scheduled" || saved.status === "live" || saved.site_post_id)) {

@@ -48,6 +48,12 @@ export default function TeamChat() {
 
   const [me, setMe] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
+  // Going to another page closes the chat (state adjusted during render, not in an effect).
+  const [chatPath, setChatPath] = useState(pathname);
+  if (chatPath !== pathname) {
+    setChatPath(pathname);
+    if (open) setOpen(false);
+  }
   const [view, setView] = useState<View>({ kind: "list" });
   const [people, setPeople] = useState<Record<string, Person>>({});
   const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -474,7 +480,7 @@ export default function TeamChat() {
     const typers = membersOf(current.id)
       .filter((member) => member.user_id !== me && now - (typing[`${current.id}:${member.user_id}`] ?? 0) < 4000)
       .map((member) => people[member.user_id]?.name.split(" ")[0] ?? "Someone");
-    if (typers.length) subtitle = <span className="font-medium text-white">{current.is_group ? `${typers.join(", ")} ${typers.length > 1 ? "are" : "is"} typing…` : "typing…"}</span>;
+    if (typers.length) subtitle = <span className="font-medium text-[color:var(--g-3b6e1f)]">{current.is_group ? `${typers.join(", ")} ${typers.length > 1 ? "are" : "is"} typing…` : "typing…"}</span>;
     else if (current.is_group)
       subtitle = membersOf(current.id)
         .map((member) => (member.user_id === me ? "You" : people[member.user_id]?.name.split(" ")[0] ?? "Someone"))
@@ -526,7 +532,9 @@ export default function TeamChat() {
         <div
           role="dialog"
           aria-label="Team chat"
-          className="fixed inset-x-2 bottom-36 top-20 z-[70] flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl sm:inset-x-auto sm:bottom-24 sm:right-6 sm:top-auto sm:h-[min(640px,calc(100dvh-11rem))] sm:w-[420px]"
+          className="cream-page fixed inset-0 z-[95] flex flex-col overflow-hidden bg-white sm:inset-auto sm:bottom-24 sm:right-6 sm:z-[70] sm:h-[min(640px,calc(100dvh-11rem))] sm:w-[420px] sm:rounded-[28px] sm:border sm:border-[#ECEAE4] sm:shadow-[0_24px_60px_rgba(17,17,17,0.14)]"
+          // Phones: a full screen of its own (over the top bar and dock), like a messaging app.
+          style={{ paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)" }}
         >
           {view.kind === "list" && (
             <ChatList
@@ -540,6 +548,7 @@ export default function TeamChat() {
               online={(conversation) => isOnline(otherId(conversation))}
               onOpen={(id) => void openChat(id)}
               onNew={() => setView({ kind: "new" })}
+              onClose={() => setOpen(false)}
             />
           )}
           {view.kind === "new" && <NewChat me={me} people={people} onBack={() => setView({ kind: "list" })} onPick={(id) => void startDirect(id)} onGroup={() => setView({ kind: "group" })} />}
@@ -601,12 +610,12 @@ export default function TeamChat() {
 }
 
 function PanelHeader({ children }: { children: React.ReactNode }) {
-  return <div className="flex items-center gap-3 bg-brand-olive px-4 py-3 text-white">{children}</div>;
+  return <div className="flex items-center gap-3 border-b border-[#ECEAE4] bg-white px-4 py-3 text-[#111111]">{children}</div>;
 }
 
 function BackButton({ onClick }: { onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} aria-label="Back" className="-ml-1 rounded-full p-1.5 hover:bg-white/15">
+    <button type="button" onClick={onClick} aria-label="Back" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F4F3EF] text-[#111111] hover:bg-[#ECEAE4]">
       <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
         <path d="m15 18-6-6 6-6" />
       </svg>
@@ -645,6 +654,7 @@ function ChatList({
   online,
   onOpen,
   onNew,
+  onClose,
 }: {
   conversations: Conversation[];
   loaded: boolean;
@@ -656,6 +666,7 @@ function ChatList({
   online: (conversation: Conversation) => boolean;
   onOpen: (id: string) => void;
   onNew: () => void;
+  onClose: () => void;
 }) {
   const [search, setSearch] = useState("");
   const term = search.trim().toLowerCase();
@@ -665,13 +676,19 @@ function ChatList({
     <>
       <PanelHeader>
         <div className="min-w-0 flex-1">
-          <p className="font-semibold">Team chat</p>
-          <p className="text-xs text-white/75">Message anyone at Mutant Media</p>
+          <p className="text-[26px] font-semibold leading-tight tracking-[-0.03em] sm:text-[17px] sm:tracking-[-0.015em]">Messages</p>
+          <p className="text-xs text-[#6B6A65]">Message anyone at Mutant Media</p>
         </div>
-        <button type="button" onClick={onNew} aria-label="New chat" title="New chat" className="rounded-full p-2 hover:bg-white/15">
+        <button type="button" onClick={onNew} aria-label="New chat" title="New chat" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F4F3EF] text-[#111111] hover:bg-[#ECEAE4]">
           <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <path d="M12 20h9" />
             <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+          </svg>
+        </button>
+        <button type="button" onClick={onClose} aria-label="Close messages" title="Close" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F4F3EF] text-[#111111] hover:bg-[#ECEAE4]">
+          <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M18 6 6 18" />
+            <path d="m6 6 12 12" />
           </svg>
         </button>
       </PanelHeader>
@@ -797,7 +814,7 @@ function NewGroup({ me, people, onBack, onCreate }: { me: string; people: Record
         <BackButton onClick={onBack} />
         <div className="min-w-0 flex-1">
           <p className="font-semibold">New group</p>
-          <p className="text-xs text-white/75">{selected.length ? `${selected.length} selected` : "Add people"}</p>
+          <p className="text-xs text-[#6B6A65]">{selected.length ? `${selected.length} selected` : "Add people"}</p>
         </div>
       </PanelHeader>
       <div className="border-b border-slate-100 px-4 py-3">

@@ -602,8 +602,13 @@ function Shortcuts({ data, base }: { data: PortalOverview; base: string }) {
       {items.map((s) => {
         const waiting = waitingFor(data, s.key);
         return (
-          <Link key={s.key} href={`${base}${s.path}`} className="relative flex flex-col items-center gap-2.5 rounded-[22px] bg-[#F7F6F3] px-2 py-4 text-center active:bg-[#F1F0EC]">
-            <Icon3D section={s.key} />
+          <Link
+            key={s.key}
+            href={`${base}${s.path}`}
+            style={{ backgroundColor: (TILE[s.key] ?? TILE.invoices).tint }}
+            className="relative flex flex-col items-center gap-2.5 rounded-[22px] px-2 py-4 text-center active:opacity-80"
+          >
+            <TileIcon section={s.key} />
             <span className="text-[12px] font-medium leading-tight text-[#3A3A36]">{SHORT_LABEL[s.key] ?? s.label}</span>
             {waiting > 0 && <span className="absolute right-2.5 top-2.5 min-w-[18px] rounded-full bg-[color:var(--g-d4f26a)] px-1 text-center text-[10px] font-bold leading-[18px]">{waiting}</span>}
           </Link>
@@ -613,63 +618,37 @@ function Shortcuts({ data, base }: { data: PortalOverview; base: string }) {
   );
 }
 
-const SHORT_LABEL: Partial<Record<string, string>> = { social: "Social Media", seo: "SEO & GEO", email: "Email & WhatsApp", ads: "Ads", website: "Website", invoices: "Invoices" };
-
-/**
- * A raised black tile with a two-tone lime glyph: a soft gradient, a top highlight and a drop shadow give it depth.
- * Solid lime for the main shape, translucent lime for the fill behind it.
- */
-const DUO: Partial<Record<string, React.ReactNode>> = {
-  social: (
-    <>
-      <rect x="3.5" y="3.5" width="17" height="17" rx="5" fill="var(--g-d4f26a)" fillOpacity=".22" stroke="var(--g-d4f26a)" strokeWidth="1.8" />
-      <circle cx="12" cy="12" r="4" fill="var(--g-d4f26a)" />
-      <circle cx="12" cy="12" r="1.6" fill="#141413" />
-      <circle cx="17" cy="7" r="1.2" fill="var(--g-d4f26a)" />
-    </>
-  ),
-  seo: (
-    <>
-      <circle cx="10.5" cy="10.5" r="6.5" fill="var(--g-d4f26a)" fillOpacity=".22" stroke="var(--g-d4f26a)" strokeWidth="1.8" />
-      <path d="M8 9.5a3 3 0 0 1 3-2.5" stroke="var(--g-d4f26a)" strokeWidth="1.6" strokeLinecap="round" />
-      <path d="m15.5 15.5 4.5 4.5" stroke="var(--g-d4f26a)" strokeWidth="3" strokeLinecap="round" />
-    </>
-  ),
-  email: (
-    <>
-      <rect x="3" y="5" width="18" height="14" rx="3" fill="var(--g-d4f26a)" fillOpacity=".22" stroke="var(--g-d4f26a)" strokeWidth="1.8" />
-      <path d="M3.8 6.5 12 12.5l8.2-6" fill="var(--g-d4f26a)" stroke="var(--g-d4f26a)" strokeWidth="1.8" strokeLinejoin="round" />
-    </>
-  ),
-  ads: (
-    <>
-      <path d="M3 18 9 12l4 3 7-7v12H3z" fill="var(--g-d4f26a)" fillOpacity=".22" />
-      <path d="M3 17 9 11l4 3 7-7" stroke="var(--g-d4f26a)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx="20" cy="7" r="2" fill="var(--g-d4f26a)" />
-    </>
-  ),
-  website: (
-    <>
-      <rect x="3" y="4" width="18" height="16" rx="3" fill="var(--g-d4f26a)" fillOpacity=".22" stroke="var(--g-d4f26a)" strokeWidth="1.8" />
-      <path d="M3 9h18V7a3 3 0 0 0-3-3H6a3 3 0 0 0-3 3z" fill="var(--g-d4f26a)" />
-    </>
-  ),
-  invoices: (
-    <>
-      <path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" fill="var(--g-d4f26a)" fillOpacity=".22" stroke="var(--g-d4f26a)" strokeWidth="1.8" strokeLinejoin="round" />
-      <path d="M9 8h6M9 12h6" stroke="var(--g-d4f26a)" strokeWidth="1.8" strokeLinecap="round" />
-      <circle cx="15" cy="16" r="1.4" fill="var(--g-d4f26a)" />
-    </>
-  ),
+/** Each shortcut in its own colour, like the dashboard cards in Cream: a pale card and a coloured icon circle. */
+const TILE: Record<string, { tint: string; circle: string; ink: string }> = {
+  social: { tint: "var(--g-f2f8ea)", circle: "var(--g-e2efcf)", ink: "var(--g-3b6e1f)" },
+  seo: { tint: "#EFF2FB", circle: "#DCE4F7", ink: "#2F4AA8" },
+  email: { tint: "#FCF7E6", circle: "#F8EBC0", ink: "#8A5A00" },
+  ads: { tint: "#FCF4F1", circle: "#F7E1D8", ink: "#B4471F" },
+  website: { tint: "#F4F0FB", circle: "#E6DCF7", ink: "#5B3FA8" },
+  invoices: { tint: "#FBF0F3", circle: "#F5D9E1", ink: "#A8324F" },
 };
 
-function Icon3D({ section }: { section: string }) {
+const TILE_PATHS: Record<string, string[]> = {
+  social: ["M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4z", "M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8z", "M17.5 6.5h.01"],
+  seo: ["M10.5 4a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13z", "m20 20-4.5-4.5"],
+  email: ["M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z", "m3 7 9 6 9-6"],
+  ads: ["M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z", "M15.5 8.5a5 5 0 0 1 0 7", "M18.5 5.5a9 9 0 0 1 0 13"],
+  website: ["M4 4h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z", "M8 21h8", "M12 17v4", "m9 9-2 2 2 2", "m15 9 2 2-2 2"],
+  invoices: ["M6 2h12v20l-3-2-3 2-3-2-3 2z", "M9 7h6", "M9 11h6", "M9 15h3"],
+};
+
+function TileIcon({ section }: { section: string }) {
+  const tone = TILE[section] ?? TILE.invoices;
   return (
-    <span className="relative flex h-12 w-12 items-center justify-center overflow-hidden rounded-[16px] bg-gradient-to-b from-[#3B3B38] to-[#0D0D0C] shadow-[0_8px_14px_-6px_rgba(17,17,17,0.55),0_2px_3px_rgba(17,17,17,0.18),inset_0_1px_0_rgba(255,255,255,0.22),inset_0_-3px_0_rgba(0,0,0,0.45)]">
-      <span aria-hidden className="absolute inset-x-1 top-0.5 h-1/2 rounded-t-[14px] bg-gradient-to-b from-white/15 to-transparent" />
-      <svg className="relative h-[26px] w-[26px] drop-shadow-[0_2px_3px_rgba(212,242,106,0.35)]" viewBox="0 0 24 24" fill="none" aria-hidden>
-        {DUO[section]}
+    <span className="flex h-12 w-12 items-center justify-center rounded-full" style={{ backgroundColor: tone.circle, color: tone.ink }}>
+      <svg className="h-[22px] w-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        {(TILE_PATHS[section] ?? TILE_PATHS.invoices).map((d) => (
+          <path key={d} d={d} />
+        ))}
       </svg>
     </span>
   );
 }
+
+const SHORT_LABEL: Partial<Record<string, string>> = { social: "Social Media", seo: "SEO & GEO", email: "Email & WhatsApp", ads: "Ads", website: "Website", invoices: "Invoices" };
+

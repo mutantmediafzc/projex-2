@@ -1411,3 +1411,24 @@ html[data-palette="rose"] {
 @media (prefers-reduced-motion: reduce) {
   .cream-sheet, .cream-sheet-closing, .cream-backdrop, .cream-backdrop-closing, .cream-page { animation: none; }
 }
+
+/* Small round controls (tick circles, icon dots) keep their drawn size on phones: the 44px tap rule above
+   was blowing a 20px tick circle up to 44px. The tap area still reaches about 44px through an invisible
+   ring around the button. */
+@media (max-width: 640px) {
+  button:is(.h-4, .h-5, .h-6, .h-7, .h-8):is(.w-4, .w-5, .w-6, .w-7, .w-8) {
+    min-height: 0;
+    min-width: 0;
+  }
+  button:is(.h-4, .h-5, .h-6, .h-7, .h-8):is(.w-4, .w-5, .w-6, .w-7, .w-8)::after {
+    content: "";
+    position: absolute;
+    inset: -10px;
+  }
+}
+@layer base {
+  /* Relative only where nothing else positions the button (utilities like .absolute still win). */
+  @media (max-width: 640px) {
+    button:is(.h-4, .h-5, .h-6, .h-7, .h-8):is(.w-4, .w-5, .w-6, .w-7, .w-8) { position: relative; }
+  }
+}

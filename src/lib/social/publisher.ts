@@ -1,6 +1,6 @@
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { notifyUsers } from "@/lib/notify";
-import { graph } from "@/lib/social/meta";
+import { graph, isRateLimit } from "@/lib/social/meta";
 import { approvedPostIds } from "@/lib/social/approval";
 import sharp from "sharp";
 import { fetchFile, fileUrl, proxiedUrl } from "@/lib/social/media";
@@ -25,7 +25,12 @@ const PROVIDER_OF: Record<AutoPlatform, Provider> = { facebook: "meta", instagra
 export const PLATFORM_NAMES: Record<string, string> = { facebook: "Facebook", instagram: "Instagram", linkedin: "LinkedIn", tiktok: "TikTok", youtube: "YouTube" };
 
 type Media = { url: string; type: "image" | "video" };
-type Result = { status: "published" | "failed" | "removed" | "processing"; id?: string; url?: string | null; at: string; error?: string; container?: string };
+/** retrying: Meta's request limit was hit; Cream tries again on its own (at = first try, tried = last try). */
+type Result = { status: "published" | "failed" | "removed" | "processing" | "retrying"; id?: string; url?: string | null; at: string; error?: string; container?: string; tried?: string };
+/** How often, and for how long, Cream tries again after Meta's request limit. */
+const RETRY_EVERY_MS = 15 * 60_000;
+const RETRY_FOR_MS = 6 * 60 * 60_000;
+const RETRY_MESSAGE = "Meta's request limit was reached for a moment. Cream tries again automatically every 15 minutes.";
 
 /** Instagram hasn't finished processing a video yet: the container is kept and the next run publishes it. */
 class StillProcessing extends Error {
@@ -269,11 +274,12 @@ async function publishFacebook(post: Post, conn: Connection): Promise<{ id: stri
 
 /** Waits for Meta to finish processing a container (videos take a while). */
 async function waitForContainer(id: string, token: string) {
-  for (let i = 0; i < 40; i++) {
+  // Every 6 seconds rather than 3: each check counts against Meta's request limit, shared by every client.
+  for (let i = 0; i < 20; i++) {
     const res = await graph<{ status_code?: string; status?: string }>(id, { fields: "status_code,status", access_token: token });
     if (res.status_code === "FINISHED" || res.status_code === "PUBLISHED") return;
     if (res.status_code === "ERROR" || res.status_code === "EXPIRED") throw new Error(`Instagram could not process the media (${res.status ?? res.status_code}).`);
-    await sleep(3000);
+    await sleep(6000);
   }
   throw new StillProcessing(id);
 }
@@ -397,7 +403,7 @@ const PUBLISHERS: Record<AutoPlatform, (post: Post, conn: Connection) => Promise
 };
 
 /** Publishes one post to every connected platform it hasn't been published to yet. */
-export async function publishPost(postId: string, options: { retryFailed?: boolean } = {}) {
+export async function publishPost(postId: string, options: { retryFailed?: boolean; metaPaused?: boolean } = {}) {
   // Claim the post so two runs can't publish it at the same time.
   const staleBefore = new Date(Date.now() - 10 * 60_000).toISOString();
   const { data: claimed } = await supabaseAdmin
@@ -417,11 +423,18 @@ export async function publishPost(postId: string, options: { retryFailed?: boole
     const autoOnes = AUTO_PLATFORMS.filter((p) => (post.platforms ?? []).includes(p) && conns[PROVIDER_OF[p]]);
     const targets = autoOnes.filter((p) => {
       const done = results[p];
-      return !done || done.status === "processing" || (done.status === "failed" && options.retryFailed);
+      return !done || done.status === "processing" || done.status === "retrying" || (done.status === "failed" && options.retryFailed);
     });
 
+    // Once Meta says its limit is reached, the other Meta platforms wait too instead of adding more calls.
+    let metaLimited = Boolean(options.metaPaused);
     for (const platform of targets) {
       const at = new Date().toISOString();
+      const firstTry = results[platform]?.status === "retrying" ? results[platform].at : at;
+      if (metaLimited && PROVIDER_OF[platform] === "meta") {
+        results[platform] = { status: "retrying", at: firstTry, tried: at, error: RETRY_MESSAGE };
+        continue;
+      }
       try {
         const out = await PUBLISHERS[platform](post, conns[PROVIDER_OF[platform]]!);
         results[platform] = { status: "published", id: out.id, url: out.url, at };
@@ -430,6 +443,13 @@ export async function publishPost(postId: string, options: { retryFailed?: boole
           // Keep the first time it was tried, so a video that never finishes is given up on.
           const started = results[platform]?.status === "processing" && results[platform].container === error.containerId ? results[platform].at : at;
           results[platform] = { status: "processing", at: started, container: error.containerId, error: error.message };
+        } else if (isRateLimit(error) && PROVIDER_OF[platform] === "meta") {
+          metaLimited = true;
+          // A temporary limit: try again later, and only call it failed after six hours of trying.
+          results[platform] =
+            Date.now() - new Date(firstTry).getTime() > RETRY_FOR_MS
+              ? { status: "failed", at, error: `Meta's request limit kept blocking it for six hours (${error instanceof Error ? error.message : "limit reached"}). Press Publish now to try again.` }
+              : { status: "retrying", at: firstTry, tried: at, error: RETRY_MESSAGE };
         } else {
           results[platform] = { status: "failed", at, error: error instanceof Error ? error.message : "Publishing failed" };
         }
@@ -458,7 +478,7 @@ export async function publishPost(postId: string, options: { retryFailed?: boole
 
     const failed = targets.filter((p) => results[p]?.status === "failed");
     if (failed.length) await notifyFailure(post, failed.map((p) => `${PLATFORM_NAMES[p]}: ${results[p].error}`));
-    return { postId, published: targets.filter((p) => results[p]?.status === "published"), failed, live: allLive };
+    return { postId, published: targets.filter((p) => results[p]?.status === "published"), failed, live: allLive, metaLimited };
   } catch (error) {
     await supabaseAdmin.from("social_posts").update({ publishing_at: null }).eq("id", post.id);
     throw error;
@@ -513,13 +533,22 @@ export async function publishDuePosts(now = new Date()) {
     const results = (p.publish_results as Record<string, Result> | null) ?? {};
     return AUTO_PLATFORMS.some(
       (platform) =>
-        ((p.platforms as string[] | null) ?? []).includes(platform) && providers.has(PROVIDER_OF[platform]) && (!results[platform] || results[platform].status === "processing"),
+        ((p.platforms as string[] | null) ?? []).includes(platform) &&
+        providers.has(PROVIDER_OF[platform]) &&
+        (!results[platform] ||
+          results[platform].status === "processing" ||
+          // Held back by Meta's limit: again once 15 minutes have passed since the last try.
+          (results[platform].status === "retrying" && now.getTime() - new Date(results[platform].tried ?? results[platform].at).getTime() >= RETRY_EVERY_MS)),
     );
   });
   const out = [];
+  // When Meta's limit is hit on one post, the rest of this run's Meta publishing waits for the next try.
+  let metaPaused = false;
   for (const p of due) {
     try {
-      out.push(await publishPost(p.id as string));
+      const result = await publishPost(p.id as string, { metaPaused });
+      if ("metaLimited" in result && result.metaLimited) metaPaused = true;
+      out.push(result);
     } catch (e) {
       out.push({ postId: p.id, error: e instanceof Error ? e.message : "failed" });
     }

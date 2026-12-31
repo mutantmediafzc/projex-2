@@ -54,7 +54,7 @@ type Post = {
   first_comment: string | null;
   platform_captions?: Record<string, string> | null;
   auto_publish?: boolean | null;
-  publish_results?: Record<string, { status: "published" | "failed" | "removed" | "processing"; url?: string | null; error?: string; at: string }> | null;
+  publish_results?: Record<string, { status: "published" | "failed" | "removed" | "processing" | "retrying"; url?: string | null; error?: string; at: string }> | null;
   shoot_status: ShootStatus;
   shoot_date: string | null;
   shoot_time: string | null;
@@ -1244,7 +1244,7 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
                           {Object.keys(publishResults).length > 0 && (
                             <ul className="mt-3 space-y-1 text-xs">
                               {Object.entries(publishResults).map(([platform, r]) => (
-                                <li key={platform} className={r.status === "published" ? "text-green-700" : r.status === "removed" ? "text-slate-500" : r.status === "processing" ? "text-amber-700" : "text-rose-600"}>
+                                <li key={platform} className={r.status === "published" ? "text-green-700" : r.status === "removed" ? "text-slate-500" : r.status === "processing" || r.status === "retrying" ? "text-amber-700" : "text-rose-600"}>
                                   {platform === "instagram" ? "Instagram" : platform === "facebook" ? "Facebook" : PLATFORM_LABELS[platform] ?? platform}:{" "}
                                   {r.status === "published" ? (
                                     r.url ? (
@@ -1258,6 +1258,8 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
                                     "removed"
                                   ) : r.status === "processing" ? (
                                     "Instagram is still processing the video. It goes out automatically within a few minutes."
+                                  ) : r.status === "retrying" ? (
+                                    r.error ?? "Waiting a moment for Meta. Cream tries again automatically."
                                   ) : (
                                     `failed: ${r.error ?? "unknown error"}`
                                   )}

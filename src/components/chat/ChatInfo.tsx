@@ -186,8 +186,8 @@ export default function ChatInfo({
   }
 
   const header = (title: string) => (
-    <div className="flex items-center gap-3 bg-brand-olive px-4 py-3 text-white">
-      <button type="button" onClick={onBack} aria-label="Back" className="-ml-1 rounded-full p-1.5 hover:bg-white/15">
+    <div className="flex items-center gap-3 border-b border-[#ECEAE4] bg-white px-4 py-3 text-[#111111]">
+      <button type="button" onClick={onBack} aria-label="Back" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F4F3EF] text-[#111111] hover:bg-[#ECEAE4]">
         <Icon d={ICONS.back} />
       </button>
       <p className="font-semibold">{title}</p>

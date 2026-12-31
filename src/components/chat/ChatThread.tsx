@@ -250,22 +250,22 @@ export default function ChatThread({
         sendFiles(Array.from(event.dataTransfer.files));
       }}
     >
-      <div className="flex items-center gap-2 bg-brand-olive px-3 py-2.5 text-white">
-        <button type="button" onClick={onBack} aria-label="Back" className="rounded-full p-1.5 hover:bg-white/15">
+      <div className="flex items-center gap-2 border-b border-[#ECEAE4] bg-white px-3 py-2.5 text-[#111111]">
+        <button type="button" onClick={onBack} aria-label="Back" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F4F3EF] text-[#111111] hover:bg-[#ECEAE4]">
           <Icon d={ICONS.back} />
         </button>
-        <button type="button" onClick={onOpenInfo} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg py-0.5 pr-2 text-left hover:bg-white/10" title={conversation.is_group ? "Group info" : "Contact info"}>
-          <span className="rounded-full ring-2 ring-white/40">
+        <button type="button" onClick={onOpenInfo} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl py-0.5 pr-2 text-left hover:bg-[#F7F6F3]" title={conversation.is_group ? "Group info" : "Contact info"}>
+          <span className="rounded-full ring-2 ring-[#ECEAE4]">
             <Avatar name={title} url={avatar} group={conversation.is_group} size="h-9 w-9 text-xs" />
           </span>
           <span className="min-w-0">
             <span className="block truncate font-semibold">{title}</span>
-            {subtitle && <span className="block truncate text-xs text-white/80">{subtitle}</span>}
+            {subtitle && <span className="block truncate text-xs text-[#6B6A65]">{subtitle}</span>}
           </span>
         </button>
       </div>
 
-      <div className="flex-1 overflow-y-auto bg-[#f4efe6] px-3 py-3" onClick={() => (setMenuFor(null), setReactFor(null))}>
+      <div className="flex-1 overflow-y-auto bg-[#F7F6F3] px-3 py-3" onClick={() => (setMenuFor(null), setReactFor(null))}>
         {!messages ? (
           <p className="pt-10 text-center text-sm text-slate-500">Loading…</p>
         ) : messages.length === 0 ? (
@@ -297,8 +297,8 @@ export default function ChatThread({
                 )}
                 <div className={`group flex ${mine ? "justify-end" : "justify-start"} ${firstOfRun ? "mt-2" : "mt-0.5"} ${Object.keys(grouped).length ? "mb-3" : ""}`}>
                   <div
-                    className={`relative max-w-[82%] rounded-lg ${media ? "p-1" : "px-2.5 pb-1 pt-1.5"} text-sm shadow-sm ${mine ? "bg-[color:var(--g-e3ecc9)] text-slate-900" : "bg-white text-slate-900"} ${
-                      firstOfRun ? (mine ? "rounded-tr-none" : "rounded-tl-none") : ""
+                    className={`relative max-w-[82%] rounded-2xl ${media ? "p-1" : "px-3 pb-1 pt-1.5"} text-sm ${mine ? "bg-[color:var(--g-e3ecc9)] text-slate-900" : "border border-[#ECEAE4] bg-white text-slate-900"} ${
+                      firstOfRun ? (mine ? "rounded-tr-md" : "rounded-tl-md") : ""
                     }`}
                   >
                     {conversation.is_group && !mine && firstOfRun && (

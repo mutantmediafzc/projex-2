@@ -1379,3 +1379,9 @@ html[data-palette="rose"] {
   --g-36420f: #3F0F23;
   --g-1f2608: #3F0F23;
 }
+
+/* Strategy and report editors: text boxes grow with their text (and print in full). */
+.report-root textarea {
+  field-sizing: content;
+  min-height: 3lh;
+}

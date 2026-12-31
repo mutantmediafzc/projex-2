@@ -111,3 +111,11 @@ export function projectAiTargets(now: Partial<Record<AiTargetKey, number | null>
     return [{ key, label, baseline: base, target, outOf: key === "ai_named" ? asked : null }];
   });
 }
+
+/**
+ * The report's focus is written for "next month"; in that month's strategy it is this month.
+ * "Next month, turn AI citations…" becomes "This month, turn AI citations…".
+ */
+export function focusForStrategy(focus: string | null | undefined) {
+  return (focus ?? "").replace(/^\s*next month\b,?\s*/i, "This month, ");
+}

@@ -1,6 +1,6 @@
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { shiftMonth } from "@/lib/seoArticles";
-import { projectAiTargets, projectTargets, strategyMonthFor, strategyTitle, type AiTargetKey, type StrategyAi, type StrategyData, type StrategyDeliverables, type StrategyPriority, type TargetKey } from "@/lib/seoStrategy";
+import { projectAiTargets, projectTargets, strategyMonthFor, strategyTitle, type AiTargetKey, type StrategyAi, type StrategyData, type StrategyDeliverables, type StrategyPriority, type TargetKey, focusForStrategy } from "@/lib/seoStrategy";
 import { asked, type MonthData } from "@/lib/seoReportModel";
 
 type Narrative = { focus?: string; priorities?: { title?: string; detail?: string }[] };
@@ -204,7 +204,7 @@ export async function draftStrategyFromReport(projectId: string, reportMonth: st
 
   const data: StrategyData = {
     basedOn: reportMonth,
-    focus: nar.focus ?? "",
+    focus: focusForStrategy(nar.focus),
     priorities: (nar.priorities ?? []).map((p) => ({ title: p.title ?? "", detail: p.detail ?? "" })).filter((p) => p.title || p.detail),
     targets: projectTargets(history),
     deliverables: countDeliverables(targets, (blogs.data ?? []) as Blog[]),

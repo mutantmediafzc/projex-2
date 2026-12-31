@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { focusForStrategy } from "@/lib/seoStrategy";
 import { reportPlatforms, savedMonth } from "@/lib/social/insights";
 import { storiesInMonth } from "@/lib/social/stories";
 import { competitorMonth } from "@/lib/social/competitors";
@@ -111,7 +112,7 @@ export async function draftSocialStrategy(projectId: string, reportMonth: string
   const pillars = await suggestSocialPillars(projectId, month).catch(() => null);
   const data: SocialStrategyData = {
     basedOn: reportMonth,
-    focus: narrative?.focus ?? "",
+    focus: focusForStrategy(narrative?.focus),
     priorities: narrative?.priorities ?? [],
     pillars: pillars?.length ? pillars : normalisePillars(before?.pillars),
     targets: projectSocialTargets(platforms.map((p) => p.platform), figures),

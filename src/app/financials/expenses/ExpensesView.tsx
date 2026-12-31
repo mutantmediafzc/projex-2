@@ -1,5 +1,6 @@
 "use client";
 
+import { useUrlParam } from "@/lib/useUrlParam";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { useUserRole } from "@/app/profile/hooks/useUserRole";
@@ -300,7 +301,7 @@ export default function ExpensesView() {
   const [userId, setUserId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState<Tab>("all");
+  const [tab, setTab] = useUrlParam<Tab>("tab", "all", ["all", "mine"]);
   const [month, setMonth] = useState(() => monthOf(dubaiToday()));
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | ExpenseStatus>("all");

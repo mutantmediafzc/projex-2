@@ -1,5 +1,6 @@
 "use client";
 
+import { useUrlParam } from "@/lib/useUrlParam";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { DOCUMENT_TYPES, DocumentType } from "@/lib/documentRequests";
 import { supabaseClient } from "@/lib/supabaseClient";
@@ -65,7 +66,7 @@ export default function RequestDocumentsPage() {
   const [approvalCounts, setApprovalCounts] = useState<Record<ApprovalStatus, number>>({ pending: 0, processing: 0, completed: 0, rejected: 0 });
   const [loadingApprovals, setLoadingApprovals] = useState(false);
   const [canApprove, setCanApprove] = useState(false);
-  const [activeTab, setActiveTab] = useState<"requests" | "approvals">("requests");
+  const [activeTab, setActiveTab] = useUrlParam<"requests" | "approvals">("tab", "requests", ["requests", "approvals"]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [approvingId, setApprovingId] = useState<string | null>(null);

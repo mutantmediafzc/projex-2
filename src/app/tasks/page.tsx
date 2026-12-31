@@ -1,5 +1,6 @@
 "use client";
 
+import { useUrlParam } from "@/lib/useUrlParam";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
@@ -212,7 +213,7 @@ export default function TodoPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [view, setView] = useState<ViewKey>("all");
+  const [view, setView] = useUrlParam<ViewKey>("view", "all", VIEWS.map((v) => v.key));
   const [assignee, setAssignee] = useState("me");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("open");
   const [kindFilter, setKindFilter] = useState<"all" | TaskKind>("all");

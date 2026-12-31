@@ -1,5 +1,6 @@
 "use client";
 
+import { useUrlParam } from "@/lib/useUrlParam";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
@@ -41,7 +42,7 @@ interface Props {
 }
 
 export default function UsersPageClient({ users }: Props) {
-  const [activeTab, setActiveTab] = useState<"active" | "inactive">("active");
+  const [activeTab, setActiveTab] = useUrlParam<"active" | "inactive">("tab", "active", ["active", "inactive"]);
   // Users | Access (Access: Super Admins and Owners).
   const [section, setSection] = useState<"users" | "access">("users");
   const { role: viewerRole } = useAccess();

@@ -1,8 +1,9 @@
 "use client";
 
+import { useUrlParam } from "@/lib/useUrlParam";
 import { Suspense, use, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { supabaseClient } from "@/lib/supabaseClient";
 import EditableCalendarName from "@/components/EditableCalendarName";
@@ -32,10 +33,9 @@ export default function PerformanceMarketingProjectPage({ params }: { params: Pr
 
 function ProjectView({ projectId }: { projectId: string }) {
   const router = useRouter();
-  const search = useSearchParams();
   const [project, setProject] = useState<Project | null>(null);
   const [campaigns, setCampaigns] = useState<AdCampaign[]>([]);
-  const [tab, setTab] = useState<"campaigns" | "reports" | "shoot-hours">(search.get("tab") === "reports" ? "reports" : search.get("tab") === "shoot-hours" ? "shoot-hours" : "campaigns");
+  const [tab, setTab] = useUrlParam<"campaigns" | "reports" | "shoot-hours">("tab", "campaigns", ["campaigns", "reports", "shoot-hours"]);
   const [creatives, setCreatives] = useState<CreativeItem[]>([]);
   const [owners, setOwners] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);

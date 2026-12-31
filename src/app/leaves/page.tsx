@@ -1,5 +1,6 @@
 "use client";
 
+import { useUrlParam } from "@/lib/useUrlParam";
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import LeaveManagement from "@/app/profile/LeaveManagement";
@@ -184,10 +185,7 @@ const TAB_ICONS: Record<Exclude<LeaveTab, "file">, string[]> = {
 function LeavesPageContent() {
   const searchParams = useSearchParams();
   const requestedTab = searchParams.get("tab");
-  const [activeTab, setActiveTab] = useState<Exclude<LeaveTab, "file">>(() => {
-    const validTabs: LeaveTab[] = ["overview", "calendar", "holidays", "employees", "settings", "approvals"];
-    return requestedTab && validTabs.includes(requestedTab as LeaveTab) ? (requestedTab as Exclude<LeaveTab, "file">) : "overview";
-  });
+  const [activeTab, setActiveTab] = useUrlParam<Exclude<LeaveTab, "file">>("tab", "overview", ["overview", "calendar", "holidays", "employees", "settings", "approvals"]);
   // Old links to ?tab=file open the form straight away.
   const [filing, setFiling] = useState(requestedTab === "file");
   const { hasHrAccess, role, userId } = useUserRole();

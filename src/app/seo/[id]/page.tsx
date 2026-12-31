@@ -1,11 +1,12 @@
 "use client";
 
+import { useUrlParam } from "@/lib/useUrlParam";
 import PageSkeleton from "@/components/PageSkeleton";
 
 import { useEffect, useState, use } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { supabaseClient } from "@/lib/supabaseClient";
 import EditableCalendarName from "@/components/EditableCalendarName";
 import ArticleCalendar from "./ArticleCalendar";
@@ -105,11 +106,8 @@ export default function SeoClientPage({ params }: { params: Promise<{ id: string
   const [project, setProject] = useState<SocialProject | null>(null);
   const [teamIds, setTeamIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
-  const searchParams = useSearchParams();
-  const [activeTab, setActiveTab] = useState(() => {
-    const requested = searchParams.get("tab") === "client" ? "settings" : searchParams.get("tab");
-    return TABS.some((t) => t.id === requested) ? (requested as string) : "articles";
-  });
+  // The tab is in the address (?tab=), so Back, refresh and shared links open the same tab.
+  const [activeTab, setActiveTab] = useUrlParam<string>("tab", "articles", TABS.map((t) => t.id));
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleting, setDeleting] = useState(false);
   async function loadProject() {

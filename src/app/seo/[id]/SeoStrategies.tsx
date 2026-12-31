@@ -35,15 +35,9 @@ export default function SeoStrategies({ projectId, clientName }: { projectId: st
   useEffect(() => {
     let alive = true;
     (async () => {
-      const rows = await load();
-      // The latest generated report drafts next month's strategy if the team hasn't got one yet.
-      const { data: reports } = await supabaseClient.from("social_reports").select("report_month, kpi_data").eq("project_id", projectId).order("report_month", { ascending: false }).limit(3);
-      const latest = (reports ?? []).find((r) => (r.kpi_data as { generated?: boolean; draft?: boolean } | null)?.generated && !(r.kpi_data as { draft?: boolean }).draft);
-      if (!alive || !latest) return;
-      const reportMonth = (latest.report_month as string).slice(0, 7);
-      if (rows.some((r) => r.month.slice(0, 7) === strategyMonthFor(reportMonth))) return;
-      const result = await authed(`/api/seo/${projectId}/strategy-draft`, { reportMonth }).catch(() => null);
-      if (alive && result?.created) await load();
+      // Strategies are only created when the team presses Add strategy (it drafts from the latest report).
+      await load();
+      if (!alive) return;
     })();
     return () => {
       alive = false;

@@ -75,7 +75,7 @@ export default function ClaudeSkillsPage() {
   if (!canManage) return <p className="text-sm text-slate-500">{error ?? "Only Super Admins can manage Claude skills."}</p>;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-20">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <Link href="/claude" className="text-sm text-slate-500 hover:underline">
@@ -123,7 +123,7 @@ export default function ClaudeSkillsPage() {
             <select
               value={draft.service ?? ""}
               onChange={(event) => setDraft({ ...draft, service: event.target.value || null })}
-              className="mt-1 h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm focus:border-brand-olive focus:outline-none sm:w-80"
+              className="mt-1 block h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm focus:border-brand-olive focus:outline-none sm:w-80"
             >
               <option value="">Work it out from the name ({serviceLabel(skillGroup({ ...draft, service: null }))})</option>
               {SKILL_SERVICES.map((service) => (

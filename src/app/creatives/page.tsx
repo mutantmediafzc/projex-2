@@ -12,6 +12,7 @@ import RequestModal from "@/components/creatives/RequestModal";
 import FilterPopover from "@/components/FilterPopover";
 import { loadCreativeItems } from "@/lib/creativesData";
 import RequestsTable from "@/components/creatives/RequestsTable";
+import TeamStack, { type TeamUser } from "@/components/TeamStack";
 import {
   CREATIVE_STATUSES,
   CREATIVE_TYPES,
@@ -25,7 +26,20 @@ import {
   type CreativeType,
 } from "@/lib/creatives";
 
-type Client = { id: string; name: string; logo_url: string | null; types: Set<CreativeType>; projects: number; status: CreativeClientStatus };
+type TeamKey = "creative_ids" | "content_creator_ids" | "production_traffic_coordinator_ids" | "videographer_ids";
+const TEAM_ROLES: { key: TeamKey; label: string }[] = [
+  { key: "creative_ids", label: "Creative" },
+  { key: "content_creator_ids", label: "Content Creation" },
+  { key: "production_traffic_coordinator_ids", label: "Production & Traffic Coordination" },
+  { key: "videographer_ids", label: "Photography/Videography" },
+];
+const STATUS_PILL: Record<CreativeClientStatus, string> = {
+  active: "bg-green-50 text-green-700 ring-green-200",
+  paused: "bg-amber-50 text-amber-800 ring-amber-200",
+  completed: "bg-slate-100 text-slate-600 ring-slate-200",
+};
+
+type Client = { id: string; name: string; logo_url: string | null; types: Set<CreativeType>; projects: number; status: CreativeClientStatus; team: Record<TeamKey, Set<string>> };
 type TabKey = CreativeClientStatus | "requests";
 
 const TABS: { key: TabKey; label: string }[] = [
@@ -57,6 +71,7 @@ function CreativesList() {
   const searchParams = useSearchParams();
   const [clients, setClients] = useState<Client[]>([]);
   const [items, setItems] = useState<CreativeItem[]>([]);
+  const [users, setUsers] = useState<Map<string, TeamUser>>(new Map());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
@@ -73,10 +88,14 @@ function CreativesList() {
   useEffect(() => {
     let alive = true;
     async function load() {
-      const [projectsRes, requestsRes, statusRes] = await Promise.all([
-        supabaseClient.from("projects").select("id, status, project_type, project_types, is_archived, company:companies(id, name, logo_url)").eq("is_archived", false),
+      const [projectsRes, requestsRes, statusRes, usersRes] = await Promise.all([
+        supabaseClient
+          .from("projects")
+          .select("id, status, project_type, project_types, is_archived, team, company:companies(id, name, logo_url)")
+          .eq("is_archived", false),
         loadCreativeItems(),
         supabaseClient.from("creative_clients").select("company_id, status"),
+        supabaseClient.from("users").select("id, full_name, avatar_url"),
       ]);
       const clientStatus = new Map(((statusRes.data ?? []) as { company_id: string; status: CreativeClientStatus | "removed" }[]).map((row) => [row.company_id, row.status]));
       if (!alive) return;
@@ -90,12 +109,22 @@ function CreativesList() {
         if (!company) return;
         // Clients whose Creatives calendar was deleted stay off the list.
         if (clientStatus.get(company.id) === "removed") return;
-        const entry = map.get(company.id) ?? { ...company, types: new Set<CreativeType>(), projects: 0, status: (clientStatus.get(company.id) as CreativeClientStatus | undefined) ?? "active" };
+        const entry = map.get(company.id) ?? {
+          ...company,
+          types: new Set<CreativeType>(),
+          projects: 0,
+          status: (clientStatus.get(company.id) as CreativeClientStatus | undefined) ?? "active",
+          team: { creative_ids: new Set<string>(), content_creator_ids: new Set<string>(), production_traffic_coordinator_ids: new Set<string>(), videographer_ids: new Set<string>() },
+        };
         creativeTypes.forEach((type) => entry.types.add(type));
+        // The client's creative team, from all of its projects.
+        const team = (row.team ?? {}) as Partial<Record<TeamKey, string[]>>;
+        TEAM_ROLES.forEach(({ key }) => (team[key] ?? []).forEach((id) => entry.team[key].add(id)));
         entry.projects += 1;
         map.set(company.id, entry);
       });
       setClients([...map.values()]);
+      setUsers(new Map(((usersRes.data ?? []) as TeamUser[]).map((user) => [user.id, user])));
       setItems(requestsRes.items);
       const asked = searchParams.get("request");
       const match = asked ? requestsRes.items.find((item) => item.key === asked) : null;
@@ -107,6 +136,18 @@ function CreativesList() {
       alive = false;
     };
   }, []);
+
+  async function updateClientStatus(companyId: string, next: CreativeClientStatus) {
+    const previous = clients.find((client) => client.id === companyId)?.status;
+    setClients((current) => current.map((client) => (client.id === companyId ? { ...client, status: next } : client)));
+    const { error: saveError } = await supabaseClient
+      .from("creative_clients")
+      .upsert({ company_id: companyId, status: next, updated_at: new Date().toISOString() }, { onConflict: "company_id" });
+    if (saveError) {
+      setError(saveError.message);
+      if (previous) setClients((current) => current.map((client) => (client.id === companyId ? { ...client, status: previous } : client)));
+    }
+  }
 
   const stats = useMemo(() => {
     const byClient: Record<string, { stages: Record<string, number>; next: string | null; overdue: number; earlier: number }> = {};
@@ -245,23 +286,22 @@ function CreativesList() {
                 <th className={th}>Type</th>
                 <th className={`${th} min-w-[320px]`}>In the pipeline</th>
                 <th className={th}>Next deadline</th>
-                <th className={th}>
-                  <span className="sr-only">Open</span>
-                </th>
+                <th className={th}>Team</th>
+                <th className={th}>Status</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 Array.from({ length: 6 }).map((_, index) => (
                   <tr key={index}>
-                    <td colSpan={5} className="border-b border-slate-100 px-4 py-3">
+                    <td colSpan={6} className="border-b border-slate-100 px-4 py-3">
                       <div className="h-4 w-1/2 animate-pulse rounded bg-slate-100" />
                     </td>
                   </tr>
                 ))
               ) : visible.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-12 text-center text-sm text-slate-500">
+                  <td colSpan={6} className="px-4 py-12 text-center text-sm text-slate-500">
                     No clients here.
                   </td>
                 </tr>
@@ -322,8 +362,23 @@ function CreativesList() {
                           <span className="text-slate-400">None</span>
                         )}
                       </td>
-                      <td className={`${td} whitespace-nowrap text-right`}>
-                        <span className="text-sm font-semibold text-brand-olive group-hover:underline">Open calendar →</span>
+                      <td className={td}>
+                        <TeamStack users={users} roles={TEAM_ROLES.map((role) => ({ label: role.label, ids: [...client.team[role.key]] }))} />
+                      </td>
+                      <td className={td} onClick={(event) => event.stopPropagation()}>
+                        <label className={`relative inline-flex cursor-pointer rounded-full px-2.5 py-1 text-xs font-semibold capitalize ring-1 ring-inset ${STATUS_PILL[client.status] ?? STATUS_PILL.active}`}>
+                          {client.status}
+                          <select
+                            value={client.status}
+                            onChange={(event) => void updateClientStatus(client.id, event.target.value as CreativeClientStatus)}
+                            className="absolute inset-0 cursor-pointer opacity-0"
+                            aria-label={`Status for ${client.name}`}
+                          >
+                            <option value="active">Active</option>
+                            <option value="paused">Paused</option>
+                            <option value="completed">Completed</option>
+                          </select>
+                        </label>
                       </td>
                     </tr>
                   );

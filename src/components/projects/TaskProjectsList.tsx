@@ -7,6 +7,7 @@ import Image from "next/image";
 import { supabaseClient } from "@/lib/supabaseClient";
 import { PROJECT_TYPES, projectTypeList } from "@/lib/projectTypes";
 import { normaliseProjectStatus, projectStatusPill } from "@/lib/projectStatus";
+import TeamStack, { type TeamUser } from "@/components/TeamStack";
 
 type Row = {
   id: string;
@@ -15,6 +16,7 @@ type Row = {
   type: string | null;
   calendarName: string | null;
   company: { id: string; name: string; logo_url: string | null } | null;
+  team: Record<string, string[]>;
 };
 
 type TabKey = "active" | "completed" | "cancelled";
@@ -67,12 +69,15 @@ type Props = {
   /** Show the calendar name (default: company name) as the title, with the
    *  project name under it. Web & App Development. */
   calendarTitle?: boolean;
+  /** Project team roles to show as photos in a Team column before Status (keys of the project's team). */
+  teamRoles?: { key: string; label: string }[];
 };
 
 /** Projects of the given types with task counts and progress; a row opens the project's task list. */
-export default function TaskProjectsList({ types, hrefFor, calendarTitle = false }: Props) {
+export default function TaskProjectsList({ types, hrefFor, calendarTitle = false, teamRoles }: Props) {
   const router = useRouter();
   const [rows, setRows] = useState<Row[]>([]);
+  const [users, setUsers] = useState<Map<string, TeamUser>>(new Map());
   const [counts, setCounts] = useState<
     Record<string, { open: number; done: number; overdue: number }>
   >({});
@@ -84,11 +89,11 @@ export default function TaskProjectsList({ types, hrefFor, calendarTitle = false
   useEffect(() => {
     let alive = true;
     async function load() {
-      const [projectsRes, tasksRes] = await Promise.all([
+      const [projectsRes, tasksRes, usersRes] = await Promise.all([
         supabaseClient
           .from("projects")
           .select(
-            "id, name, calendar_name, status, project_type, project_types, is_archived, company:companies(id, name, logo_url)",
+            "id, name, calendar_name, status, project_type, project_types, is_archived, team, company:companies(id, name, logo_url)",
           )
           .eq("is_archived", false)
           .order("name"),
@@ -97,9 +102,11 @@ export default function TaskProjectsList({ types, hrefFor, calendarTitle = false
           .select("project_id, status, activity_date")
           .not("project_id", "is", null)
           .in("source", ["operations", "admin"]),
+        teamRoles?.length ? supabaseClient.from("users").select("id, full_name, avatar_url") : Promise.resolve({ data: [] as TeamUser[] }),
       ]);
       if (!alive) return;
       if (projectsRes.error) setError(projectsRes.error.message);
+      setUsers(new Map(((usersRes.data ?? []) as TeamUser[]).map((user) => [user.id, user])));
       const list: Row[] = [];
       ((projectsRes.data ?? []) as Record<string, unknown>[]).forEach((row) => {
         const own = projectTypeList(
@@ -116,6 +123,7 @@ export default function TaskProjectsList({ types, hrefFor, calendarTitle = false
           calendarName: (row.calendar_name as string | null) ?? null,
           status: (row.status as string | null) ?? null,
           type,
+          team: ((row.team ?? {}) as Record<string, string[]>) || {},
           company:
             ((Array.isArray(row.company)
               ? row.company[0]
@@ -237,12 +245,10 @@ export default function TaskProjectsList({ types, hrefFor, calendarTitle = false
               <tr>
                 <th className={`${th} min-w-[300px]`}>Project</th>
                 <th className={th}>Type</th>
+                {teamRoles?.length ? <th className={th}>Team</th> : null}
                 <th className={th}>Status</th>
                 <th className={th}>Tasks</th>
                 <th className={th}>Progress</th>
-                <th className={th}>
-                  <span className="sr-only">Open</span>
-                </th>
               </tr>
             </thead>
             <tbody>
@@ -250,7 +256,7 @@ export default function TaskProjectsList({ types, hrefFor, calendarTitle = false
                 Array.from({ length: 6 }).map((_, index) => (
                   <tr key={index}>
                     <td
-                      colSpan={6}
+                      colSpan={teamRoles?.length ? 6 : 5}
                       className="border-b border-slate-100 px-4 py-3"
                     >
                       <div className="h-4 w-1/2 animate-pulse rounded bg-slate-100" />
@@ -260,7 +266,7 @@ export default function TaskProjectsList({ types, hrefFor, calendarTitle = false
               ) : visible.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={6}
+                    colSpan={teamRoles?.length ? 6 : 5}
                     className="px-4 py-12 text-center text-sm text-slate-500"
                   >
                     No projects here.
@@ -308,6 +314,11 @@ export default function TaskProjectsList({ types, hrefFor, calendarTitle = false
                           {meta?.label ?? row.type}
                         </span>
                       </td>
+                      {teamRoles?.length ? (
+                        <td className={td}>
+                          <TeamStack users={users} roles={teamRoles.map((role) => ({ label: role.label, ids: row.team[role.key] }))} />
+                        </td>
+                      ) : null}
                       <td className={td}>
                         <span
                           className={`whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ${projectStatusPill(row.status)}`}
@@ -346,11 +357,6 @@ export default function TaskProjectsList({ types, hrefFor, calendarTitle = false
                             </span>
                           </div>
                         )}
-                      </td>
-                      <td className={`${td} whitespace-nowrap text-right`}>
-                        <span className="text-sm font-semibold text-brand-olive group-hover:underline">
-                          Open tasks →
-                        </span>
                       </td>
                     </tr>
                   );

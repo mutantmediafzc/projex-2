@@ -301,23 +301,20 @@ export default function SocialMediaPage() {
                 <th className={th}>Next post</th>
                 <th className={th}>Team</th>
                 <th className={th}>Status</th>
-                <th className={th}>
-                  <span className="sr-only">Open</span>
-                </th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 Array.from({ length: 6 }).map((_, index) => (
                   <tr key={index}>
-                    <td colSpan={7} className="border-b border-slate-100 px-4 py-3">
+                    <td colSpan={6} className="border-b border-slate-100 px-4 py-3">
                       <div className="h-4 w-1/2 animate-pulse rounded bg-slate-100" />
                     </td>
                   </tr>
                 ))
               ) : visible.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-12 text-center text-sm text-slate-500">
+                  <td colSpan={6} className="px-4 py-12 text-center text-sm text-slate-500">
                     {projects.length === 0 && !isAdmin ? "You're not on the team for any social media client yet." : "No clients here."}
                   </td>
                 </tr>
@@ -389,9 +386,6 @@ export default function SocialMediaPage() {
                             <option value="completed">Completed</option>
                           </select>
                         </label>
-                      </td>
-                      <td className={`${td} whitespace-nowrap text-right`}>
-                        <span className="text-sm font-semibold text-brand-olive group-hover:underline">Open calendar →</span>
                       </td>
                     </tr>
                   );

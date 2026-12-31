@@ -47,7 +47,7 @@ export default function MobileDock() {
 
   return (
     <nav
-      className={`fixed inset-x-4 z-[80] flex origin-bottom items-center justify-between rounded-full bg-white p-2 shadow-[0_8px_28px_rgba(17,17,17,0.14)] transition-transform duration-300 ease-out motion-reduce:transition-none print:hidden sm:hidden ${small ? "scale-[0.81]" : "scale-[0.9]"}`}
+      className={`fixed inset-x-4 z-[80] flex origin-bottom items-center justify-between rounded-full border border-white/60 bg-white/65 p-2 shadow-[0_12px_36px_rgba(17,17,17,0.22),0_2px_8px_rgba(17,17,17,0.08)] backdrop-blur-xl backdrop-saturate-150 transition-transform duration-300 ease-out motion-reduce:transition-none print:hidden sm:hidden ${small ? "scale-[0.81]" : "scale-[0.9]"}`}
       style={{ bottom: "calc(env(safe-area-inset-bottom) + 12px)" }}
       aria-label="Quick navigation"
     >

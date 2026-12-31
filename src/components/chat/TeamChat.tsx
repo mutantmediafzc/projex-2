@@ -495,7 +495,7 @@ export default function TeamChat() {
           if (!open && view.kind === "chat") void markRead(view.id);
         }}
         aria-label={open ? "Close team chat" : `Open team chat${totalUnread ? `, ${totalUnread} unread` : ""}`}
-        className="fixed bottom-[calc(env(safe-area-inset-bottom)+92px)] right-4 z-[70] flex h-12 w-12 items-center justify-center rounded-full bg-brand-olive text-white shadow-lg transition-transform hover:scale-105 sm:bottom-6 sm:right-6 sm:h-14 sm:w-14"
+        className={`fixed bottom-[calc(env(safe-area-inset-bottom)+92px)] right-4 z-[70] h-12 w-12 ${pathname.startsWith("/claude") ? "hidden sm:flex" : "flex"} items-center justify-center rounded-full bg-brand-olive text-white shadow-lg transition-transform hover:scale-105 sm:bottom-6 sm:right-6 sm:h-14 sm:w-14`}
         style={{ marginBottom: "env(safe-area-inset-bottom)" }}
       >
         {open ? (

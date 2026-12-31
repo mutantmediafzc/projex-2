@@ -340,11 +340,14 @@ function Results({
           title="SEO & GEO"
           period={`From your ${monthLong(seo.month)} report`}
           metrics={[
+            // AI first, then Google search, like the report.
+            { label: "AI impressions", value: compact(seo.aiImpressions[1]), delta: pct(seo.aiImpressions[1], seo.aiImpressions[0]), note: "Google AI features" },
+            { label: "Pages in AI", value: n(seo.aiPages[1]), delta: pct(seo.aiPages[1], seo.aiPages[0]) },
+            { label: "AI citations", value: compact(seo.citations[1]), delta: pct(seo.citations[1], seo.citations[0]) },
             { label: "Google top 10", value: seo.tracked ? `${n(seo.trackedTop10[1])}/${seo.tracked}` : n(seo.trackedTop10[1]), delta: pct(seo.trackedTop10[1], seo.trackedTop10[0]), note: seo.tracked ? "key searches" : undefined },
             { label: "Google top 3", value: n(seo.trackedTop3[1]), delta: pct(seo.trackedTop3[1], seo.trackedTop3[0]) },
             { label: "Google clicks", value: compact(seo.clicks[1]), delta: pct(seo.clicks[1], seo.clicks[0]) },
           ]}
-          sentence={seo.bottomLine}
           href={`${base}/seo?calendar=${seo.calendarId}&tab=reports`}
           cta="Open the full report"
         />,

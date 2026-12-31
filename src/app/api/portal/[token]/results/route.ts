@@ -27,6 +27,9 @@ export type PortalSocialResult = {
 export type PortalSeoResult = {
   calendarId: string;
   month: string;
+  aiImpressions: Pair;
+  aiPages: Pair;
+  citations: Pair;
   trackedTop10: Pair;
   trackedTop3: Pair;
   tracked: number;
@@ -98,6 +101,9 @@ export async function GET(_request: Request, context: { params: Promise<{ token:
       seo.push({
         calendarId: id,
         month,
+        aiImpressions: pair(g.aiImpressions),
+        aiPages: pair(g.aiPages),
+        citations: pair(g.citations),
         trackedTop10: pair(g.trackedTop10),
         trackedTop3: pair(g.trackedTop3),
         tracked: report.model.tracked?.length ?? 0,

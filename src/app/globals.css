@@ -1385,3 +1385,29 @@ html[data-palette="rose"] {
   field-sizing: content;
   min-height: 3lh;
 }
+
+/* ============================================
+   Phone app frame, copied from the client portal.
+   ============================================ */
+/* Menu sheet: slides up from the dock, the backdrop fades in; reversed on close. */
+@keyframes cream-sheet-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@keyframes cream-sheet-down { from { transform: translateY(0); } to { transform: translateY(100%); } }
+@keyframes cream-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes cream-fade-out { from { opacity: 1; } to { opacity: 0; } }
+.cream-sheet { animation: cream-sheet-up 280ms cubic-bezier(0.22, 1, 0.36, 1); }
+.cream-sheet-closing { animation: cream-sheet-down 200ms ease-in forwards; }
+.cream-backdrop { animation: cream-fade-in 220ms ease-out; }
+.cream-backdrop-closing { animation: cream-fade-out 200ms ease-in forwards; }
+/* Notifications on a phone: a full page sliding in from the right. */
+@keyframes cream-page-in { from { transform: translateX(100%); } to { transform: none; } }
+@media (max-width: 639px) {
+  .cream-page { animation: cream-page-in 260ms cubic-bezier(0.22, 1, 0.36, 1); }
+  /* The portal's phone look: a plain white page, cards marked by their hairlines. */
+  .cream-canvas { background: #FFFFFF; }
+  /* The bell sits in its own floating pill, with the dock's shadow. */
+  .cream-bell-pill > div > button { height: 3rem; width: 3rem; padding: 0; border: 0; box-shadow: 0 8px 28px rgba(17, 17, 17, 0.14); }
+  .cream-bell-pill > div > button svg { height: 1.4rem; width: 1.4rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cream-sheet, .cream-sheet-closing, .cream-backdrop, .cream-backdrop-closing, .cream-page { animation: none; }
+}

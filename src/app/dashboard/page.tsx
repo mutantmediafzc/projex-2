@@ -128,7 +128,7 @@ function Stat({
     /* Bond-style headline card: a coloured kicker, the big number, the note. The icon sits small on the right. */
     <Link href={href} style={{ backgroundColor: tint }} className={`${card} relative block transition-shadow hover:shadow-[0_10px_32px_rgba(17,17,17,0.07)]`}>
       <div className="flex items-start justify-between gap-3">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#2F4AA8]">{label}</p>
+        <p className="min-w-0 text-[11px] font-semibold uppercase leading-snug tracking-[0.12em] text-[#2F4AA8] sm:tracking-[0.16em]">{label}</p>
         <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${circle} text-[#111111]`} data-tile={tile}>
           <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             {STAT_ICONS[icon].map((d) => (
@@ -137,8 +137,8 @@ function Stat({
           </svg>
         </span>
       </div>
-      <p className="mt-3 text-[40px] font-semibold leading-none tracking-[-0.045em] text-[#111111]">{/\d/.test(value) ? <Odometer value={value} /> : value}</p>
-      <p className={`mt-3 text-[13px] ${noteTone}`}>{note}</p>
+      <p className="mt-3 text-[32px] font-semibold leading-none tracking-[-0.045em] text-[#111111] sm:text-[40px]">{/\d/.test(value) ? <Odometer value={value} /> : value}</p>
+      <p className={`mt-3 line-clamp-2 text-[12px] leading-snug sm:text-[13px] ${noteTone}`}>{note}</p>
     </Link>
   );
 }
@@ -369,7 +369,7 @@ export default function DashboardPage() {
       {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
 
       {/* Headline numbers */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <Stat
           href="/tasks"
           icon="tasks"

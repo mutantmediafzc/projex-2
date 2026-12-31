@@ -1,6 +1,7 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import type { User } from "@supabase/supabase-js";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { companyContactsFilter } from "@/lib/contactCompanies";
 import { yearBalance, policyFor, isRemoteStaff, leaveYearOf } from "@/lib/leaveYearBalances";
 
 /**
@@ -435,7 +436,7 @@ export async function runTool(name: string, input: Input, access: CreamAccess): 
       if (!companyId) return { error: "Give a company name or id." };
       const [{ data: company }, { data: people }, { data: projects }] = await Promise.all([
         supabaseAdmin.from("companies").select("name, legal_name, industry, size, website, email, phone, street_address, town, country, trn, notes, created_at").eq("id", companyId).maybeSingle(),
-        supabaseAdmin.from("contacts").select("first_name, last_name, job_title, email, mobile, phone, is_primary").eq("company_id", companyId),
+        supabaseAdmin.from("contacts").select("first_name, last_name, job_title, email, mobile, phone, is_primary").or(await companyContactsFilter(supabaseAdmin, companyId)),
         supabaseAdmin.from("projects").select("id, name, status, value, start_date, due_date, is_archived").eq("company_id", companyId),
       ]);
       if (!company) return { error: "Company not found." };

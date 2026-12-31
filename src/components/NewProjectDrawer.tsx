@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { supabaseClient } from "@/lib/supabaseClient";
+import { companyContactsFilter } from "@/lib/contactCompanies";
 import { PROJECT_TYPES } from "@/lib/projectTypes";
 import { DEFAULT_PROJECT_STATUS, PROJECT_STATUSES } from "@/lib/projectStatus";
 
@@ -60,11 +61,8 @@ export default function NewProjectDrawer({ company = null, contacts: givenContac
   useEffect(() => {
     if (givenContacts || !chosenCompany) return;
     let active = true;
-    supabaseClient
-      .from("contacts")
-      .select("id, first_name, last_name, is_primary")
-      .eq("company_id", chosenCompany.id)
-      .order("is_primary", { ascending: false })
+    void companyContactsFilter(supabaseClient, chosenCompany.id)
+      .then((filter) => supabaseClient.from("contacts").select("id, first_name, last_name, is_primary").or(filter).order("is_primary", { ascending: false }))
       .then(({ data }) => {
         if (!active) return;
         const rows = (data ?? []) as ContactOption[];

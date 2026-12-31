@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import SearchSelect from "@/components/SearchSelect";
 import { supabaseClient } from "@/lib/supabaseClient";
@@ -8,6 +8,7 @@ import { COUNTRY_NAMES } from "@/lib/countries";
 import { parsePhone } from "@/lib/phone";
 import { syncToBrevo } from "@/lib/brevoSyncClient";
 import { PORTAL_ROLES, type PortalRole } from "@/lib/portalCompany";
+import { linkedCompaniesByContact, saveLinkedCompanies } from "@/lib/contactCompanies";
 
 export type ContactRecord = {
   id: string;
@@ -62,6 +63,8 @@ export default function ContactDrawer({ contactId = null, companyId = null, onCl
   );
   const [companies, setCompanies] = useState<{ id: string; name: string; country: string | null }[]>([]);
   const [saving, setSaving] = useState(false);
+  // Other companies the person works with; draft.company_id is the main one.
+  const [otherCompanyIds, setOtherCompanyIds] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   // Roles as on the client portal; people saved before roles existed count as Main when they are primary.
   const rolesOf = (record: Draft) => (record.portal_roles?.length ? record.portal_roles : record.is_primary ? (["main"] as PortalRole[]) : []);
@@ -86,8 +89,10 @@ export default function ContactDrawer({ contactId = null, companyId = null, onCl
     void Promise.all([
       supabaseClient.from("companies").select("id, name, country").order("name"),
       contactId ? supabaseClient.from("contacts").select(CONTACT_FIELDS).eq("id", contactId).maybeSingle() : Promise.resolve({ data: null, error: null }),
-    ]).then(([companiesRes, contactRes]) => {
+      contactId ? linkedCompaniesByContact(supabaseClient, [contactId]) : Promise.resolve(new Map<string, string[]>()),
+    ]).then(([companiesRes, contactRes, linked]) => {
       if (!alive) return;
+      if (contactId) setOtherCompanyIds(linked.get(contactId) ?? []);
       const list = (companiesRes.data ?? []) as { id: string; name: string; country: string | null }[];
       setCompanies(list);
       if (contactId) {
@@ -148,22 +153,32 @@ export default function ContactDrawer({ contactId = null, companyId = null, onCl
     const result = draft.id
       ? await supabaseClient.from("contacts").update(payload).eq("id", draft.id).select(CONTACT_FIELDS).single()
       : await supabaseClient.from("contacts").insert(payload).select(CONTACT_FIELDS).single();
-    setSaving(false);
     if (result.error || !result.data) {
+      setSaving(false);
       setError(result.error?.message ?? "Could not save the contact.");
+      return;
+    }
+    const linkError = await saveLinkedCompanies(supabaseClient, (result.data as ContactRecord).id, draft.company_id, otherCompanyIds);
+    setSaving(false);
+    if (linkError) {
+      setError(`Saved, but the other companies could not be saved: ${linkError.message}`);
       return;
     }
     void syncToBrevo({ contactId: (result.data as ContactRecord).id });
     onSaved(result.data as ContactRecord);
   }
 
-  function chooseCompany(nextId: string) {
+  /** The person's companies in order: the first is their main company. */
+  function setCompanyIds(ids: string[]) {
     if (!draft) return;
+    const unique = [...new Set(ids)].filter(Boolean);
+    const nextId = unique[0] ?? "";
     const previousCountry = companies.find((company) => company.id === draft.company_id)?.country ?? null;
     const nextCountry = companies.find((company) => company.id === nextId)?.country ?? null;
-    // Country follows the company unless it was changed by hand.
-    const country = !draft.country || draft.country === previousCountry ? nextCountry ?? draft.country : draft.country;
+    // Country follows the main company unless it was changed by hand.
+    const country = nextId === draft.company_id ? draft.country : !draft.country || draft.country === previousCountry ? nextCountry ?? draft.country : draft.country;
     setDraft({ ...draft, company_id: nextId, country });
+    setOtherCompanyIds(unique.slice(1));
   }
 
   const name = draft ? [draft.first_name, draft.last_name].filter(Boolean).join(" ") : "";
@@ -185,21 +200,10 @@ export default function ContactDrawer({ contactId = null, companyId = null, onCl
               <Field label="First name *" value={draft.first_name} onChange={(value) => setDraft({ ...draft, first_name: value })} />
               <Field label="Last name *" value={draft.last_name} onChange={(value) => setDraft({ ...draft, last_name: value })} />
             </div>
-            <label className="block">
-              <span className="mb-1.5 block text-xs font-medium text-slate-600">Company *</span>
-              <select
-                value={draft.company_id}
-                onChange={(event) => chooseCompany(event.target.value)}
-                className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900"
-              >
-                <option value="">Select a company</option>
-                {companies.map((company) => (
-                  <option key={company.id} value={company.id}>
-                    {company.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div>
+              <span className="mb-1.5 block text-xs font-medium text-slate-600">Companies *</span>
+              <CompanyPicker companies={companies} selectedIds={[draft.company_id, ...otherCompanyIds].filter(Boolean)} onChange={setCompanyIds} />
+            </div>
             <Field label="Job title" value={draft.job_title ?? ""} onChange={(value) => setDraft({ ...draft, job_title: value })} />
             <label className="block">
               <span className="mb-1.5 block text-xs font-medium text-slate-600">Country *</span>
@@ -280,5 +284,119 @@ export default function ContactDrawer({ contactId = null, companyId = null, onCl
       </div>
     </div>,
     document.body,
+  );
+}
+
+function BuildingIcon({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16" />
+      <path d="M16 9h2a2 2 0 0 1 2 2v10" />
+      <path d="M3 21h18M8 7h4M8 11h4M8 15h4" />
+    </svg>
+  );
+}
+
+/** The person's companies as chips, like Team Management: search to add more, × to remove, click one to make it the main company. */
+function CompanyPicker({
+  companies,
+  selectedIds,
+  onChange,
+}: {
+  companies: { id: string; name: string }[];
+  selectedIds: string[];
+  onChange: (ids: string[]) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const close = () => {
+      setOpen(false);
+      setSearch("");
+    };
+    const onPointer = (event: MouseEvent) => {
+      if (!ref.current?.contains(event.target as Node)) close();
+    };
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.stopPropagation();
+        close();
+      }
+    };
+    document.addEventListener("mousedown", onPointer);
+    document.addEventListener("keydown", onKey, true);
+    return () => {
+      document.removeEventListener("mousedown", onPointer);
+      document.removeEventListener("keydown", onKey, true);
+    };
+  }, [open]);
+
+  const term = search.trim().toLowerCase();
+  const shown = companies.filter((company) => !term || company.name.toLowerCase().includes(term)).slice(0, 80);
+  const selected = selectedIds.map((id) => companies.find((company) => company.id === id)).filter((company): company is { id: string; name: string } => Boolean(company));
+
+  return (
+    <div ref={ref} className="relative">
+      <div className="flex min-h-10 flex-wrap items-center gap-2 rounded-lg border border-slate-300 bg-white p-1.5">
+        {selected.map((company, index) => (
+          <span key={company.id} className="inline-flex h-7 max-w-full items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 pl-2 pr-2 text-sm text-slate-900">
+            <BuildingIcon className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+            {index === 0 ? (
+              <span className="truncate">{company.name}</span>
+            ) : (
+              <button type="button" onClick={() => onChange([company.id, ...selectedIds.filter((id) => id !== company.id)])} title="Make this the main company" className="truncate hover:underline">
+                {company.name}
+              </button>
+            )}
+            {index === 0 && selected.length > 1 && <span className="rounded-full bg-brand-olive-tint px-1.5 text-[10px] font-semibold text-brand-brown">Main</span>}
+            <button type="button" onClick={() => onChange(selectedIds.filter((id) => id !== company.id))} aria-label={`Remove ${company.name}`} className="text-slate-400 hover:text-rose-600">
+              ×
+            </button>
+          </span>
+        ))}
+        <button
+          type="button"
+          onClick={() => setOpen(!open)}
+          className="inline-flex h-7 items-center gap-1 rounded-full border border-dashed border-slate-300 px-3 text-xs font-semibold text-slate-600 hover:border-brand-olive hover:text-brand-olive"
+        >
+          <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden>
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+          {selected.length ? "Add company" : "Select a company"}
+        </button>
+      </div>
+      {selected.length > 1 && <p className="mt-1 text-[11px] text-slate-500">The first company is their main one. Click another to make it main.</p>}
+      {open && (
+        <div className="absolute left-0 right-0 z-40 mt-1 rounded-xl border border-slate-200 bg-white p-2 shadow-xl">
+          <input
+            autoFocus
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search companies"
+            className="mb-2 h-9 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none"
+          />
+          <div className="max-h-64 overflow-y-auto">
+            {shown.map((company) => {
+              const checked = selectedIds.includes(company.id);
+              return (
+                <label key={company.id} className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 hover:bg-slate-50">
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => onChange(checked ? selectedIds.filter((id) => id !== company.id) : [...selectedIds, company.id])}
+                    className="h-4 w-4 rounded border-slate-300"
+                  />
+                  <span className="truncate text-sm text-slate-900">{company.name}</span>
+                </label>
+              );
+            })}
+            {shown.length === 0 && <p className="px-2 py-3 text-sm text-slate-500">No company found.</p>}
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

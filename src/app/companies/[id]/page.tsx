@@ -10,6 +10,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { supabaseClient } from "@/lib/supabaseClient";
+import { companyContactsFilter } from "@/lib/contactCompanies";
 import { formatTaskDateTime } from "@/lib/taskDates";
 import { normaliseProjectStatus, projectStatusPill } from "@/lib/projectStatus";
 import { projectTypeList, projectTypeMeta } from "@/lib/projectTypes";
@@ -299,12 +300,14 @@ export default function CompanyDetailPage() {
     let active = true;
     async function load() {
       setLoading(true);
+      // People whose main company is this one, plus people linked to it as one of their companies.
+      const contactsFilter = await companyContactsFilter(supabaseClient, companyId);
       const [companyRes, contactsRes, projectsRes, siblingsRes, usersRes, authRes] = await Promise.all([
         supabaseClient.from("companies").select(COMPANY_SELECT).eq("id", companyId).maybeSingle(),
         supabaseClient
           .from("contacts")
           .select("id, company_id, first_name, last_name, email, phone, mobile, job_title, is_primary, created_at")
-          .eq("company_id", companyId)
+          .or(contactsFilter)
           .order("is_primary", { ascending: false })
           .order("created_at", { ascending: true }),
         supabaseClient

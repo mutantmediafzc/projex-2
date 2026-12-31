@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { linkedCompaniesByContact } from "@/lib/contactCompanies";
 import { addContactToBrevoList } from "@/lib/brevo";
 import { DEAL_STAGE_KEYS, LOST_REASONS, type DealStage } from "@/lib/dealStages";
 import { sendDealStageToMeta } from "@/lib/dealMetaWebhook";
@@ -197,6 +198,7 @@ export async function GET(request: NextRequest) {
   const notesByLead = groupBy((notesResult.data ?? []) as Record<string, unknown>[], "submission_id");
   const historyByLead = groupBy((historyResult.data ?? []) as Record<string, unknown>[], "submission_id");
 
+  const linkedCompanies = await linkedCompaniesByContact(supabaseAdmin);
   const leads = ((leadsResult.data ?? []) as Record<string, unknown>[]).map((lead) => ({
     ...lead,
     notes: notesByLead.get(lead.id) ?? [],
@@ -206,7 +208,11 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({
     leads,
     users: usersResult.data,
-    contacts: contactsResult.data,
+    contacts: ((contactsResult.data ?? []) as Record<string, unknown>[]).map((contact) => ({
+      ...contact,
+      // A person can work with several companies: their main one first, then the others.
+      company_ids: [contact.company_id, ...(linkedCompanies.get(contact.id as string) ?? [])].filter(Boolean),
+    })),
     companies: companiesResult.data,
   });
 }

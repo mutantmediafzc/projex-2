@@ -6,6 +6,7 @@ import { isBlankRich, plainToRich, richToPlain } from "@/lib/richText";
 import { useState, useEffect, useRef } from "react";
 import { calculateInvoiceTotals } from "@/lib/invoiceTax";
 import { supabaseClient } from "@/lib/supabaseClient";
+import { companyContactsFilter } from "@/lib/contactCompanies";
 import { INVOICE_SERVICES } from "@/lib/invoiceServices";
 import { notifyInvoiceCreated } from "@/lib/invoiceNotifyClient";
 import InvoicePdfModal from "./InvoicePdfModal";
@@ -137,7 +138,7 @@ export default function InvoiceEditModal({ invoice, settings, onClose, onSaved }
           const { data: contacts } = await supabaseClient
             .from("contacts")
             .select("first_name, last_name, email, phone, is_primary")
-            .eq("company_id", current.id)
+            .or(await companyContactsFilter(supabaseClient, current.id))
             .order("is_primary", { ascending: false });
           setCompanyContacts(
             ((contacts ?? []) as { first_name: string | null; last_name: string | null; email: string | null; phone: string | null }[])
@@ -230,7 +231,7 @@ export default function InvoiceEditModal({ invoice, settings, onClose, onSaved }
     const { data } = await supabaseClient
       .from("contacts")
       .select("first_name, last_name, email, phone, is_primary")
-      .eq("company_id", companyId)
+      .or(await companyContactsFilter(supabaseClient, companyId))
       .order("is_primary", { ascending: false });
     const list = ((data ?? []) as { first_name: string | null; last_name: string | null; email: string | null; phone: string | null }[])
       .map((contact) => ({ name: [contact.first_name, contact.last_name].filter(Boolean).join(" ").trim(), email: contact.email, phone: contact.phone }))

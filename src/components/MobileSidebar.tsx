@@ -98,7 +98,7 @@ export default function MobileSidebar({ isOpen, onClose }: MobileSidebarProps) {
             return (
               <section key={group.id} className="mt-4">
                 <p className="pb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#8F8D87]">{group.label}</p>
-                <div className="grid grid-cols-3 gap-2.5">
+                <div className="grid grid-cols-4 gap-2">
                   {group.items.map((item) => {
                     const active = isNavLinkActive(item, pathname);
                     return (
@@ -106,13 +106,13 @@ export default function MobileSidebar({ isOpen, onClose }: MobileSidebarProps) {
                         key={item.href}
                         href={item.href}
                         aria-current={active ? "page" : undefined}
-                        className={`flex min-h-[6.5rem] flex-col items-center justify-center gap-2 rounded-[20px] px-2 py-3 text-center transition-transform active:scale-[0.97] ${active ? "ring-2 ring-[#111111]" : ""}`}
+                        className={`flex min-h-[5.75rem] flex-col items-center justify-center gap-1.5 rounded-[18px] px-1 py-2.5 text-center transition-transform active:scale-[0.97] ${active ? "ring-2 ring-[#111111]" : ""}`}
                         style={{ backgroundColor: tone.tint }}
                       >
-                        <span className="flex h-11 w-11 items-center justify-center rounded-full" style={{ backgroundColor: tone.circle, color: tone.ink }}>
-                          <NavIcon name={item.icon} size={20} strokeWidth={2} />
+                        <span className="flex h-10 w-10 items-center justify-center rounded-full" style={{ backgroundColor: tone.circle, color: tone.ink }}>
+                          <NavIcon name={item.icon} size={18} strokeWidth={2} />
                         </span>
-                        <span className="line-clamp-2 text-[12px] font-medium leading-tight text-[#111111]">{item.label}</span>
+                        <span className="line-clamp-2 text-[11px] font-medium leading-tight text-[#111111] [overflow-wrap:anywhere]">{item.label}</span>
                       </Link>
                     );
                   })}

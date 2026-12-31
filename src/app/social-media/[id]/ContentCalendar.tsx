@@ -38,7 +38,7 @@ type Post = {
   status: "draft" | "pending" | "approved" | "published";
   workflow_status: WorkflowStatus;
   auto_publish?: boolean | null;
-  publish_results?: Record<string, { status: "published" | "failed" | "removed"; url?: string | null; error?: string; at: string }> | null;
+  publish_results?: Record<string, { status: "published" | "failed" | "removed" | "processing"; url?: string | null; error?: string; at: string }> | null;
   hashtags: string[];
   post_type: "organic" | "boosted";
   content_type: string | null;

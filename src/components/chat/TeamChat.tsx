@@ -488,6 +488,14 @@ export default function TeamChat() {
 
   return (
     <>
+      <TeamChatBridge
+        open={open}
+        unread={totalUnread}
+        onToggle={() => {
+          setOpen((value) => !value);
+          if (!open && view.kind === "chat") void markRead(view.id);
+        }}
+      />
       <button
         type="button"
         onClick={() => {
@@ -495,7 +503,7 @@ export default function TeamChat() {
           if (!open && view.kind === "chat") void markRead(view.id);
         }}
         aria-label={open ? "Close team chat" : `Open team chat${totalUnread ? `, ${totalUnread} unread` : ""}`}
-        className={`fixed bottom-[calc(env(safe-area-inset-bottom)+92px)] right-4 z-[70] h-12 w-12 ${pathname.startsWith("/claude") ? "hidden sm:flex" : "flex"} items-center justify-center rounded-full bg-brand-olive text-white shadow-lg transition-transform hover:scale-105 sm:bottom-6 sm:right-6 sm:h-14 sm:w-14`}
+        className={`fixed bottom-[calc(env(safe-area-inset-bottom)+92px)] right-4 z-[70] hidden h-12 w-12 items-center justify-center rounded-full bg-brand-olive text-white shadow-lg transition-transform hover:scale-105 sm:bottom-6 sm:right-6 sm:flex sm:h-14 sm:w-14`}
         style={{ marginBottom: "env(safe-area-inset-bottom)" }}
       >
         {open ? (
@@ -834,3 +842,25 @@ function NewGroup({ me, people, onBack, onCreate }: { me: string; people: Record
   );
 }
 
+
+/**
+ * Phones open team chat from the dock (the menu island) instead of a floating bubble. The dock asks with a
+ * "cream:team-chat-toggle" event; this tells it whether chat is open and how many messages are unread.
+ */
+function TeamChatBridge({ open, unread, onToggle }: { open: boolean; unread: number; onToggle: () => void }) {
+  const toggleRef = useRef(onToggle);
+  useEffect(() => {
+    toggleRef.current = onToggle;
+  });
+  useEffect(() => {
+    const onEvent = () => toggleRef.current();
+    window.addEventListener("cream:team-chat-toggle", onEvent);
+    return () => window.removeEventListener("cream:team-chat-toggle", onEvent);
+  }, []);
+  useEffect(() => {
+    const state = { open, unread };
+    (window as unknown as { __creamTeamChat?: typeof state }).__creamTeamChat = state;
+    window.dispatchEvent(new CustomEvent("cream:team-chat-state", { detail: state }));
+  }, [open, unread]);
+  return null;
+}

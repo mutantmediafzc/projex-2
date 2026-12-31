@@ -1,6 +1,7 @@
 "use client";
 
 import { authError, authInput, authLabel, authPrimary } from "../authStyles";
+import { AuthHeading } from "../AuthCard";
 import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -112,10 +113,7 @@ export default function ForgotPasswordFlow() {
 
   return (
     <div>
-      <div className="mb-7 space-y-1.5 text-center">
-        <h1 className="text-[24px] font-semibold tracking-[-0.02em] text-[#111111]">{heading}</h1>
-        <p className="text-[14px] text-[#6B6A65]">{sub}</p>
-      </div>
+      <AuthHeading title={heading} sub={sub} />
 
       {step === "email" && (
         <form onSubmit={sendCode} className="space-y-4">
@@ -207,7 +205,7 @@ export default function ForgotPasswordFlow() {
         </form>
       )}
 
-      <p className="mt-6 text-center text-xs">
+      <p className="mt-6 hidden text-center text-xs sm:block">
         <Link href="/login" className="font-semibold text-slate-500 hover:text-slate-800">
           Back to sign in
         </Link>

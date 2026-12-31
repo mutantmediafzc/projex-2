@@ -1432,3 +1432,48 @@ html[data-palette="rose"] {
     button:is(.h-4, .h-5, .h-6, .h-7, .h-8):is(.w-4, .w-5, .w-6, .w-7, .w-8) { position: relative; }
   }
 }
+
+/* Sign-in labels and links sit snug above their fields on phones (the 44px tap rule doesn't apply to them). */
+@media (max-width: 640px) {
+  label[for].cream-auth-label, a[href].cream-auth-label { min-height: 0; min-width: 0; }
+}
+
+/* ============================================
+   Loading screen (CreamSplash): once per tab, before sign-in and the app.
+   ============================================ */
+.cream-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 100000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #FFFFFF;
+  pointer-events: none;
+  animation: cream-splash-out 420ms ease-in 1500ms forwards;
+}
+html.cream-no-splash .cream-splash { display: none; }
+.cream-splash-mark { position: relative; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.cream-splash-logo {
+  clip-path: inset(0 100% 0 0);
+  animation: cream-splash-draw 900ms cubic-bezier(0.65, 0, 0.35, 1) 150ms forwards, cream-splash-breathe 600ms ease-in-out 1050ms;
+}
+.cream-splash-line {
+  display: block;
+  height: 4px;
+  width: 100%;
+  border-radius: 999px;
+  background: var(--g-d4f26a, #D4F26A);
+  transform: scaleX(0);
+  transform-origin: left center;
+  animation: cream-splash-line 900ms cubic-bezier(0.65, 0, 0.35, 1) 250ms forwards;
+}
+@keyframes cream-splash-draw { to { clip-path: inset(0 0 0 0); } }
+@keyframes cream-splash-line { 0% { transform: scaleX(0); } 70% { transform: scaleX(1); transform-origin: left center; } 100% { transform: scaleX(1); } }
+@keyframes cream-splash-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.04); } }
+@keyframes cream-splash-out { to { opacity: 0; visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) {
+  .cream-splash { animation: cream-splash-out 200ms ease-in 600ms forwards; }
+  .cream-splash-logo { clip-path: none; animation: none; }
+  .cream-splash-line { transform: none; animation: none; }
+}

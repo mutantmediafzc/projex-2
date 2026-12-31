@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import PageEnter from "@/components/PageEnter";
 import MobileDock from "@/components/MobileDock";
 import MobileTopBar from "@/components/MobileTopBar";
+import CreamSplash, { SPLASH_BOOT_SCRIPT } from "@/components/CreamSplash";
 import { Geist, Inter, Instrument_Serif, DM_Mono } from "next/font/google";
 import Image from "next/image";
 import "./globals.css";
@@ -78,10 +79,12 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: APPEARANCE_BOOT_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: SPLASH_BOOT_SCRIPT }} />
       </head>
       <body
         className={`${geist.variable} ${inter.variable} ${instrumentSerif.variable} ${dmMono.variable} antialiased`}
       >
+        <CreamSplash />
         <AppearanceSync />
         <div className="cream-canvas min-h-screen safe-area-padding">
           <MessagesUnreadProvider>

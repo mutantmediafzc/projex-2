@@ -3,7 +3,7 @@ import ForgotPasswordFlow from "./ForgotPasswordFlow";
 
 export default function ForgotPasswordPage() {
   return (
-    <AuthCard>
+    <AuthCard back="/login">
       <ForgotPasswordFlow />
     </AuthCard>
   );

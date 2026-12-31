@@ -1,0 +1,25 @@
+import Image from "next/image";
+
+/** Pages clients or the public open: they never get Cream's own loading screen. */
+const NO_SPLASH = ["/roca", "/strategy", "/reports", "/elitestory", "/public", "/project-completion", "/social-media/view", "/seo/view", "/email-whatsapp/view", "/portal", "/sign", "/timeline", "/privacy", "/terms", "/print"];
+
+/**
+ * Runs before the first paint: the loading screen shows once per browser tab, on Cream's own pages (sign-in
+ * included). Otherwise the page is marked so the screen never appears, not even for a frame.
+ */
+export const SPLASH_BOOT_SCRIPT = `(function(){try{var d=document.documentElement,p=location.pathname,n=${JSON.stringify(NO_SPLASH)};for(var i=0;i<n.length;i++){if(p===n[i]||p.indexOf(n[i]+"/")===0){d.classList.add("cream-no-splash");return;}}if(sessionStorage.getItem("cream-splash")){d.classList.add("cream-no-splash");return;}sessionStorage.setItem("cream-splash","1");}catch(e){document.documentElement.classList.add("cream-no-splash");}})();`;
+
+/**
+ * Cream's loading screen when the app opens: a white screen where the logo is drawn in left to right with a
+ * lime line sweeping under it, then the whole screen fades away. Pure CSS, so it plays while the app loads.
+ */
+export default function CreamSplash() {
+  return (
+    <div className="cream-splash" aria-hidden>
+      <div className="cream-splash-mark">
+        <Image src="/logos/cream-logo.png" alt="" width={1200} height={255} priority className="cream-splash-logo h-10 w-auto" />
+        <span className="cream-splash-line" />
+      </div>
+    </div>
+  );
+}

@@ -206,11 +206,23 @@ async function metaSplit(post: Post) {
   return { feed: out, story: story ? await stageImage(post.id, story, 99) : null, storyOnly };
 }
 
-/** A Facebook Page photo Story (Facebook's API takes photo Stories; a video Story is left to the team). */
+/**
+ * A Facebook Page Story. Photos: an unpublished photo, then photo_stories. Videos: Facebook's three-step
+ * video_stories upload (start, hand Facebook the file's address, finish), so a 9:16 video goes out as a Story.
+ */
 async function facebookStory(page: string, token: string, story: Media) {
-  if (story.type !== "image") return;
-  const photo = await graph<{ id: string }>(`${page}/photos`, { url: story.url, published: false, access_token: token }, "POST");
-  await graph(`${page}/photo_stories`, { photo_id: photo.id, access_token: token }, "POST");
+  if (story.type === "image") {
+    const photo = await graph<{ id: string }>(`${page}/photos`, { url: story.url, published: false, access_token: token }, "POST");
+    await graph(`${page}/photo_stories`, { photo_id: photo.id, access_token: token }, "POST");
+    return;
+  }
+  const start = await graph<{ video_id: string; upload_url: string }>(`${page}/video_stories`, { upload_phase: "start", access_token: token }, "POST");
+  const upload = await fetch(start.upload_url, { method: "POST", headers: { Authorization: `OAuth ${token}`, file_url: story.url } });
+  if (!upload.ok) {
+    const body = await upload.text().catch(() => "");
+    throw new Error(`Facebook couldn't take the Story video (${upload.status}). ${body.slice(0, 200)}`.trim());
+  }
+  await graph(`${page}/video_stories`, { upload_phase: "finish", video_id: start.video_id, access_token: token }, "POST");
 }
 
 // ---------- Facebook ----------
@@ -223,7 +235,7 @@ async function publishFacebook(post: Post, conn: Connection): Promise<{ id: stri
   const { feed: media, story, storyOnly } = await metaSplit(post);
   if (story) await facebookStory(page, token, story);
   if (storyOnly) {
-    if (!story) throw new Error("A Story needs an image. Add the creative to the post.");
+    if (!story) throw new Error("A Story needs an image or a video. Add the creative to the post.");
     return { id: `story:${page}`, url: `https://www.facebook.com/${page}` };
   }
   const videos = media.filter((m) => m.type === "video");

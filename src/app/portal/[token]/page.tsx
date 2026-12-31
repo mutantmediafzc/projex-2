@@ -1,5 +1,6 @@
 "use client";
 
+import { normaliseProjectStatus } from "@/lib/projectStatus";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { PortalResults } from "@/app/api/portal/[token]/results/route";
@@ -382,7 +383,8 @@ function Results({
     else cards.push(<Pending key="ads" section="ads" title="Performance Marketing" text={`No campaigns are running in ${monthLong(month)}.`} href={`${base}/ads`} cta="See past months" />);
   }
 
-  for (const w of data.websites) {
+  // Finished (or cancelled) website projects drop off the Home; they stay on the Website tab.
+  for (const w of data.websites.filter((p) => { const st = normaliseProjectStatus(p.status); return st !== "Completed" && st !== "Cancelled"; })) {
     const share = w.total ? Math.round((w.done / w.total) * 100) : 0;
     cards.push(
       <Card key={w.id} className="flex flex-col">

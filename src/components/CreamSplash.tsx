@@ -23,3 +23,11 @@ export default function CreamSplash() {
     </div>
   );
 }
+
+/**
+ * Phones: pop-ups must not jump straight into typing. A form opening with its first field focused (autoFocus or
+ * .focus()) brings the keyboard up and iOS scrolls the sheet, hiding its top. On touch phones, Cream ignores
+ * programmatic focus on text fields; tapping a field still focuses it as normal. A field (or a parent) marked
+ * data-allow-focus keeps it.
+ */
+export const NO_AUTOFOCUS_SCRIPT = `(function(){try{if(!matchMedia("(max-width: 640px)").matches||!matchMedia("(pointer: coarse)").matches)return;var f=HTMLElement.prototype.focus,sel='input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=range]):not([type=color]):not([type=file]),textarea,select,[contenteditable="true"],[contenteditable=""]';HTMLElement.prototype.focus=function(o){if(this.matches&&this.matches(sel)&&!this.closest("[data-allow-focus]")&&document.activeElement!==this)return;return f.call(this,o)}}catch(e){}})();`;

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import PageEnter from "@/components/PageEnter";
 import MobileDock from "@/components/MobileDock";
+import MobileTopBar from "@/components/MobileTopBar";
 import { Geist, Inter, Instrument_Serif, DM_Mono } from "next/font/google";
 import Image from "next/image";
 import "./globals.css";
@@ -17,7 +18,7 @@ import { MessagesUnreadProvider } from "@/components/MessagesUnreadContext";
 import { TasksNotificationsProvider } from "@/components/TasksNotificationsContext";
 import TeamChat from "@/components/chat/TeamChat";
 import ProfilePrompt from "@/components/ProfilePrompt";
-import { MobileSidebarProvider, MobileMenuButton } from "@/components/MobileSidebarContext";
+import { MobileSidebarProvider } from "@/components/MobileSidebarContext";
 import SidebarNav from "@/components/SidebarNav";
 
 // Brand fonts: Instrument Serif for headlines, Inter for body, DM Mono for
@@ -125,26 +126,26 @@ export default function RootLayout({
                     {/* Sticky like the portal's top bar: the strip above it is the page background, so content
                         scrolling up disappears behind it instead of showing in the gap. */}
                     <div className="relative z-40 sm:sticky sm:top-0 sm:px-4 sm:pt-4 cream-canvas-fixed">
-                    <header className="flex items-center justify-between gap-2 px-4 pt-3 sm:gap-4 sm:rounded-[22px] sm:border sm:border-brand-hairline sm:bg-white/80 sm:px-5 sm:py-3 app-shell-header">
-                      <div className="flex items-center gap-2 sm:gap-4 shrink-0">
-                        {/* Mobile menu button */}
-                        <MobileMenuButton />
-                      </div>
+                    {/* Phones use the floating pills (MobileTopBar) instead. */}
+                    <header className="hidden items-center justify-between gap-2 px-4 pt-3 sm:flex sm:gap-4 sm:rounded-[22px] sm:border sm:border-brand-hairline sm:bg-white/80 sm:px-5 sm:py-3 app-shell-header">
                       <div className="hidden flex-1 justify-center md:flex">
                         <div className="w-full max-w-xl">
                           <HeaderSearch />
                         </div>
                       </div>
-                      <div className="flex items-center gap-1.5 sm:gap-2 text-slate-500 shrink-0">
+                      <div className="ml-auto flex items-center gap-1.5 sm:gap-2 text-slate-500 shrink-0">
                         <HeaderNotificationsButton />
                         <HeaderUser />
-                        <ProfilePrompt />
                       </div>
                     </header>
+                    <ProfilePrompt />
                     </div>
                   </ShellHeader>
                   <ShellHeader>
+                    <MobileTopBar />
                     <MobileDock />
+                    {/* Phones: room for the floating top pills. */}
+                    <div className="sm:hidden" style={{ height: "calc(max(0.75rem, env(safe-area-inset-top)) + 3rem)" }} aria-hidden />
                   </ShellHeader>
                   <ViewAsBanner />
                   <div className="relative flex-1 px-3 pb-28 pt-3 sm:px-4 sm:py-4 md:px-6 lg:px-8">

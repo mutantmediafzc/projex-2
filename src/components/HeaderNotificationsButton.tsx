@@ -221,15 +221,27 @@ export default function HeaderNotificationsButton() {
         <div
           role="dialog"
           aria-label="Latest notifications"
-          className="absolute right-0 top-full z-[1000] mt-3 w-[min(22rem,calc(100vw-1.5rem))]"
+          // Phone: a full page sliding in from the right, as in the client portal. Larger screens: a dropdown.
+          className="cream-page fixed inset-0 z-[1000] overflow-y-auto bg-white sm:absolute sm:inset-auto sm:right-0 sm:top-full sm:mt-3 sm:w-[min(22rem,calc(100vw-1.5rem))] sm:overflow-visible sm:bg-transparent"
+          style={{ paddingTop: "env(safe-area-inset-top)" }}
         >
           <span
-            className="absolute -top-1.5 right-3.5 h-3 w-3 rotate-45 rounded-[2px] border-l border-t border-slate-200 bg-white sm:right-4"
+            className="absolute -top-1.5 right-3.5 hidden h-3 w-3 rotate-45 rounded-[2px] border-l border-t border-slate-200 bg-white sm:right-4 sm:block"
             aria-hidden
           />
-          <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
+          <div className="relative overflow-hidden bg-white sm:rounded-2xl sm:border sm:border-slate-200 sm:shadow-xl">
             <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
-              <p className="text-sm font-semibold text-slate-900">
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                aria-label="Back"
+                className="-ml-1 mr-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F4F3EF] text-[#111111] sm:hidden"
+              >
+                <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <path d="m15 18-6-6 6-6" />
+                </svg>
+              </button>
+              <p className="flex-1 text-sm font-semibold text-slate-900 max-sm:text-[20px] max-sm:tracking-[-0.02em]">
                 Notifications
                 {count > 0 && (
                   <span className="ml-1.5 font-normal text-slate-500">

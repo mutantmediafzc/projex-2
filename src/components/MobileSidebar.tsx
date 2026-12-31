@@ -1,98 +1,138 @@
 "use client";
 
-import { useEffect, useCallback } from "react";
-import Image from "next/image";
-import { usePathname } from "next/navigation";
-import { NavList } from "@/components/SidebarNav";
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import NavIcon from "@/components/NavIcon";
+import { useVisibleNavGroups } from "@/components/SidebarNav";
+import { isNavLinkActive } from "@/lib/navConfig";
+import { supabaseClient } from "@/lib/supabaseClient";
 
 interface MobileSidebarProps {
   isOpen: boolean;
   onClose: () => void;
 }
 
+// Each section of the menu gets one of the client portal's tile colours: a soft tint, a deeper circle, the ink.
+const GROUP_TONE: Record<string, { tint: string; circle: string; ink: string }> = {
+  home: { tint: "var(--g-f2f8ea)", circle: "var(--g-e2efcf)", ink: "var(--g-3b6e1f)" },
+  crm: { tint: "#EFF2FB", circle: "#DCE4F7", ink: "#2F4AA8" },
+  production: { tint: "#F4F0FB", circle: "#E6DCF7", ink: "#5B3FA8" },
+  hr: { tint: "#FCF7E6", circle: "#F8EBC0", ink: "#8A5A00" },
+  finance: { tint: "#FBF0F3", circle: "#F5D9E1", ink: "#A8324F" },
+  settings: { tint: "#FCF4F1", circle: "#F7E1D8", ink: "#B4471F" },
+};
+const FALLBACK_TONE = { tint: "#F4F3EF", circle: "#E8E6E0", ink: "#3A3A36" };
+
+/**
+ * The phone Menu, as in the client portal: a sheet that slides up from the dock with every page as a coloured
+ * tile, grouped by section, and Log out at the bottom. The backdrop fades in; both reverse on close.
+ */
 export default function MobileSidebar({ isOpen, onClose }: MobileSidebarProps) {
   const pathname = usePathname();
+  const router = useRouter();
+  const { groups } = useVisibleNavGroups();
+  const [closing, setClosing] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
 
-  // Close on escape key
+  // Plays the slide-down before the sheet goes.
+  const close = useCallback(() => {
+    setClosing(true);
+    window.setTimeout(() => {
+      setClosing(false);
+      onClose();
+    }, 200);
+  }, [onClose]);
+
   useEffect(() => {
-    const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    if (isOpen) {
-      document.addEventListener("keydown", handleEscape);
-      // Prevent body scroll when sidebar is open
-      document.body.style.overflow = "hidden";
-    }
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
+    document.addEventListener("keydown", onKey);
+    document.body.style.overflow = "hidden";
     return () => {
-      document.removeEventListener("keydown", handleEscape);
+      document.removeEventListener("keydown", onKey);
       document.body.style.overflow = "";
     };
-  }, [isOpen, onClose]);
+  }, [isOpen, close]);
 
-  // Close sidebar on route change
+  // A new page closes the menu straight away.
   useEffect(() => {
     onClose();
   }, [pathname, onClose]);
 
-  const handleBackdropClick = useCallback(
-    (e: React.MouseEvent) => {
-      if (e.target === e.currentTarget) {
-        onClose();
-      }
-    },
-    [onClose]
-  );
+  async function signOut() {
+    setSigningOut(true);
+    await supabaseClient.auth.signOut();
+    router.replace("/login");
+    router.refresh();
+  }
 
   if (!isOpen) return null;
 
   return (
-    <div
-      className="fixed inset-0 z-[9999] sm:hidden"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Navigation menu"
-    >
-      {/* Backdrop */}
+    <div className="fixed inset-0 z-[9999] sm:hidden" role="dialog" aria-modal="true" aria-label="Menu">
+      <div className={`absolute inset-0 bg-[#111111]/40 ${closing ? "cream-backdrop-closing" : "cream-backdrop"}`} onClick={close} aria-hidden />
       <div
-        className="absolute inset-0 bg-slate-900/50 backdrop-blur-sm transition-opacity duration-300"
-        onClick={handleBackdropClick}
-        aria-hidden="true"
-      />
-
-      {/* Sidebar panel */}
-      <div
-        className="absolute left-0 top-0 bottom-0 w-72 max-w-[85vw] bg-white shadow-2xl animate-slide-in-left safe-area-inset-left"
-        style={{
-          paddingLeft: "env(safe-area-inset-left)",
-          paddingTop: "env(safe-area-inset-top)",
-          paddingBottom: "env(safe-area-inset-bottom)",
-        }}
+        className={`absolute inset-x-0 bottom-0 flex max-h-[88dvh] flex-col rounded-t-[28px] bg-white ${closing ? "cream-sheet-closing" : "cream-sheet"}`}
+        style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 1rem)" }}
       >
-        {/* Header with logo and close button */}
-        <div className="relative flex items-center justify-between px-4 py-4 border-b border-slate-200/50">
-          <Image
-            src="/logos/cream-logo.png"
-            alt="Cream logo"
-            width={1200}
-            height={255}
-            className="h-6 w-auto"
-          />
+        <div className="flex shrink-0 items-center justify-between px-5 pb-2 pt-3">
+          <span className="absolute left-1/2 top-2 h-1 w-10 -translate-x-1/2 rounded-full bg-[#E8E6E0]" aria-hidden />
+          <p className="pt-3 text-[22px] font-semibold tracking-[-0.03em] text-[#111111]">Menu</p>
           <button
             type="button"
-            onClick={onClose}
-            className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-slate-500 transition-colors hover:bg-slate-200 hover:text-slate-700"
+            onClick={close}
             aria-label="Close menu"
+            className="mt-3 flex h-10 w-10 items-center justify-center rounded-full bg-[#F4F3EF] text-[#111111]"
           >
-            <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               <path d="M18 6 6 18" />
               <path d="m6 6 12 12" />
             </svg>
           </button>
         </div>
 
-        {/* Navigation */}
-        <div className="flex h-[calc(100%-4.5rem)] flex-col overflow-y-auto px-3 py-3">
-          <NavList variant="mobile" />
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-2">
+          {groups.map((group) => {
+            const tone = GROUP_TONE[group.id] ?? FALLBACK_TONE;
+            return (
+              <section key={group.id} className="mt-4">
+                <p className="pb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#8F8D87]">{group.label}</p>
+                <div className="grid grid-cols-3 gap-2.5">
+                  {group.items.map((item) => {
+                    const active = isNavLinkActive(item, pathname);
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        aria-current={active ? "page" : undefined}
+                        className={`flex min-h-[6.5rem] flex-col items-center justify-center gap-2 rounded-[20px] px-2 py-3 text-center transition-transform active:scale-[0.97] ${active ? "ring-2 ring-[#111111]" : ""}`}
+                        style={{ backgroundColor: tone.tint }}
+                      >
+                        <span className="flex h-11 w-11 items-center justify-center rounded-full" style={{ backgroundColor: tone.circle, color: tone.ink }}>
+                          <NavIcon name={item.icon} size={20} strokeWidth={2} />
+                        </span>
+                        <span className="line-clamp-2 text-[12px] font-medium leading-tight text-[#111111]">{item.label}</span>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </section>
+            );
+          })}
+
+          <button
+            type="button"
+            onClick={() => void signOut()}
+            disabled={signingOut}
+            className="mt-6 flex w-full items-center justify-center gap-2 rounded-full border border-[#ECEAE4] py-3 text-sm font-medium text-[#B3261E] disabled:opacity-60"
+          >
+            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+              <path d="m16 17 5-5-5-5M21 12H9" />
+            </svg>
+            {signingOut ? "Logging out..." : "Log out"}
+          </button>
         </div>
       </div>
     </div>

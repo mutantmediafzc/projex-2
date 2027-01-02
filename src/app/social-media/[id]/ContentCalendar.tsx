@@ -747,6 +747,7 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
               <thead>
                 <tr>
                   <th className={th}>Post</th>
+                  <th className={th}>Caption</th>
                   <th className={th}>Platforms</th>
                   <th className={th}>Status</th>
                   <th className={th}>Date</th>
@@ -755,7 +756,7 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
               <tbody>
                 {sorted.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="px-4 py-12 text-center text-sm text-slate-500">
+                    <td colSpan={5} className="px-4 py-12 text-center text-sm text-slate-500">
                       No posts in {new Date(year, month, 1).toLocaleDateString(undefined, { month: "long", year: "numeric" })}. {statusFilter !== "all" && "Try changing the filter or create a new post."}
                     </td>
                   </tr>
@@ -805,12 +806,12 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
                             </span>
                             <div className="min-w-0">
                               <span className="block font-medium text-slate-900 group-hover:text-brand-olive group-hover:underline">{post.subject || "No subject"}</span>
-                              <span className="block text-xs text-slate-500">
-                                {post.content_type || "No format"}
-                                {post.post_type === "boosted" ? " · Boosted" : ""}
-                              </span>
+                              <span className="block text-xs text-slate-500">{post.content_type || "No format"}</span>
                             </div>
                           </div>
+                        </td>
+                        <td data-label="Caption" data-card="wide" className={`${td} min-w-[260px] max-w-[420px]`}>
+                          <p className={`line-clamp-2 text-xs ${post.caption ? "text-slate-600" : "text-slate-400"}`}>{post.caption || "No caption"}</p>
                         </td>
                         <td data-label="Platforms" className={td}>
                           <div className="flex flex-wrap gap-1">
@@ -826,11 +827,14 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
                             <span className={`h-1.5 w-1.5 rounded-full ${style.dot}`} />
                             {WORKFLOW_LABELS[post.workflow_status || "captions"]}
                           </span>
+                          {post.post_type === "boosted" && (
+                            <span className="ml-1.5 inline-flex items-center whitespace-nowrap rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-700">Boosted</span>
+                          )}
                         </td>
                         <td data-label="Date" className={`${td} whitespace-nowrap ${overdue ? "font-semibold text-rose-600" : "text-slate-700"}`}>
+                          {overdue && <span className="mr-1.5 inline-block align-middle"><OverdueBadge size="md" /></span>}
                           {post.scheduled_date ? new Date(`${post.scheduled_date}T00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : <span className="text-slate-400">Not set</span>}
                           {post.scheduled_time ? `, ${formatTime12(post.scheduled_time)}` : ""}
-                          {overdue ? " · overdue" : ""}
                         </td>
                       </tr>
                     );

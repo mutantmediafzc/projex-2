@@ -1565,8 +1565,9 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
                       )}
                     </div>
                   </div>
-                  <div className="flex flex-wrap items-center justify-end gap-3 lg:shrink">
-                    <div className="text-right">
+                  {/* Phones: the amount on its own line, the buttons on the line under it. */}
+                  <div className="flex flex-wrap items-center justify-end gap-3 lg:shrink max-sm:w-full max-sm:flex-col max-sm:items-stretch max-sm:gap-2">
+                    <div className="text-right max-sm:text-left">
                       <p className="text-sm font-semibold text-slate-900">{formatMoney(inv.total, inv.currency)}</p>
                       {inv.invoice_type === "invoice" && invoicePayments.length > 0 && (
                         <p className="text-xs text-slate-500">
@@ -1574,7 +1575,7 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
                         </p>
                       )}
                     </div>
-                    <div className="flex flex-wrap items-center justify-end gap-1.5">
+                    <div className="flex flex-wrap items-center justify-end gap-1.5 max-sm:justify-start">
                       <button type="button" onClick={() => handleViewPdf(inv)} title="View PDF" aria-label="View PDF" className={ICON_BUTTON}>
                         <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                       </button>

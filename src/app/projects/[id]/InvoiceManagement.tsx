@@ -361,7 +361,7 @@ export default function InvoiceManagement({ projectId, projectName, clientName }
 
               return (
                 <div key={inv.id} className="p-5 hover:bg-slate-50/60 transition-colors">
-                  <div className="flex items-start justify-between gap-4">
+                  <div className="flex items-start justify-between gap-4 max-sm:flex-col max-sm:gap-3">
                     <div className="flex items-start gap-4 flex-1 min-w-0">
                       <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${inv.invoice_type === "quote" ? "bg-blue-100 text-blue-600" : "bg-violet-100 text-violet-600"}`}>
                         <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
@@ -391,8 +391,8 @@ export default function InvoiceManagement({ projectId, projectName, clientName }
                       </div>
                     </div>
 
-                    <div className="flex items-start gap-4 shrink-0">
-                      <div className="text-right">
+                    <div className="flex items-start gap-4 shrink-0 max-sm:w-full max-sm:flex-col max-sm:gap-2">
+                      <div className="text-right max-sm:text-left">
                         <p className="text-[15px] font-bold text-slate-900">{formatMoney(inv.total, inv.currency)}</p>
                         <p className="text-[10px] text-slate-400 capitalize">{inv.invoice_type}</p>
                       </div>

@@ -536,8 +536,9 @@ export default function ExpensesView() {
                       {tab === "all" && expense.requester?.full_name && expense.requested_by !== userId && <> · Requested by {expense.requester.full_name}</>}
                     </p>
                   </div>
-                  <div className="flex flex-wrap items-center justify-end gap-2">
-                    <span className="text-sm font-semibold tabular-nums text-slate-900">{money(Number(expense.total) || 0)}</span>
+                  {/* Phones: the amount on its own line, the buttons under it. */}
+                  <div className="flex flex-wrap items-center justify-end gap-2 max-sm:w-full max-sm:justify-start">
+                    <span className="text-sm font-semibold tabular-nums text-slate-900 max-sm:w-full">{money(Number(expense.total) || 0)}</span>
                     {isManager && tab === "all" && expense.status === "requested" && (
                       <>
                         <button type="button" onClick={() => setDeciding({ expense, status: "approved" })} className={`${PILL} bg-brand-olive text-white hover:opacity-90`}>Approve</button>

@@ -208,17 +208,18 @@ async function sharedLinkFor(t: string, path: string, root?: string) {
 
 // ---------- Cream's own Dropbox browser (phones: no Chooser pop-up tab) ----------
 
-let rootCache: { id: string | null; at: number } | null = null;
+// Per connection (the access token): a reconnect to another Dropbox account gets its own team root.
+let rootCache: { token: string; id: string | null; at: number } | null = null;
 /** The team's root folder, so the browser shows team folders as well as the member's own (null on personal accounts). */
 async function teamRoot(t: string) {
-  if (rootCache && Date.now() - rootCache.at < 60 * 60_000) return rootCache.id ?? undefined;
+  if (rootCache && rootCache.token === t && Date.now() - rootCache.at < 60 * 60_000) return rootCache.id ?? undefined;
   const acct = await dropboxCall<{ root_info?: { root_namespace_id?: string; home_namespace_id?: string } }>("https://api.dropboxapi.com/2/users/get_current_account", t, {}).catch((e) => {
     console.error("Dropbox account lookup failed", e);
     return {} as { root_info?: { root_namespace_id?: string; home_namespace_id?: string } };
   });
   const info = acct.root_info;
   const id = info?.root_namespace_id && info.root_namespace_id !== info.home_namespace_id ? info.root_namespace_id : null;
-  rootCache = { id, at: Date.now() };
+  rootCache = { token: t, id, at: Date.now() };
   return id ?? undefined;
 }
 
@@ -241,8 +242,11 @@ async function inTeamSpace<T>(run: (t: string, root?: string) => Promise<T>): Pr
     return await run(t, root);
   } catch (e) {
     if (e instanceof DropboxNeedsReconnect) throw e;
-    console.error("Dropbox team space call failed; using the member's own folders", e);
-    rootCache = { id: null, at: Date.now() };
+    // Only a refused team root falls back to the member's own folders; a missing path is a real answer.
+    const body = (e as { body?: string }).body ?? "";
+    if (!/invalid_root|no_permission|path_root/.test(body)) throw e;
+    console.error("Dropbox team space refused; using the member's own folders", e);
+    rootCache = { token: t, id: null, at: Date.now() };
     return run(t);
   }
 }

@@ -1472,6 +1472,12 @@ html[data-palette="rose"] {
     inset: -10px;
   }
 }
+/* Compact pill buttons (e.g. a row's actions) keep their drawn 32px height next to round icon buttons; the tap
+   area still reaches about 44px through an invisible ring. */
+@media (max-width: 640px) {
+  button.cream-compact { min-height: 0; min-width: 0; position: relative; }
+  button.cream-compact::after { content: ""; position: absolute; inset: -6px -2px; }
+}
 @layer base {
   /* Relative only where nothing else positions the button (utilities like .absolute still win). */
   @media (max-width: 640px) {

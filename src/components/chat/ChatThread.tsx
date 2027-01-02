@@ -255,7 +255,7 @@ export default function ChatThread({
           <Icon d={ICONS.back} />
         </button>
         <button type="button" onClick={onOpenInfo} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl py-0.5 pr-2 text-left hover:bg-[#F7F6F3]" title={conversation.is_group ? "Group info" : "Contact info"}>
-          <span className="rounded-full ring-2 ring-[#ECEAE4]">
+          <span className="inline-flex shrink-0 rounded-full ring-2 ring-[#ECEAE4]">
             <Avatar name={title} url={avatar} group={conversation.is_group} size="h-9 w-9 text-xs" />
           </span>
           <span className="min-w-0">

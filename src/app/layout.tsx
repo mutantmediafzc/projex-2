@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import PageEnter from "@/components/PageEnter";
 import MobileDock from "@/components/MobileDock";
 import MobileTopBar from "@/components/MobileTopBar";
+import ScrollTopOnNavigate from "@/components/ScrollTopOnNavigate";
 import CreamSplash, { NO_AUTOFOCUS_SCRIPT, SPLASH_BOOT_SCRIPT } from "@/components/CreamSplash";
 import { Geist, Inter, Instrument_Serif, DM_Mono } from "next/font/google";
 import Image from "next/image";
@@ -146,6 +147,7 @@ export default function RootLayout({
                     </div>
                   </ShellHeader>
                   <ShellHeader>
+                    <ScrollTopOnNavigate />
                     <MobileTopBar />
                     <MobileDock />
                     {/* Phones: room for the floating top pills. */}

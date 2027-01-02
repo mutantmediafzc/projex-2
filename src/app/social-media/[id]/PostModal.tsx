@@ -874,6 +874,14 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
     return problems[0] ?? "";
   }
   const currentStepIndex = WORKFLOW_STEPS.findIndex((step) => step.key === workflowStatus);
+  // The stepper scrolls sideways on phones: bring the post's current stage to the start so it's in view.
+  const stepperRef = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    const list = stepperRef.current;
+    const step = list?.children[currentStepIndex] as HTMLElement | undefined;
+    if (!list || !step || list.scrollWidth <= list.clientWidth) return;
+    list.scrollTo({ left: Math.max(0, step.offsetLeft - 4), behavior: "smooth" });
+  }, [currentStepIndex]);
   // What's missing is only shown once someone tries to move the post to a stage it isn't ready for.
   const attemptedStep = stageAttempt ? WORKFLOW_STEPS.find((step) => step.key === stageAttempt) : null;
   const attemptedProblems = attemptedStep
@@ -966,7 +974,7 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
 
         {/* Workflow stepper */}
         <div className="shrink-0 border-b border-slate-200 bg-brand-cream/40 px-5 py-3">
-          <ol className="flex items-start gap-1 overflow-x-auto pb-1 scrollbar-hide overflow-y-hidden">
+          <ol ref={stepperRef} className="relative flex items-start gap-1 overflow-x-auto pb-1 scrollbar-hide overflow-y-hidden">
             {WORKFLOW_STEPS.map((step, index) => {
               const reason = step.key === workflowStatus ? "" : stepBlockedReason(step.key);
               const done = index < currentStepIndex;

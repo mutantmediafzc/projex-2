@@ -1,8 +1,8 @@
 /**
- * Cream's Dropbox app: "Cream CRM Mutant Media", owned by the X Drive team (dropbox.user@atexinternational.com).
+ * Cream's Dropbox app: "Cream by Mutant Media X Drive" (Full Dropbox), owned by the X Drive team (dropbox.user@atexinternational.com).
  * The app key is public (it is sent to the browser during sign-in), so it lives here rather than in env vars.
  */
-export const DROPBOX_APP_KEY = "xn2z7jatfivkqdu";
+export const DROPBOX_APP_KEY = "4i9aa3ntbwyjl9f";
 
 /** The one folder people pick creatives from (team space). Cream's Dropbox browser opens here and stays inside it. */
 export const DROPBOX_ROOT_FOLDER = "/Asset Creation";

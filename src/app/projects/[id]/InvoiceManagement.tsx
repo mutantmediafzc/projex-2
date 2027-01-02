@@ -391,7 +391,7 @@ export default function InvoiceManagement({ projectId, projectName, clientName }
                       </div>
                     </div>
 
-                    <div className="flex items-start gap-4 shrink-0 max-sm:w-full max-sm:flex-col max-sm:gap-2">
+                    <div className="flex items-start gap-4 shrink-0 max-sm:w-full max-sm:flex-col max-sm:gap-2 max-sm:pl-[60px]">
                       <div className="text-right max-sm:text-left">
                         <p className="text-[15px] font-bold text-slate-900">{formatMoney(inv.total, inv.currency)}</p>
                         <p className="text-[10px] text-slate-400 capitalize">{inv.invoice_type}</p>

@@ -10,7 +10,7 @@ import { DROPBOX_APP_KEY } from "@/lib/dropboxApp";
  * (Company Settings > Integrations) and Cream downloads each file through the Dropbox API as that account
  * (sharing/get_shared_link_file), whatever the link's sharing setting.
  *
- * The app ("Cream CRM Mutant Media", src/lib/dropboxApp.ts) allows public clients, so sign-in uses PKCE
+ * The app ("Cream by Mutant Media X Drive", src/lib/dropboxApp.ts) allows public clients, so sign-in uses PKCE
  * and needs no app secret. The refresh token is kept in app_integrations (service role only).
  */
 

@@ -80,16 +80,8 @@ export default function UsersPageClient({ users }: Props) {
       <div className="relative">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-slate-600 to-gray-600 shadow-lg shadow-slate-500/30">
-              <svg className="h-6 w-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-                <circle cx="9" cy="7" r="4" />
-                <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
-                <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-              </svg>
-            </div>
             <div>
-              <h1 className="text-xl font-semibold text-slate-900">User Management</h1>
+              <h1 className="text-2xl font-semibold text-slate-900">User Management</h1>
               <p className="text-[13px] text-slate-500">
                 Invite, manage, and configure roles for team members
               </p>
@@ -173,9 +165,6 @@ export default function UsersPageClient({ users }: Props) {
 
       {/* Team Members Card */}
       <div className="relative overflow-hidden rounded-2xl border border-slate-200/50 bg-white shadow-xl shadow-slate-200/30">
-        {/* Gradient bar */}
-        <div className="h-1.5 w-full bg-gradient-to-r from-slate-500 to-gray-500" />
-        
         {/* Decorative element */}
         <div className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-gradient-to-br from-slate-100/40 to-gray-100/30 blur-2xl" />
         

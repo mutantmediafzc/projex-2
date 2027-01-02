@@ -17,9 +17,10 @@ type Props = {
 /** The list view shared by the Creatives and Social Media calendars: preview, creative, client, type, status, date and request owner. */
 export default function CreativesListTable({ items, owners, showClient, onOpen, emptyText }: Props) {
   return (
-    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+    // Phones: one card per creative (cream-card-table).
+    <div className="cream-card-table-wrap overflow-hidden rounded-xl border border-slate-200 bg-white">
       <div className="overflow-x-auto">
-        <table className="w-full border-separate border-spacing-0 text-sm">
+        <table className="cream-card-table w-full border-separate border-spacing-0 text-sm">
           <thead>
             <tr>
               <th className={th}>Creative</th>
@@ -44,7 +45,7 @@ export default function CreativesListTable({ items, owners, showClient, onOpen, 
                 const overdue = isCreativeOverdue(item);
                 return (
                   <tr key={item.key} onClick={() => onOpen(item)} className="group cursor-pointer hover:bg-slate-50">
-                    <td className={td}>
+                    <td data-card="title" className={td}>
                       <div className="flex items-center gap-3">
                         <CreativeThumb
                           image={item.kind === "social" ? ((item.raw.image_asset_url as string | null) ?? null) : null}
@@ -62,19 +63,19 @@ export default function CreativesListTable({ items, owners, showClient, onOpen, 
                         </div>
                       </div>
                     </td>
-                    {showClient && <td className={`${td} whitespace-nowrap text-slate-700`}>{item.companyName}</td>}
-                    <td className={`${td} whitespace-nowrap text-slate-700`}>
+                    {showClient && <td data-label="Client" className={`${td} whitespace-nowrap text-slate-700`}>{item.companyName}</td>}
+                    <td data-label="Type" className={`${td} whitespace-nowrap text-slate-700`}>
                       <span className={`mr-1.5 inline-block h-2 w-2 rounded-full ${typeMeta.dot}`} />
                       {typeMeta.label}
                     </td>
-                    <td className={td}>
+                    <td data-label="Status" className={td}>
                       <span className={`whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ${statusMeta.pill}`}>{statusMeta.label}</span>
                     </td>
-                    <td className={`${td} whitespace-nowrap ${overdue ? "font-semibold text-rose-600" : "text-slate-700"}`}>
+                    <td data-label="Date" className={`${td} whitespace-nowrap ${overdue ? "font-semibold text-rose-600" : "text-slate-700"}`}>
                       {item.date ? formatCreativeDate(item.date) : <span className="text-slate-400">Not set</span>}
                       {overdue ? " · overdue" : ""}
                     </td>
-                    <td className={`${td} whitespace-nowrap text-slate-700`}>{item.ownerId ? owners[item.ownerId] ?? "Unknown" : <span className="text-slate-400">None</span>}</td>
+                    <td data-label="Request owner" className={`${td} whitespace-nowrap text-slate-700`}>{item.ownerId ? owners[item.ownerId] ?? "Unknown" : <span className="text-slate-400">None</span>}</td>
                   </tr>
                 );
               })

@@ -732,115 +732,113 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
         // The list shows the month picked at the top, like the calendar.
         const monthKey = `${year}-${String(month + 1).padStart(2, "0")}`;
         const listPosts = filteredPosts.filter((post) => post.scheduled_date?.startsWith(monthKey));
+        const sorted = [...listPosts].sort((a, b) => {
+          const dateA = (a.scheduled_date ?? "") + (a.scheduled_time ? "T" + a.scheduled_time : "T00:00");
+          const dateB = (b.scheduled_date ?? "") + (b.scheduled_time ? "T" + b.scheduled_time : "T00:00");
+          return dateA.localeCompare(dateB);
+        });
+        const th = "whitespace-nowrap border-b border-slate-200 px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-900";
+        const td = "border-b border-slate-100 px-4 py-2.5";
+        // The same table as the Creatives list; on phones, one card per post (cream-card-table).
         return (
-        <div className="space-y-3">
-          {listPosts.length === 0 ? (
-            <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center"><p className="text-slate-500">No posts found. {statusFilter !== "all" && "Try changing the filter or create a new post!"}</p></div>
-          ) : [...listPosts].sort((a, b) => {
-            if (!a.scheduled_date && !b.scheduled_date) return 0;
-            if (!a.scheduled_date) return 1;
-            if (!b.scheduled_date) return -1;
-            const dateA = a.scheduled_date + (a.scheduled_time ? "T" + a.scheduled_time : "T00:00");
-            const dateB = b.scheduled_date + (b.scheduled_time ? "T" + b.scheduled_time : "T00:00");
-            return dateA.localeCompare(dateB);
-          }).map((post) => {
-            const style = getWorkflowStyle(post.workflow_status);
-            const isSelected = selectedPosts.has(post.id);
-            const overdue = isOverdue(post.scheduled_date, post.workflow_status === "published");
-            return (
-              <div key={post.id} 
-                onClick={() => {
-                  if (selectionMode) {
-                    togglePostSelection(post.id);
-                  } else {
-                    setEditingPost(post);
-                    setShowPostModal(true);
-                  }
-                }}
-                onContextMenu={(e) => {
-                  e.preventDefault();
-                  setContextMenu({ x: e.clientX, y: e.clientY, post });
-                }}
-                className={`cursor-pointer rounded-2xl border ${overdue ? OVERDUE_CARD : `${style.border} bg-white`} overflow-hidden transition-all hover:shadow-lg ${
-                  isSelected ? "ring-2 ring-brand-olive ring-offset-2" : ""
-                }`}>
-                <div className="flex relative">
-                  {/* Selection checkbox for list view */}
-                  {selectionMode && (
-                    <div className={`absolute top-3 left-3 z-10 h-5 w-5 rounded border-2 flex items-center justify-center transition-all ${
-                      isSelected ? "bg-brand-olive border-brand-olive" : "bg-white border-slate-300"
-                    }`}>
-                      {isSelected && (
-                        <svg className="h-3 w-3 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><path d="M20 6L9 17l-5-5" /></svg>
-                      )}
-                    </div>
-                  )}
-                  {/* Image Preview or Placeholder */}
-                  <div className="w-24 h-24 flex-shrink-0 overflow-hidden bg-slate-100 relative">
-                    {thumbOf(post) ? (
-                      <img 
-                        src={assetPreviewSrc(getImageUrl(thumbOf(post)), 256)} 
-                        alt="" 
-                        className="w-full h-full object-cover"
-                        onError={(e) => {
-                          if (fallBackToFullImage(e.currentTarget, getImageUrl(thumbOf(post))) || tryCreamProxy(e.currentTarget, getImageUrl(thumbOf(post)))) return;
-                          const target = e.target as HTMLImageElement;
-                          target.style.display = 'none';
-                          target.nextElementSibling?.classList.remove('hidden');
+        <div className="cream-card-table-wrap overflow-hidden rounded-xl border border-slate-200 bg-white">
+          <div className="overflow-x-auto">
+            <table className="cream-card-table w-full border-separate border-spacing-0 text-sm">
+              <thead>
+                <tr>
+                  <th className={th}>Post</th>
+                  <th className={th}>Platforms</th>
+                  <th className={th}>Status</th>
+                  <th className={th}>Date</th>
+                </tr>
+              </thead>
+              <tbody>
+                {sorted.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} className="px-4 py-12 text-center text-sm text-slate-500">
+                      No posts in {new Date(year, month, 1).toLocaleDateString(undefined, { month: "long", year: "numeric" })}. {statusFilter !== "all" && "Try changing the filter or create a new post."}
+                    </td>
+                  </tr>
+                ) : (
+                  sorted.map((post) => {
+                    const style = getWorkflowStyle(post.workflow_status);
+                    const isSelected = selectedPosts.has(post.id);
+                    const overdue = isOverdue(post.scheduled_date, post.workflow_status === "published");
+                    const thumb = thumbOf(post);
+                    return (
+                      <tr
+                        key={post.id}
+                        onClick={() => {
+                          if (selectionMode) togglePostSelection(post.id);
+                          else {
+                            setEditingPost(post);
+                            setShowPostModal(true);
+                          }
                         }}
-                      />
-                    ) : null}
-                    {/* No image placeholder */}
-                    <div className={`absolute inset-0 flex items-center justify-center bg-gradient-to-br from-slate-100 to-slate-200 ${thumbOf(post) ? 'hidden' : ''}`}>
-                      <div className="flex flex-col items-center gap-1 text-slate-400">
-                        <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                          <rect x="3" y="3" width="18" height="18" rx="2" />
-                          <circle cx="8.5" cy="8.5" r="1.5" />
-                          <path d="M21 15l-5-5L5 21" />
-                        </svg>
-                        <span className="text-[10px] font-medium">No image</span>
-                      </div>
-                    </div>
-                    {/* Broken image placeholder */}
-                    {post.image_asset_url && (
-                      <div className="hidden absolute inset-0 flex items-center justify-center bg-gradient-to-br from-red-50 to-orange-50">
-                        <div className="flex flex-col items-center gap-1 text-orange-400">
-                          <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                            <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
-                            <line x1="12" y1="9" x2="12" y2="13" />
-                            <line x1="12" y1="17" x2="12.01" y2="17" />
-                          </svg>
-                          <span className="text-[10px] font-medium">Missing</span>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex-1 p-4">
-                    <div className="flex items-center gap-2 mb-2">
-                      {overdue && <OverdueBadge size="md" />}
-                      {(post.platforms || []).map((p) => <span key={p} className="flex h-6 w-6 items-center justify-center rounded-md bg-slate-100 text-slate-600">{PLATFORM_ICONS[p.toLowerCase()]}</span>)}
-                      <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ${style.bg} ${style.text}`}>
-                        <span className={`h-1.5 w-1.5 rounded-full ${style.dot}`} />
-                        {WORKFLOW_LABELS[post.workflow_status || "captions"]}
-                      </span>
-                      {post.post_type === "boosted" && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-700">
-                          Boosted
-                        </span>
-                      )}
-                    </div>
-                    <p className="mb-1 text-sm font-medium text-slate-900">{post.subject || "No subject"}</p>
-                    <p className="mb-1 line-clamp-2 text-xs text-slate-600">{post.caption || "No caption"}</p>
-                    <div className="flex items-center gap-3 text-xs text-slate-500">
-                      <span>{post.scheduled_date ? new Date(post.scheduled_date).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }) : "Not scheduled"}</span>
-                      {post.scheduled_time && <span className="font-medium text-slate-600">{formatTime12(post.scheduled_time)}</span>}
-                      {post.content_type && <span className="text-slate-400">• {post.content_type}</span>}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
+                        onContextMenu={(e) => {
+                          e.preventDefault();
+                          setContextMenu({ x: e.clientX, y: e.clientY, post });
+                        }}
+                        className={`group cursor-pointer ${isSelected ? "bg-brand-olive-tint" : "hover:bg-slate-50"}`}
+                      >
+                        <td data-card="title" className={td}>
+                          <div className="flex items-center gap-3">
+                            {selectionMode && (
+                              <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border-2 ${isSelected ? "border-brand-olive bg-brand-olive" : "border-slate-300 bg-white"}`}>
+                                {isSelected && <svg className="h-3 w-3 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><path d="M20 6L9 17l-5-5" /></svg>}
+                              </span>
+                            )}
+                            <span className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-slate-100 text-slate-400">
+                              {thumb && (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img
+                                  src={assetPreviewSrc(getImageUrl(thumb), 256)}
+                                  alt=""
+                                  className="absolute inset-0 h-full w-full object-cover"
+                                  onError={(e) => {
+                                    if (fallBackToFullImage(e.currentTarget, getImageUrl(thumb)) || tryCreamProxy(e.currentTarget, getImageUrl(thumb))) return;
+                                    e.currentTarget.style.display = "none";
+                                  }}
+                                />
+                              )}
+                              <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="8.5" cy="8.5" r="1.5" /><path d="M21 15l-5-5L5 21" /></svg>
+                            </span>
+                            <div className="min-w-0">
+                              <span className="block font-medium text-slate-900 group-hover:text-brand-olive group-hover:underline">{post.subject || "No subject"}</span>
+                              <span className="block text-xs text-slate-500">
+                                {post.content_type || "No format"}
+                                {post.post_type === "boosted" ? " · Boosted" : ""}
+                              </span>
+                            </div>
+                          </div>
+                        </td>
+                        <td data-label="Platforms" className={td}>
+                          <div className="flex flex-wrap gap-1">
+                            {(post.platforms || []).length ? (
+                              (post.platforms || []).map((p) => <span key={p} className="flex h-6 w-6 items-center justify-center rounded-md bg-slate-100 text-slate-600">{PLATFORM_ICONS[p.toLowerCase()]}</span>)
+                            ) : (
+                              <span className="text-slate-400">None</span>
+                            )}
+                          </div>
+                        </td>
+                        <td data-label="Status" className={td}>
+                          <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${style.bg} ${style.text}`}>
+                            <span className={`h-1.5 w-1.5 rounded-full ${style.dot}`} />
+                            {WORKFLOW_LABELS[post.workflow_status || "captions"]}
+                          </span>
+                        </td>
+                        <td data-label="Date" className={`${td} whitespace-nowrap ${overdue ? "font-semibold text-rose-600" : "text-slate-700"}`}>
+                          {post.scheduled_date ? new Date(`${post.scheduled_date}T00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : <span className="text-slate-400">Not set</span>}
+                          {post.scheduled_time ? `, ${formatTime12(post.scheduled_time)}` : ""}
+                          {overdue ? " · overdue" : ""}
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
         );
       })() : null}

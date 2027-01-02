@@ -28,7 +28,8 @@ export async function GET(request: NextRequest) {
   const { data: auth, error: authError } = await supabaseAdmin.auth.getUser(token);
   if (authError || !auth.user) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
   const { data: me } = await supabaseAdmin.from("users").select("role").eq("id", auth.user.id).maybeSingle();
-  if (me?.role !== "owner") return NextResponse.json({ error: "Owners only." }, { status: 403 });
+  // Revenue Tracker: Admins, Super Admins and Owners.
+  if (!["owner", "super_admin", "admin"].includes(String(me?.role))) return NextResponse.json({ error: "Admins only." }, { status: 403 });
 
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dubai", year: "numeric", month: "2-digit" }).format(new Date());
   const asked = request.nextUrl.searchParams.get("month") ?? "";

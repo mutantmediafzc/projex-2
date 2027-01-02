@@ -194,9 +194,10 @@ export default function ServiceProjectsList({ projectType, requestTable, request
 
       {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
 
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+      {/* Phones: one card per client instead of the table. */}
+      <div className="cream-card-table-wrap overflow-hidden rounded-xl border border-slate-200 bg-white">
         <div className="overflow-x-auto">
-          <table className="w-full border-separate border-spacing-0 text-sm">
+          <table className="cream-card-table w-full border-separate border-spacing-0 text-sm">
             <thead>
               <tr>
                 <th className={`${th} min-w-[240px]`}>Client</th>
@@ -230,13 +231,13 @@ export default function ServiceProjectsList({ projectType, requestTable, request
                   const status = normaliseProjectStatus(row.status);
                   return (
                     <tr key={row.id} onClick={() => router.push(rowHref(row.id))} className="group cursor-pointer hover:bg-slate-50">
-                      <td className={td}>
+                      <td data-card="title" className={td}>
                         <div className="flex items-center gap-3">
                           <ClientLogo company={row.company} />
                           <span className="truncate font-medium text-slate-900">{row.calendarName?.trim() || row.company?.name || "No client"}</span>
                         </div>
                       </td>
-                      <td className={td}>
+                      <td data-card="wide" data-label={showCampaigns ? "Campaigns" : "Project"} className={td}>
                         {showCampaigns ? (
                           (campaigns[row.id] ?? []).length ? (
                             <div className="flex flex-wrap gap-1.5">
@@ -260,14 +261,14 @@ export default function ServiceProjectsList({ projectType, requestTable, request
                           </Link>
                         )}
                       </td>
-                      <td className={td}>
+                      <td data-label="Status" className={td}>
                         {status ? (
                           <span className={`whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ${projectStatusPill(row.status)}`}>{status}</span>
                         ) : (
                           <span className="text-slate-400">Not set</span>
                         )}
                       </td>
-                      <td className={`${td} whitespace-nowrap`}>
+                      <td data-label={`Open ${requestNoun}`} className={`${td} whitespace-nowrap`}>
                         {rowStats?.open ? (
                           <span className="text-slate-700">
                             {rowStats.open}
@@ -277,8 +278,8 @@ export default function ServiceProjectsList({ projectType, requestTable, request
                           <span className="text-slate-400">None</span>
                         )}
                       </td>
-                      <td className={`${td} whitespace-nowrap text-slate-700`}>{rowStats?.next ? formatCreativeDate(rowStats.next) : <span className="text-slate-400">None</span>}</td>
-                      <td className={`${td} whitespace-nowrap text-right`}>
+                      <td data-label="Next deadline" className={`${td} whitespace-nowrap text-slate-700`}>{rowStats?.next ? formatCreativeDate(rowStats.next) : <span className="text-slate-400">None</span>}</td>
+                      <td data-card="hide" className={`${td} whitespace-nowrap text-right`}>
                         <span className="text-sm font-semibold text-brand-olive group-hover:underline">{openLabel} →</span>
                       </td>
                     </tr>

@@ -1624,6 +1624,8 @@ html.cream-no-splash .cream-splash { display: none; }
   }
   .cream-card-table tbody td[colspan], .cream-card-table tbody td[data-card="title"], .cream-card-table tbody td[data-card="wide"] { grid-column: 1 / -1; }
   .cream-card-table tbody td[data-card="title"] { font-size: 15px; }
+  /* The row's own "Open …" link: the whole card opens it on phones. */
+  .cream-card-table tbody td[data-card="hide"] { display: none; }
   .cream-card-table tbody td[data-label]::before {
     content: attr(data-label);
     display: block;

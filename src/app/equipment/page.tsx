@@ -255,9 +255,19 @@ function EquipmentPageContent() {
     </div>
   );
 
+  // A pop-up (a bottom sheet on phones), so whoever approves and issues always sees the serial number field,
+  // wherever on the page they pressed Issue.
   const itemForm = form && (
-    <form onSubmit={saveItem} className="rounded-2xl border border-slate-200 bg-white p-5">
-      <h2 className="text-base font-semibold text-slate-900">{form.id ? "Edit equipment" : form.requestId ? "Issue equipment for this request" : "Issue equipment"}</h2>
+    <div className="fixed inset-0 z-[95] flex items-center justify-center bg-[#111111]/40 p-4" onClick={(event) => event.target === event.currentTarget && setForm(null)}>
+    <form onSubmit={saveItem} className="max-h-[calc(100vh-32px)] w-full max-w-2xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl">
+      <div className="flex items-start justify-between gap-3">
+        <h2 className="text-base font-semibold text-slate-900">{form.id ? "Edit equipment" : form.requestId ? "Issue equipment for this request" : "Issue equipment"}</h2>
+        <button type="button" aria-label="Close" onClick={() => setForm(null)} className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100">
+          <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+            <path d="M6 6l12 12M18 6 6 18" />
+          </svg>
+        </button>
+      </div>
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         <label className="block">
           <span className={LABEL}>Type</span>
@@ -277,8 +287,14 @@ function EquipmentPageContent() {
           <input value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} required placeholder={form.itemType === "laptop" ? "e.g. MacBook Pro 14-inch M3" : form.itemType === "mobile" ? "e.g. iPhone 15, 128 GB" : "e.g. du Business, 20 GB"} className={FIELD} />
         </label>
         <label className="block">
-          <span className={LABEL}>{form.itemType === "laptop" ? "Serial number" : form.itemType === "mobile" ? "IMEI" : "SIM number (ICCID)"} <span className="font-normal text-slate-500">(optional)</span></span>
-          <input value={form.serialNumber} onChange={(event) => setForm({ ...form, serialNumber: event.target.value })} className={FIELD} />
+          <span className={LABEL}>{form.itemType === "laptop" ? "Serial number" : form.itemType === "mobile" ? "IMEI" : "SIM number (ICCID)"}</span>
+          <input
+            value={form.serialNumber}
+            onChange={(event) => setForm({ ...form, serialNumber: event.target.value })}
+            placeholder={form.itemType === "laptop" ? "On the underside or in About This Mac" : form.itemType === "mobile" ? "Dial *#06# to see it" : "Printed on the SIM card"}
+            autoComplete="off"
+            className={FIELD}
+          />
         </label>
         {form.itemType !== "laptop" && (
           <label className="block">
@@ -302,6 +318,7 @@ function EquipmentPageContent() {
         </button>
       </div>
     </form>
+    </div>
   );
 
   const issuedToMe = myItems.filter((item) => item.status === "issued");

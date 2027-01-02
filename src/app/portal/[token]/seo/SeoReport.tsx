@@ -81,13 +81,15 @@ export function Spark({ values, ink }: { values: (number | null | undefined)[]; 
   const span = Math.max(...pts.map((p) => p[1])) - lo || 1;
   const xy = pts.map(([i, v]) => [(i / (values.length - 1)) * w, h - 3 - ((v - lo) / span) * (h - 8)] as const);
   const line = xy.map(([x, y], i) => `${i ? "L" : "M"} ${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
-  const id = `seo-${ink.slice(1)}`;
+  // A CSS variable ink (var(--g-…)) is not a valid id and does not work as a stopColor attribute, which drew
+  // the Collected fill black; the id is cleaned and the colour goes through style instead.
+  const id = `seo-${ink.replace(/[^a-z0-9]/gi, "")}`;
   return (
     <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} className="shrink-0 overflow-visible" aria-hidden>
       <defs>
         <linearGradient id={id} x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0" stopColor={ink} stopOpacity="0.18" />
-          <stop offset="1" stopColor={ink} stopOpacity="0" />
+          <stop offset="0" style={{ stopColor: ink, stopOpacity: 0.18 }} />
+          <stop offset="1" style={{ stopColor: ink, stopOpacity: 0 }} />
         </linearGradient>
       </defs>
       <path d={`${line} L ${xy[xy.length - 1][0].toFixed(1)} ${h} L ${xy[0][0].toFixed(1)} ${h} Z`} fill={`url(#${id})`} className="portal-fade" />

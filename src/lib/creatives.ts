@@ -111,12 +111,12 @@ export type CreativeBrief = {
 /** Formats to choose under Specs: the Social Media post formats plus Brand Book. */
 export const SPEC_FORMATS = [
   "Reel (9:16)",
+  "Reel (9:16) + Story (9:16)",
   "Static Post (4:5)",
   "Static Post (4:5) + Story (9:16)",
   "Story (9:16)",
   "Carousel Post (4:5)",
   "Long-Form Video (16:9)",
-  "WhatsApp (1:1)",
   "Brand Book",
 ];
 

@@ -39,6 +39,10 @@
     {
       "path": "/api/social-media/stories-capture",
       "schedule": "40 */6 * * *"
+    },
+    {
+      "path": "/api/social-media/archive-media",
+      "schedule": "25 * * * *"
     }
   ],
   "regions": [

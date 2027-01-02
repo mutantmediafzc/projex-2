@@ -13,9 +13,9 @@ type Targets = Partial<Record<TargetKey, number>>;
 type PostLike = { content_type: string | null; workflow_status?: string | null };
 
 const ROWS: { key: TargetKey; label: string; types: string[] }[] = [
-  { key: "reels", label: "Reels", types: ["Reel (9:16)"] },
+  { key: "reels", label: "Reels", types: ["Reel (9:16)", "Reel (9:16) + Story (9:16)"] },
   { key: "statics", label: "Static posts and carousels", types: ["Static Post (4:5)", "Static Post (4:5) + Story (9:16)", "Carousel Post (4:5)"] },
-  { key: "stories", label: "Stories", types: ["Story (9:16)", "Static Post (4:5) + Story (9:16)"] },
+  { key: "stories", label: "Stories", types: ["Story (9:16)", "Static Post (4:5) + Story (9:16)", "Reel (9:16) + Story (9:16)"] },
 ];
 const KEYS = ROWS.map((row) => row.key);
 

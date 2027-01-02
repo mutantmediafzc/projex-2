@@ -1,10 +1,12 @@
 "use client";
 
+import { DROPBOX_APP_KEY } from "@/lib/dropboxApp";
+
 /**
  * Dropbox Chooser (https://www.dropbox.com/developers/chooser): lets people pick
  * a file or folder from their own Dropbox instead of uploading it to Cream.
  *
- * Needs NEXT_PUBLIC_DROPBOX_APP_KEY (a public app key, safe in the browser) and
+ * Uses the app key in src/lib/dropboxApp.ts (public, safe in the browser) and
  * creamcrm.io added to the Dropbox app's "Chooser / Saver / Embedder domains".
  */
 
@@ -44,7 +46,7 @@ declare global {
 const SCRIPT_ID = "dropboxjs";
 let loading: Promise<DropboxGlobal> | null = null;
 
-export const DROPBOX_APP_KEY = process.env.NEXT_PUBLIC_DROPBOX_APP_KEY ?? "";
+export { DROPBOX_APP_KEY };
 
 export function isDropboxConfigured() {
   return Boolean(DROPBOX_APP_KEY);
@@ -71,12 +73,13 @@ function loadDropins(): Promise<DropboxGlobal> {
 
 /** Opens the Dropbox picker. Resolves with the chosen files, or [] if cancelled. */
 export async function chooseFromDropbox(options: ChooseOptions = {}): Promise<DropboxFile[]> {
-  // Phones (and the app shell): Cream's own Dropbox browser, a sheet inside Cream, instead of the Chooser's new tab.
-  if (!options.folderselect && window.matchMedia("(max-width: 640px), (pointer: coarse)").matches) {
+  // Cream's own Dropbox browser (a pop-up inside Cream, opening in Asset Creation) on every screen; the Dropbox
+  // Chooser only remains for picking a folder.
+  if (!options.folderselect) {
     const { openDropboxPicker } = await import("@/components/DropboxPicker");
     return openDropboxPicker({ extensions: options.extensions, multiselect: options.multiselect });
   }
-  if (!isDropboxConfigured()) throw new Error("Dropbox is not set up yet. Add NEXT_PUBLIC_DROPBOX_APP_KEY to Cream.");
+  if (!isDropboxConfigured()) throw new Error("Dropbox is not set up yet.");
   const dropbox = await loadDropins();
   return new Promise((resolve) => {
     dropbox.choose({

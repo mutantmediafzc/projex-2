@@ -1,5 +1,6 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "crypto";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { DROPBOX_APP_KEY } from "@/lib/dropboxApp";
 
 /**
  * Server-only: Cream's own Dropbox connection, used to read creatives for auto-publishing.
@@ -9,11 +10,11 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
  * (Company Settings > Integrations) and Cream downloads each file through the Dropbox API as that account
  * (sharing/get_shared_link_file), whatever the link's sharing setting.
  *
- * The app ("Cream by Mutant Media", NEXT_PUBLIC_DROPBOX_APP_KEY) allows public clients, so sign-in uses PKCE
+ * The app ("Cream CRM Mutant Media", src/lib/dropboxApp.ts) allows public clients, so sign-in uses PKCE
  * and needs no app secret. The refresh token is kept in app_integrations (service role only).
  */
 
-const appKey = () => process.env.NEXT_PUBLIC_DROPBOX_APP_KEY || "9zaqh6ael25k8n9";
+const appKey = () => DROPBOX_APP_KEY;
 const stateSecret = () => process.env.SUPABASE_SERVICE_ROLE_KEY ?? "cream";
 export const dropboxRedirectUri = (origin: string) => `${origin}/api/dropbox/callback`;
 
@@ -259,13 +260,13 @@ async function listIn(t: string, root: string | undefined, path: string, cursor?
 }
 
 /** Files and folders whose names match, anywhere in the Dropbox. */
-export async function dropboxSearch(query: string) {
-  return inTeamSpace((t, root) => searchIn(t, root, query));
+export async function dropboxSearch(query: string, path?: string) {
+  return inTeamSpace((t, root) => searchIn(t, root, query, path));
 }
 
-async function searchIn(t: string, root: string | undefined, query: string) {
+async function searchIn(t: string, root: string | undefined, query: string, path?: string) {
   const res = await dropboxCall<{ matches: { metadata: { metadata: RawEntry } }[] }>("https://api.dropboxapi.com/2/files/search_v2", t, {
-    json: { query, options: { max_results: 100, file_status: "active", filename_only: true } },
+    json: { query, options: { max_results: 100, file_status: "active", filename_only: true, ...(path ? { path } : {}) } },
     root,
   });
   return { entries: res.matches.map((m) => toEntry(m.metadata.metadata)), cursor: null, hasMore: false };

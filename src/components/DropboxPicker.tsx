@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { supabaseClient } from "@/lib/supabaseClient";
+import { DROPBOX_ROOT_FOLDER, insidePickerFolder } from "@/lib/dropboxApp";
 
 /**
  * Cream's own Dropbox browser. It sits above every other pop-up (the post and article pop-ups go up to z 100001).
@@ -31,11 +32,13 @@ async function api<T>(url: string, body: unknown): Promise<T> {
   return json;
 }
 
+/** The folder used last (inside Asset Creation), or Asset Creation itself. */
 function readLastFolder() {
   try {
-    return window.sessionStorage.getItem(LAST_FOLDER) ?? "";
+    const saved = window.sessionStorage.getItem(LAST_FOLDER) ?? "";
+    return saved && insidePickerFolder(saved) ? saved : DROPBOX_ROOT_FOLDER;
   } catch {
-    return "";
+    return DROPBOX_ROOT_FOLDER;
   }
 }
 function saveLastFolder(path: string) {
@@ -84,9 +87,9 @@ function DropboxPicker({ options, onDone }: { options: Options; onDone: (files: 
       } catch (e) {
         if (id !== request.current) return;
         // A folder remembered from last time may be gone: start again at the top.
-        if (next.path && !next.search && !next.cursor) {
-          saveLastFolder("");
-          setPath("");
+        if (next.path !== DROPBOX_ROOT_FOLDER && !next.search && !next.cursor) {
+          saveLastFolder(DROPBOX_ROOT_FOLDER);
+          setPath(DROPBOX_ROOT_FOLDER);
           return;
         }
         setError(e instanceof Error ? e.message : "Couldn't open Dropbox.");
@@ -152,7 +155,10 @@ function DropboxPicker({ options, onDone }: { options: Options; onDone: (files: 
     }
   }
 
-  const crumbs = path.split("/").filter(Boolean);
+  // Breadcrumbs start at Asset Creation: people can't go above it.
+  const rootName = DROPBOX_ROOT_FOLDER.split("/").filter(Boolean).pop() ?? "Dropbox";
+  const crumbs = path.slice(DROPBOX_ROOT_FOLDER.length).split("/").filter(Boolean);
+  const crumbPath = (count: number) => [DROPBOX_ROOT_FOLDER, ...crumbs.slice(0, count)].join("/");
   const folders = (entries ?? []).filter((e) => e.folder);
   const files = (entries ?? []).filter((e) => !e.folder && allowed(e.name)).sort((a, b) => (b.modified ?? "").localeCompare(a.modified ?? ""));
 
@@ -198,7 +204,7 @@ function DropboxPicker({ options, onDone }: { options: Options; onDone: (files: 
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search Dropbox"
+              placeholder={`Search ${rootName}`}
               className="w-full rounded-full border border-[#ECEAE4] bg-[#F7F6F3] py-2.5 pl-10 pr-4 text-sm text-[#111111] placeholder:text-[#8F8D87] focus:border-[#111111] focus:bg-white focus:outline-none"
             />
           </label>
@@ -211,7 +217,7 @@ function DropboxPicker({ options, onDone }: { options: Options; onDone: (files: 
               <button
                 type="button"
                 aria-label="Back"
-                onClick={() => openFolder("/" + crumbs.slice(0, -1).join("/") === "/" ? "" : "/" + crumbs.slice(0, -1).join("/"))}
+                onClick={() => openFolder(crumbPath(crumbs.length - 1))}
                 className="mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#F4F3EF] text-[#111111]"
               >
                 <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -219,8 +225,8 @@ function DropboxPicker({ options, onDone }: { options: Options; onDone: (files: 
                 </svg>
               </button>
             )}
-            <button type="button" onClick={() => openFolder("")} className={`shrink-0 rounded-full px-2.5 py-1 ${crumbs.length ? "text-[#6B6A65]" : "bg-[#111111] font-semibold text-white"}`}>
-              Dropbox
+            <button type="button" onClick={() => openFolder(DROPBOX_ROOT_FOLDER)} className={`shrink-0 rounded-full px-2.5 py-1 ${crumbs.length ? "text-[#6B6A65]" : "bg-[#111111] font-semibold text-white"}`}>
+              {rootName}
             </button>
             {crumbs.map((name, i) => {
               const last = i === crumbs.length - 1;
@@ -229,7 +235,7 @@ function DropboxPicker({ options, onDone }: { options: Options; onDone: (files: 
                   <span className="text-[#C9C7C0]">/</span>
                   <button
                     type="button"
-                    onClick={() => openFolder("/" + crumbs.slice(0, i + 1).join("/"))}
+                    onClick={() => openFolder(crumbPath(i + 1))}
                     className={`max-w-[160px] truncate rounded-full px-2.5 py-1 ${last ? "bg-[#111111] font-semibold text-white" : "text-[#6B6A65]"}`}
                   >
                     {name}

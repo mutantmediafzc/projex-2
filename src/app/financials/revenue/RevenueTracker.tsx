@@ -87,10 +87,31 @@ async function readAll<T>(build: (from: number, to: number) => PromiseLike<{ dat
   }
 }
 
-async function fetchAll() {
-  const [months, lines, invoices, deletions, items, users, payments, expenses] = await Promise.all([
-    readAll<MonthRow>((from, to) => supabaseClient.from("revenue_months").select("id, month, target").order("month").range(from, to)),
-    readAll<StoredLine>((from, to) => supabaseClient.from("revenue_lines").select("id, month_id, team, kind, label, amount, sort_order, service, user_id").order("sort_order").range(from, to)),
+/**
+ * Months and team cost lines. Owners read the salary lines themselves; Admins and Super Admins get each month's
+ * target and team costs as one total (revenue_month_totals), so the Overview adds up without showing salaries.
+ */
+async function readCosts(owner: boolean): Promise<[MonthRow[], StoredLine[]]> {
+  if (owner) {
+    return Promise.all([
+      readAll<MonthRow>((from, to) => supabaseClient.from("revenue_months").select("id, month, target").order("month").range(from, to)),
+      readAll<StoredLine>((from, to) => supabaseClient.from("revenue_lines").select("id, month_id, team, kind, label, amount, sort_order, service, user_id").order("sort_order").range(from, to)),
+    ]);
+  }
+  const { data, error } = await supabaseClient.rpc("revenue_month_totals");
+  if (error || !data) return [[], []];
+  const rows = data as { month_id: string; month: string; target: number | null; team_cost: number | null }[];
+  return [
+    rows.map((row) => ({ id: row.month_id, month: row.month, target: row.target }) as MonthRow),
+    rows
+      .filter((row) => Number(row.team_cost) > 0)
+      .map((row) => ({ id: `total-${row.month_id}`, month_id: row.month_id, team: null, kind: "team_cost", label: "Team costs", amount: Number(row.team_cost), sort_order: 0, service: null, user_id: null }) as unknown as StoredLine),
+  ];
+}
+
+async function fetchAll(owner: boolean) {
+  const [[months, lines], invoices, deletions, items, users, payments, expenses] = await Promise.all([
+    readCosts(owner),
     readAll<InvoiceRow>((from, to) =>
       supabaseClient.from("invoices").select("id, invoice_number, client_name, issue_date, due_date, subtotal, total, discount_amount, tax_amount, status").eq("invoice_type", "invoice").not("status", "in", "(cancelled,draft)").order("issue_date").range(from, to),
     ),
@@ -325,8 +346,11 @@ function summarise(costs: CostLine[], revenue: RevenueItem[], target: number) {
 const field = "h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-olive focus:outline-none";
 
 export default function RevenueTracker() {
-  // Salaries: Owners only (the database refuses these rows to anyone else).
-  const { isOwner: isSuperAdmin, loading: roleLoading, userId } = useUserRole();
+  // Admins, Super Admins and Owners open it. Salaries (Team costs) and Operation costs are Owners only: the
+  // database refuses the salary lines to anyone else, so others get monthly totals for the Overview.
+  const { isOwner, role, loading: roleLoading, userId } = useUserRole();
+  const canView = isOwner || role === "admin";
+  const isSuperAdmin = canView;
   const [months, setMonths] = useState<MonthRow[]>([]);
   const [allLines, setAllLines] = useState<StoredLine[]>([]);
   const [revenue, setRevenue] = useState<RevenueItem[]>([]);
@@ -359,7 +383,7 @@ export default function RevenueTracker() {
     let alive = true;
     void (async () => {
       try {
-        const result = await fetchAll();
+        const result = await fetchAll(isOwner);
         if (!alive) return;
         setOperationCosts(result.operationCosts);
         setMonths(result.months);
@@ -375,7 +399,7 @@ export default function RevenueTracker() {
     return () => {
       alive = false;
     };
-  }, [isSuperAdmin]);
+  }, [isSuperAdmin, isOwner]);
 
   const savedMonth = months.find((row) => row.month === month) ?? null;
   const savedLines = useMemo<CostLine[]>(() => (savedMonth ? teamCosts(allLines, savedMonth.id, people) : []), [allLines, savedMonth, people]);
@@ -440,7 +464,7 @@ export default function RevenueTracker() {
         const { error: deleteError } = await supabaseClient.from("revenue_lines").delete().in("id", oldIds);
         if (deleteError) throw deleteError;
       }
-      apply(await fetchAll());
+      apply(await fetchAll(isOwner));
       setDraft(null);
       setSavedAt(new Date().toLocaleTimeString("en-GB", { hour: "2-digit", hour12: true, minute: "2-digit" }).replace(/\b(am|pm)\b/i, (x) => x.toUpperCase()));
     } catch (saveError) {
@@ -594,12 +618,14 @@ export default function RevenueTracker() {
   if (!isSuperAdmin) {
     return (
       <div className="rounded-2xl border border-slate-200 bg-white px-6 py-12 text-center">
-        <p className="font-semibold text-slate-900">Super Admins only</p>
-        <p className="mt-1 text-sm text-slate-500">The Revenue Tracker includes salaries, so only Owners can open it.</p>
+        <p className="font-semibold text-slate-900">Admins only</p>
+        <p className="mt-1 text-sm text-slate-500">The Revenue Tracker is for Admins, Super Admins and Owners.</p>
       </div>
     );
   }
 
+  // Team costs and Operation costs are Owners only, even from a link.
+  const shownTab = !isOwner && (tab === "team_cost" || tab === "external_cost") ? "overview" : tab;
   const countedRevenue = monthRevenue.filter((item) => item.service).sort((a, b) => b.amount - a.amount);
   const revenueTerms = revenueSearch.toLowerCase().replace(/,/g, "").split(/\s+/).filter(Boolean);
   const shownRevenue = revenueTerms.length
@@ -623,14 +649,16 @@ export default function RevenueTracker() {
             <span className="min-w-[9.5rem] text-center text-sm font-semibold text-slate-900">{monthLabel(month)}</span>
             <button type="button" onClick={() => goTo(shiftMonth(month, 1))} aria-label="Next month" className="flex h-10 w-10 items-center justify-center rounded-full text-slate-600 hover:bg-slate-50">›</button>
           </div>
-          {dirty && (
+          {isOwner && dirty && (
             <button type="button" onClick={() => { setDraft(null); setError(null); }} disabled={saving} className="rounded-full border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">
               Discard
             </button>
           )}
+          {isOwner && (
           <button type="button" onClick={() => void save()} disabled={!dirty || saving} className="rounded-full bg-brand-brown px-5 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-40">
             {saving ? "Saving..." : "Save changes"}
           </button>
+          )}
         </div>
       </div>
 
@@ -643,12 +671,12 @@ export default function RevenueTracker() {
           ["revenue", "Revenue"],
           ["team_cost", "Team costs"],
           ["external_cost", "Operation costs"],
-        ] as const).map(([key, label]) => (
+        ] as const).filter(([key]) => isOwner || (key !== "team_cost" && key !== "external_cost")).map(([key, label]) => (
           <button
             key={key}
             type="button"
             onClick={() => setTab(key)}
-            className={`-mb-px border-b-2 px-3 py-2.5 text-sm font-medium ${tab === key ? "border-brand-olive text-brand-olive" : "border-transparent text-slate-500 hover:text-slate-800"}`}
+            className={`-mb-px border-b-2 px-3 py-2.5 text-sm font-medium ${shownTab === key ? "border-brand-olive text-brand-olive" : "border-transparent text-slate-500 hover:text-slate-800"}`}
           >
             {label}
           </button>
@@ -659,7 +687,7 @@ export default function RevenueTracker() {
         <div className="h-64 animate-pulse rounded-2xl bg-white" />
       ) : (
         <>
-          {tab === "overview" && (
+          {shownTab === "overview" && (
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard
               index={0}
@@ -692,6 +720,7 @@ export default function RevenueTracker() {
                   inputMode="decimal"
                   value={target ? target.toLocaleString("en-US", { maximumFractionDigits: 2 }) : ""}
                   onChange={(e) => startDraft({ target: Number(e.target.value.replace(/[^0-9.]/g, "")) || 0 })}
+                  readOnly={!isOwner}
                   placeholder="0"
                   aria-label="Month's target"
                   className="h-10 w-full rounded-lg border border-transparent bg-transparent px-1 text-[28px] font-semibold tracking-[-0.035em] text-[#111111] hover:border-[#ECEAE4] focus:border-[color:var(--g-8db33a)] focus:outline-none"
@@ -714,7 +743,7 @@ export default function RevenueTracker() {
 
           )}
 
-          {tab === "overview" && (
+          {shownTab === "overview" && (
             <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
               <section className="portal-rise rounded-[24px] border border-[#ECEAE4] bg-white p-5 md:p-6" style={{ "--rise-delay": "120ms" } as React.CSSProperties}>
                 <div className="flex flex-wrap items-start justify-between gap-3">
@@ -858,7 +887,7 @@ export default function RevenueTracker() {
             </div>
           )}
 
-          {(tab === "overview" || tab === "revenue") && summary.unassigned.length > 0 && (
+          {(shownTab === "overview" || shownTab === "revenue") && summary.unassigned.length > 0 && (
             <section className="rounded-2xl border border-amber-200 bg-amber-50/60 p-5">
               <h2 className="text-sm font-semibold text-slate-900">Needs a service ({summary.unassigned.length})</h2>
               <p className="mt-0.5 text-xs text-slate-600">These invoice lines aren&apos;t counted yet. Pick the service and they&apos;re added to the revenue.</p>
@@ -883,9 +912,9 @@ export default function RevenueTracker() {
             </section>
           )}
 
-          {tab === "overview" && <SalesPipeline pipeline={pipeline} month={month} />}
+          {shownTab === "overview" && <SalesPipeline pipeline={pipeline} month={month} />}
 
-          {tab === "overview" && (
+          {shownTab === "overview" && (
             <div className="grid gap-4 xl:grid-cols-2">
               <section className="portal-rise rounded-[24px] border border-[#ECEAE4] bg-white p-5 md:p-6">
                 {(() => {
@@ -934,7 +963,7 @@ export default function RevenueTracker() {
             </div>
           )}
 
-          {tab === "team_cost" && lines.length === 0 && !dirty && previousMonth && (
+          {shownTab === "team_cost" && lines.length === 0 && !dirty && previousMonth && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-4">
               <p className="text-sm text-slate-600">No costs entered for {monthLabel(month)} yet.</p>
               <button type="button" onClick={() => copyFrom(previousMonth)} className="rounded-full bg-brand-brown px-4 py-2 text-sm font-semibold text-white hover:opacity-90">
@@ -944,7 +973,7 @@ export default function RevenueTracker() {
           )}
 
           <div className="grid gap-4">
-            {tab === "team_cost" && (
+            {shownTab === "team_cost" && (
               <TeamCosts
                 lines={lines.filter((line) => line.kind === "team_cost")}
                 people={people}
@@ -959,7 +988,7 @@ export default function RevenueTracker() {
               />
             )}
 
-            {tab === "external_cost" && (
+            {shownTab === "external_cost" && (
               <div className="rounded-2xl border border-slate-200 bg-white p-5">
                 <div className="mb-3 flex flex-wrap items-baseline justify-between gap-3">
                   <div>
@@ -991,7 +1020,7 @@ export default function RevenueTracker() {
               </div>
             )}
 
-            {tab === "revenue" && [shownRevenue].map((rows) => {
+            {shownTab === "revenue" && [shownRevenue].map((rows) => {
               const subtotal = countedRevenue.reduce((total, item) => total + item.amount, 0);
               const shownTotal = rows.reduce((total, item) => total + item.amount, 0);
               return (
@@ -1052,7 +1081,7 @@ export default function RevenueTracker() {
         </>
       )}
 
-      {tab === "overview" && (
+      {shownTab === "overview" && (
         <MonthByMonth
           year={year}
           rows={yearView.rows.filter((row) => row.t)}
@@ -1069,7 +1098,7 @@ export default function RevenueTracker() {
           onClose={() => setEditInvoice(null)}
           onSaved={() => {
             setEditInvoice(null);
-            void fetchAll().then(apply);
+            void fetchAll(isOwner).then(apply);
           }}
         />
       )}

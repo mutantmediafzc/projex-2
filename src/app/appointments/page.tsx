@@ -995,7 +995,7 @@ export default function CalendarPage() {
         </div>
         {/* Phones, as in Google Calendar's app: a row of month chips to jump between months. */}
         {view === "month" && (
-          <div className="-mx-3 flex gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none] sm:hidden [&::-webkit-scrollbar]:hidden">
+          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:hidden [&::-webkit-scrollbar]:hidden">
             {Array.from({ length: 13 }, (_, i) => new Date(new Date().getFullYear(), new Date().getMonth() - 1 + i, 1)).map((month, i, all) => {
               const active = month.getFullYear() === visibleMonth.getFullYear() && month.getMonth() === visibleMonth.getMonth();
               const newYear = i > 0 && month.getFullYear() !== all[i - 1].getFullYear();
@@ -1015,7 +1015,7 @@ export default function CalendarPage() {
           </div>
         )}
         {view === "month" ? (
-          <div className="-mx-3 flex-1 overflow-hidden border-y border-slate-200 bg-white sm:mx-0 sm:rounded-2xl sm:border">
+          <div className="-mx-4 flex-1 overflow-hidden border-y border-slate-200 bg-white sm:mx-0 sm:rounded-2xl sm:border">
             <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wide text-slate-500 sm:text-xs">
               {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((label) => (
                 <div key={label} className="px-0 py-2 text-center sm:px-3 sm:py-2.5 sm:text-left">

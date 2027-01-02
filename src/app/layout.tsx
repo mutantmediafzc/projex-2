@@ -152,7 +152,7 @@ export default function RootLayout({
                     <div className="sm:hidden" style={{ height: "calc(max(0.75rem, env(safe-area-inset-top)) + 3rem)" }} aria-hidden />
                   </ShellHeader>
                   <ViewAsBanner />
-                  <div className="relative flex-1 px-3 pb-28 pt-3 sm:px-4 sm:py-4 md:px-6 lg:px-8">
+                  <div className="relative flex-1 px-4 pb-28 pt-3 sm:py-4 md:px-6 lg:px-8">
                     <AccessGate>
                       <PageEnter>{children}</PageEnter>
                     </AccessGate>

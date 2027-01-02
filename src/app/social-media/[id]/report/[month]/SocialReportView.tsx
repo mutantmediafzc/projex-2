@@ -261,7 +261,7 @@ export default function SocialReportView({ id, month }: { id: string; month: str
   const button = "rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50 disabled:opacity-50";
 
   return (
-    <div className="px-4 pb-10 pt-4 sm:px-6 lg:px-8">
+    <div className="pb-10 pt-4 sm:px-6 lg:px-8">
       <div className="mb-3 flex items-center gap-2 text-sm">
         <Link href="/social-media" className="text-slate-500 hover:text-brand-olive">
           Social Media

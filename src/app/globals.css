@@ -1681,3 +1681,12 @@ html.cream-no-splash .cream-splash { display: none; }
   .cream-enter h1 + p,
   .cream-enter :is(div, header):has(> h1) + p { display: none; }
 }
+
+/* Phones: the rich text toolbar keeps Quill's own 28px buttons and 18px icons (the 44px tap rule was blowing
+   the icons up); the tap area still reaches about 40px through an invisible ring. */
+@media (max-width: 640px) {
+  .ql-toolbar.ql-snow button { min-height: 0; min-width: 0; width: 30px; height: 28px; padding: 4px 5px; position: relative; }
+  .ql-toolbar.ql-snow button::after { content: ""; position: absolute; inset: -6px -2px; }
+  .ql-toolbar.ql-snow button svg { width: 18px; height: 18px; }
+  .ql-toolbar.ql-snow .ql-picker-label { min-height: 0; }
+}

@@ -1342,8 +1342,8 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
     <div className="space-y-4">
 
       {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+      <div className="flex flex-wrap items-start justify-between gap-3 max-sm:flex-nowrap max-sm:items-center">
+        <div className="min-w-0">
           <h1 className="text-2xl font-semibold text-slate-900">{VIEW_COPY[view].title}</h1>
           <p className="mt-1 text-sm text-slate-500">{VIEW_COPY[view].subtitle}</p>
         </div>
@@ -1359,13 +1359,13 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
             </button>
           )}
           {hasExpenseAccess && isExpenseView && (
-            <button type="button" onClick={() => setShowExpenseModal(true)} className="rounded-full bg-brand-brown px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90">
-              + New expense
+            <button type="button" onClick={() => setShowExpenseModal(true)} aria-label="New expense" title="New expense" className={`${PHONE_ICON_BUTTON} rounded-full bg-brand-brown px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90`}>
+              <ActionLabel icon="plus" label="+ New expense" />
             </button>
           )}
           {view === "quote" && (
-            <button type="button" onClick={() => { setCreateType("quote"); setShowCreateModal(true); }} className="rounded-full bg-brand-brown px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90">
-              + New quote
+            <button type="button" onClick={() => { setCreateType("quote"); setShowCreateModal(true); }} aria-label="New quote" title="New quote" className={`${PHONE_ICON_BUTTON} rounded-full bg-brand-brown px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90`}>
+              <ActionLabel icon="plus" label="+ New quote" />
             </button>
           )}
           {view === "invoice" && (
@@ -1374,8 +1374,8 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
             </button>
           )}
           {view === "invoice" && (
-            <button type="button" onClick={() => { setCreateType("invoice"); setShowCreateModal(true); }} className="rounded-full bg-brand-brown px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90">
-              + New invoice
+            <button type="button" onClick={() => { setCreateType("invoice"); setShowCreateModal(true); }} aria-label="New invoice" title="New invoice" className={`${PHONE_ICON_BUTTON} rounded-full bg-brand-brown px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90`}>
+              <ActionLabel icon="plus" label="+ New invoice" />
             </button>
           )}
         </div>

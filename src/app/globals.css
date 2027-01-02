@@ -1675,3 +1675,9 @@ html.cream-no-splash .cream-splash { display: none; }
     0 12px 36px rgba(17, 17, 17, 0.2),
     0 2px 8px rgba(17, 17, 17, 0.08) !important;
 }
+
+/* Phones: page titles stand alone; the line of explanation under a page's title is hidden. */
+@media (max-width: 640px) {
+  .cream-enter h1 + p,
+  .cream-enter :is(div, header):has(> h1) + p { display: none; }
+}

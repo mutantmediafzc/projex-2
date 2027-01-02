@@ -158,9 +158,10 @@ export default function TeamManagementPage() {
 
       {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
 
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+      {/* Phones: one card per project instead of the table. */}
+      <div className="cream-card-table-wrap overflow-hidden rounded-xl border border-slate-200 bg-white">
         <div className="overflow-x-auto">
-          <table className="w-full border-separate border-spacing-0 text-sm">
+          <table className="cream-card-table w-full border-separate border-spacing-0 text-sm">
             <thead>
               <tr>
                 <th className={`${th} min-w-[280px] max-sm:w-[220px] max-sm:min-w-[220px] max-sm:max-w-[220px]`}>Project</th>
@@ -168,23 +169,20 @@ export default function TeamManagementPage() {
                 <th className={th}>Status</th>
                 <th className={th}>Roles filled</th>
                 <th className={th}>Team</th>
-                <th className={th}>
-                  <span className="sr-only">Open</span>
-                </th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 Array.from({ length: 8 }).map((_, index) => (
                   <tr key={index}>
-                    <td colSpan={6} className="border-b border-slate-100 px-4 py-3">
+                    <td colSpan={5} className="border-b border-slate-100 px-4 py-3">
                       <div className="h-4 w-1/2 animate-pulse rounded bg-slate-100" />
                     </td>
                   </tr>
                 ))
               ) : visible.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-12 text-center text-sm text-slate-500">
+                  <td colSpan={5} className="px-4 py-12 text-center text-sm text-slate-500">
                     No projects here.
                   </td>
                 </tr>
@@ -193,7 +191,7 @@ export default function TeamManagementPage() {
                   const status = normaliseProjectStatus(row.status);
                   return (
                     <tr key={row.id} onClick={() => router.push(`/team-management/${row.id}`)} className="group cursor-pointer hover:bg-slate-50">
-                      <td className={`${td} max-sm:w-[220px] max-sm:min-w-[220px] max-sm:max-w-[220px]`}>
+                      <td data-card="title" className={td}>
                         <div className="flex items-center gap-3">
                           <Logo row={row} />
                           <div className="min-w-0">
@@ -208,7 +206,7 @@ export default function TeamManagementPage() {
                           </div>
                         </div>
                       </td>
-                      <td className={td}>
+                      <td data-label="Type" data-card="wide" className={td}>
                         <div className="flex flex-wrap gap-1">
                           {row.types.length ? (
                             row.types.map((value) => {
@@ -225,15 +223,15 @@ export default function TeamManagementPage() {
                           )}
                         </div>
                       </td>
-                      <td className={td}>
+                      <td data-label="Status" className={td}>
                         <span className={`whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ${projectStatusPill(row.status)}`}>{status ?? "No status"}</span>
                       </td>
-                      <td className={`${td} whitespace-nowrap`}>
+                      <td data-label="Roles filled" className={`${td} whitespace-nowrap`}>
                         <span className={row.filled < row.roles ? "font-semibold text-amber-700" : "text-slate-700"}>
                           {row.filled} of {row.roles}
                         </span>
                       </td>
-                      <td className={td}>
+                      <td data-label="Team" data-card="wide" className={td}>
                         {row.people.length ? (
                           <div className="flex -space-x-2">
                             {row.people.slice(0, 6).map((id) => {
@@ -268,9 +266,6 @@ export default function TeamManagementPage() {
                         ) : (
                           <span className="text-slate-400">No one yet</span>
                         )}
-                      </td>
-                      <td className={`${td} whitespace-nowrap text-right`}>
-                        <span className="text-sm font-semibold text-brand-olive group-hover:underline">Open team →</span>
                       </td>
                     </tr>
                   );

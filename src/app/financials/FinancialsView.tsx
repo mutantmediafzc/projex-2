@@ -1516,7 +1516,7 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
                         </p>
                       </div>
                     </div>
-                    <div className="flex shrink-0 items-center gap-3">
+                    <div className="flex shrink-0 items-center gap-3 max-sm:w-full max-sm:pl-[52px]">
                       <p className="text-sm font-semibold text-slate-900">{formatMoney(Number(expense.total) || 0)}</p>
                       {hasExpenseAccess && (
                         <button type="button" onClick={() => setExpenseEditTarget(expense)} title="Edit" aria-label="Edit expense" className={ICON_BUTTON}>
@@ -1566,7 +1566,7 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
                     </div>
                   </div>
                   {/* Phones: the amount on its own line, the buttons on the line under it. */}
-                  <div className="flex flex-wrap items-center justify-end gap-3 lg:shrink max-sm:w-full max-sm:flex-col max-sm:items-stretch max-sm:gap-2">
+                  <div className="flex flex-wrap items-center justify-end gap-3 lg:shrink max-sm:w-full max-sm:flex-col max-sm:items-stretch max-sm:gap-2 max-sm:pl-[52px]">
                     <div className="text-right max-sm:text-left">
                       <p className="text-sm font-semibold text-slate-900">{formatMoney(inv.total, inv.currency)}</p>
                       {inv.invoice_type === "invoice" && invoicePayments.length > 0 && (

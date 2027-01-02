@@ -3,6 +3,8 @@
 import SearchSelect from "@/components/SearchSelect";
 import { useEffect, useRef, useState } from "react";
 import { supabaseClient } from "@/lib/supabaseClient";
+import LanguagePicker from "@/components/seo/LanguagePicker";
+import { DEFAULT_LANGUAGES, languageName } from "@/lib/articleLanguages";
 
 type Settings = {
   gsc_property: string;
@@ -72,6 +74,8 @@ export default function SeoSettings({ clientId }: { clientId: string }) {
   const [savedNote, setSavedNote] = useState<string | null>(null);
   const [google, setGoogle] = useState<GoogleStatus | null>(null);
   const [gbpLocation, setGbpLocation] = useState<{ name: string; title: string } | null>(null);
+  // The languages this client's articles are written in; the article editor shows one tab for each.
+  const [languages, setLanguages] = useState<{ primary: string; secondary: string[] }>(DEFAULT_LANGUAGES);
   const [newCompetitor, setNewCompetitor] = useState("");
   const [newQuestion, setNewQuestion] = useState("");
   const [suggestions, setSuggestions] = useState<string[] | null>(null);
@@ -104,6 +108,7 @@ export default function SeoSettings({ clientId }: { clientId: string }) {
       if (!alive) return;
       if (s.data) {
         setGbpLocation(s.data.gbp_location ? { name: s.data.gbp_location as string, title: (s.data.gbp_location_title as string) ?? "" } : null);
+        if (s.data.primary_language) setLanguages({ primary: s.data.primary_language as string, secondary: ((s.data.secondary_languages as string[] | null) ?? []).filter((code) => code !== s.data.primary_language) });
         setSettings({
           gsc_property: s.data.gsc_property ?? "",
           ga4_property_id: s.data.ga4_property_id ?? "",
@@ -152,6 +157,19 @@ export default function SeoSettings({ clientId }: { clientId: string }) {
       competitors: next.competitors,
       ai_prompts: next.ai_prompts,
       tracked_searches: next.tracked_searches,
+      updated_at: new Date().toISOString(),
+    });
+    setSavedNote(error ? error.message : "Saved");
+    window.setTimeout(() => setSavedNote(null), 1500);
+  }
+
+  async function saveLanguages(next: { primary: string; secondary: string[] }) {
+    const clean = { primary: next.primary, secondary: next.secondary.filter((code, i, all) => code !== next.primary && all.indexOf(code) === i) };
+    setLanguages(clean);
+    const { error } = await supabaseClient.from("seo_report_settings").upsert({
+      client_id: clientId,
+      primary_language: clean.primary,
+      secondary_languages: clean.secondary,
       updated_at: new Date().toISOString(),
     });
     setSavedNote(error ? error.message : "Saved");
@@ -229,6 +247,49 @@ export default function SeoSettings({ clientId }: { clientId: string }) {
         </div>
         {savedNote && <span className="text-sm font-medium text-green-700">{savedNote}</span>}
       </div>
+
+      {/* Article languages: the article editor's Website tab shows one tab per language, primary first. */}
+      <section className={`${card} divide-y divide-slate-100 !p-0`}>
+        {([
+          { key: "primary", title: "Primary language", hint: "Articles are written in this first. Its title and content are required.", codes: [languages.primary] },
+          { key: "secondary", title: "Secondary languages", hint: "Each article is also filled in these, with its own meta title and description.", codes: languages.secondary },
+        ] as const).map((row) => (
+          <div key={row.key} className="flex flex-col gap-3 px-5 py-3.5 sm:flex-row sm:items-center">
+            <div className="sm:w-72 sm:shrink-0">
+              <p className="text-sm font-medium text-slate-900">{row.title}</p>
+              <p className="text-xs text-slate-500">{row.hint}</p>
+            </div>
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+              {row.codes.map((code) => (
+                <span key={code} className="inline-flex h-8 items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 text-sm text-slate-900">
+                  {languageName(code)}
+                  {row.key === "secondary" && (
+                    <button
+                      type="button"
+                      onClick={() => void saveLanguages({ ...languages, secondary: languages.secondary.filter((c) => c !== code) })}
+                      aria-label={`Remove ${languageName(code)}`}
+                      className="text-slate-400 hover:text-rose-600"
+                    >
+                      ×
+                    </button>
+                  )}
+                </span>
+              ))}
+              {row.codes.length === 0 && <span className="text-sm text-slate-400">None, {languageName(languages.primary)} only</span>}
+            </div>
+            <div className="sm:ml-auto">
+              <LanguagePicker
+                single={row.key === "primary"}
+                selected={[...row.codes]}
+                exclude={row.key === "secondary" ? [languages.primary] : []}
+                onChange={(codes) =>
+                  void saveLanguages(row.key === "primary" ? { primary: codes[0] ?? languages.primary, secondary: languages.secondary } : { ...languages, secondary: codes })
+                }
+              />
+            </div>
+          </div>
+        ))}
+      </section>
 
       {/* Google connection */}
       <section className={`${card} flex flex-wrap items-center gap-4`}>

@@ -1,5 +1,6 @@
 "use client";
 
+import { languageName } from "@/lib/articleLanguages";
 import ArticleKind from "@/components/seo/ArticleKind";
 import { formatTime12 } from "@/lib/social/time";
 import { useEffect, useMemo, useState } from "react";
@@ -415,7 +416,12 @@ export default function ArticleCalendar({ client }: { client: ArticleClient }) {
 
 function ArticleRow({ article, writer, onOpen }: { article: Article; writer?: string; onOpen: () => void }) {
   const faqCount = (article.faqs ?? []).length;
-  const hasArabic = Boolean(article.title_ar || article.content_ar);
+  // The languages the article is written in so far.
+  const written = [
+    article.title || article.content ? "en" : null,
+    article.title_ar || article.content_ar ? "ar" : null,
+    ...Object.entries(article.translations ?? {}).filter(([, t]) => t?.title || t?.content).map(([code]) => code),
+  ].filter((code): code is string => Boolean(code));
   const overdue = isOverdue(article.scheduled_date, article.status === "live");
   return (
     <button
@@ -438,7 +444,7 @@ function ArticleRow({ article, writer, onOpen }: { article: Article; writer?: st
           </span>
           {writer && <span>Author: {writer}</span>}
           {faqCount > 0 && <span>{faqCount === 1 ? "1 FAQ" : `${faqCount} FAQs`}</span>}
-          <span>{hasArabic ? "English and Arabic" : "English only"}</span>
+          {written.length > 0 && <span>{written.length === 1 ? `${languageName(written[0])} only` : written.map(languageName).join(", ").replace(/, ([^,]*)$/, " and $1")}</span>}
         </p>
       </div>
     </button>

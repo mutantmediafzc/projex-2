@@ -1,5 +1,6 @@
 "use client";
 
+import { articleLanguages, isRtl, languageName, siteKey, type Translation, type Translations } from "@/lib/articleLanguages";
 import { isSuperRole } from "@/lib/roles";
 import { formatTime12 } from "@/lib/social/time";
 import { useEffect, useRef, useState } from "react";
@@ -85,7 +86,9 @@ export default function ArticleModal({
   onDeleted,
 }: Props) {
   const [tab, setTab] = useState<"publishing" | "website" | "press" | "linkedin" | "gbp">("publishing");
-  const [lang, setLang] = useState<"en" | "ar" | "faq">("en");
+  const [lang, setLang] = useState<string>("en");
+  // The client's article languages (SEO & GEO Settings): primary first. Before they load, English and Arabic.
+  const [langs, setLangs] = useState<string[]>(() => articleLanguages());
   // Connected website (Settings > Website): Cream sends the article there when it is Scheduled.
   const [site, setSite] = useState<{ site_url: string; categories: string[]; authors: { id: string; name: string }[] } | null>(null);
   const [siteFields, setSiteFields] = useState<SiteFields>(article?.site_fields ?? {});
@@ -130,6 +133,7 @@ export default function ArticleModal({
   const [contentAr, setContentAr] = useState(article?.content_ar ?? "");
   const [faqs, setFaqs] = useState<Faq[]>(article?.faqs ?? []);
   const [faqsAr, setFaqsAr] = useState<Faq[]>(article?.faqs_ar ?? []);
+  const [translations, setTranslations] = useState<Translations>(article?.translations ?? {});
   const [feedback, setFeedback] = useState<Feedback[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -229,16 +233,44 @@ export default function ArticleModal({
     };
   }, [client.id]);
 
+  useEffect(() => {
+    let alive = true;
+    supabaseClient
+      .from("seo_report_settings")
+      .select("primary_language, secondary_languages")
+      .eq("client_id", client.id)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (alive && !error && data) setLangs(articleLanguages(data.primary_language as string | null, data.secondary_languages as string[] | null));
+      });
+    return () => {
+      alive = false;
+    };
+  }, [client.id]);
+
+  // One field in one language: English in the article's own fields, Arabic in *_ar, the rest in translations.
+  const titleIn = (code: string) => (code === "en" ? title : code === "ar" ? titleAr : translations[code]?.title ?? "");
+  const contentIn = (code: string) => (code === "en" ? content : code === "ar" ? contentAr : translations[code]?.content ?? "");
+  const faqsIn = (code: string) => (code === "en" ? faqs : code === "ar" ? faqsAr : translations[code]?.faqs ?? []);
+  const setTranslation = (code: string, patch: Partial<Translation>) => setTranslations((all) => ({ ...all, [code]: { ...all[code], ...patch } }));
+  const setTitleIn = (code: string, value: string) => (code === "en" ? setTitle(value) : code === "ar" ? setTitleAr(value) : setTranslation(code, { title: value }));
+  const setContentIn = (code: string, value: string) => (code === "en" ? setContent(value) : code === "ar" ? setContentAr(value) : setTranslation(code, { content: value }));
+  const setFaqsIn = (code: string, update: (list: Faq[]) => Faq[]) =>
+    code === "en" ? setFaqs(update) : code === "ar" ? setFaqsAr(update) : setTranslations((all) => ({ ...all, [code]: { ...all[code], faqs: update(all[code]?.faqs ?? []) } }));
+  const primaryLang = langs[0] ?? "en";
+  const activeLang = lang === "faq" || langs.includes(lang) ? lang : primaryLang;
+  const listNames = (codes: string[]) => codes.map(languageName).join(codes.length > 2 ? ", " : " and ").replace(/, ([^,]*)$/, " and $1");
+
   /** Why a stage can't be picked yet ("" when it can). */
   function blockedReason(key: ArticleStatus) {
     const order = ARTICLE_STATUSES.findIndex((item) => item.key === key);
-    if (order >= 1 && (!title.trim() || htmlIsEmpty(content)))
-      return "Write the English title and content first";
+    if (order >= 1 && (!titleIn(primaryLang).trim() || htmlIsEmpty(contentIn(primaryLang))))
+      return `Write the ${languageName(primaryLang)} title and content first`;
     if (order >= 3 && !date) return "Set the publish date first";
     if (order >= 3 && platforms.length === 0)
       return "Pick at least one platform first";
-    if (order >= 3 && platforms.includes("website") && [siteFields.seo_title, siteFields.seo_title_ar, siteFields.seo_description, siteFields.seo_description_ar].some((value) => !value?.trim()))
-      return "Fill in the English and Arabic Meta Title and Meta Description (Website tab) first";
+    if (order >= 3 && platforms.includes("website") && langs.some((code) => ["seo_title", "seo_description"].some((base) => !String(siteFields[siteKey(base, code)] ?? "").trim())))
+      return `Fill in the ${listNames(langs)} Meta Title and Meta Description (Website tab) first`;
     return "";
   }
 
@@ -273,10 +305,10 @@ export default function ArticleModal({
   const isPress = contentType === "press_release" || platforms.includes("press_distribution");
 
   async function save() {
-    if (!title.trim()) {
+    if (!titleIn(primaryLang).trim()) {
       setTab("website");
-      setLang("en");
-      setError("Give it an English title.");
+      setLang(primaryLang);
+      setError(`Give it a${/^[aeiou]/i.test(languageName(primaryLang)) ? "n" : ""} ${languageName(primaryLang)} title.`);
       return;
     }
     // Older articles may predate these fields, so only check a stage the user is moving to.
@@ -301,12 +333,18 @@ export default function ArticleModal({
       contact_phone: isPress ? contactPhone.trim() || null : null,
       contact_email: isPress ? contactEmail.trim() || null : null,
       image_url: imageUrl || null,
-      title: title.trim(),
+      // English is the article's main title; a client without English keeps its primary language's title there.
+      title: title.trim() || titleIn(primaryLang).trim(),
       title_ar: titleAr.trim() || null,
       content: htmlIsEmpty(content) ? null : content,
       content_ar: htmlIsEmpty(contentAr) ? null : contentAr,
       faqs: cleanFaqs(faqs),
       faqs_ar: cleanFaqs(faqsAr),
+      translations: Object.fromEntries(
+        Object.entries(translations)
+          .map(([code, t]) => [code, { title: t.title?.trim() || undefined, content: t.content && !htmlIsEmpty(t.content) ? t.content : undefined, faqs: cleanFaqs(t.faqs ?? []) ?? undefined }] as const)
+          .filter(([, t]) => t.title || t.content || t.faqs?.length),
+      ),
       indexing_confirmed_at: status === "live" ? indexingConfirmedAt : null,
       site_fields: siteFields,
       site_slug: siteSlug.trim() || null,
@@ -389,16 +427,20 @@ export default function ArticleModal({
   }
 
   const brand = client.brand_color || "#66683F";
-  const ar = lang === "ar";
+  const ar = activeLang === "ar";
+  // Other languages than English and Arabic: English labels with the language's name.
+  const other = activeLang !== "en" && activeLang !== "ar" ? ` (${languageName(activeLang)})` : "";
 
-  function faqEditor(isAr: boolean) {
-    const list = isAr ? faqsAr : faqs;
-    const setList = isAr ? setFaqsAr : setFaqs;
+  function faqEditor(code: string) {
+    const isAr = code === "ar";
+    const list = faqsIn(code);
+    const setList = (update: (current: Faq[]) => Faq[]) => setFaqsIn(code, update);
+    const suffix = code !== "en" && code !== "ar" ? ` (${languageName(code)})` : "";
     return (
                 <div>
                   <div className="mb-2 flex items-center justify-between">
                     <p className={sectionTitle}>
-                      {isAr ? "الأسئلة الشائعة" : "FAQs"}
+                      {isAr ? "الأسئلة الشائعة" : `FAQs${suffix}`}
                     </p>
                     <button
                       type="button"
@@ -817,8 +859,8 @@ export default function ArticleModal({
             {activeTab === "website" ? (
               <div className="flex min-h-0 flex-1 flex-col">
                 <div className="flex shrink-0 gap-1 border-b border-slate-100 bg-slate-50/60 px-5 py-2">
-                  {([["en", "English"], ["ar", "Arabic"], ["faq", "FAQ"]] as const).map(([key, text]) => (
-                    <button key={key} type="button" onClick={() => setLang(key)} className={`rounded-full px-3 py-1.5 text-xs font-semibold ${lang === key ? "bg-brand-olive text-white" : "text-slate-600 hover:bg-slate-100"}`}>
+                  {[...langs.map((code) => [code, languageName(code)] as const), ["faq", "FAQ"] as const].map(([key, text]) => (
+                    <button key={key} type="button" onClick={() => setLang(key)} className={`rounded-full px-3 py-1.5 text-xs font-semibold ${activeLang === key ? "bg-brand-olive text-white" : "text-slate-600 hover:bg-slate-100"}`}>
                       {text}
                     </button>
                   ))}
@@ -898,70 +940,74 @@ export default function ArticleModal({
                       <input value={authorTitle} onChange={(event) => setAuthorTitle(event.target.value)} placeholder="e.g. Marketing Manager" className={field} />
                     </div>
                   </div>
-                  {lang === "faq" ? (
+                  {activeLang === "faq" ? (
                     <div className="space-y-6">
-                      {faqEditor(false)}
-                      <div dir="rtl">{faqEditor(true)}</div>
+                      {langs.map((code) => (
+                        <div key={code} dir={isRtl(code) ? "rtl" : "ltr"}>
+                          {faqEditor(code)}
+                        </div>
+                      ))}
                     </div>
                   ) : (
-                    <div key={lang} dir={ar ? "rtl" : "ltr"} className="space-y-5">
+                    <div key={activeLang} dir={isRtl(activeLang) ? "rtl" : "ltr"} className="space-y-5">
                         <div>
                           <label className={label}>
-                            {ar ? "العنوان" : "Title"}{" "}
-                            {!ar && <span className="text-rose-500">*</span>}
+                            {ar ? "العنوان" : `Title${other}`}{" "}
+                            {activeLang === primaryLang && <span className="text-rose-500">*</span>}
                           </label>
                           <input
-                            value={ar ? titleAr : title}
-                            onChange={(event) =>
-                              ar
-                                ? setTitleAr(event.target.value)
-                                : setTitle(event.target.value)
-                            }
+                            value={titleIn(activeLang)}
+                            onChange={(event) => setTitleIn(activeLang, event.target.value)}
                             placeholder={
                               ar
                                 ? "العنوان كما سيُنشر"
-                                : "The headline as it will be published"
+                                : other ? "" : "The headline as it will be published"
                             }
                             className={field}
                           />
                         </div>
 
                         <div>
-                          <p className={label}>{ar ? "المحتوى" : "Content"}</p>
+                          <p className={label}>{ar ? "المحتوى" : `Content${other}`}</p>
                           <RichTextEditor
-                            value={ar ? contentAr : content}
-                            onChange={ar ? setContentAr : setContent}
+                            value={contentIn(activeLang)}
+                            onChange={(value: string) => setContentIn(activeLang, value)}
                             toolbar="article"
-                            dir={ar ? "rtl" : "ltr"}
+                            dir={isRtl(activeLang) ? "rtl" : "ltr"}
                             minHeight="280px"
                             placeholder={
-                              ar ? "اكتب المقال هنا" : "Write the article here"
+                              ar ? "اكتب المقال هنا" : other ? "" : "Write the article here"
                             }
                           />
                         </div>
 
-                      {platforms.includes("website") && (
+                      {platforms.includes("website") && (() => {
+                        const value = (base: string) => String(siteFields[siteKey(base, activeLang)] ?? "");
+                        const set = (base: string, next: string) => setSiteFields((f) => ({ ...f, [siteKey(base, activeLang)]: next }));
+                        const english = activeLang === "en";
+                        return (
                         <div className="grid gap-4 sm:grid-cols-2">
                           <div className="sm:col-span-2">
-                            <label className={label}>{ar ? "الملخص" : "Summary"}</label>
-                            <textarea value={(ar ? siteFields.excerpt_ar : siteFields.excerpt) ?? ""} onChange={(event) => setSiteFields((f) => ({ ...f, [ar ? "excerpt_ar" : "excerpt"]: event.target.value }))} rows={3} placeholder={ar ? "" : "One or two sentences shown on the article card and at the top of the article. Filled in from the article when empty."} className={`${field} h-auto py-2`} />
+                            <label className={label}>{ar ? "الملخص" : `Summary${other}`}</label>
+                            <textarea value={value("excerpt")} onChange={(event) => set("excerpt", event.target.value)} rows={3} placeholder={english ? "One or two sentences shown on the article card and at the top of the article. Filled in from the article when empty." : ""} className={`${field} h-auto py-2`} />
                           </div>
                           <div>
-                            <label className={label}>{ar ? "عنوان الميتا" : "Meta Title"} <span className="text-rose-500">*</span></label>
-                            <input value={(ar ? siteFields.seo_title_ar : siteFields.seo_title) ?? ""} onChange={(event) => setSiteFields((f) => ({ ...f, [ar ? "seo_title_ar" : "seo_title"]: event.target.value }))} placeholder={ar ? "" : "The headline Google shows"} className={field} />
-                            <p className={`mt-1 text-xs ${((ar ? siteFields.seo_title_ar : siteFields.seo_title) ?? "").length > 60 ? "text-rose-600" : "text-slate-500"}`}>{((ar ? siteFields.seo_title_ar : siteFields.seo_title) ?? "").length}/60</p>
+                            <label className={label}>{ar ? "عنوان الميتا" : `Meta Title${other}`} <span className="text-rose-500">*</span></label>
+                            <input value={value("seo_title")} onChange={(event) => set("seo_title", event.target.value)} placeholder={english ? "The headline Google shows" : ""} className={field} />
+                            <p className={`mt-1 text-xs ${value("seo_title").length > 60 ? "text-rose-600" : "text-slate-500"}`}>{value("seo_title").length}/60</p>
                           </div>
                           <div>
-                            <label className={label}>{ar ? "النص البديل لصورة الغلاف" : "Cover Image Alt Text"}</label>
-                            <input value={(ar ? siteFields.image_alt_ar : siteFields.image_alt) ?? ""} onChange={(event) => setSiteFields((f) => ({ ...f, [ar ? "image_alt_ar" : "image_alt"]: event.target.value }))} placeholder={ar ? "" : "What the cover shows"} className={field} />
+                            <label className={label}>{ar ? "النص البديل لصورة الغلاف" : `Cover Image Alt Text${other}`}</label>
+                            <input value={value("image_alt")} onChange={(event) => set("image_alt", event.target.value)} placeholder={english ? "What the cover shows" : ""} className={field} />
                           </div>
                           <div className="sm:col-span-2">
-                            <label className={label}>{ar ? "وصف الميتا" : "Meta Description"} <span className="text-rose-500">*</span></label>
-                            <textarea value={(ar ? siteFields.seo_description_ar : siteFields.seo_description) ?? ""} onChange={(event) => setSiteFields((f) => ({ ...f, [ar ? "seo_description_ar" : "seo_description"]: event.target.value }))} rows={2} placeholder={ar ? "" : "The text Google shows under the headline"} className={`${field} h-auto py-2`} />
-                            <p className={`mt-1 text-xs ${((ar ? siteFields.seo_description_ar : siteFields.seo_description) ?? "").length > 160 ? "text-rose-600" : "text-slate-500"}`}>{((ar ? siteFields.seo_description_ar : siteFields.seo_description) ?? "").length}/160</p>
+                            <label className={label}>{ar ? "وصف الميتا" : `Meta Description${other}`} <span className="text-rose-500">*</span></label>
+                            <textarea value={value("seo_description")} onChange={(event) => set("seo_description", event.target.value)} rows={2} placeholder={english ? "The text Google shows under the headline" : ""} className={`${field} h-auto py-2`} />
+                            <p className={`mt-1 text-xs ${value("seo_description").length > 160 ? "text-rose-600" : "text-slate-500"}`}>{value("seo_description").length}/160</p>
                           </div>
                         </div>
-                      )}
+                        );
+                      })()}
                     </div>
                   )}
                 </div>

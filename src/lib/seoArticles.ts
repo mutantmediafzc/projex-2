@@ -48,6 +48,8 @@ export type Article = {
   linkedin_url?: string | null;
   press_release?: PressRelease | null;
   press_url?: string | null;
+  /** Title, content and FAQs in languages other than English and Arabic, keyed by language code. */
+  translations?: Record<string, { title?: string; content?: string; faqs?: { question: string; answer: string }[] }> | null;
   created_at: string;
   updated_at: string | null;
 };
@@ -71,7 +73,7 @@ export type SiteFields = {
 };
 
 export const ARTICLE_FIELDS =
-  "id, project_id, publication_type, content_type, platforms, status, scheduled_date, scheduled_time, title, title_ar, content, content_ar, faqs, faqs_ar, image_url, author_id, author, author_title, contact_phone, contact_email, indexing_confirmed_at, site_post_id, site_slug, site_status, site_fields, site_synced_at, site_sync_error, live_url, gbp_post, gbp_posted_at, gbp_post_url, linkedin_post, linkedin_url, press_release, press_url, created_at, updated_at";
+  "id, project_id, publication_type, content_type, platforms, status, scheduled_date, scheduled_time, title, title_ar, content, content_ar, faqs, faqs_ar, image_url, author_id, author, author_title, contact_phone, contact_email, indexing_confirmed_at, site_post_id, site_slug, site_status, site_fields, site_synced_at, site_sync_error, live_url, gbp_post, gbp_posted_at, gbp_post_url, linkedin_post, linkedin_url, press_release, press_url, translations, created_at, updated_at";
 
 export const ARTICLE_STATUSES: { key: ArticleStatus; label: string; chip: string; dot: string; hint: string }[] = [
   { key: "draft", label: "Draft", chip: "bg-slate-100 text-slate-700 ring-slate-200", dot: "bg-slate-400", hint: "Being written" },

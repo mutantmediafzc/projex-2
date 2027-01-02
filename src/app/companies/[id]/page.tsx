@@ -959,8 +959,9 @@ export default function CompanyDetailPage() {
           </div>
 
           {/* Right: contacts, projects, invoices */}
-          <div className="space-y-4">
-            {isAdmin && company && <ClientPortalCard companyId={company.id} className={card} />}
+          <div className="flex flex-col gap-4">
+            {/* Phones and tablets: the portal card goes last on the page once the columns stack. */}
+            {isAdmin && company && <ClientPortalCard companyId={company.id} className={`${card} max-lg:order-last`} />}
             <section className={card}>
               <div className="flex items-center justify-between gap-2">
                 <h2 className="font-semibold text-slate-900">Contacts ({contacts.length})</h2>

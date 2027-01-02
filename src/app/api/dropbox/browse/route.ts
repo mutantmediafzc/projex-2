@@ -12,7 +12,11 @@ export async function POST(request: NextRequest) {
     const query = body.query?.trim();
     const path = body.path && insidePickerFolder(body.path) ? body.path : DROPBOX_ROOT_FOLDER;
     const res = query ? await dropboxSearch(query, DROPBOX_ROOT_FOLDER) : await dropboxList(path, body.cursor || undefined);
-    return NextResponse.json({ ...res, entries: res.entries.map((e) => ({ ...e, thumb: e.folder ? null : thumbUrl(e.path) })) });
+    // Dropbox returns entries in no set order: folders first, then files, each A to Z (numbers in natural order).
+    const entries = [...res.entries].sort((x, y) =>
+      x.folder === y.folder ? x.name.localeCompare(y.name, undefined, { numeric: true, sensitivity: "base" }) : x.folder ? -1 : 1,
+    );
+    return NextResponse.json({ ...res, entries: entries.map((e) => ({ ...e, thumb: e.folder ? null : thumbUrl(e.path) })) });
   } catch (error) {
     const message = error instanceof DropboxNeedsReconnect ? error.message : error instanceof Error ? error.message : "Couldn't open Dropbox.";
     return NextResponse.json({ error: message.slice(0, 300) }, { status: 502 });

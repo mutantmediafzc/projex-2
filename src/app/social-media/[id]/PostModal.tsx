@@ -106,12 +106,12 @@ const WORKFLOW_STEPS: { key: WorkflowStatus; label: string }[] = [
 
 const CONTENT_TYPES = [
   "Reel (9:16)",
+  "Reel (9:16) + Story (9:16)",
   "Static Post (4:5)",
   "Static Post (4:5) + Story (9:16)",
   "Story (9:16)",
   "Carousel Post (4:5)",
   "Long-Form Video (16:9)",
-  "WhatsApp (1:1)",
 ];
 
 /** Caption length each platform accepts. */
@@ -390,7 +390,7 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
 
 
 
-  const requiresShoot = requiresShootChoice ?? ["Reel (9:16)", "Long-Form Video (16:9)"].includes(contentType);
+  const requiresShoot = requiresShootChoice ?? ["Reel (9:16)", "Reel (9:16) + Story (9:16)", "Long-Form Video (16:9)"].includes(contentType);
   const hoursMonthKey = (shootDate || scheduledDate || "").slice(0, 7);
 
   // Shoot hours left this month: the calendar's allowance less the hours booked on its other shoots.
@@ -568,7 +568,7 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
     if (cover && mediaUrls.some((slide) => slide.url === imageAssetUrl)) setImageAssetUrl(cover.url);
   }
 
-  /** Picks the 9:16 Story version of a "Static Post + Story" from Dropbox. */
+  /** Picks the 9:16 Story version of a "Static Post + Story" or "Reel + Story" from Dropbox. */
   async function pickStory() {
     setPickError(null);
     const feed = mediaUrls[0] ?? (videoIsFile ? { url: videoUrl, type: "video" as const } : imageAssetUrl ? { url: imageAssetUrl, type: "image" as const } : null);
@@ -1139,7 +1139,7 @@ export default function PostModal({ post, projectId, projectInfo, availablePlatf
             )}
             {pickError && <p className="mt-2 text-xs text-rose-600">{pickError}</p>}
             {/* A Story has no cover: it plays straight away, so the cover box only shows for feed videos. */}
-            {videoIsFile && !mediaUrls.length && !lowerType.startsWith("story") && (
+            {videoIsFile && (!mediaUrls.length || hasStory) && !lowerType.startsWith("story") && (
               <div className={`mt-3 flex items-center gap-3 rounded-xl border px-3 py-2.5 border-slate-200 bg-white`}>
                 {imageAssetUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element

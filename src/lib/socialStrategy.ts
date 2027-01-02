@@ -28,10 +28,10 @@ export type DeliverableKey = "reels" | "statics" | "carousels" | "stories" | "lo
 export type SocialDeliverables = Record<DeliverableKey, number | null>;
 
 export const SOCIAL_DELIVERABLES: { key: DeliverableKey; label: string; types: string[] }[] = [
-  { key: "reels", label: "Reels", types: ["Reel (9:16)"] },
+  { key: "reels", label: "Reels", types: ["Reel (9:16)", "Reel (9:16) + Story (9:16)"] },
   { key: "statics", label: "Static posts", types: ["Static Post (4:5)", "Static Post (4:5) + Story (9:16)"] },
   { key: "carousels", label: "Carousels", types: ["Carousel Post (4:5)"] },
-  { key: "stories", label: "Stories", types: ["Story (9:16)", "Static Post (4:5) + Story (9:16)"] },
+  { key: "stories", label: "Stories", types: ["Story (9:16)", "Static Post (4:5) + Story (9:16)", "Reel (9:16) + Story (9:16)"] },
   { key: "long_form", label: "Long-form videos", types: ["Long-Form Video (16:9)"] },
 ];
 

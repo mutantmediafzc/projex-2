@@ -31,7 +31,8 @@ export function dropboxAuthUrl(userId: string, origin: string, back: string) {
     token_access_type: "offline",
     code_challenge: challenge,
     code_challenge_method: "S256",
-    scope: "account_info.read files.metadata.read files.content.read sharing.read",
+    // Write scopes: the archive job moves published creatives older than 3 months from Cream's storage into Dropbox.
+    scope: "account_info.read files.metadata.read files.content.read files.content.write sharing.read sharing.write",
     state: `${payload}.${sign(payload)}`,
   });
   return `https://www.dropbox.com/oauth2/authorize?${params}`;
@@ -136,4 +137,64 @@ export async function dropboxSharedFile(link: string, range?: string | null): Pr
   headers.set("content-type", type);
   headers.set("accept-ranges", "bytes");
   return new Response(res.body, { status: res.status === 206 ? 206 : 200, headers });
+}
+
+/** Dropbox's API-Arg header has to be ASCII: other characters go as \\u escapes. */
+const apiArg = (v: unknown) => JSON.stringify(v).replace(/[\u007f-\uffff]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
+
+/** The connection was made before Cream asked for write access: a Super Admin reconnects Dropbox once. */
+export class DropboxNeedsReconnect extends Error {}
+
+async function dropboxCall<T>(url: string, t: string, init: { arg?: unknown; json?: unknown; body?: Buffer }): Promise<T> {
+  const headers: Record<string, string> = { Authorization: `Bearer ${t}` };
+  if (init.arg !== undefined) headers["Dropbox-API-Arg"] = apiArg(init.arg);
+  headers["Content-Type"] = init.body ? "application/octet-stream" : "application/json";
+  const res = await fetch(url, { method: "POST", headers, body: init.body ? new Uint8Array(init.body) : init.json !== undefined ? JSON.stringify(init.json) : undefined });
+  const text = await res.text();
+  if (!res.ok) {
+    if (/missing_scope|insufficient_scope/.test(text)) throw new DropboxNeedsReconnect("Dropbox needs reconnecting to let Cream save files.");
+    const err = new Error(`Dropbox ${res.status}: ${text.slice(0, 300)}`) as Error & { body?: string; status?: number };
+    err.body = text;
+    err.status = res.status;
+    throw err;
+  }
+  return (text ? JSON.parse(text) : {}) as T;
+}
+
+const CHUNK = 100 * 1024 * 1024;
+
+/**
+ * Saves a file into the connected Dropbox and returns a link to it (raw=1, so it serves the file).
+ * Files over 100 MB go up in pieces (Dropbox's single upload stops at 150 MB).
+ */
+export async function dropboxSaveFile(path: string, body: Buffer): Promise<string> {
+  const t = await accessToken();
+  if (!t) throw new Error("Dropbox isn't connected to Cream.");
+  const commit = { path, mode: "add", autorename: true, mute: true };
+  let saved: { path_lower: string };
+  if (body.length <= CHUNK) {
+    saved = await dropboxCall("https://content.dropboxapi.com/2/files/upload", t, { arg: commit, body });
+  } else {
+    const start = await dropboxCall<{ session_id: string }>("https://content.dropboxapi.com/2/files/upload_session/start", t, { arg: { close: false }, body: body.subarray(0, CHUNK) });
+    let offset = CHUNK;
+    while (body.length - offset > CHUNK) {
+      await dropboxCall("https://content.dropboxapi.com/2/files/upload_session/append_v2", t, { arg: { cursor: { session_id: start.session_id, offset }, close: false }, body: body.subarray(offset, offset + CHUNK) });
+      offset += CHUNK;
+    }
+    saved = await dropboxCall("https://content.dropboxapi.com/2/files/upload_session/finish", t, { arg: { cursor: { session_id: start.session_id, offset }, commit }, body: body.subarray(offset) });
+  }
+  let link: string;
+  try {
+    link = (await dropboxCall<{ url: string }>("https://api.dropboxapi.com/2/sharing/create_shared_link_with_settings", t, { json: { path: saved.path_lower } })).url;
+  } catch (e) {
+    if (e instanceof DropboxNeedsReconnect) throw e;
+    // Already shared: use the link that exists.
+    const list = await dropboxCall<{ links: { url: string }[] }>("https://api.dropboxapi.com/2/sharing/list_shared_links", t, { json: { path: saved.path_lower, direct_only: true } });
+    if (!list.links[0]?.url) throw e;
+    link = list.links[0].url;
+  }
+  const url = new URL(link);
+  url.searchParams.delete("dl");
+  url.searchParams.set("raw", "1");
+  return url.toString();
 }

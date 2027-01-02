@@ -41,7 +41,7 @@ export type StagePostFields = {
   boost_budget: number;
 };
 
-const SHOOT_CONTENT_TYPES = ["Reel (9:16)", "Long-Form Video (16:9)"];
+const SHOOT_CONTENT_TYPES = ["Reel (9:16)", "Reel (9:16) + Story (9:16)", "Long-Form Video (16:9)"];
 
 /** A post with no answer yet needs a shoot when it is a Reel or long-form video. */
 export function postNeedsShoot(post: Pick<StagePostFields, "requires_shoot" | "content_type">) {

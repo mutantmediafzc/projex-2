@@ -69,12 +69,12 @@ type Project = {
 
 const CONTENT_TYPES = [
   "Reel (9:16)",
+  "Reel (9:16) + Story (9:16)",
   "Static Post (4:5)",
   "Static Post (4:5) + Story (9:16)",
   "Story (9:16)",
   "Carousel Post (4:5)",
   "Long-Form Video (16:9)",
-  "WhatsApp (1:1)",
 ];
 
 const WORKFLOW_COLORS: Record<WorkflowStatus, { bg: string; text: string; border: string; dot: string }> = {

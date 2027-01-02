@@ -9,7 +9,7 @@ const supabaseAdmin = createClient(
 );
 
 // Content types that require Production (shoots): Reels and Long-form
-const PRODUCTION_CONTENT_TYPES = ["Reel (9:16)", "Long-Form Video (16:9)"];
+const PRODUCTION_CONTENT_TYPES = ["Reel (9:16)", "Reel (9:16) + Story (9:16)", "Long-Form Video (16:9)"];
 
 // Content types handled by Performance Marketer instead of Integrated Marketing
 const PERFORMANCE_MARKETER_CONTENT_TYPES = ["Long-Form Video (16:9)", "Ad Creatives (Check dimensions on notes)"];

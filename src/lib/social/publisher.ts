@@ -267,21 +267,51 @@ async function facebookStory(page: string, token: string, story: Media) {
 
 // ---------- Facebook ----------
 
-async function publishFacebook(post: Post, conn: Connection): Promise<{ id: string; url: string | null }> {
+/** A Facebook Page Reel: start an upload, hand Facebook the file's address, then publish it with the caption. */
+async function facebookReel(page: string, token: string, url: string, description: string) {
+  const start = await graph<{ video_id: string; upload_url: string }>(`${page}/video_reels`, { upload_phase: "start", access_token: token }, "POST");
+  const upload = await fetch(start.upload_url, { method: "POST", headers: { Authorization: `OAuth ${token}`, file_url: url } });
+  if (!upload.ok) throw new Error(`Facebook couldn't take the Reel video (${upload.status}).`);
+  await graph(`${page}/video_reels`, { upload_phase: "finish", video_id: start.video_id, video_state: "PUBLISHED", description, access_token: token }, "POST");
+  return { id: start.video_id, url: `https://www.facebook.com/reel/${start.video_id}` };
+}
+
+async function publishFacebook(post: Post, conn: Connection): Promise<{ id: string; url: string | null; note?: string }> {
   if (!conn.facebook_page_id || !conn.page_token) throw new Error("No Facebook Page is connected for this client.");
   const page = conn.facebook_page_id;
   const token = conn.page_token;
-  const message = captionOf(post, "facebook");
-  const { feed: media, story, storyOnly } = await metaSplit(post);
-  if (story) await facebookStory(page, token, story);
+  const { feed, story, storyOnly } = await metaSplit(post);
   if (storyOnly) {
     if (!story) throw new Error("A Story needs an image or a video. Add the creative to the post.");
+    await facebookStory(page, token, story);
     return { id: `story:${page}`, url: `https://www.facebook.com/${page}` };
   }
+  // The post first; then its Story (for "+ Story" types). A Story problem is reported beside the live post.
+  const posted = await publishFacebookFeed(post, page, token, feed);
+  if (!story) return posted;
+  try {
+    await facebookStory(page, token, story);
+    return posted;
+  } catch (error) {
+    return { ...posted, note: `The Story didn't go out: ${error instanceof Error ? error.message : "unknown error"}` };
+  }
+}
+
+async function publishFacebookFeed(post: Post, page: string, token: string, media: Media[]): Promise<{ id: string; url: string | null }> {
+  const message = captionOf(post, "facebook");
   const videos = media.filter((m) => m.type === "video");
   const images = media.filter((m) => m.type === "image");
 
   if (videos.length) {
+    // Reels go to the Page's Reels (Facebook's three-step video_reels upload); other videos, or a Reel Facebook
+    // won't take as one, go up as a Page video.
+    if ((post.content_type ?? "").toLowerCase().startsWith("reel")) {
+      const reel = await facebookReel(page, token, videos[0].url, message).catch((e) => {
+        console.warn("Facebook Reel upload failed; posting as a Page video", e);
+        return null;
+      });
+      if (reel) return reel;
+    }
     const res = await graph<{ id: string }>(`${page}/videos`, { file_url: videos[0].url, description: message, access_token: token }, "POST");
     return { id: res.id, url: `https://www.facebook.com/${page}/videos/${res.id}` };
   }
@@ -354,7 +384,7 @@ async function publishContainer(ig: string, token: string, creationId: string) {
   return { id: res.id, url: info.permalink ?? null };
 }
 
-async function publishInstagram(post: Post, conn: Connection): Promise<{ id: string; url: string | null }> {
+async function publishInstagram(post: Post, conn: Connection): Promise<{ id: string; url: string | null; note?: string }> {
   if (!conn.instagram_id || !conn.page_token) throw new Error("No Instagram account is connected for this client.");
   const ig = conn.instagram_id;
   const token = conn.page_token;
@@ -387,15 +417,22 @@ async function publishInstagram(post: Post, conn: Connection): Promise<{ id: str
     result = await publishContainer(ig, token, id);
   }
 
-  // "Static Post + Story": the Story creative (or the same one) also goes to Stories.
+  // "Static Post + Story" and "Reel + Story": the Story creative (or the same one) also goes to Stories.
+  // The post is already live by now, so a Story problem is reported beside it rather than failing (and later
+  // re-posting) the whole thing.
+  let note: string | undefined;
   if (story && !storyOnly) {
-    const storyId = await container(ig, token, item(story, { media_type: "STORIES" }));
-    await publishContainer(ig, token, storyId);
+    try {
+      const storyId = await container(ig, token, item(story, { media_type: "STORIES" }));
+      await publishContainer(ig, token, storyId);
+    } catch (error) {
+      note = `The Story didn't go out: ${error instanceof Error ? error.message : "unknown error"}`;
+    }
   }
   if (post.first_comment?.trim() && !storyOnly) {
     await graph(`${result.id}/comments`, { message: post.first_comment.trim(), access_token: token }, "POST").catch(() => null);
   }
-  return result;
+  return note ? { ...result, note } : result;
 }
 
 // ---------- Running ----------
@@ -433,7 +470,7 @@ async function publishToYoutube(post: Post, conn: Connection) {
   });
 }
 
-const PUBLISHERS: Record<AutoPlatform, (post: Post, conn: Connection) => Promise<{ id: string; url: string | null }>> = {
+const PUBLISHERS: Record<AutoPlatform, (post: Post, conn: Connection) => Promise<{ id: string; url: string | null; note?: string }>> = {
   facebook: publishFacebook,
   instagram: publishInstagram,
   linkedin: publishToLinkedin,
@@ -475,8 +512,8 @@ export async function publishPost(postId: string, options: { retryFailed?: boole
         continue;
       }
       try {
-        const out = await PUBLISHERS[platform](post, conns[PROVIDER_OF[platform]]!);
-        results[platform] = { status: "published", id: out.id, url: out.url, at };
+        const out: { id: string; url: string | null; note?: string } = await PUBLISHERS[platform](post, conns[PROVIDER_OF[platform]]!);
+        results[platform] = { status: "published", id: out.id, url: out.url, at, ...(out.note ? { error: out.note } : {}) };
       } catch (error) {
         if (error instanceof StillProcessing) {
           // Keep the first time it was tried, so a video that never finishes is given up on.

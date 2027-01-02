@@ -80,7 +80,8 @@ export default function Integrations() {
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white">
             <DropboxLogo />
           </span>
-          <div className="min-w-0 flex-1">
+          {/* Phones: logo and text on the first line, status and buttons on their own line under them. */}
+          <div className="min-w-0 flex-1 max-sm:basis-[calc(100%-4.25rem)]">
             <p className="text-sm font-semibold text-slate-900">Dropbox</p>
             <p className="text-sm text-slate-500">
               {dropbox?.connected
@@ -89,6 +90,7 @@ export default function Integrations() {
             </p>
             {note && <p className="mt-1 text-xs text-slate-600">{note}</p>}
           </div>
+          <div className="flex items-center gap-3 max-sm:w-full max-sm:flex-wrap">
           {dropbox?.connected && (
             <span className="inline-flex items-center gap-1.5 rounded-full border border-green-200 bg-green-50 px-4 py-2 text-sm font-semibold text-green-700">
               <span className="h-2 w-2 rounded-full bg-green-600" />
@@ -110,6 +112,7 @@ export default function Integrations() {
               Disconnect
             </button>
           )}
+          </div>
         </div>
       </section>
     </div>

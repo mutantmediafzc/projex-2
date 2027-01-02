@@ -1440,10 +1440,12 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
             <SearchableDropdown value={projectFilter} onChange={setProjectFilter} options={projectOptions} placeholder="projects" label="All projects" />
           </>
         )}
-        {!isExpenseView && typeFilter !== "expense" && <span className="text-xs font-semibold text-slate-500">Due</span>}
-        <input type="date" value={dateFromFilter} onChange={(e) => setDateFromFilter(e.target.value)} aria-label={!isExpenseView && typeFilter !== "expense" ? "Due from" : "From date"} className={FILTER_FIELD} />
-        <span className="text-xs text-slate-500">to</span>
-        <input type="date" value={dateToFilter} onChange={(e) => setDateToFilter(e.target.value)} aria-label={!isExpenseView && typeFilter !== "expense" ? "Due to" : "To date"} className={FILTER_FIELD} />
+        <div className="flex items-center gap-2 max-sm:w-full">
+          {!isExpenseView && typeFilter !== "expense" && <span className="text-xs font-semibold text-slate-500">Due</span>}
+          <input type="date" value={dateFromFilter} onChange={(e) => setDateFromFilter(e.target.value)} aria-label={!isExpenseView && typeFilter !== "expense" ? "Due from" : "From date"} className={`${FILTER_FIELD} max-sm:flex-1`} />
+          <span className="text-xs text-slate-500">to</span>
+          <input type="date" value={dateToFilter} onChange={(e) => setDateToFilter(e.target.value)} aria-label={!isExpenseView && typeFilter !== "expense" ? "Due to" : "To date"} className={`${FILTER_FIELD} max-sm:flex-1`} />
+        </div>
         {hasActiveFilters && (
           <button type="button" onClick={clearFilters} className="rounded-full px-2 py-1 text-xs font-semibold text-brand-olive hover:underline">
             Clear filters
@@ -1455,9 +1457,11 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
             type="button"
             onClick={() => void exportFilteredRecords()}
             disabled={filteredRecords.length === 0}
-            className="rounded-full border border-slate-300 bg-white px-4 py-1.5 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+            aria-label="Export to Excel"
+            title="Export to Excel"
+            className={`rounded-full border border-slate-300 bg-white px-4 py-1.5 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 ${PHONE_ICON_BUTTON}`}
           >
-            Export to Excel
+            <ActionLabel icon="excel" label="Export to Excel" />
           </button>
         </div>
       </div>

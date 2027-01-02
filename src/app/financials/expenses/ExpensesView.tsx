@@ -16,6 +16,7 @@ import {
   type Expense,
   type ExpenseStatus,
 } from "@/lib/expenses";
+import ActionLabel, { PHONE_ICON_BUTTON } from "@/components/ActionLabel";
 
 type Tab = "all" | "mine";
 
@@ -507,8 +508,8 @@ export default function ExpensesView() {
             <div className="ml-auto flex items-center gap-3">
               <span className="text-xs text-slate-500">{visible.length} expenses · {money(sum(visible))}</span>
               {isManager && (
-                <button type="button" onClick={() => void exportMonth()} disabled={!visible.length} className="rounded-full border border-slate-300 bg-white px-4 py-1.5 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50">
-                  Export to Excel
+                <button type="button" onClick={() => void exportMonth()} disabled={!visible.length} aria-label="Export to Excel" title="Export to Excel" className={`rounded-full border border-slate-300 bg-white px-4 py-1.5 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50 ${PHONE_ICON_BUTTON}`}>
+                  <ActionLabel icon="excel" label="Export to Excel" />
                 </button>
               )}
             </div>

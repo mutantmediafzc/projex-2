@@ -1,5 +1,6 @@
 "use client";
 
+import ActionLabel, { PHONE_ICON_BUTTON } from "@/components/ActionLabel";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { supabaseClient } from "@/lib/supabaseClient";
@@ -893,7 +894,13 @@ export default function CalendarPage() {
             </div>
             {/* Phones: the month is the page title, as in Google Calendar's app. */}
             <span className="order-first w-full text-[26px] font-semibold leading-tight tracking-[-0.03em] text-slate-900 sm:order-none sm:w-auto sm:text-lg sm:tracking-normal">
-              {view === "month" && formatMonthYear(visibleMonth)}
+              {view === "month" && (
+                <>
+                  {/* Phones: the month alone; the month chips below mark where the year changes. */}
+                  <span className="sm:hidden">{visibleMonth.toLocaleDateString(undefined, { month: "long" })}</span>
+                  <span className="hidden sm:inline">{formatMonthYear(visibleMonth)}</span>
+                </>
+              )}
               {view === "day" &&
                 selectedDate &&
                 selectedDate.toLocaleDateString(undefined, {
@@ -935,15 +942,12 @@ export default function CalendarPage() {
               <button
                 type="button"
                 onClick={() => setViewMenuOpen((prev) => !prev)}
-                className="inline-flex h-9 items-center gap-1 rounded-full border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                aria-label="Calendar view"
+                className={`inline-flex h-9 items-center gap-1 rounded-full border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 ${PHONE_ICON_BUTTON}`}
               >
-                {view === "month"
-                  ? "Month"
-                  : activeRangeDates.length === 1
-                    ? "Day"
-                    : "Week"}
+                <ActionLabel icon="views" label={view === "month" ? "Month" : activeRangeDates.length === 1 ? "Day" : "Week"} />
                 <svg
-                  className="h-3 w-3 text-slate-500"
+                  className="h-3 w-3 text-slate-500 max-sm:hidden"
                   viewBox="0 0 20 20"
                   fill="none"
                   stroke="currentColor"
@@ -982,9 +986,10 @@ export default function CalendarPage() {
             </div>
             <Link
               href="/appointments/cancelled"
-              className="inline-flex h-9 items-center rounded-full border border-rose-200 bg-white px-4 text-sm font-semibold text-rose-600 hover:bg-rose-50"
+              aria-label="Cancelled"
+              className={`inline-flex h-9 items-center rounded-full border border-rose-200 bg-white px-4 text-sm font-semibold text-rose-600 hover:bg-rose-50 ${PHONE_ICON_BUTTON}`}
             >
-              Cancelled
+              <ActionLabel icon="calendarX" label="Cancelled" />
             </Link>
           </div>
         </div>

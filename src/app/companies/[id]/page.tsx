@@ -99,7 +99,7 @@ const LIST_LIMIT = 5;
 const BREVO_COMPANY_FIELDS = ["name", "website", "phone", "industry", "country", "social_linkedin"];
 
 const fieldClass = "mt-1 h-9 w-full rounded-lg border border-slate-300 bg-white px-2 text-sm text-slate-900 focus:border-brand-olive focus:outline-none";
-const actionButton = "flex flex-col items-center gap-1 text-xs font-medium text-brand-olive hover:text-brand-brown disabled:opacity-40";
+const actionButton = "flex min-h-11 flex-col items-center justify-start gap-1 text-xs font-medium text-brand-olive hover:text-brand-brown disabled:opacity-40";
 
 function fullName(first: string | null, last: string | null) {
   return [first, last].filter(Boolean).join(" ").trim();
@@ -566,17 +566,22 @@ export default function CompanyDetailPage() {
           )}
           <div className="min-w-0">
             <h1 className="truncate text-2xl font-semibold text-slate-900">{company.name}</h1>
-            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-600">
+            {/* Phones: the industry, then the city, country and size on the line under it. */}
+            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-600 max-sm:flex-col max-sm:items-start max-sm:gap-1">
               {company.industry && <span className="rounded-md bg-brand-cream px-2 py-0.5 font-medium text-brand-brown">{company.industry}</span>}
-              {location && <span>{location}</span>}
-              {company.size && <span>{company.size} people</span>}
-              {savedHint && <span className="font-medium text-green-700">Saved</span>}
+              {(location || company.size || savedHint) && (
+                <span className="flex flex-wrap items-center gap-2">
+                  {location && <span>{location}</span>}
+                  {company.size && <span>{company.size} people</span>}
+                  {savedHint && <span className="font-medium text-green-700">Saved</span>}
+                </span>
+              )}
             </div>
           </div>
         </div>
-        <div className="flex flex-col items-end gap-3">
+        <div className="flex flex-col items-end gap-3 max-sm:w-full">
           {position >= 0 && siblings.length > 1 && (
-            <div className="flex items-center gap-2 text-sm text-slate-600">
+            <div className="flex items-center gap-2 text-sm text-slate-600 max-sm:hidden">
               <span>
                 {position + 1} of {siblings.length}
               </span>
@@ -596,7 +601,8 @@ export default function CompanyDetailPage() {
               )}
             </div>
           )}
-          <div className="flex items-center gap-5">
+          {/* Phones: Note to WhatsApp spread evenly across the full width. */}
+          <div className="flex items-start gap-5 max-sm:w-full max-sm:justify-between max-sm:gap-0">
             <button
               type="button"
               onClick={() => {

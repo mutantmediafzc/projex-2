@@ -1692,3 +1692,9 @@ html.cream-no-splash .cream-splash { display: none; }
   .ql-toolbar.ql-snow button svg { width: 18px; height: 18px; }
   .ql-toolbar.ql-snow .ql-picker-label { min-height: 0; }
 }
+
+/* Phones: the floating dock (z-80) and top pills (z-90) sat over pop-ups made at z-50, hiding their buttons
+   (Delete this quote?). Full-screen pop-ups go above both. */
+@media (max-width: 640px) {
+  .fixed.inset-0.z-50 { z-index: 95; }
+}

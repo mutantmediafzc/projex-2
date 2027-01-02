@@ -343,14 +343,14 @@ export default function BoardsPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search boards"
-            className="w-56 rounded-full border border-[#ECEAE4] bg-white px-4 py-2 text-sm focus:border-[#111111] focus:outline-none"
+            className="w-56 min-w-0 rounded-full border border-[#ECEAE4] bg-white px-4 py-2 text-sm focus:border-[#111111] focus:outline-none max-sm:flex-1"
           />
           <button onClick={() => void newFolder()} aria-label="New folder" title="New folder" className={`${PHONE_ICON_BUTTON} rounded-full border border-[#ECEAE4] bg-white px-4 py-2 text-sm font-semibold text-[#111111] hover:bg-[#F7F6F3]`}>
             <ActionLabel icon="folder" label="New folder" />
           </button>
-          <button onClick={() => void newBoard(null)} className="inline-flex items-center gap-2 rounded-full bg-[#111111] px-5 py-2 text-sm font-semibold text-white hover:opacity-90">
-            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
-            New board
+          <button onClick={() => void newBoard(null)} aria-label="New board" title="New board" className={`${PHONE_ICON_BUTTON} inline-flex items-center gap-2 rounded-full bg-[#111111] px-5 py-2 text-sm font-semibold text-white hover:opacity-90`}>
+            <svg className="h-4 w-4 max-sm:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
+            <ActionLabel icon="plus" label="New board" />
           </button>
         </div>
       </div>

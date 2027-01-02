@@ -535,6 +535,23 @@ textarea::placeholder {
   select:not([multiple]):not([size]) {
     height: 44px;
   }
+  /* One field height on phones: every single-line field is 44px, the same as the text fields and selects. */
+  input:is([type="text"], [type="email"], [type="password"], [type="search"], [type="tel"], [type="url"], [type="number"], [type="date"], [type="datetime-local"], [type="time"], [type="month"], :not([type])) {
+    height: 44px;
+  }
+  /* iOS draws date and time fields with their own minimum width and height, so a date sat taller than its
+     neighbours and ran under the Time field beside it. Plain boxes that keep to the width they are given instead. */
+  input:is([type="date"], [type="datetime-local"], [type="time"], [type="month"]) {
+    -webkit-appearance: none;
+    appearance: none;
+    min-width: 0;
+    max-width: 100%;
+    line-height: normal;
+  }
+  input:is([type="date"], [type="datetime-local"], [type="time"], [type="month"])::-webkit-date-and-time-value {
+    text-align: left;
+    margin: 0;
+  }
 
   /* Adjust text sizes for mobile readability */
   .text-xs {

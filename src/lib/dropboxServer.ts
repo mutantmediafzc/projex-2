@@ -150,7 +150,9 @@ async function dropboxCall<T>(url: string, t: string, init: { arg?: unknown; jso
   if (init.root) headers["Dropbox-API-Path-Root"] = JSON.stringify({ ".tag": "root", root: init.root });
   if (init.arg !== undefined) headers["Dropbox-API-Arg"] = apiArg(init.arg);
   headers["Content-Type"] = init.body ? "application/octet-stream" : "application/json";
-  const res = await fetch(url, { method: "POST", headers, body: init.body ? new Uint8Array(init.body) : init.json !== undefined ? JSON.stringify(init.json) : undefined });
+  // RPC calls with no arguments still need a JSON body: "null".
+  const rpc = url.startsWith("https://api.dropboxapi.com/");
+  const res = await fetch(url, { method: "POST", headers, body: init.body ? new Uint8Array(init.body) : init.json !== undefined ? JSON.stringify(init.json) : rpc ? "null" : undefined });
   const text = await res.text();
   if (!res.ok) {
     if (/missing_scope|insufficient_scope/.test(text)) throw new DropboxNeedsReconnect("Dropbox needs reconnecting to let Cream save files.");
@@ -209,7 +211,10 @@ let rootCache: { id: string | null; at: number } | null = null;
 /** The team's root folder, so the browser shows team folders as well as the member's own (null on personal accounts). */
 async function teamRoot(t: string) {
   if (rootCache && Date.now() - rootCache.at < 60 * 60_000) return rootCache.id ?? undefined;
-  const acct = await dropboxCall<{ root_info?: { root_namespace_id?: string; home_namespace_id?: string } }>("https://api.dropboxapi.com/2/users/get_current_account", t, {});
+  const acct = await dropboxCall<{ root_info?: { root_namespace_id?: string; home_namespace_id?: string } }>("https://api.dropboxapi.com/2/users/get_current_account", t, {}).catch((e) => {
+    console.error("Dropbox account lookup failed", e);
+    return {} as { root_info?: { root_namespace_id?: string; home_namespace_id?: string } };
+  });
   const info = acct.root_info;
   const id = info?.root_namespace_id && info.root_namespace_id !== info.home_namespace_id ? info.root_namespace_id : null;
   rootCache = { id, at: Date.now() };
@@ -227,8 +232,25 @@ async function browseToken() {
 }
 
 /** One folder's contents ("" is the top), folders first, then newest files first. */
-export async function dropboxList(path: string, cursor?: string) {
+/** Runs a browse call in the team space; if Dropbox refuses that, in the member's own folders instead. */
+async function inTeamSpace<T>(run: (t: string, root?: string) => Promise<T>): Promise<T> {
   const { t, root } = await browseToken();
+  if (!root) return run(t);
+  try {
+    return await run(t, root);
+  } catch (e) {
+    if (e instanceof DropboxNeedsReconnect) throw e;
+    console.error("Dropbox team space call failed; using the member's own folders", e);
+    rootCache = { id: null, at: Date.now() };
+    return run(t);
+  }
+}
+
+export async function dropboxList(path: string, cursor?: string) {
+  return inTeamSpace((t, root) => listIn(t, root, path, cursor));
+}
+
+async function listIn(t: string, root: string | undefined, path: string, cursor?: string) {
   const res = cursor
     ? await dropboxCall<{ entries: RawEntry[]; cursor: string; has_more: boolean }>("https://api.dropboxapi.com/2/files/list_folder/continue", t, { json: { cursor }, root })
     : await dropboxCall<{ entries: RawEntry[]; cursor: string; has_more: boolean }>("https://api.dropboxapi.com/2/files/list_folder", t, { json: { path, limit: 300 }, root });
@@ -238,7 +260,10 @@ export async function dropboxList(path: string, cursor?: string) {
 
 /** Files and folders whose names match, anywhere in the Dropbox. */
 export async function dropboxSearch(query: string) {
-  const { t, root } = await browseToken();
+  return inTeamSpace((t, root) => searchIn(t, root, query));
+}
+
+async function searchIn(t: string, root: string | undefined, query: string) {
   const res = await dropboxCall<{ matches: { metadata: { metadata: RawEntry } }[] }>("https://api.dropboxapi.com/2/files/search_v2", t, {
     json: { query, options: { max_results: 100, file_status: "active", filename_only: true } },
     root,

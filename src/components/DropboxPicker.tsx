@@ -5,7 +5,8 @@ import { createRoot } from "react-dom/client";
 import { supabaseClient } from "@/lib/supabaseClient";
 
 /**
- * Cream's own Dropbox browser. On phones (and in the app shell) the Dropbox Chooser opens a new tab; this sheet
+ * Cream's own Dropbox browser. It sits above every other pop-up (the post and article pop-ups go up to z 100001).
+ * On phones (and in the app shell) the Dropbox Chooser opens a new tab; this sheet
  * browses the team Dropbox through Cream's connection instead, and returns the same shape the Chooser does
  * (name + shared link), so every "Choose from Dropbox" button works unchanged.
  */
@@ -158,7 +159,7 @@ function DropboxPicker({ options, onDone }: { options: Options; onDone: (files: 
   return (
     <>
       <div
-        className={`fixed inset-0 z-[99994] bg-[#111111]/40 transition-opacity duration-200 ${closing ? "opacity-0" : "cream-backdrop"}`}
+        className={`fixed inset-0 z-[1000000] bg-[#111111]/40 transition-opacity duration-200 ${closing ? "opacity-0" : "cream-backdrop"}`}
         onClick={() => close([])}
         aria-hidden
       />
@@ -166,7 +167,7 @@ function DropboxPicker({ options, onDone }: { options: Options; onDone: (files: 
         role="dialog"
         aria-modal="true"
         aria-label="Choose from Dropbox"
-        className={`cream-sheet-phone fixed z-[99995] flex flex-col overflow-hidden bg-white shadow-2xl transition-transform duration-200 max-sm:inset-x-0 max-sm:bottom-0 max-sm:h-[88dvh] max-sm:rounded-t-[28px] sm:left-1/2 sm:top-1/2 sm:h-[640px] sm:max-h-[calc(100vh-48px)] sm:w-[720px] sm:max-w-[calc(100vw-48px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[24px] ${closing ? "max-sm:translate-y-full" : ""}`}
+        className={`cream-sheet-phone fixed z-[1000001] flex flex-col overflow-hidden bg-white shadow-2xl transition-transform duration-200 max-sm:inset-x-0 max-sm:bottom-0 max-sm:h-[88dvh] max-sm:rounded-t-[28px] sm:left-1/2 sm:top-1/2 sm:h-[640px] sm:max-h-[calc(100vh-48px)] sm:w-[720px] sm:max-w-[calc(100vw-48px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[24px] ${closing ? "max-sm:translate-y-full" : ""}`}
       >
         {/* Header */}
         <div className="flex items-center gap-3 px-5 pb-3 pt-6">

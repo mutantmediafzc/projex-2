@@ -117,7 +117,7 @@ export default function SocialStrategyView({ id, month }: { id: string; month: s
 
   if (missing) {
     return (
-      <div className="px-4 pb-10 pt-4 sm:px-6 lg:px-8">
+      <div className="pb-10 pt-4">
         <Link href={`/social-media/${id}?tab=analytics`} className="text-sm font-semibold text-brand-olive hover:underline">
           ← Strategy
         </Link>
@@ -132,7 +132,7 @@ export default function SocialStrategyView({ id, month }: { id: string; month: s
 
 
   return (
-    <div className="report-root px-4 pb-10 pt-4 sm:px-6 lg:px-8 print:p-0">
+    <div className="report-root pb-10 pt-4 print:p-0">
       <style>{`
         @media print {
           @page { size: A4; margin: 12mm 0; }

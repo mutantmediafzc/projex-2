@@ -222,7 +222,7 @@ export default function EmailClientPage({ params }: { params: Promise<{ id: stri
   return (
     <div className="min-h-screen">
       {/* Header */}
-      <div className="px-4 pt-4 sm:px-6 lg:px-8">
+      <div className="pt-4">
         <div className="mb-3 flex items-center gap-2 text-sm">
           <Link href="/email-whatsapp" className="text-slate-500 hover:text-brand-olive">
             Email &amp; WhatsApp
@@ -346,7 +346,7 @@ export default function EmailClientPage({ params }: { params: Promise<{ id: stri
       </div>
 
       {/* Tab Content */}
-      <div className="px-4 py-5 sm:px-6 lg:px-8">
+      <div className="py-5">
         {activeTab === "articles" && (
           <CampaignCalendar client={{ id: project.id, name: clientName, brand_color: project.brand_color, logo_url: project.company?.logo_url || project.logo_url }} />
         )}

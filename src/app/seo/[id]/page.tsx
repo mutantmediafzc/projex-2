@@ -227,7 +227,7 @@ export default function SeoClientPage({ params }: { params: Promise<{ id: string
   return (
     <div className="min-h-screen">
       {/* Header */}
-      <div className="px-4 pt-4 sm:px-6 lg:px-8">
+      <div className="pt-4">
         <div className="mb-3 flex items-center gap-2 text-sm">
           <Link href="/seo" className="text-slate-500 hover:text-brand-olive">
             SEO &amp; GEO
@@ -283,7 +283,7 @@ export default function SeoClientPage({ params }: { params: Promise<{ id: string
       </div>
 
       {/* Tab Content */}
-      <div className="px-4 py-5 sm:px-6 lg:px-8">
+      <div className="py-5">
         {activeTab === "articles" && (
           <ArticleCalendar client={{ id: project.id, name: clientName, brand_color: project.brand_color, logo_url: project.company?.logo_url || project.logo_url }} />
         )}

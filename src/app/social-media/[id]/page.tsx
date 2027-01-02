@@ -326,7 +326,7 @@ export default function SocialProjectPage({ params }: { params: Promise<{ id: st
   return (
     <div className="min-h-screen">
       {/* Header */}
-      <div className="px-4 pt-4 sm:px-6 lg:px-8">
+      <div className="pt-4">
         <div className="mb-3 flex items-center gap-2 text-sm">
           <Link href="/social-media" className="text-slate-500 hover:text-brand-olive">
             Social Media
@@ -382,7 +382,7 @@ export default function SocialProjectPage({ params }: { params: Promise<{ id: st
       </div>
 
       {/* Tab Content */}
-      <div className="px-4 py-5 sm:px-6 lg:px-8">
+      <div className="py-5">
         {activeTab === "calendar" && (
           <ContentCalendar projectId={project.id} projectName={clientName} platforms={project.platforms} brandColor={project.brand_color} company={project.company} />
         )}

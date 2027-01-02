@@ -468,8 +468,9 @@ function ShareMenu({ invoice }: { invoice: Invoice }) {
 
   return (
     <div ref={ref} className="relative">
-      <button type="button" onClick={() => setOpen((value) => !value)} className="h-8 rounded-full border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-50">
-        Share
+      <button type="button" onClick={() => setOpen((value) => !value)} title="Share" aria-label="Share" className="cream-compact h-8 rounded-full border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-50 max-sm:flex max-sm:w-8 max-sm:items-center max-sm:justify-center max-sm:px-0">
+        <svg className="h-3.5 w-3.5 sm:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 15V3" /><path d="m7 8 5-5 5 5" /><path d="M5 15v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4" /></svg>
+        <span className="hidden sm:inline">Share</span>
       </button>
       {open && (
         <div className="absolute right-0 top-full z-50 mt-1 w-52 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-lg">
@@ -1327,7 +1328,8 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
               ...(hasExpenseAccess ? [{ label: "Expenses", ink: "rose" as const, value: formatMoney(summary.totalExpenses), sub: `${filteredExpenses.length} expenses`, spark: trend.spent, ...lastTwo(trend.spent), lowerIsBetter: true }] : []),
             ];
 
-  const PILL = "h-8 rounded-full px-3 text-xs font-semibold transition-colors";
+  // cream-compact: keeps the 32px height on phones (the 44px tap rule made the text pills taller than the icon buttons).
+  const PILL = "cream-compact h-8 rounded-full px-3 text-xs font-semibold transition-colors";
   const PILL_PRIMARY = `${PILL} bg-brand-olive text-white hover:opacity-90`;
   const PILL_OUTLINE = `${PILL} border border-slate-300 bg-white text-slate-800 hover:bg-slate-50`;
   const PILL_DANGER = `${PILL} border border-rose-200 bg-white text-rose-600 hover:bg-rose-50`;
@@ -1340,8 +1342,8 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
     <div className="space-y-4">
 
       {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+      <div className="flex flex-wrap items-start justify-between gap-3 max-sm:flex-nowrap max-sm:items-center">
+        <div className="min-w-0">
           <h1 className="text-2xl font-semibold text-slate-900">{VIEW_COPY[view].title}</h1>
           <p className="mt-1 text-sm text-slate-500">{VIEW_COPY[view].subtitle}</p>
         </div>
@@ -1357,13 +1359,13 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
             </button>
           )}
           {hasExpenseAccess && isExpenseView && (
-            <button type="button" onClick={() => setShowExpenseModal(true)} className="rounded-full bg-brand-brown px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90">
-              + New expense
+            <button type="button" onClick={() => setShowExpenseModal(true)} aria-label="New expense" title="New expense" className={`${PHONE_ICON_BUTTON} rounded-full bg-brand-brown px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90`}>
+              <ActionLabel icon="plus" label="+ New expense" />
             </button>
           )}
           {view === "quote" && (
-            <button type="button" onClick={() => { setCreateType("quote"); setShowCreateModal(true); }} className="rounded-full bg-brand-brown px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90">
-              + New quote
+            <button type="button" onClick={() => { setCreateType("quote"); setShowCreateModal(true); }} aria-label="New quote" title="New quote" className={`${PHONE_ICON_BUTTON} rounded-full bg-brand-brown px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90`}>
+              <ActionLabel icon="plus" label="+ New quote" />
             </button>
           )}
           {view === "invoice" && (
@@ -1372,8 +1374,8 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
             </button>
           )}
           {view === "invoice" && (
-            <button type="button" onClick={() => { setCreateType("invoice"); setShowCreateModal(true); }} className="rounded-full bg-brand-brown px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90">
-              + New invoice
+            <button type="button" onClick={() => { setCreateType("invoice"); setShowCreateModal(true); }} aria-label="New invoice" title="New invoice" className={`${PHONE_ICON_BUTTON} rounded-full bg-brand-brown px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90`}>
+              <ActionLabel icon="plus" label="+ New invoice" />
             </button>
           )}
         </div>
@@ -1575,7 +1577,10 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
                         </>
                       )}
                       {inv.invoice_type === "quote" && inv.status === "accepted" && (
-                        <button type="button" onClick={() => handleCreateInvoiceFromQuote(inv)} className={PILL_PRIMARY}>Create invoice</button>
+                        <button type="button" onClick={() => setConvertId(inv.id)} title="Create invoice" aria-label="Create invoice" className={`${PILL_PRIMARY} max-sm:flex max-sm:w-8 max-sm:items-center max-sm:justify-center max-sm:px-0`}>
+                          <svg className="h-3.5 w-3.5 sm:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5" /><path d="M12 11v6M9 14h6" /></svg>
+                          <span className="hidden sm:inline">Create invoice</span>
+                        </button>
                       )}
                       {inv.invoice_type === "invoice" && inv.status !== "paid" && inv.status !== "cancelled" && (
                         <button type="button" onClick={() => { setPaymentInvoice(inv); setShowPaymentModal(true); }} className={PILL_PRIMARY}>
@@ -1594,7 +1599,10 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
                         </button>
                       ))}
                       {inv.status !== "paid" && inv.status !== "cancelled" && inv.status !== "rejected" && (
-                        <button type="button" onClick={() => setCancelTarget(inv)} className={PILL_DANGER}>Cancel</button>
+                        <button type="button" onClick={() => setCancelTarget(inv)} title="Cancel" aria-label="Cancel" className={`${PILL_DANGER} max-sm:flex max-sm:w-8 max-sm:items-center max-sm:justify-center max-sm:px-0`}>
+                          <svg className="h-3.5 w-3.5 sm:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><circle cx="12" cy="12" r="9" /><path d="m5.6 5.6 12.8 12.8" /></svg>
+                          <span className="hidden sm:inline">Cancel</span>
+                        </button>
                       )}
                       {(deleteAllowed || isSuperAdmin) && (
                         <button type="button" onClick={() => { setDeleteError(null); setDeleteTarget(inv); }} title="Delete" aria-label="Delete" className={`${ICON_BUTTON} hover:border-rose-300 hover:text-rose-600`}>

@@ -521,10 +521,36 @@ textarea::placeholder {
   input[type="tel"],
   input[type="url"],
   input[type="number"],
+  input[type="date"],
+  input[type="datetime-local"],
+  input[type="time"],
+  input[type="month"],
   textarea,
   select {
     font-size: 16px !important; /* Prevents iOS zoom on focus */
     min-height: 44px;
+  }
+  /* Safari draws a select at its own height and ignores min-height, so a select sat shorter than the fields and
+     buttons beside it (All companies on People). A fixed height lines them up. */
+  select:not([multiple]):not([size]) {
+    height: 44px;
+  }
+  /* One field height on phones: every single-line field is 44px, the same as the text fields and selects. */
+  input:is([type="text"], [type="email"], [type="password"], [type="search"], [type="tel"], [type="url"], [type="number"], [type="date"], [type="datetime-local"], [type="time"], [type="month"], :not([type])) {
+    height: 44px;
+  }
+  /* iOS draws date and time fields with their own minimum width and height, so a date sat taller than its
+     neighbours and ran under the Time field beside it. Plain boxes that keep to the width they are given instead. */
+  input:is([type="date"], [type="datetime-local"], [type="time"], [type="month"]) {
+    -webkit-appearance: none;
+    appearance: none;
+    min-width: 0;
+    max-width: 100%;
+    line-height: normal;
+  }
+  input:is([type="date"], [type="datetime-local"], [type="time"], [type="month"])::-webkit-date-and-time-value {
+    text-align: left;
+    margin: 0;
   }
 
   /* Adjust text sizes for mobile readability */
@@ -1513,10 +1539,11 @@ html.cream-no-splash .cream-splash { display: none; }
 /* Phones: every sheet looks the same at the top, like the Menu: a grab line top centre and a round grey X. */
 @media (max-width: 640px) {
   .fixed.inset-0.flex.justify-center:is(.items-center, .items-start):not(.bg-black\/60):not(.bg-black\/80):not(.bg-slate-900\/80):not(.cream-no-sheet)
-    > :is(div, form, section):not(.absolute):not(.fixed):not([aria-hidden="true"]),
-  .cream-sheet-phone {
+    > :is(div, form, section):not(.absolute):not(.fixed):not([aria-hidden="true"]) {
     position: relative;
   }
+  /* .cream-sheet-phone is position: fixed already (which also anchors its grab line); making it relative moved it
+     off screen and left only the backdrop. */
   .fixed.inset-0.flex.justify-center:is(.items-center, .items-start):not(.bg-black\/60):not(.bg-black\/80):not(.bg-slate-900\/80):not(.cream-no-sheet)
     > :is(div, form, section):not(.absolute):not(.fixed):not([aria-hidden="true"])::before,
   .cream-sheet-phone::before {

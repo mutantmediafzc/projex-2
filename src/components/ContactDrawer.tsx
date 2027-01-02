@@ -228,7 +228,10 @@ export default function ContactDrawer({ contactId = null, companyId = null, onCl
               <SearchSelect
                 value={draft.country}
                 options={COUNTRY_NAMES}
-                onChange={(value) => setDraft({ ...draft, country: value })}
+                onChange={(value) => {
+                  setDraft({ ...draft, country: value });
+                  setError(null);
+                }}
                 placeholder="Search countries"
                 ariaLabel="Country"
                 allowCustom={false}

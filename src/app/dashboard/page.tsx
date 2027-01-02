@@ -146,27 +146,35 @@ function Stat({
   );
 }
 
-/** Phones: the production services this person can open, four to a row, in the Menu's tile colours. */
+/**
+ * Phones: the production services this person can open, four to a row, in the Menu's tile colours; then the
+ * finance pages for people who can see them (owners and finance), in the finance tile colour.
+ */
 function ServiceTiles() {
   const { groups } = useVisibleNavGroups();
-  const items = groups.find((g) => g.id === "production")?.items ?? [];
-  if (!items.length) return null;
-  const tone = GROUP_TONE.production;
+  const sections = ["production", "finance"]
+    .map((id) => ({ id, items: groups.find((g) => g.id === id)?.items ?? [] }))
+    // Finance shows for people with real finance access (owners, finance), not for everyone who logs expenses.
+    .filter((section) => (section.id === "finance" ? section.items.some((item) => item.href !== "/financials/expenses") : section.items.length));
+  if (!sections.length) return null;
   return (
     <div className="grid grid-cols-4 gap-2 sm:hidden">
-      {items.map((item) => (
-        <Link
-          key={item.href}
-          href={item.href}
-          className="flex min-h-[5.75rem] flex-col items-center justify-center gap-1.5 rounded-[18px] px-1 py-2.5 text-center transition-transform active:scale-[0.97]"
-          style={{ backgroundColor: tone.tint }}
-        >
-          <span className="flex h-10 w-10 items-center justify-center rounded-full" style={{ backgroundColor: tone.circle, color: tone.ink }}>
-            <NavIcon name={item.icon} size={18} strokeWidth={2} />
-          </span>
-          <span className="line-clamp-2 text-[11px] font-medium leading-tight text-[#111111] [overflow-wrap:anywhere]">{item.label}</span>
-        </Link>
-      ))}
+      {sections.flatMap((section) => {
+        const tone = GROUP_TONE[section.id];
+        return section.items.map((item) => (
+          <Link
+            key={item.href}
+            href={item.href}
+            className="flex min-h-[5.75rem] flex-col items-center justify-center gap-1.5 rounded-[18px] px-1 py-2.5 text-center transition-transform active:scale-[0.97]"
+            style={{ backgroundColor: tone.tint }}
+          >
+            <span className="flex h-10 w-10 items-center justify-center rounded-full" style={{ backgroundColor: tone.circle, color: tone.ink }}>
+              <NavIcon name={item.icon} size={18} strokeWidth={2} />
+            </span>
+            <span className="line-clamp-2 text-[11px] font-medium leading-tight text-[#111111] [overflow-wrap:anywhere]">{item.label}</span>
+          </Link>
+        ));
+      })}
     </div>
   );
 }

@@ -728,11 +728,15 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
         <div className="h-[520px] animate-pulse rounded-[24px] border border-[#ECEAE4] bg-white/60" role="status" aria-label="Loading" />
       ) : viewMode === "calendar" ? (
         <ScrollMonths month={new Date(year, month, 1)} render={(m) => renderMonth(m.getFullYear(), m.getMonth())} />
-      ) : viewMode === "list" ? (
+      ) : viewMode === "list" ? (() => {
+        // The list shows the month picked at the top, like the calendar.
+        const monthKey = `${year}-${String(month + 1).padStart(2, "0")}`;
+        const listPosts = filteredPosts.filter((post) => post.scheduled_date?.startsWith(monthKey));
+        return (
         <div className="space-y-3">
-          {filteredPosts.length === 0 ? (
+          {listPosts.length === 0 ? (
             <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center"><p className="text-slate-500">No posts found. {statusFilter !== "all" && "Try changing the filter or create a new post!"}</p></div>
-          ) : [...filteredPosts].sort((a, b) => {
+          ) : [...listPosts].sort((a, b) => {
             if (!a.scheduled_date && !b.scheduled_date) return 0;
             if (!a.scheduled_date) return 1;
             if (!b.scheduled_date) return -1;
@@ -838,7 +842,8 @@ export default function ContentCalendar({ projectId, projectName, platforms, bra
             );
           })}
         </div>
-      ) : null}
+        );
+      })() : null}
 
       {/* Drag hint */}
       {isDragging && (

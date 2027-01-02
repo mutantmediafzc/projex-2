@@ -170,7 +170,8 @@ const CHUNK = 100 * 1024 * 1024;
 export async function dropboxSaveFile(path: string, body: Buffer): Promise<string> {
   const t = await accessToken();
   if (!t) throw new Error("Dropbox isn't connected to Cream.");
-  const commit = { path, mode: "add", autorename: true, mute: true };
+  // Overwrite: the path is fixed per post and file, so a run that is retried replaces its copy instead of adding another.
+  const commit = { path, mode: "overwrite", autorename: false, mute: true };
   let saved: { path_lower: string };
   if (body.length <= CHUNK) {
     saved = await dropboxCall("https://content.dropboxapi.com/2/files/upload", t, { arg: commit, body });

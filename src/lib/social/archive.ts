@@ -7,7 +7,8 @@ import { dropboxSaveFile, DropboxNeedsReconnect } from "@/lib/dropboxServer";
  * Each file uploaded to Cream (social-media bucket, social-posts/...) is copied into the connected Dropbox under
  * "/Cream Archive/<client>/<month>/", every post that uses it is switched to the Dropbox link, and only then is
  * Cream's copy deleted. The temporary copies made for Meta while publishing (social-publish/..., needed for a
- * few hours) are cleared after two days.
+ * few hours) are cleared after two days. jsonb "contains" filters go as JSON text (supabase-js would send a
+ * Postgres array literal, which jsonb rejects).
  */
 
 const ARCHIVE_AFTER_MONTHS = 3;
@@ -59,7 +60,7 @@ async function relink(from: string, to: string) {
   const swap = (v: string | null) => (v === from ? to : v);
   const [a, b] = await Promise.all([
     supabaseAdmin.from("social_posts").select("id, video_url, image_asset_url, media_urls").or(`video_url.eq."${from}",image_asset_url.eq."${from}"`),
-    supabaseAdmin.from("social_posts").select("id, video_url, image_asset_url, media_urls").contains("media_urls", [{ url: from }]),
+    supabaseAdmin.from("social_posts").select("id, video_url, image_asset_url, media_urls").filter("media_urls", "cs", JSON.stringify([{ url: from }])),
   ]);
   if (a.error || b.error) throw new Error((a.error ?? b.error)!.message);
   const rows = new Map<string, Pick<Row, "id" | "video_url" | "image_asset_url" | "media_urls">>();
@@ -140,7 +141,7 @@ export async function archivePublishedMedia() {
         postsUpdated += await relink(url, link);
         // Cream's copy goes only once no post points at it any more.
         const { count } = await supabaseAdmin.from("social_posts").select("id", { count: "exact", head: true }).or(`video_url.eq."${url}",image_asset_url.eq."${url}"`);
-        const { count: inList } = await supabaseAdmin.from("social_posts").select("id", { count: "exact", head: true }).contains("media_urls", [{ url }]);
+        const { count: inList } = await supabaseAdmin.from("social_posts").select("id", { count: "exact", head: true }).filter("media_urls", "cs", JSON.stringify([{ url }]));
         if (!count && !inList) await supabaseAdmin.storage.from(file.bucket).remove([file.path]);
         moved += 1;
       } catch (e) {

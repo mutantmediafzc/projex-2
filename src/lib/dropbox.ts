@@ -71,6 +71,11 @@ function loadDropins(): Promise<DropboxGlobal> {
 
 /** Opens the Dropbox picker. Resolves with the chosen files, or [] if cancelled. */
 export async function chooseFromDropbox(options: ChooseOptions = {}): Promise<DropboxFile[]> {
+  // Phones (and the app shell): Cream's own Dropbox browser, a sheet inside Cream, instead of the Chooser's new tab.
+  if (!options.folderselect && window.matchMedia("(max-width: 640px), (pointer: coarse)").matches) {
+    const { openDropboxPicker } = await import("@/components/DropboxPicker");
+    return openDropboxPicker({ extensions: options.extensions, multiselect: options.multiselect });
+  }
   if (!isDropboxConfigured()) throw new Error("Dropbox is not set up yet. Add NEXT_PUBLIC_DROPBOX_APP_KEY to Cream.");
   const dropbox = await loadDropins();
   return new Promise((resolve) => {

@@ -145,8 +145,9 @@ const apiArg = (v: unknown) => JSON.stringify(v).replace(/[\u007f-\uffff]/g, (c)
 /** The connection was made before Cream asked for write access: a Super Admin reconnects Dropbox once. */
 export class DropboxNeedsReconnect extends Error {}
 
-async function dropboxCall<T>(url: string, t: string, init: { arg?: unknown; json?: unknown; body?: Buffer }): Promise<T> {
+async function dropboxCall<T>(url: string, t: string, init: { arg?: unknown; json?: unknown; body?: Buffer; root?: string }): Promise<T> {
   const headers: Record<string, string> = { Authorization: `Bearer ${t}` };
+  if (init.root) headers["Dropbox-API-Path-Root"] = JSON.stringify({ ".tag": "root", root: init.root });
   if (init.arg !== undefined) headers["Dropbox-API-Arg"] = apiArg(init.arg);
   headers["Content-Type"] = init.body ? "application/octet-stream" : "application/json";
   const res = await fetch(url, { method: "POST", headers, body: init.body ? new Uint8Array(init.body) : init.json !== undefined ? JSON.stringify(init.json) : undefined });
@@ -184,18 +185,95 @@ export async function dropboxSaveFile(path: string, body: Buffer): Promise<strin
     }
     saved = await dropboxCall("https://content.dropboxapi.com/2/files/upload_session/finish", t, { arg: { cursor: { session_id: start.session_id, offset }, commit }, body: body.subarray(offset) });
   }
-  let link: string;
-  try {
-    link = (await dropboxCall<{ url: string }>("https://api.dropboxapi.com/2/sharing/create_shared_link_with_settings", t, { json: { path: saved.path_lower } })).url;
-  } catch (e) {
-    if (e instanceof DropboxNeedsReconnect) throw e;
-    // Already shared: use the link that exists.
-    const list = await dropboxCall<{ links: { url: string }[] }>("https://api.dropboxapi.com/2/sharing/list_shared_links", t, { json: { path: saved.path_lower, direct_only: true } });
-    if (!list.links[0]?.url) throw e;
-    link = list.links[0].url;
-  }
-  const url = new URL(link);
+  const url = new URL(await sharedLinkFor(t, saved.path_lower));
   url.searchParams.delete("dl");
   url.searchParams.set("raw", "1");
   return url.toString();
+}
+
+/** A shared link for a file: a new one, or the one it already has. */
+async function sharedLinkFor(t: string, path: string, root?: string) {
+  try {
+    return (await dropboxCall<{ url: string }>("https://api.dropboxapi.com/2/sharing/create_shared_link_with_settings", t, { json: { path }, root })).url;
+  } catch (e) {
+    if (e instanceof DropboxNeedsReconnect) throw e;
+    const list = await dropboxCall<{ links: { url: string }[] }>("https://api.dropboxapi.com/2/sharing/list_shared_links", t, { json: { path, direct_only: true }, root });
+    if (!list.links[0]?.url) throw e;
+    return list.links[0].url;
+  }
+}
+
+// ---------- Cream's own Dropbox browser (phones: no Chooser pop-up tab) ----------
+
+let rootCache: { id: string | null; at: number } | null = null;
+/** The team's root folder, so the browser shows team folders as well as the member's own (null on personal accounts). */
+async function teamRoot(t: string) {
+  if (rootCache && Date.now() - rootCache.at < 60 * 60_000) return rootCache.id ?? undefined;
+  const acct = await dropboxCall<{ root_info?: { root_namespace_id?: string; home_namespace_id?: string } }>("https://api.dropboxapi.com/2/users/get_current_account", t, {});
+  const info = acct.root_info;
+  const id = info?.root_namespace_id && info.root_namespace_id !== info.home_namespace_id ? info.root_namespace_id : null;
+  rootCache = { id, at: Date.now() };
+  return id ?? undefined;
+}
+
+export type DropboxEntry = { name: string; path: string; folder: boolean; size?: number; modified?: string };
+type RawEntry = { ".tag": string; name: string; path_lower?: string; path_display?: string; size?: number; server_modified?: string };
+const toEntry = (e: RawEntry): DropboxEntry => ({ name: e.name, path: e.path_display ?? e.path_lower ?? "", folder: e[".tag"] === "folder", size: e.size, modified: e.server_modified });
+
+async function browseToken() {
+  const t = await accessToken();
+  if (!t) throw new Error("Dropbox isn't connected to Cream. A Super Admin connects it in Company Settings > Integrations.");
+  return { t, root: await teamRoot(t) };
+}
+
+/** One folder's contents ("" is the top), folders first, then newest files first. */
+export async function dropboxList(path: string, cursor?: string) {
+  const { t, root } = await browseToken();
+  const res = cursor
+    ? await dropboxCall<{ entries: RawEntry[]; cursor: string; has_more: boolean }>("https://api.dropboxapi.com/2/files/list_folder/continue", t, { json: { cursor }, root })
+    : await dropboxCall<{ entries: RawEntry[]; cursor: string; has_more: boolean }>("https://api.dropboxapi.com/2/files/list_folder", t, { json: { path, limit: 300 }, root });
+  const entries = res.entries.filter((e) => e[".tag"] !== "deleted").map(toEntry);
+  return { entries, cursor: res.cursor, hasMore: res.has_more };
+}
+
+/** Files and folders whose names match, anywhere in the Dropbox. */
+export async function dropboxSearch(query: string) {
+  const { t, root } = await browseToken();
+  const res = await dropboxCall<{ matches: { metadata: { metadata: RawEntry } }[] }>("https://api.dropboxapi.com/2/files/search_v2", t, {
+    json: { query, options: { max_results: 100, file_status: "active", filename_only: true } },
+    root,
+  });
+  return { entries: res.matches.map((m) => toEntry(m.metadata.metadata)), cursor: null, hasMore: false };
+}
+
+/** A small JPEG preview of an image or video. */
+export async function dropboxThumbnail(path: string): Promise<Response | null> {
+  const { t, root } = await browseToken();
+  const res = await fetch("https://content.dropboxapi.com/2/files/get_thumbnail_v2", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${t}`,
+      "Dropbox-API-Arg": apiArg({ resource: { ".tag": "path", path }, format: "jpeg", size: "w480h320", mode: "fitone_bestfit" }),
+      ...(root ? { "Dropbox-API-Path-Root": JSON.stringify({ ".tag": "root", root }) } : {}),
+    },
+  });
+  if (!res.ok) return null;
+  return new Response(res.body, { headers: { "content-type": "image/jpeg", "cache-control": "private, max-age=86400" } });
+}
+
+/** Signed thumbnail address, so an <img> can load it without the viewer's sign-in token. */
+export const thumbSignature = (path: string) => sign(`thumb:${path}`).slice(0, 32);
+export function thumbUrl(path: string) {
+  return `/api/dropbox/thumb?p=${encodeURIComponent(path)}&s=${thumbSignature(path)}`;
+}
+
+/** The picked files, each with a shared link (the same shape the Dropbox Chooser gives). */
+export async function dropboxPick(paths: string[]) {
+  const { t, root } = await browseToken();
+  const out: { name: string; link: string; bytes: number }[] = [];
+  for (const path of paths) {
+    const meta = await dropboxCall<RawEntry>("https://api.dropboxapi.com/2/files/get_metadata", t, { json: { path }, root });
+    out.push({ name: meta.name, link: await sharedLinkFor(t, meta.path_lower ?? path, root), bytes: meta.size ?? 0 });
+  }
+  return out;
 }

@@ -1111,10 +1111,24 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
     if (currentPage > totalPages) setCurrentPage(totalPages);
   }, [currentPage, totalPages]);
 
+  // The figure boxes count this year's quotes and invoices, plus last year's that are still open (unpaid invoices,
+  // draft or sent quotes). A Due date filter replaces this with the chosen range.
+  const statsYear = new Date().getFullYear();
+  const statsInvoices = useMemo(() => {
+    if (dateFromFilter || dateToFilter) return filteredInvoices;
+    return filteredInvoices.filter((inv) => {
+      const year = Number((inv.issue_date ?? "").slice(0, 4));
+      if (year === statsYear) return true;
+      if (year !== statsYear - 1) return false;
+      return inv.invoice_type === "quote" ? inv.status === "draft" || inv.status === "sent" : inv.status !== "paid" && inv.status !== "cancelled";
+    });
+  }, [filteredInvoices, dateFromFilter, dateToFilter, statsYear]);
+  const statsScope = dateFromFilter || dateToFilter ? "" : ` · ${statsYear} + open ${statsYear - 1}`;
+
   const summary = useMemo(() => {
     let totalQuoted = 0, totalInvoiced = 0, totalOverdue = 0, totalExpenses = 0;
     let totalPaid = 0, paymentCount = 0;
-    for (const inv of filteredInvoices) {
+    for (const inv of statsInvoices) {
       if (inv.invoice_type === "quote" && inv.status !== "cancelled") totalQuoted += inv.total;
       if (inv.invoice_type === "invoice" && inv.status !== "cancelled") {
         totalInvoiced += inv.total;
@@ -1131,10 +1145,10 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
       if (expense.status !== "rejected") totalExpenses += Number(expense.total) || 0;
     }
     return { totalQuoted, totalInvoiced, totalPaid, totalOverdue, totalExpenses, paymentCount };
-  }, [filteredInvoices, filteredExpenses, paymentsMap]);
+  }, [statsInvoices, filteredExpenses, paymentsMap]);
 
   const quoteStats = useMemo(() => {
-    const quotes = filteredInvoices.filter((inv) => inv.invoice_type === "quote" && inv.status !== "cancelled");
+    const quotes = statsInvoices.filter((inv) => inv.invoice_type === "quote" && inv.status !== "cancelled");
     const accepted = quotes.filter((inv) => inv.status === "accepted");
     const sent = quotes.filter((inv) => inv.status === "sent");
     const oldest = sent.reduce<string | null>((min, inv) => (inv.issue_date && (!min || inv.issue_date < min) ? inv.issue_date : min), null);
@@ -1146,7 +1160,7 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
       sentTotal: sent.reduce((sum, inv) => sum + inv.total, 0),
       oldestDays: oldest ? daysSince(oldest) : null,
     };
-  }, [filteredInvoices]);
+  }, [statsInvoices]);
 
   const expenseStats = useMemo(() => {
     const monthKey = new Date().toISOString().slice(0, 7);
@@ -1201,12 +1215,12 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
     return { quoted, accepted, winRate, invoiced, collected, spent };
   }, [filteredInvoices, filteredExpenses, paymentsMap]);
   const lastTwo = (series: (number | null)[]) => ({ now: series[series.length - 1], was: series[series.length - 2] });
-  const oldestOverdueDays = filteredInvoices
+  const oldestOverdueDays = statsInvoices
     .filter((inv) => inv.invoice_type === "invoice" && inv.status === "overdue" && inv.due_date)
     .reduce<number | null>((max, inv) => Math.max(max ?? 0, daysSince(inv.due_date!)), null);
 
-  const invoiceCount = filteredInvoices.filter((inv) => inv.invoice_type === "invoice" && inv.status !== "cancelled").length;
-  const overdueCount = filteredInvoices.filter((inv) => inv.invoice_type === "invoice" && inv.status === "overdue").length;
+  const invoiceCount = statsInvoices.filter((inv) => inv.invoice_type === "invoice" && inv.status !== "cancelled").length;
+  const overdueCount = statsInvoices.filter((inv) => inv.invoice_type === "invoice" && inv.status === "overdue").length;
   const outstanding = Math.max(0, summary.totalInvoiced - summary.totalPaid);
   const collectionRate = summary.totalInvoiced > 0 ? Math.round((summary.totalPaid / summary.totalInvoiced) * 100) : 0;
 
@@ -1302,14 +1316,14 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
   const statCards: StatCard[] =
     view === "quote"
       ? [
-          { label: "Quoted", ink: "blue", value: formatMoney(summary.totalQuoted), sub: `${quoteStats.count} quotes`, spark: trend.quoted, ...lastTwo(trend.quoted) },
+          { label: "Quoted", ink: "blue", value: formatMoney(summary.totalQuoted), sub: `${quoteStats.count} quotes${statsScope}`, spark: trend.quoted, ...lastTwo(trend.quoted) },
           { label: "Accepted", ink: "green", value: formatMoney(quoteStats.acceptedTotal), sub: `${quoteStats.acceptedCount} accepted`, spark: trend.accepted, ...lastTwo(trend.accepted) },
           { label: "Win rate", ink: "purple", value: winRate == null ? "–" : `${winRate.toFixed(1)}%`, sub: `${quoteStats.acceptedCount} of ${quoteStats.count} accepted`, spark: trend.winRate, points: true, ...lastTwo(trend.winRate) },
           { label: "Awaiting reply", ink: "teal", value: formatMoney(quoteStats.sentTotal), sub: quoteStats.sentCount ? `${quoteStats.sentCount} sent${quoteStats.oldestDays != null ? ` · oldest ${quoteStats.oldestDays} days` : ""}` : "None sent and waiting" },
         ]
       : view === "invoice"
         ? [
-            { label: "Invoiced", ink: "blue", value: formatMoney(summary.totalInvoiced), sub: `${invoiceCount} invoices`, spark: trend.invoiced, ...lastTwo(trend.invoiced) },
+            { label: "Invoiced", ink: "blue", value: formatMoney(summary.totalInvoiced), sub: `${invoiceCount} invoices${statsScope}`, spark: trend.invoiced, ...lastTwo(trend.invoiced) },
             { label: "Collected", ink: "green", value: formatMoney(summary.totalPaid), sub: `${collectionRate}% collected`, spark: trend.collected, ...lastTwo(trend.collected) },
             { label: "Outstanding", ink: "purple", value: formatMoney(outstanding), sub: `${formatMoney(summary.totalOverdue)} of it overdue` },
             { label: "Overdue", ink: "rose", value: formatMoney(summary.totalOverdue), sub: overdueCount ? `${overdueCount} invoices${oldestOverdueDays != null ? ` · oldest ${oldestOverdueDays} days` : ""}` : "Nothing overdue", warn: summary.totalOverdue > 0 },
@@ -1440,10 +1454,12 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
             <SearchableDropdown value={projectFilter} onChange={setProjectFilter} options={projectOptions} placeholder="projects" label="All projects" />
           </>
         )}
-        {!isExpenseView && typeFilter !== "expense" && <span className="text-xs font-semibold text-slate-500">Due</span>}
-        <input type="date" value={dateFromFilter} onChange={(e) => setDateFromFilter(e.target.value)} aria-label={!isExpenseView && typeFilter !== "expense" ? "Due from" : "From date"} className={FILTER_FIELD} />
-        <span className="text-xs text-slate-500">to</span>
-        <input type="date" value={dateToFilter} onChange={(e) => setDateToFilter(e.target.value)} aria-label={!isExpenseView && typeFilter !== "expense" ? "Due to" : "To date"} className={FILTER_FIELD} />
+        <div className="flex items-center gap-2 max-sm:w-full">
+          {!isExpenseView && typeFilter !== "expense" && <span className="text-xs font-semibold text-slate-500">Due</span>}
+          <input type="date" value={dateFromFilter} onChange={(e) => setDateFromFilter(e.target.value)} aria-label={!isExpenseView && typeFilter !== "expense" ? "Due from" : "From date"} className={`${FILTER_FIELD} max-sm:flex-1`} />
+          <span className="text-xs text-slate-500">to</span>
+          <input type="date" value={dateToFilter} onChange={(e) => setDateToFilter(e.target.value)} aria-label={!isExpenseView && typeFilter !== "expense" ? "Due to" : "To date"} className={`${FILTER_FIELD} max-sm:flex-1`} />
+        </div>
         {hasActiveFilters && (
           <button type="button" onClick={clearFilters} className="rounded-full px-2 py-1 text-xs font-semibold text-brand-olive hover:underline">
             Clear filters
@@ -1455,9 +1471,11 @@ export default function FinancialsView({ view = "all" }: { view?: FinancialsView
             type="button"
             onClick={() => void exportFilteredRecords()}
             disabled={filteredRecords.length === 0}
-            className="rounded-full border border-slate-300 bg-white px-4 py-1.5 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+            aria-label="Export to Excel"
+            title="Export to Excel"
+            className={`rounded-full border border-slate-300 bg-white px-4 py-1.5 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 ${PHONE_ICON_BUTTON}`}
           >
-            Export to Excel
+            <ActionLabel icon="excel" label="Export to Excel" />
           </button>
         </div>
       </div>
@@ -1884,11 +1902,12 @@ function StatTile({ card, index }: { card: StatCard; index: number }) {
         {card.label}
       </p>
       <p className="mt-2 flex flex-wrap items-baseline gap-x-2">
-        <span className={`text-[28px] font-semibold leading-none tracking-[-0.035em] tabular-nums ${card.warn ? "text-[#B3261E]" : "text-[#111111]"}`}>{card.value}</span>
+        <span className={`text-[22px] font-semibold leading-none tracking-[-0.035em] tabular-nums sm:text-[28px] ${card.warn ? "text-[#B3261E]" : "text-[#111111]"}`}>{card.value}</span>
         {change && <span className={`text-[12px] font-semibold ${change.good ? "text-[#3B7A1E]" : "text-[#B3261E]"}`} title="This month against last month">{change.text}</span>}
       </p>
-      <div className="mt-auto flex items-end justify-between gap-3 pt-3">
-        <p className="min-w-0 truncate text-[12px] text-[#8F8D87]" title={card.sub}>{card.sub}</p>
+      {/* Phones: the trend line sits above the note, so the note has the full width instead of "448 …". */}
+      <div className="mt-auto flex items-end justify-between gap-3 pt-3 max-sm:flex-col-reverse max-sm:items-start max-sm:gap-2">
+        <p className="min-w-0 truncate text-[12px] text-[#8F8D87] max-sm:whitespace-normal" title={card.sub}>{card.sub}</p>
         {card.spark && <Spark values={card.spark} ink={ink} />}
       </div>
     </div>

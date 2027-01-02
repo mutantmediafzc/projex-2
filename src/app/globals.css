@@ -559,10 +559,12 @@ textarea::placeholder {
   }
   /* iOS draws date and time fields with their own minimum width and height, so a date sat taller than its
      neighbours and ran under the Time field beside it. Plain boxes that keep to the width they are given instead. */
+  /* An empty iOS date field has no text, so with no minimum it shrank to a sliver in a row (Due on Invoices).
+     min(…, 100%) keeps a usable width in rows but never wider than a narrow grid cell. */
   input:is([type="date"], [type="datetime-local"], [type="time"], [type="month"]) {
     -webkit-appearance: none;
     appearance: none;
-    min-width: 0;
+    min-width: min(8.5rem, 100%);
     max-width: 100%;
     line-height: normal;
   }
@@ -1611,7 +1613,7 @@ html.cream-no-splash .cream-splash { display: none; }
 @layer base {
   @media (max-width: 640px) {
     .grid { grid-template-columns: minmax(0, 1fr); }
-    input[type="date"], input[type="time"], input[type="datetime-local"], input[type="month"] { min-width: 0; max-width: 100%; }
+    input[type="date"], input[type="time"], input[type="datetime-local"], input[type="month"] { min-width: min(8.5rem, 100%); max-width: 100%; }
   }
 }
 

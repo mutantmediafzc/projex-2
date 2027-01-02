@@ -1,3 +1,4 @@
+import { playSound, readSoundPrefs } from "@/lib/notificationSound";
 /** Notifications are tasks assigned to the signed-in user (tasks.assigned_user_id), except tasks on deals and done tasks; read = assigned_read_at set. */
 
 export type NotificationItem = {
@@ -101,31 +102,9 @@ export function unlockNotificationSound() {
   }
 }
 
-/** A short two-note bell, made in the browser so no sound file is needed. */
+/** The notification sound chosen in Settings (a two-note bell unless changed). */
 export function playDing() {
-  const context = audioContext;
-  if (!context) return;
-  try {
-    if (context.state === "suspended") void context.resume();
-    const start = context.currentTime + 0.01;
-    [
-      { freq: 1318.5, at: 0, length: 0.5 },
-      { freq: 1760, at: 0.12, length: 0.7 },
-    ].forEach(({ freq, at, length }) => {
-      const oscillator = context.createOscillator();
-      const gain = context.createGain();
-      oscillator.type = "sine";
-      oscillator.frequency.value = freq;
-      gain.gain.setValueAtTime(0.0001, start + at);
-      gain.gain.exponentialRampToValueAtTime(0.18, start + at + 0.015);
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + at + length);
-      oscillator.connect(gain).connect(context.destination);
-      oscillator.start(start + at);
-      oscillator.stop(start + at + length + 0.05);
-    });
-  } catch {
-    // Sound is a nice-to-have; ignore audio errors.
-  }
+  playSound(audioContext, readSoundPrefs().notifications);
 }
 
 /** Tells the server an article or campaign changed status, so Content Approval can notify the approvers. Fire and forget. */

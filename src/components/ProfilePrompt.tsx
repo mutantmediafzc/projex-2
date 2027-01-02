@@ -78,7 +78,7 @@ export default function ProfilePrompt() {
             type="button"
             onClick={() => {
               setOpen(false);
-              router.push("/profile?tab=profile&edit=1");
+              router.push("/profile?edit=1");
             }}
             className="rounded-full bg-brand-brown px-4 py-2 text-sm font-semibold text-white hover:opacity-90"
           >

@@ -8,6 +8,7 @@ import { supabaseClient } from "@/lib/supabaseClient";
 import { formatMoney } from "@/lib/money";
 import { dubaiDate } from "@/lib/dubaiDate";
 import type { AccountCompanyForPDF } from "@/app/accounts/[id]/SOAPDF";
+import ActionLabel, { PHONE_ICON_BUTTON } from "@/components/ActionLabel";
 
 const SOADownload = dynamic(() => import("@/app/accounts/[id]/SOAPDF").then((m) => m.AccountSOAPDFDownload), { ssr: false });
 const SOAViewer = dynamic(() => import("@/app/accounts/[id]/SOAPDF").then((m) => m.SOAPDFViewer), {
@@ -216,8 +217,8 @@ export default function StatementOfAccountModal({ companyId: initialCompany, com
                 <button type="button" disabled={loading || !!error || badRange || !shown.length} onClick={() => setViewing(true)} className="h-10 rounded-full bg-brand-brown px-5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50">
                   View statement
                 </button>
-                <button type="button" disabled={loading || !!error || badRange || !shown.length} onClick={exportCsv} className="h-10 rounded-full border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50">
-                  Export Excel
+                <button type="button" disabled={loading || !!error || badRange || !shown.length} onClick={exportCsv} aria-label="Export to Excel" title="Export to Excel" className={`h-10 rounded-full border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50 ${PHONE_ICON_BUTTON}`}>
+                  <ActionLabel icon="excel" label="Export Excel" />
                 </button>
                 {company && (
                   <SOADownload

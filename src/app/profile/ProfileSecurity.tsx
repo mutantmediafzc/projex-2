@@ -4,6 +4,7 @@ import { useEffect, useState, useRef, useCallback, useSyncExternalStore } from "
 import UserAvatar from "@/components/UserAvatar";
 import { APPEARANCE_EVENT, APPEARANCE_KEY, PALETTES, parseAppearance, type ThemeMode } from "@/lib/appearance";
 import { supabaseClient } from "@/lib/supabaseClient";
+import { SOUND_OPTIONS, parseSoundPrefs, previewSound, readSoundPrefsRaw, saveSoundPrefs, subscribeSoundPrefs } from "@/lib/notificationSound";
 
 interface ProfileState {
   fullName: string;
@@ -48,7 +49,7 @@ function DetailRow({ label, children }: { label: string; children: React.ReactNo
   );
 }
 
-export default function ProfileSecurity() {
+export default function ProfileSecurity({ section }: { section: "profile" | "settings" }) {
   const [profile, setProfile] = useState<ProfileState | null>(null);
   const [avatarUploading, setAvatarUploading] = useState(false);
   const [avatarError, setAvatarError] = useState<string | null>(null);
@@ -83,6 +84,7 @@ export default function ProfileSecurity() {
   const appearance = parseAppearance(savedAppearance);
   const themeMode = appearance.mode;
   const palette = appearance.palette;
+  const soundPrefs = parseSoundPrefs(useSyncExternalStore(subscribeSoundPrefs, readSoundPrefsRaw, () => null));
 
   function saveAppearance(mode: ThemeMode, paletteId = palette) {
     try {
@@ -271,6 +273,8 @@ export default function ProfileSecurity() {
 
   return (
     <div className="space-y-6">
+      {section === "profile" ? (
+        <>
       {/* Profile Photo Section */}
       <div className="portal-rise rounded-[24px] border border-[#ECEAE4] bg-white p-6">
         <h3 className="text-[15px] font-semibold text-[#111111]">Profile Photo</h3>
@@ -297,29 +301,6 @@ export default function ProfileSecurity() {
             {avatarSuccess && <p className="text-xs text-[#3B7A1E]">{avatarSuccess}</p>}
           </div>
         </div>
-      </div>
-
-      {/* Password Change Section */}
-      <div className="portal-rise rounded-[24px] border border-[#ECEAE4] bg-white p-6">
-        <h3 className="text-[15px] font-semibold text-[#111111]">Change Password</h3>
-        <p className="mt-1 text-xs text-[#8F8D87]">Update your account password for security.</p>
-        <form onSubmit={handlePasswordChange} className="mt-4 space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#8F8D87]">New Password</label>
-              <input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required minLength={6} className="mt-1.5 block h-11 w-full rounded-xl border border-[#ECEAE4] bg-white px-3.5 text-sm text-[#111111] focus:border-[color:var(--g-8db33a)] focus:outline-none focus:ring-2 focus:ring-[color:var(--g-d4f26a)]/60" placeholder="••••••••" />
-            </div>
-            <div>
-              <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#8F8D87]">Confirm Password</label>
-              <input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required minLength={6} className="mt-1.5 block h-11 w-full rounded-xl border border-[#ECEAE4] bg-white px-3.5 text-sm text-[#111111] focus:border-[color:var(--g-8db33a)] focus:outline-none focus:ring-2 focus:ring-[color:var(--g-d4f26a)]/60" placeholder="••••••••" />
-            </div>
-          </div>
-          {passwordError && <p className="text-xs text-[#B3261E]">{passwordError}</p>}
-          {passwordSuccess && <p className="text-xs text-[#3B7A1E]">{passwordSuccess}</p>}
-          <button type="submit" disabled={passwordSaving} className="inline-flex h-10 items-center gap-2 rounded-full bg-[#111111] px-5 text-sm font-medium text-white hover:bg-black disabled:opacity-40">
-            {passwordSaving ? "Updating..." : "Update Password"}
-          </button>
-        </form>
       </div>
 
       {/* Account Info */}
@@ -458,6 +439,32 @@ export default function ProfileSecurity() {
         </div>
       </div>
 
+        </>
+      ) : (
+        <>
+      {/* Password Change Section */}
+      <div className="portal-rise rounded-[24px] border border-[#ECEAE4] bg-white p-6">
+        <h3 className="text-[15px] font-semibold text-[#111111]">Change Password</h3>
+        <p className="mt-1 text-xs text-[#8F8D87]">Update your account password for security.</p>
+        <form onSubmit={handlePasswordChange} className="mt-4 space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#8F8D87]">New Password</label>
+              <input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required minLength={6} className="mt-1.5 block h-11 w-full rounded-xl border border-[#ECEAE4] bg-white px-3.5 text-sm text-[#111111] focus:border-[color:var(--g-8db33a)] focus:outline-none focus:ring-2 focus:ring-[color:var(--g-d4f26a)]/60" placeholder="••••••••" />
+            </div>
+            <div>
+              <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#8F8D87]">Confirm Password</label>
+              <input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required minLength={6} className="mt-1.5 block h-11 w-full rounded-xl border border-[#ECEAE4] bg-white px-3.5 text-sm text-[#111111] focus:border-[color:var(--g-8db33a)] focus:outline-none focus:ring-2 focus:ring-[color:var(--g-d4f26a)]/60" placeholder="••••••••" />
+            </div>
+          </div>
+          {passwordError && <p className="text-xs text-[#B3261E]">{passwordError}</p>}
+          {passwordSuccess && <p className="text-xs text-[#3B7A1E]">{passwordSuccess}</p>}
+          <button type="submit" disabled={passwordSaving} className="inline-flex h-10 items-center gap-2 rounded-full bg-[#111111] px-5 text-sm font-medium text-white hover:bg-black disabled:opacity-40">
+            {passwordSaving ? "Updating..." : "Update Password"}
+          </button>
+        </form>
+      </div>
+
       {/* Appearance Settings */}
       <div className="portal-rise rounded-[24px] border border-[#ECEAE4] bg-white p-6">
         <h3 className="text-[15px] font-semibold text-[#111111]">Appearance</h3>
@@ -526,6 +533,50 @@ export default function ProfileSecurity() {
           </p>
         </div>
       </div>
+
+      {/* Notification sounds */}
+      <div className="portal-rise rounded-[24px] border border-[#ECEAE4] bg-white p-6">
+        <h3 className="text-[15px] font-semibold text-[#111111]">Notification Sounds</h3>
+        <p className="mt-1 text-xs text-[#8F8D87]">Pick the sound Cream plays. Tap a sound to hear it.</p>
+        <div className="mt-4 space-y-5">
+          {([
+            { key: "notifications", label: "Notifications" },
+            { key: "chat", label: "Team chat messages" },
+          ] as const).map((row) => (
+            <div key={row.key}>
+              <label className="mb-2 block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#8F8D87]">{row.label}</label>
+              <div className="flex flex-wrap gap-2">
+                {SOUND_OPTIONS.map((option) => {
+                  const selected = soundPrefs[row.key] === option.id;
+                  return (
+                    <button
+                      key={option.id}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => {
+                        saveSoundPrefs({ ...soundPrefs, [row.key]: option.id });
+                        previewSound(option.id);
+                      }}
+                      className={`cream-compact inline-flex h-9 items-center gap-1.5 rounded-full border px-4 text-[13px] font-medium transition-colors ${selected ? "border-[color:var(--g-8db33a)] bg-[color:var(--g-f5fbe3)] text-[color:var(--g-3b6212)]" : "border-[#ECEAE4] bg-white text-[#111111] hover:bg-[#F7F6F3]"}`}
+                    >
+                      {option.id === "off" ? (
+                        <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M11 5 6 9H2v6h4l5 4z" /><path d="m22 9-6 6" /><path d="m16 9 6 6" /></svg>
+                      ) : (
+                        <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M11 5 6 9H2v6h4l5 4z" /><path d="M15.5 8.5a5 5 0 0 1 0 7" /></svg>
+                      )}
+                      {option.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+          <p className="text-xs text-[#8F8D87]">Saved on this browser.</p>
+        </div>
+      </div>
+
+        </>
+      )}
 
       {/* Crop Modal */}
       {showCropModal && selectedImage && (

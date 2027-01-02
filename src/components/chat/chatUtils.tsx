@@ -1,5 +1,7 @@
 "use client";
 
+import { playSound, readSoundPrefs } from "@/lib/notificationSound";
+
 /* Shared pieces for Team chat (src/components/chat). */
 
 export type Person = { id: string; name: string; avatar: string | null; title: string | null; active: boolean };
@@ -223,20 +225,5 @@ export function unlockAudio() {
 export function playChime() {
   const context = audioContext;
   if (!context || context.state !== "running") return;
-  const start = context.currentTime;
-  [
-    { frequency: 880, at: 0 },
-    { frequency: 1318.5, at: 0.12 },
-  ].forEach(({ frequency, at }) => {
-    const oscillator = context.createOscillator();
-    const gain = context.createGain();
-    oscillator.type = "sine";
-    oscillator.frequency.value = frequency;
-    gain.gain.setValueAtTime(0.0001, start + at);
-    gain.gain.exponentialRampToValueAtTime(0.18, start + at + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + at + 0.35);
-    oscillator.connect(gain).connect(context.destination);
-    oscillator.start(start + at);
-    oscillator.stop(start + at + 0.4);
-  });
+  playSound(context, readSoundPrefs().chat);
 }

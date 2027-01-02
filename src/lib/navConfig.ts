@@ -88,9 +88,10 @@ export const NAV_GROUPS: NavGroup[] = [
   },
   {
     id: "settings",
-    label: "Company Settings",
+    label: "Settings",
     items: [
       { href: "/profile", label: "Profile", icon: "profile" },
+      { href: "/settings", label: "Personal Settings", icon: "settings" },
       { href: "/users", label: "User Management", icon: "users", adminOnly: true },
       { href: "/notification-settings", label: "Notification Settings", icon: "bell", superAdminOnly: true },
       { href: "/integrations", label: "Integrations", icon: "integrations", superAdminOnly: true },
